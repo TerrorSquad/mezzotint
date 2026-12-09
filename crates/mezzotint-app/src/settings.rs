@@ -1216,8 +1216,8 @@ fn bars_row(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
         "settings-bars",
         app.prefs.viewer.bars,
         vec![
-            (Bars::Stay, option("settings-bars-stay").label("Stay")),
             (Bars::Fade, option("settings-bars-fade").label("Fade when idle")),
+            (Bars::Stay, option("settings-bars-stay").label("Stay")),
             (
                 Bars::SeeThrough,
                 option("settings-bars-see-through").label("See-through"),

@@ -19,8 +19,8 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _};
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, EventEmitter, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Render, Styled as _, Task, TestSupportExt as _, UniformListScrollHandle, WeakEntity,
-    Window, div, px, rems, uniform_list,
+    ParentElement as _, Pixels, Render, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _,
+    UniformListScrollHandle, WeakEntity, Window, div, px, rems, uniform_list,
 };
 use mezzotint_core::download::favourites::{FavouritesRead, FindHow, FoundGallery, Known};
 use mezzotint_core::download::queue::Downloads;
@@ -402,10 +402,13 @@ impl FindView {
         };
         let theme = cx.theme();
         let url = g.url.clone();
+        let row_url = g.url.clone();
         let this = cx.entity().downgrade();
         let tick = Checkbox::new(("find-tick", i))
             .checked(self.ticked.contains(&g.url))
             .on_click(move |on, _, cx| {
+                // the row toggles too: stop here so one click on the box is one toggle
+                cx.stop_propagation();
                 let _ = this.update(cx, |v, cx| v.tick(&url, *on, cx));
             });
         // a gallery already in the library and out of sight there: no title, no address (ADR 0019)
@@ -456,6 +459,12 @@ impl FindView {
         list_row(("find-row", i), cx)
             .w_full()
             .h(px(height))
+            // anywhere on the row ticks it, not only the small box
+            .cursor_pointer()
+            .on_click(cx.listener(move |v, _, _, cx| {
+                let on = !v.ticked.contains(&row_url);
+                v.tick(&row_url, on, cx);
+            }))
             .justify_start()
             .gap_3()
             .px_3()
@@ -469,6 +478,7 @@ impl FindView {
                     .text_color(theme.muted_foreground)
                     .child(count),
             )
+            .test_support()
             .into_any_element()
     }
 }

@@ -733,6 +733,7 @@ fn stay_never_fades_in_window(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library_of(d.path(), 3, 40, 30);
     let (_, v, cx) = open_viewer(cx, &data, d.path(), 1);
+    bars_on(&v, mezzotint_app::slideshow::Bars::Stay, cx);
     pointer_at(300., 300., cx);
     cx.executor().advance_clock(mezzotint_app::viewer::IDLE_AFTER * 2);
     frames(cx);
@@ -753,6 +754,61 @@ fn fade_in_window_when_asked(cx: &mut TestAppContext) {
     assert!(drawn("viewer-top", cx).is_none() && drawn("viewer-bottom", cx).is_none());
     pointer_at(310., 310., cx);
     assert!(v.read_with(cx, |v, _| v.bars_shown()), "the pointer brings both back");
+}
+
+/// A left press at `from` and its release at `to`, the press the `n`th of a quick series.
+fn click_at(from: (f32, f32), to: (f32, f32), n: usize, cx: &mut VisualTestContext) {
+    let at = |(x, y): (f32, f32)| point(gpui_kit::px(x), gpui_kit::px(y));
+    cx.simulate_event(gpui_kit::MouseDownEvent {
+        position: at(from),
+        button: gpui_kit::MouseButton::Left,
+        modifiers: Modifiers::default(),
+        click_count: n,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui_kit::MouseUpEvent {
+        position: at(to),
+        button: gpui_kit::MouseButton::Left,
+        modifiers: Modifiers::default(),
+        click_count: n,
+    });
+    frames(cx);
+}
+
+fn after_click_wait(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(mezzotint_app::viewer::CLICK_WAIT);
+    frames(cx);
+}
+
+#[gpui_kit::test]
+fn click_hides_and_shows_bars(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library_of(d.path(), 3, 40, 30);
+    let (_, v, cx) = open_viewer(cx, &data, d.path(), 1);
+    // Stay, so only the clicks move the bars, not the rest timer
+    bars_on(&v, mezzotint_app::slideshow::Bars::Stay, cx);
+    let shown = |cx: &mut VisualTestContext| v.read_with(cx, |v, _| v.bars_shown());
+    pointer_at(300., 300., cx);
+    assert!(shown(cx));
+    click_at((300., 300.), (300., 300.), 1, cx);
+    assert!(shown(cx), "not before a double-click could still come");
+    after_click_wait(cx);
+    assert!(!shown(cx), "a click on the picture hides them");
+    assert!(drawn("viewer-top", cx).is_none() && drawn("viewer-bottom", cx).is_none());
+    pointer_at(330., 330., cx);
+    assert!(!shown(cx), "the pointer moving doesn't bring them back");
+    click_at((330., 330.), (330., 330.), 1, cx);
+    after_click_wait(cx);
+    assert!(shown(cx), "another click does");
+    // a double-click does its own thing and never toggles the bars on the way
+    click_at((330., 330.), (330., 330.), 1, cx);
+    click_at((330., 330.), (330., 330.), 2, cx);
+    after_click_wait(cx);
+    assert!(shown(cx), "a double-click is not a click");
+    // a press that moved is a pan, not a click
+    click_at((300., 300.), (360., 340.), 1, cx);
+    after_click_wait(cx);
+    assert!(shown(cx), "a pan is not a click");
 }
 
 #[gpui_kit::test]
@@ -791,9 +847,13 @@ fn reduce_motion_cuts(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn old_prefs_read_bars_stay() {
+fn bars_default_to_fade() {
     use mezzotint_app::slideshow::{Bars, SlidePrefs};
+    assert_eq!(SlidePrefs::default().bars, Bars::Fade);
+    // prefs saved before the bars had a setting get the default too; a chosen value is kept
     let p: SlidePrefs = serde_json::from_str(r#"{"interval":2000}"#).unwrap();
+    assert_eq!(p.bars, Bars::Fade);
+    let p: SlidePrefs = serde_json::from_str(r#"{"bars":"stay"}"#).unwrap();
     assert_eq!(p.bars, Bars::Stay);
     let p: SlidePrefs = serde_json::from_str(r#"{"bars":"seeThrough"}"#).unwrap();
     assert_eq!(p.bars, Bars::SeeThrough);

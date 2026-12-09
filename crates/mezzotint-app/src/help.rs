@@ -341,10 +341,13 @@ and pause a moment before the next one (on Linux a swipe needs that pause). A pi
 and the mouse's side buttons step back and on. A picture you have zoomed or dragged yourself isn't swiped away; \
 fill and actual size don't swipe either.
 
-**Viewer**, on the **Viewer & Slideshow** page of **Settings**, chooses what the **Filmstrip and bars** do (**Stay**, \
-**Fade when idle**, which hides the top bar and the filmstrip after a moment and brings them back with the pointer, or \
-**See-through**, which keeps them with a lighter shade until the pointer is over them; with reduced motion they go at \
-once), what happens **At the last picture** (**Stop**, or \
+A click on the picture hides the top bar and the filmstrip, and another click brings them back; moving the pointer \
+doesn't, while a click has them hidden. A double-click still does what it does, and a drag still pans.
+
+**Viewer**, on the **Viewer & Slideshow** page of **Settings**, chooses what the **Filmstrip and bars** do (**Fade when \
+idle**, the first choice, which hides the top bar and the filmstrip after a moment and brings them back with the pointer, \
+**Stay**, or **See-through**, which keeps them with a lighter shade until the pointer is over them; with reduced motion \
+they go at once), what happens **At the last picture** (**Stop**, or \
 **Go back to the first**, which the next and previous keys and a spread follow; Home, End and the strip never go round, \
 and a playing show follows **Loop**), what the **Mouse wheel** does (zoom, or next and previous with Ctrl zooming), what \
 a **Double-click** does (actual size, or full screen) and whether **Swipe to change pictures** is on. Where the \
@@ -2122,6 +2125,14 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Start over shows the words to type in bold, and the field's hint now reads delete everything when \
+the galleries are ticked too.",
+            "Move to Trash works on a selection that includes a gallery still downloading: the rest go, that one \
+stays, and the message says so.",
+            "In the viewer, a click on the picture hides the top bar and the filmstrip, and another click brings them \
+back. They also fade by themselves now when you stop moving the pointer: Settings, Viewer, Filmstrip and bars has Stay \
+if you liked them always there.",
+            "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",
             "Mezzotint is open source, under the GPL. Settings › About can check GitHub for a newer version once a \

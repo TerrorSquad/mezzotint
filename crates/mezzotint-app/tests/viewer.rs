@@ -566,7 +566,10 @@ fn h_closes_slideshow_popover(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn paused_windowed_bars_stay(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
-    let (_, _, cx) = chrome_viewer(cx, d.path());
+    let (_, v, cx) = chrome_viewer(cx, d.path());
+    // Stay is no longer the default (Fade is): this is what Stay promises
+    v.update(cx, |v, _| v.prefs.bars = mezzotint_app::slideshow::Bars::Stay);
+    move_over_stage(cx, 1.);
     wait(cx, Duration::from_secs(10));
     assert!(bars(cx), "paused in a window, the person is browsing");
     // a show that pauses brings them back for good

@@ -594,17 +594,6 @@ impl GalleriesView {
         self.start_selecting(window, cx);
     }
 
-    /// Picked galleries a download is writing to: they can't be set aside. Asks the engine (a lock per job) only
-    /// while something is picked, so a render with no picks costs nothing.
-    fn busy_picks(&self) -> bool {
-        if self.selected.is_empty() {
-            return false;
-        }
-        let Some(dl) = &self.downloads else { return false };
-        let in_use = dl.galleries_in_use();
-        self.selected.keys().any(|n| in_use.contains(n))
-    }
-
     /// The one picked gallery's web page: its first source, when that is an http(s) address.
     #[must_use]
     pub fn source_page(&self) -> Option<String> {
@@ -654,7 +643,10 @@ impl GalleriesView {
             | "selection.colour_label"
             | "selection.rate"
             | "selection.hide"
-            | "selection.mark_safe" => !self.selected.is_empty(),
+            | "selection.mark_safe"
+            // a gallery a download is writing to doesn't grey Move to Trash: `apply_edit` leaves it out and the
+            // toast says how many stayed, so the rest of a big pick still goes
+            | "selection.set_aside" => !self.selected.is_empty(),
             // the app's own screens and dialogs, listed in More: always there to open
             "galleries.import"
             | "library.statistics"
@@ -671,7 +663,6 @@ impl GalleriesView {
             // somewhere to merge into
             "galleries.merge" => !self.selected.is_empty() && self.list.len() > self.selected.len(),
             "collections.remove" => self.collection.is_some() && !self.selected.is_empty(),
-            "selection.set_aside" => !self.selected.is_empty() && !self.busy_picks(),
             "selection.open_source" => self.source_page().is_some(),
             // only a revealed gallery can be picked to unhide
             "selection.unhide" => self.lib.shown().reveal && self.picked_marked(|m| m.hide),
@@ -1202,7 +1193,6 @@ impl GalleriesView {
     /// names, More for the rest of what acts on the picks (`GALLERY_BULK_MORE`), and Done.
     fn bulk_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let n = self.selected.len();
-        let busy = n > 0 && self.busy_picks();
         // Remove from collection only on a collection's screen
         let more: Vec<&'static str> = actions::GALLERY_BULK_MORE
             .iter()
@@ -1228,8 +1218,7 @@ impl GalleriesView {
                 .into_any_element(),
             chrome::action_button("bulk-set-aside", "selection.set_aside")
                 .label("Move to Trash")
-                .disabled(n == 0 || busy)
-                .when(busy, |b| b.tooltip("Wait for its download to finish"))
+                .disabled(n == 0)
                 .on_click(cx.listener(|v, _, _, cx| v.set_aside_selected(cx)))
                 .into_any_element(),
             chrome::bulk_more(more, self.focus.clone(), enabled),

@@ -46,10 +46,10 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, AsyncApp, Bounds, Context, Entity, EventEmitter,
     FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, NavigationDirection, ObjectFit, ParentElement as _, PinchEvent, Pixels, Point, Render, RenderImage,
-    Role, ScrollEvent, ScrollStrategy, SharedString, Size, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, Subscription, Task, TestSupportExt as _, WeakEntity, Window, anchored, canvas, deferred, div,
-    img, linear_color_stop, linear_gradient, px, relative, rems, size,
+    MouseMoveEvent, MouseUpEvent, NavigationDirection, ObjectFit, ParentElement as _, PinchEvent, Pixels, Point,
+    Render, RenderImage, Role, ScrollEvent, ScrollStrategy, SharedString, Size, StatefulInteractiveElement as _,
+    Styled as _, StyledImage as _, Subscription, Task, TestSupportExt as _, WeakEntity, Window, anchored, canvas,
+    deferred, div, img, linear_color_stop, linear_gradient, px, relative, rems, size,
 };
 use image::DynamicImage;
 use image::imageops::FilterType;
@@ -90,6 +90,12 @@ pub const TICK: Duration = Duration::from_millis(16);
 pub const IDLE_AFTER: Duration = Duration::from_millis(2500);
 /// The bars' fade in and out; the fade out ends at `IDLE_AFTER`.
 pub const BARS_FADE: Duration = Duration::from_millis(150);
+/// How long a click on the picture waits before it shows or hides the bars: past a double-click's interval (400 ms on
+/// Linux, the system's on macOS, 500 ms by default there), so a double-click never toggles them on its way.
+pub const CLICK_WAIT: Duration = Duration::from_millis(500);
+/// How far the pointer may move between press and release for it to be a click, not a pan (GPUI's own double-click
+/// distance).
+const CLICK_SLOP: Pixels = px(5.0);
 /// The See-through filmstrip's opacity until the pointer is over a bar.
 pub const SEE_THROUGH: f32 = 0.55;
 /// The overlay bars' scrims fade to clear over this height (the top bar's controls sit in its first half).
@@ -232,6 +238,10 @@ pub struct Viewer {
     pub area: Bounds<Pixels>,
     /// Where the pointer was at the last drag step.
     drag: Option<Point<Pixels>>,
+    /// Where a left press on the stage began: a release near it is a click, which shows or hides the bars.
+    press: Option<Point<Pixels>>,
+    /// A click's bar toggle, waiting out `CLICK_WAIT` so the second click of a double-click can cancel it.
+    click_toggle: Option<Task<()>>,
     sources: Arc<HashMap<String, String>>,
     /// The right-click menu, open at this point in the window.
     pub menu: Option<Point<Pixels>>,
@@ -545,6 +555,8 @@ impl Viewer {
             strip_sizes,
             area: Bounds::default(),
             drag: None,
+            press: None,
+            click_toggle: None,
             sources,
             menu: None,
             menu_row: 0,
@@ -1771,6 +1783,31 @@ impl Viewer {
         }
     }
 
+    /// A left release on the stage: when it ends a press that barely moved (not a pan) and not on a bar, the bars go
+    /// or come back after `CLICK_WAIT`, unless a double-click's second press cancels it first. Like `H`, a click that
+    /// hides them pins them hidden: the pointer moving doesn't bring them back, another click (or `H`) does.
+    fn clicked(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(from) = self.press.take() else { return };
+        let moved = (at.x - from.x).abs().max((at.y - from.y).abs());
+        if moved > CLICK_SLOP || self.over_bar {
+            return;
+        }
+        self.click_toggle = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            cx.background_executor().timer(CLICK_WAIT).await;
+            let _ = this.update(cx, |v, cx| {
+                v.click_toggle = None;
+                // the popover is closed by the press itself, so there's no focus to hand back here
+                v.controls = !v.controls;
+                if !v.controls {
+                    v.over_bar = false;
+                    v.view_menu = false;
+                }
+                v.arm_idle(cx);
+                cx.notify();
+            });
+        }));
+    }
+
     /// `H`: pins the bars hidden or lets them back. Hiding unmounts the bars, so the pointer's "left the bar" never
     /// arrives and the popover would hang on unseen: both are cleared here, and the rest timer starts again.
     fn toggle_controls(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2808,6 +2845,9 @@ impl Viewer {
                         // a click off the popover closes it, and does nothing else
                         v.toggle_slide_menu(window, cx);
                     } else if e.click_count == 2 {
+                        // a double-click, not two clicks: the first one's bar toggle never happens
+                        v.click_toggle = None;
+                        v.press = None;
                         match v.gestures.double_click {
                             DoubleClick::ActualSize => v.toggle_actual(),
                             DoubleClick::FullScreen => cx.emit(ViewerEvent::Fullscreen),
@@ -2815,6 +2855,7 @@ impl Viewer {
                         cx.notify();
                     } else {
                         v.drag = Some(e.position);
+                        v.press = Some(e.position);
                     }
                 }),
             )
@@ -2831,7 +2872,13 @@ impl Viewer {
                     v.hover_side = None;
                 }
             }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|v, _, _, _| v.drag = None))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|v, e: &MouseUpEvent, _, cx| {
+                    v.drag = None;
+                    v.clicked(e.position, cx);
+                }),
+            )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|v, e: &MouseDownEvent, window, cx| {

@@ -148,9 +148,10 @@ impl Transition {
 #[serde(rename_all = "camelCase")]
 pub enum Bars {
     /// Stay drawn (they fade only while a show plays or in full screen).
-    #[default]
     Stay,
-    /// Fade after `IDLE_AFTER` in a window too, and come back with the pointer.
+    /// Fade after `IDLE_AFTER` in a window too, and come back with the pointer. The default: the picture is what the
+    /// viewer is for, and a click on it brings the bars back (or sends them away) like a photo app's.
+    #[default]
     Fade,
     /// Always drawn, at `SEE_THROUGH` until the pointer is over them.
     SeeThrough,
@@ -178,7 +179,7 @@ impl Default for SlidePrefs {
             loop_on: true,
             order: Order::Gallery,
             wrap: false,
-            bars: Bars::Stay,
+            bars: Bars::Fade,
         }
     }
 }
