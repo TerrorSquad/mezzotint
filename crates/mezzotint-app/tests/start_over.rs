@@ -178,6 +178,9 @@ fn wrong_phrase_keeps_button_disabled(cx: &mut TestAppContext) {
     // with the galleries ticked the phrase is the other one, and the button says so
     set_options(cx, &dialog, |o| o.galleries = true);
     until(cx, &view, |_, cx| dialog.read(cx).ready_plan().is_some());
+    // the field's placeholder follows: it said "start over" while "delete everything" was asked for
+    frames(cx);
+    assert_eq!(dialog.read_with(cx, |d, _| d.phrase_hint), "delete everything");
     type_in(cx, &dialog, false, "start over");
     assert!(!ready(cx, &dialog));
     type_in(cx, &dialog, false, "delete everything");

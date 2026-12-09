@@ -21,7 +21,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, AppContext as _, AsyncApp, Context, ElementId, Entity, EventEmitter, FocusHandle,
+    AnyElement, AppContext as _, AsyncApp, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, WeakEntity, Window, div, rems,
 };
@@ -96,6 +96,8 @@ pub struct StartOverDialog {
     secret_watch: Option<Subscription>,
     /// The secret field's placeholder now (`SECRET_HINT` or `KEY_HINT`).
     pub secret_hint: &'static str,
+    /// The phrase field's placeholder now: it follows **Also remove the galleries** (`phrase_wanted`).
+    pub phrase_hint: &'static str,
 }
 
 impl EventEmitter<StartOverEvent> for StartOverDialog {}
@@ -171,6 +173,7 @@ impl StartOverDialog {
             _phrase_watch: phrase_watch,
             secret_watch,
             secret_hint: SECRET_HINT,
+            phrase_hint: if lost { PHRASE_ALL } else { PHRASE },
         };
         dialog.read_plan(cx);
         dialog
@@ -461,6 +464,11 @@ impl Render for StartOverDialog {
                 self.secret_hint = hint;
             }
         }
+        let wanted = self.phrase_wanted();
+        if self.phrase_hint != wanted {
+            self.phrase.update(cx, |s, cx| s.set_placeholder(wanted, window, cx));
+            self.phrase_hint = wanted;
+        }
         let theme = cx.theme().clone();
         let (goes, stays, refused, total) = self.rows(cx);
         let problem = match &self.plan {
@@ -470,7 +478,6 @@ impl Render for StartOverDialog {
         let reading = self.plan.is_none();
         let all = self.options.galleries;
         let ready = self.ready(cx);
-        let wanted = self.phrase_wanted();
         let list = |id: &'static str, rows: Vec<AnyElement>, cx: &mut Context<Self>| {
             div()
                 .id(id)
@@ -650,7 +657,16 @@ impl Render for StartOverDialog {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(chrome::text(format!("Type {wanted} to confirm.")))
+                            // the phrase in bold, so it reads as the thing to type, not part of the sentence
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap_1()
+                                    .child(chrome::text("Type"))
+                                    .child(div().font_weight(FontWeight::SEMIBOLD).child(chrome::text(wanted)))
+                                    .child(chrome::text("to confirm.")),
+                            )
                             .child(
                                 div()
                                     .id("start-over-phrase")
