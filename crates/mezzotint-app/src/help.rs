@@ -1618,7 +1618,8 @@ emptied galleries go to the Trash. A very long joined note is cut; the whole one
 In a gallery, pick pictures and choose **Move to new gallery…** to give them a gallery of their own, named as you \
 like; the copies they leave behind wait in the Trash. The new gallery joins no collection.
 
-While a download is still writing to a gallery, these wait: the button says so. {key:edit.undo} takes each back \
+While a download is still writing to a gallery, these wait: they are greyed out in the menu, which says why. \
+{key:edit.undo} takes each back \
 whole.",
         place: Some(Place::Galleries),
         show_me: Some("select"),
@@ -2142,6 +2143,8 @@ stays, and the message says so.",
             "In the viewer, a click on the picture hides the top bar and the filmstrip, and another click brings them \
 back. They also fade by themselves now when you stop moving the pointer: Settings, Viewer, Filmstrip and bars has Stay \
 if you liked them always there.",
+            "Rename…, Merge into… and Move to new gallery… are greyed out while a download is writing to the \
+gallery, and the menu says why, instead of doing nothing.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",

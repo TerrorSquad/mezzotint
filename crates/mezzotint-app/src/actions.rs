@@ -1145,7 +1145,20 @@ pub fn menu(
     enabled: impl Fn(&str) -> bool,
     cx: &App,
 ) -> PopupMenu {
-    menu_checked(menu, ids, target, enabled, |_| false, cx)
+    rows_into(menu, ids, target, enabled, |_| false, |_| None, cx)
+}
+
+/// `menu` with why a greyed row can't act now right under it (`why`, asked only for a greyed row): Repair, Rename,
+/// Merge into… and Move to new gallery over a gallery a download is writing to.
+pub fn menu_why(
+    menu: PopupMenu,
+    ids: &[&str],
+    target: &FocusHandle,
+    enabled: impl Fn(&str) -> bool,
+    why: impl Fn(&str) -> Option<&'static str>,
+    cx: &App,
+) -> PopupMenu {
+    rows_into(menu, ids, target, enabled, |_| false, why, cx)
 }
 
 /// `menu` with a checkmark on the switches `checked` says are on: the ☰ menu's rows (`app_menu`), as the menu bar
@@ -1156,6 +1169,18 @@ pub fn menu_checked(
     target: &FocusHandle,
     enabled: impl Fn(&str) -> bool,
     checked: impl Fn(&str) -> bool,
+    cx: &App,
+) -> PopupMenu {
+    rows_into(menu, ids, target, enabled, checked, |_| None, cx)
+}
+
+fn rows_into(
+    menu: PopupMenu,
+    ids: &[&str],
+    target: &FocusHandle,
+    enabled: impl Fn(&str) -> bool,
+    checked: impl Fn(&str) -> bool,
+    why: impl Fn(&str) -> Option<&'static str>,
     cx: &App,
 ) -> PopupMenu {
     enum Row {
@@ -1200,8 +1225,12 @@ pub fn menu_checked(
             })
             .collect::<Vec<_>>(),
     );
-    kept.into_iter()
-        .fold(menu.action_context(target.clone()), |m, row| match row {
+    kept.into_iter().fold(menu.action_context(target.clone()), |m, row| {
+        let reason = match &row {
+            Row::Def(d) if !enabled(d.id) => why(d.id),
+            _ => None,
+        };
+        let m = match row {
             // with a usage diary recording, the row says it came from a menu, then dispatches as the menu would
             Row::Def(d) if crate::diary::on() => {
                 let target = target.clone();
@@ -1221,7 +1250,12 @@ pub fn menu_checked(
             Row::Def(d) => m.menu_with_disabled(d.label, (d.make)(), !enabled(d.id)),
             Row::Plugin(label, action) => m.menu(label, action),
             Row::Sep => m.separator(),
-        })
+        };
+        match reason {
+            Some(why) => m.label(why),
+            None => m,
+        }
+    })
 }
 
 /// The menu bar (macOS draws it; GPUI has none elsewhere): registry ids by menu, `"-"` a separator. Each item is

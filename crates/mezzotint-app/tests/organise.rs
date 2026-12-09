@@ -319,6 +319,44 @@ fn merge_refused_while_downloading(cx: &mut TestAppContext) {
     assert_eq!(listed(&g, cx).len(), 2);
 }
 
+/// A gallery a download writes to greys Rename…, Merge into… and Move to new gallery… out, and the menu says why
+/// under each (they ran and did nothing before: the edit leaves a busy gallery out).
+#[gpui_kit::test]
+fn regroup_greyed_with_reason_while_downloading(cx: &mut TestAppContext) {
+    use mezzotint_app::regroup_dialogs::IN_USE;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1), ("gamma", 3)]);
+    std::fs::create_dir_all(data.join("stillroom/jobs")).unwrap();
+    let job = serde_json::json!({
+        "id": "j1", "url": "https://example.org/g/1", "selector": "", "slideshowSelector": "",
+        "name": "gamma", "status": "stopped", "error": null, "stated": null, "confirm": "ask", "items": [],
+        "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"
+    });
+    std::fs::write(data.join("stillroom/jobs/j1.json"), job.to_string()).unwrap();
+    let (view, cx) = open(cx, &data, d.path());
+    let g = grid(&view, cx);
+    let c = card(&g, cx, "gamma");
+    pick(cx, c);
+    for id in ["galleries.rename", "galleries.merge"] {
+        assert!(!g.read_with(cx, |g, _| g.available(id)), "{id} greyed out");
+        assert_eq!(g.read_with(cx, |g, _| g.blocked(id)), Some(IN_USE), "{id}");
+    }
+    let c = card(&g, cx, "gamma");
+    pick(cx, c);
+    let c = card(&g, cx, "alpha");
+    pick(cx, c);
+    assert!(g.read_with(cx, |g, _| g.available("galleries.rename")), "alpha is free");
+    assert_eq!(g.read_with(cx, |g, _| g.blocked("galleries.rename")), None);
+
+    let pics = pictures(&view, cx, "gamma");
+    pick(cx, ("picture-tile", 0usize));
+    assert!(
+        !pics.read_with(cx, |p, _| p.available("pictures.split")),
+        "Move to new gallery greyed out"
+    );
+    assert_eq!(pics.read_with(cx, |p, _| p.blocked("pictures.split")), Some(IN_USE));
+}
+
 /// A drag in a searched gallery moves the dragged picture among the shown ones only: it lands just before the shown
 /// picture it was dropped on, and every picture the search hides keeps its place.
 #[gpui_kit::test]

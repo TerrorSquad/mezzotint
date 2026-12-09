@@ -18,7 +18,7 @@ use crate::listing::{
 use crate::look::{self, Look};
 use crate::pictures::PlaySource;
 use crate::privacy::{Reveal, pointer_watch};
-use crate::regroup_dialogs::{Regroup, RegroupAsk};
+use crate::regroup_dialogs::{IN_USE, Regroup, RegroupAsk};
 use crate::schedule::{OVERSCAN_ROWS, grid_wanted};
 use crate::screens;
 use crate::selection::{self, Boxing, GridGeom, Mods, Selection};
@@ -623,6 +623,30 @@ impl GalleriesView {
         }
     }
 
+    /// Why the registry action `id` can't act on the picks now, said under its greyed menu row: Repair's reasons, and
+    /// Rename and Merge into… over a gallery a download is writing to (the edit would leave it out).
+    #[must_use]
+    pub fn blocked(&self, id: &str) -> Option<&'static str> {
+        match id {
+            "gallery.repair" => self.repair_blocked(),
+            "galleries.rename" => (self.selected.len() == 1 && self.picks_in_use()).then_some(IN_USE),
+            "galleries.merge" => (self.can_merge() && self.picks_in_use()).then_some(IN_USE),
+            _ => None,
+        }
+    }
+
+    /// A download is writing to one of the picks.
+    fn picks_in_use(&self) -> bool {
+        let Some(dl) = &self.downloads else { return false };
+        let busy = dl.galleries_in_use();
+        self.selected.keys().any(|n| busy.contains(n))
+    }
+
+    /// Somewhere to merge the picks into.
+    fn can_merge(&self) -> bool {
+        !self.selected.is_empty() && self.list.len() > self.selected.len()
+    }
+
     /// Asks the app to repair the one picked gallery.
     pub fn repair_selected(&mut self, cx: &mut Context<Self>) {
         if self.available("gallery.repair")
@@ -659,9 +683,8 @@ impl GalleriesView {
             | "library.switch" => true,
             // one pick that has a place
             "gallery.continue" => self.continue_pick().is_some(),
-            "galleries.rename" => self.selected.len() == 1,
-            // somewhere to merge into
-            "galleries.merge" => !self.selected.is_empty() && self.list.len() > self.selected.len(),
+            "galleries.rename" => self.selected.len() == 1 && !self.picks_in_use(),
+            "galleries.merge" => self.can_merge() && !self.picks_in_use(),
             "collections.remove" => self.collection.is_some() && !self.selected.is_empty(),
             "selection.open_source" => self.source_page().is_some(),
             // only a revealed gallery can be picked to unhide
@@ -1434,13 +1457,8 @@ impl GalleriesView {
                 let Some(view) = view.upgrade() else { return menu };
                 let v = view.read(cx);
                 let ids = v.menu_ids();
-                let why = v.repair_blocked();
-                // Repair is the last row: why it is greyed out says so right under it
-                let menu = actions::menu(menu, &ids, &focus, |id| v.available(id), cx);
-                match why {
-                    Some(why) => menu.label(why),
-                    None => menu,
-                }
+                // why a row is greyed out says so right under it
+                actions::menu_why(menu, &ids, &focus, |id| v.available(id), |id| v.blocked(id), cx)
             })
             .into_any_element()
     }

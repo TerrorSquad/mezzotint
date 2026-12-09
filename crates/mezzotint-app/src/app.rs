@@ -3029,6 +3029,7 @@ impl MezzotintApp {
             let grid = cx.new(|cx| {
                 let mut grid = PicturesView::new(lib, source, title, blur, window, cx);
                 grid.sources = sources;
+                grid.downloads.clone_from(&self.downloads);
                 grid.look_controls.clone_from(&controls);
                 if let Some(text) = pending {
                     grid.set_search(&text, cx);
