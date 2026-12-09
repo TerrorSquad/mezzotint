@@ -1085,15 +1085,16 @@ fn nothing_buried_duplicates(cx: &mut TestAppContext) {
     buried(cx, "duplicates");
 }
 
-/// Esc closes Import from…'s chooser opened from Galleries' More menu, as it closes every other overlay (it had no
-/// Esc: only its Cancel closed it).
+/// Esc closes Export to…'s chooser opened from Galleries' More menu, as it closes every other overlay (it had no
+/// Esc: only its Cancel closed it). Import from… is the same chooser; More lists it only once a plugin imports.
 #[cfg(feature = "plugins")]
 #[gpui_kit::test]
 fn chooser_closes_with_esc(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut w = open_world(cx, dir.path(), None);
     let r = routes();
-    for row in ["Import from…", "Export to…"] {
+    {
+        let row = "Export to…";
         w.enter(&r["galleries"]);
         let more = everything(w.cx)
             .into_iter()
