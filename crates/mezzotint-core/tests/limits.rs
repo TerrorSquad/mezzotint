@@ -159,6 +159,47 @@ async fn body_len(net: &Net, url: &str, kind: Kind) -> usize {
     n
 }
 
+/// Pages a minute and Pictures a minute (Settings › Downloads) on the wire: each lane keeps the owner's floor
+/// between two requests to one host, set and lifted live, one kind's limit never slowing the other.
+#[tokio::test]
+async fn requests_a_minute_on_the_wire() {
+    let site = start("127.0.0.1").await;
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("data/images")).unwrap();
+    let net = net(&d.path().join("data"), d.path());
+    let url = site.url("/g/rate-1-200-0");
+    // robots.txt read first, so only the requests below are timed
+    body_len(&net, &url, Kind::Page).await;
+    let gaps = |n: usize| {
+        let hits: Vec<Instant> = site.hits_to("/g/rate-1-200-0").iter().map(|h| h.at).collect();
+        hits[hits.len() - n..]
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .collect::<Vec<_>>()
+    };
+    // 200 pictures a minute: 300 ms apart (the settings' own gap is 0)
+    net.set_request_gaps(0, 300);
+    assert_eq!(net.request_gaps(), (0, 300));
+    for _ in 0..3 {
+        body_len(&net, &url, Kind::Image).await;
+    }
+    let first = gaps(3);
+    assert!(first.iter().all(|g| *g >= Duration::from_millis(290)), "{first:?}");
+    // pages aren't held by the pictures' limit
+    let t = Instant::now();
+    body_len(&net, &url, Kind::Page).await;
+    body_len(&net, &url, Kind::Page).await;
+    assert!(t.elapsed() < Duration::from_millis(250), "{:?}", t.elapsed());
+    // lifted: the next pictures go at the settings' pace again
+    net.set_request_gaps(0, 0);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let t = Instant::now();
+    for _ in 0..3 {
+        body_len(&net, &url, Kind::Image).await;
+    }
+    assert!(t.elapsed() < Duration::from_millis(250), "{:?}", t.elapsed());
+}
+
 /// On the wire, in real time: a picture and a page read at once on their two lanes share the one limit.
 #[tokio::test]
 async fn limit_holds_on_the_wire() {

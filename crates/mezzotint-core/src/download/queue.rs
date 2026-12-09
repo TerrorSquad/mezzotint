@@ -671,6 +671,8 @@ impl Downloads {
         let (kbps, hours) = own.limits();
         net.set_rate(kbps.saturating_mul(1024));
         net.set_hours(hours);
+        let (page_gap, image_gap) = own.request_gaps();
+        net.set_request_gaps(page_gap, image_gap);
         net.set_paused(own.pause_all);
         let (mut subs, subs_skipped) = watch::load(&lib)?;
         let (now, window) = (
@@ -960,6 +962,19 @@ impl Downloads {
         self.inner.ctx.net.set_hours(hours);
     }
 
+    /// The owner's requests a minute as the shortest gaps (ms) between two page and two picture requests to one
+    /// server, 0 for none, live (`DownloadPrefs::request_gaps`). Like the speed limit they apply to every request
+    /// (Find, a Test, a probe too) and only ever slow one down, never past a site's pace, Crawl-delay or Retry-After.
+    pub fn set_request_gaps(&self, page_ms: u64, image_ms: u64) {
+        self.inner.ctx.net.set_request_gaps(page_ms, image_ms);
+    }
+
+    /// What `set_request_gaps` gave: pages, then pictures (ms, 0 for none).
+    #[must_use]
+    pub fn request_gaps(&self) -> (u64, u64) {
+        self.inner.ctx.net.request_gaps()
+    }
+
     /// The night window automatic retries run in (`settings.json` `autoRetry`), `None` when they aren't held to it.
     /// Settings says so when the download hours never meet it. In memory: fine on the UI thread.
     #[must_use]
@@ -1005,10 +1020,13 @@ impl Downloads {
         self.inner.ctx.net.paused()
     }
 
-    /// `prefs.json`'s `downloads` (`own_prefs`) given to the running engine: the limits and Pause everything.
+    /// `prefs.json`'s `downloads` (`own_prefs`) given to the running engine: the limits, the requests a minute and
+    /// Pause everything.
     pub fn apply_prefs(&self, p: own_prefs::DownloadPrefs) {
         let (kbps, hours) = p.limits();
         self.set_limits(kbps, hours);
+        let (page_gap, image_gap) = p.request_gaps();
+        self.set_request_gaps(page_gap, image_gap);
         self.set_paused_all(p.pause_all);
     }
 

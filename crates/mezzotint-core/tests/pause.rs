@@ -281,6 +281,21 @@ fn pause_read_at_start() {
     assert!(e.data.join("stillroom/prefs.json").exists());
 }
 
+/// `downloads.pagesPerMinute` and `picturesPerMinute` reach the engine at its start (one out of bounds counts as no
+/// limit), and `apply_prefs` changes them live.
+#[test]
+fn requests_a_minute_read_at_start() {
+    let e = engine(Some(
+        &json!({ "downloads": { "pagesPerMinute": 30, "picturesPerMinute": 99_999 } }),
+    ));
+    assert_eq!(e.dl.request_gaps(), (2000, 0));
+    e.dl.apply_prefs(DownloadPrefs {
+        pictures_per_minute: Some(120),
+        ..DownloadPrefs::default()
+    });
+    assert_eq!(e.dl.request_gaps(), (0, 500));
+}
+
 #[test]
 fn own_prefs_lenient() {
     let d = tempfile::tempdir().unwrap();
@@ -297,6 +312,7 @@ fn own_prefs_lenient() {
                 max_kbps: Some(500),
                 hours: Some([22, 6]),
                 pause_all: false,
+                ..DownloadPrefs::default()
             },
         ),
         // a bad field keeps its default, the others are read
@@ -306,6 +322,7 @@ fn own_prefs_lenient() {
                 max_kbps: None,
                 hours: Some([1, 2]),
                 pause_all: true,
+                ..DownloadPrefs::default()
             },
         ),
         (json!({ "downloads": { "pauseAll": "yes" } }), DownloadPrefs::default()),

@@ -7,7 +7,7 @@
 
 pub use super::UA;
 use super::cookies::Jar;
-use super::pace::{LIMITS, Pace, hours_wait, jitter};
+use super::pace::{LIMITS, Pace, hours_wait, lane_gap};
 use super::settings::{AutoPace, DownloadSettings, SitePace};
 use super::{Kind, Stop};
 use crate::ports::http::{Robots, is_challenge, is_thumbnail_address, parse_robots, retry_after_ms, robots_allows};
@@ -595,6 +595,8 @@ struct Inner {
     /// Pause everything: held requests wait until it is off (`hours_changed` wakes them too).
     paused: std::sync::atomic::AtomicBool,
     hours_changed: Notify,
+    /// The owner's requests a minute as the shortest gaps (ms) on a host's page and picture lanes, 0 for none.
+    min_gaps: [std::sync::atomic::AtomicU64; 2],
 }
 
 #[derive(Clone)]
@@ -660,12 +662,34 @@ impl Net {
             hours: Mutex::default(),
             paused: std::sync::atomic::AtomicBool::new(false),
             hours_changed: Notify::new(),
+            min_gaps: Default::default(),
         })))
     }
 
     /// The speed limit for every lane, live: bytes per second, 0 for none.
     pub fn set_rate(&self, bytes_per_sec: u64) {
         self.0.limit.set_rate(bytes_per_sec);
+    }
+
+    /// The owner's requests a minute as the shortest gaps (ms) between two page and two picture requests to one
+    /// host, 0 for none, live: the next request on each lane keeps it. A floor, so it only ever slows a lane.
+    pub fn set_request_gaps(&self, page_ms: u64, image_ms: u64) {
+        let [page, image] = &self.0.min_gaps;
+        page.store(page_ms, std::sync::atomic::Ordering::Relaxed);
+        image.store(image_ms, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The shortest gaps (ms) `set_request_gaps` gave: pages, then pictures.
+    #[must_use]
+    pub fn request_gaps(&self) -> (u64, u64) {
+        let [page, image] = &self.0.min_gaps;
+        let load = |a: &std::sync::atomic::AtomicU64| a.load(std::sync::atomic::Ordering::Relaxed);
+        (load(page), load(image))
+    }
+
+    fn min_gap(&self, kind: Kind) -> u64 {
+        let (page, image) = self.request_gaps();
+        if kind == Kind::Page { page } else { image }
     }
 
     /// The download hours, live: `None` (or `from == to`) for always. Requests waiting for them look again.
@@ -852,7 +876,9 @@ impl Net {
                     let mut st = lane.lock();
                     let now = Instant::now();
                     if st.next <= now {
-                        st.next = now + Duration::from_millis(jitter(delay_ms, (self.0.cfg.random)()));
+                        // the floor read now, so a limit changed while this waited applies to it
+                        let gap = lane_gap(delay_ms, self.min_gap(kind), (self.0.cfg.random)());
+                        st.next = now + Duration::from_millis(gap);
                         break;
                     }
                     st.next

@@ -193,6 +193,23 @@ pub fn jitter(ms: u64, r: f64) -> u64 {
     out as u64
 }
 
+/// Settings › Downloads' **Pages a minute** or **Pictures a minute** as the shortest gap between two requests to one
+/// server, rounded up so the limit is never beaten; none is 0 (no floor).
+#[must_use]
+pub fn per_minute_gap(per_minute: Option<u32>) -> u64 {
+    per_minute
+        .filter(|n| *n > 0)
+        .map_or(0, |n| 60_000u64.div_ceil(u64::from(n)))
+}
+
+/// The gap a lane keeps after a request: the jittered pace, never under the owner's floor. The floor is applied after
+/// the jitter, so a short draw can't slip past a requests-a-minute limit, and as a floor it only ever slows: a
+/// site's pace, robots.txt's Crawl-delay and Retry-After stay as they were when they are slower.
+#[must_use]
+pub fn lane_gap(pace_ms: u64, floor_ms: u64, r: f64) -> u64 {
+    jitter(pace_ms, r).max(floor_ms)
+}
+
 /// When the next automatic try may run (`nextRetryAt`): `every_min` after `after`, moved to the next window start
 /// when that falls outside the night window, by the clock of `after`'s time zone; `None` when retrying is off.
 #[must_use]
@@ -704,6 +721,27 @@ mod tests {
         assert_eq!(go(in_zone(&west, 18, 14, 0), &night), Some(in_zone(&west, 19, 1, 0)));
     }
 
+    #[test]
+    fn per_minute_gap_rounds_up() {
+        assert_eq!(per_minute_gap(None), 0, "no limit, no floor");
+        assert_eq!(per_minute_gap(Some(0)), 0, "a 0 never stalls a lane");
+        assert_eq!(per_minute_gap(Some(1)), 60_000);
+        assert_eq!(per_minute_gap(Some(60)), 1000);
+        assert_eq!(per_minute_gap(Some(7)), 8572, "rounded up: never more than 7 a minute");
+        assert_eq!(per_minute_gap(Some(6000)), 10);
+    }
+
+    #[test]
+    fn lane_gap_only_slows() {
+        // the floor wins over a faster pace, even on the shortest jitter draw
+        assert_eq!(lane_gap(1000, 6000, 0.0), 6000);
+        // a slower pace (a site's, Crawl-delay's) keeps its own jitter
+        assert_eq!(lane_gap(10_000, 6000, 0.0), 7500);
+        assert_eq!(lane_gap(10_000, 6000, 0.5), 10_000);
+        // no floor: the pace as it was
+        assert_eq!(lane_gap(1000, 0, 0.5), jitter(1000, 0.5));
+    }
+
     proptest! {
         #[test]
         fn next_in_window_matches_retry(
@@ -731,6 +769,15 @@ mod tests {
         fn jitter_bounds(ms in 0u64..10_000_000, r in 0.0f64..1.0) {
             let j = jitter(ms, r);
             prop_assert!(j * 4 + 4 >= ms * 3 && j * 4 <= ms * 5, "{j} for {ms}");
+        }
+
+        #[test]
+        fn lane_gap_never_faster(pace in 0u64..1_000_000, n in 1u32..10_000, r in 0.0f64..1.0) {
+            let floor = per_minute_gap(Some(n));
+            let g = lane_gap(pace, floor, r);
+            prop_assert!(g >= floor && g >= jitter(pace, r));
+            // at most n requests in any minute: n gaps of at least `floor` span a minute or more
+            prop_assert!(floor * u64::from(n) >= 60_000);
         }
     }
 }
