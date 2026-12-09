@@ -1120,10 +1120,14 @@ fn galleries_more_rows_run(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut w = open_world(cx, dir.path(), None);
     let r = routes();
-    let mut rows = vec![("Rules", Some("rules")), ("Statistics", Some("statistics"))];
+    // with no plugin that imports, More's one Import row is Import a folder (Import from… stands in once one does)
+    let mut rows = vec![
+        ("Rules", Some("rules")),
+        ("Statistics", Some("statistics")),
+        ("Import a folder", Some("import")),
+    ];
     if cfg!(feature = "plugins") {
         rows.push(("Plugins", Some("plugins")));
-        rows.push(("Import from…", None));
     }
     for (row, screen) in rows {
         w.enter(&r["galleries"]);
