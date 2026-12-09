@@ -95,8 +95,6 @@ pub const CLICK_WAIT: Duration = Duration::from_millis(500);
 /// How far the pointer may move between press and release for it to be a click, not a pan (GPUI's own double-click
 /// distance).
 const CLICK_SLOP: Pixels = px(5.0);
-/// The See-through filmstrip's opacity until the pointer is over a bar.
-pub const SEE_THROUGH: f32 = 0.55;
 /// The overlay bars' scrims fade to clear over this height (the top bar's controls sit in its first half).
 const SCRIM: f32 = 96.0;
 const BAR: f32 = 48.0;
@@ -1819,7 +1817,7 @@ impl Viewer {
         }
         let fading = self.bars_fading;
         self.arm_idle(cx);
-        if fading || self.prefs.bars == Bars::SeeThrough {
+        if fading {
             cx.notify();
         }
     }
@@ -3004,12 +3002,6 @@ impl Viewer {
         self.bars_generation != 0 && !cx.reduce_motion()
     }
 
-    /// See-through and the pointer is off the bars: the top scrim is lighter and the filmstrip dimmed. The bar's own
-    /// text and icons are never dimmed (they could not hold AA over a bright picture).
-    fn see_through(&self) -> bool {
-        self.prefs.bars == Bars::SeeThrough && !self.over_bar
-    }
-
     /// Fades a bar in, or out over the last `BARS_FADE` before idle.
     fn faded(&self, bar: gpui_kit::Div, id: &'static str, cx: &App) -> AnyElement {
         // the bar's id either way, so its controls keep their place; observed (tests) only while it fades
@@ -3113,14 +3105,7 @@ impl Viewer {
             // a stronger, even scrim under the bar's own 48 px, so its text reads over a bright picture, then the fade
             .bg(linear_gradient(
                 180.,
-                linear_color_stop(
-                    if self.see_through() {
-                        look::SCRIM_SEE_THROUGH
-                    } else {
-                        look::SCRIM_BAR
-                    },
-                    BAR / SCRIM,
-                ),
+                linear_color_stop(look::SCRIM_BAR, BAR / SCRIM),
                 linear_color_stop(look::SCRIM_BOTTOM, 1.),
             ))
             .text_color(look::CHROME_FG)
@@ -3249,7 +3234,6 @@ impl Viewer {
                     .test_support()
                     .occlude()
                     .on_hover(cx.listener(|v, over: &bool, _, cx| v.hover_bar(*over, cx)))
-                    .opacity(if self.see_through() { SEE_THROUGH } else { 1. })
                     .child(strip),
             );
         self.faded(bar, "viewer-bottom-fade", cx)

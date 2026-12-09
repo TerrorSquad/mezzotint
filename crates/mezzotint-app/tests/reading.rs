@@ -812,11 +812,11 @@ fn click_hides_and_shows_bars(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn see_through_stays(cx: &mut TestAppContext) {
+fn stay_stays(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library_of(d.path(), 3, 40, 30);
     let (_, v, cx) = open_viewer(cx, &data, d.path(), 1);
-    bars_on(&v, mezzotint_app::slideshow::Bars::SeeThrough, cx);
+    bars_on(&v, mezzotint_app::slideshow::Bars::Stay, cx);
     pointer_at(300., 300., cx);
     cx.executor().advance_clock(mezzotint_app::viewer::IDLE_AFTER * 2);
     frames(cx);
@@ -855,16 +855,19 @@ fn bars_default_to_fade() {
     assert_eq!(p.bars, Bars::Fade);
     let p: SlidePrefs = serde_json::from_str(r#"{"bars":"stay"}"#).unwrap();
     assert_eq!(p.bars, Bars::Stay);
-    let p: SlidePrefs = serde_json::from_str(r#"{"bars":"seeThrough"}"#).unwrap();
-    assert_eq!(p.bars, Bars::SeeThrough);
+    // See-through, no longer offered, fades
+    for old in ["seeThrough", "seethrough"] {
+        let p: SlidePrefs = serde_json::from_str(&format!(r#"{{"bars":"{old}"}}"#)).unwrap();
+        assert_eq!(p.bars, Bars::Fade, "{old}");
+    }
 }
 
 #[gpui_kit::test]
-fn see_through_still_fades_in_full_screen(cx: &mut TestAppContext) {
+fn stay_still_fades_in_full_screen(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library_of(d.path(), 3, 40, 30);
     let (_, v, cx) = open_viewer(cx, &data, d.path(), 1);
-    bars_on(&v, mezzotint_app::slideshow::Bars::SeeThrough, cx);
+    bars_on(&v, mezzotint_app::slideshow::Bars::Stay, cx);
     keys("shift-f", cx);
     pointer_at(300., 300., cx);
     cx.executor()
@@ -873,6 +876,6 @@ fn see_through_still_fades_in_full_screen(cx: &mut TestAppContext) {
     assert!(v.read_with(cx, |v, _| v.bars_shown()), "fading, not yet gone");
     assert!(
         drawn("viewer-top-fade", cx).is_some() && drawn("viewer-bottom-fade", cx).is_some(),
-        "See-through fades like the others"
+        "Stay fades like the others"
     );
 }

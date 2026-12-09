@@ -1261,10 +1261,6 @@ fn bars_row(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
         vec![
             (Bars::Fade, option("settings-bars-fade").label("Fade when idle")),
             (Bars::Stay, option("settings-bars-stay").label("Stay")),
-            (
-                Bars::SeeThrough,
-                option("settings-bars-see-through").label("See-through"),
-            ),
         ],
         |app, bars, cx| {
             app.set_slide_prefs(

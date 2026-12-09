@@ -119,9 +119,10 @@ impl Transition {
     }
 }
 
-/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`).
+/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`). Any other word reads as Fade,
+/// "seeThrough" too (always drawn with a lighter shade, no longer offered).
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "String")]
 pub enum Bars {
     /// Stay drawn (they fade only while a show plays or in full screen).
     Stay,
@@ -129,8 +130,12 @@ pub enum Bars {
     /// viewer is for, and a click on it brings the bars back (or sends them away) like a photo app's.
     #[default]
     Fade,
-    /// Always drawn, at `SEE_THROUGH` until the pointer is over them.
-    SeeThrough,
+}
+
+impl From<String> for Bars {
+    fn from(s: String) -> Self {
+        if s == "stay" { Bars::Stay } else { Bars::Fade }
+    }
 }
 
 /// The slideshow settings (`viewer` in `prefs.json`).

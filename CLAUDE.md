@@ -264,10 +264,9 @@ a test that opens the old shape.
   - The viewer's ← → (and the side arrows) wrap from the last picture to the first (a spread by spreads) only with
     `viewer.wrap` (`SlidePrefs::wrap`, off by default); Home, End and the strip never wrap, and a playing show follows
     Loop (`loop_on`), not `wrap`.
-  - The filmstrip and top bar follow `viewer.bars` (`SlidePrefs::bars`, Stay by default): Fade adds the window to
-    `auto_hides()` with the same `IDLE_AFTER`, both bars together; See-through keeps them drawn with a lighter top
-    scrim (`look::SCRIM_SEE_THROUGH`, held at AA over white by `contrast.rs`) and the strip at `SEE_THROUGH` until the
-    pointer is on a bar, never dimming text. Under `reduce_motion()` the bars come and go by cut (`bars_animate`).
+  - The filmstrip and top bar follow `viewer.bars` (`SlidePrefs::bars`, Fade by default, or Stay): Fade adds the
+    window to `auto_hides()` with the same `IDLE_AFTER`, both bars together. A saved `seeThrough` (See-through, gone
+    2026-12-10) reads as Fade. Under `reduce_motion()` the bars come and go by cut (`bars_animate`).
   - An animation holds at most `ring_len` frames, counted in the viewer's `Budget`; one decoder thread per
     animation, never one per seek. A canvas over the cap is a still.
   - The viewer's side arrows (`viewer-prev` / `viewer-next`, `Viewer::side_arrows`) show by the stage's `group_hover`

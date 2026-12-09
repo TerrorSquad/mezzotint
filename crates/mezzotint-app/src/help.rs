@@ -345,8 +345,7 @@ doesn't, while a click has them hidden. A double-click still does what it does, 
 
 **Viewer**, on the **Viewer & Slideshow** page of **Settings**, chooses what the **Filmstrip and bars** do (**Fade when \
 idle**, the first choice, which hides the top bar and the filmstrip after a moment and brings them back with the pointer, \
-**Stay**, or **See-through**, which keeps them with a lighter shade until the pointer is over them; with reduced motion \
-they go at once), what happens **At the last picture** (**Stop**, or \
+or **Stay**; with reduced motion they go at once), what happens **At the last picture** (**Stop**, or \
 **Go back to the first**, which the next and previous keys and a spread follow; Home, End and the strip never go round, \
 and a playing show follows **Loop**), what the **Mouse wheel** does (zoom, or next and previous with Ctrl zooming), what \
 a **Double-click** does (actual size, or full screen) and whether **Swipe to change pictures** is on. Where the \
@@ -2152,6 +2151,8 @@ are gone, and O with them (S still shuffles). A show saved in one of them plays 
             "The slideshow's fastest speed is 250 ms a picture: the faster ones flashed by too quickly to see. A \
 show saved faster plays at 250 ms.",
             "Settings, Appearance no longer has Titles and numbers: titles and counts use the Font you chose.",
+            "Filmstrip and bars has two choices, Fade when idle and Stay: See-through is gone, and a viewer set to it \
+fades.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",

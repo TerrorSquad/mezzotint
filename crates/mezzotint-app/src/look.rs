@@ -530,13 +530,6 @@ pub const SCRIM_BAR: Hsla = Hsla {
     l: 0.,
     a: 0.72,
 };
-/// Black at 60 %: the top bar's scrim for See-through, the lightest that keeps `CHROME_FG` at AA over white.
-pub const SCRIM_SEE_THROUGH: Hsla = Hsla {
-    h: 0.,
-    s: 0.,
-    l: 0.,
-    a: 0.6,
-};
 pub const SCRIM_BOTTOM: Hsla = Hsla {
     h: 0.,
     s: 0.,
@@ -948,7 +941,6 @@ mod tests {
         ] {
             assert!(close(c, hex), "{hex:06x}");
         }
-        assert!((super::SCRIM_SEE_THROUGH.a - 0.6).abs() < 1e-6);
         assert!((super::SCRIM_BAR.a - 0.72).abs() < 1e-6 && (super::STAR_CHIP.a - 0.5).abs() < 1e-6);
     }
 
