@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# The AppImage (ADR 0026, decision 2): target/appimage/Stillroom-<version>-x86_64.AppImage and its .sha256.
+# The AppImage (ADR 0026, decision 2): target/appimage/Mezzotint-<version>-x86_64.AppImage and its .sha256.
 #
-#   tools/appimage.sh            compiles `stillroom` and `stillroom-cli` (release, the `cli` feature as dist builds
+#   tools/appimage.sh            compiles `mezzotint` and `mezzotint-cli` (release, the `cli` feature as dist builds
 #                                them) in an Ubuntu 22.04 container, so glibc 2.35 is the floor whatever this machine
 #                                runs, into target/linux-2204/ (kept: reruns compile only what changed; sccache shared
 #                                with tools/smoke/linux.sh), then packs them here
-#   tools/appimage.sh build      the same where it runs (CI on ubuntu-22.04); with STILLROOM_BIN_DIR set it packs the
+#   tools/appimage.sh build      the same where it runs (CI on ubuntu-22.04); with MEZZOTINT_BIN_DIR set it packs the
 #                                binaries found there (dist's) instead of compiling
 #   tools/appimage.sh metainfo   appstreamcli validate --pedantic on packaging/linux/ (appstream 1.0 or later: this
 #                                machine's, else an Ubuntu 24.04 container's)
@@ -15,14 +15,14 @@
 #
 # appimagetool and the type 2 runtime are downloaded once from their pinned release addresses into
 # ~/.cache/stillroom/appimage/ ($XDG_CACHE_HOME) and checked against their pinned SHA-256 every time they are used.
-# AppDir: AppRun (a link to usr/bin/stillroom; the runtime sets $APPIMAGE, which --install-desktop writes into the
-# entry's Exec), usr/bin/{stillroom,stillroom-cli}, the desktop file and metainfo from packaging/linux/, the icons
+# AppDir: AppRun (a link to usr/bin/mezzotint; the runtime sets $APPIMAGE, which --install-desktop writes into the
+# entry's Exec), usr/bin/{mezzotint,mezzotint-cli}, the desktop file and metainfo from packaging/linux/, the icons
 # under the app id. The Vulkan loader, Mesa and the X and Wayland libraries are the host's. No update information (no
 # zsync): the update check tells the owner a release exists. Nothing is written on the owner's machine on first run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-app_id=io.github.TerrorSquad.Stillroom
+app_id=io.github.TerrorSquad.Mezzotint
 # pinned: a tagged release each, never `continuous`; a new pin's digest is GitHub's own for the asset
 # (`gh api repos/AppImage/appimagetool/releases/tags/<tag>`, `.assets[].digest`)
 tool_url=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
@@ -64,15 +64,15 @@ fetch() {
 pack() {
   local bins=$1 version out=target/appimage dir=target/appimage/AppDir b s
   version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-  for b in stillroom stillroom-cli; do [ -x "$bins/$b" ] || fail "no $bins/$b"; done
+  for b in mezzotint mezzotint-cli; do [ -x "$bins/$b" ] || fail "no $bins/$b"; done
   rm -rf "$dir"
   mkdir -p "$dir/usr/bin" "$dir/usr/share/applications" "$dir/usr/share/metainfo"
-  install -m755 "$bins/stillroom" "$bins/stillroom-cli" "$dir/usr/bin/"
-  ln -s usr/bin/stillroom "$dir/AppRun"
+  install -m755 "$bins/mezzotint" "$bins/mezzotint-cli" "$dir/usr/bin/"
+  ln -s usr/bin/mezzotint "$dir/AppRun"
   install -m644 "packaging/linux/$app_id.desktop" "$dir/usr/share/applications/"
   install -m644 "packaging/linux/$app_id.metainfo.xml" "$dir/usr/share/metainfo/"
   ln -s "usr/share/applications/$app_id.desktop" "$dir/$app_id.desktop"
-  local assets=crates/stillroom-app/assets
+  local assets=crates/mezzotint-app/assets
   for s in 16 22 24 32 48 64 128 256 512; do
     install -Dm644 "$assets/icon-$s.png" "$dir/usr/share/icons/hicolor/${s}x$s/apps/$app_id.png"
   done
@@ -82,7 +82,7 @@ pack() {
   ln -s "$app_id.png" "$dir/.DirIcon"
   desktop-file-validate "$dir/usr/share/applications/$app_id.desktop"
 
-  local tool runtime image=$out/Stillroom-$version-x86_64.AppImage
+  local tool runtime image=$out/Mezzotint-$version-x86_64.AppImage
   tool=$(fetch "$tool_url" "$tool_sha")
   runtime=$(fetch "$runtime_url" "$runtime_sha")
   rm -f "$image" "$image.sha256"
@@ -112,7 +112,7 @@ metainfo() {
 
 # tools/smoke/Dockerfile on Ubuntu 22.04: the same packages and toolchain as the window smoke's
 image() {
-  local ctx=target/appimage/image name=stillroom-smoke-2204
+  local ctx=target/appimage/image name=mezzotint-smoke-2204
   mkdir -p "$ctx"
   awk '/^\[/{p=($0=="[tools]")} p' mise.toml >"$ctx/mise.toml"
   docker build -q --build-arg BASE=ubuntu:22.04 -t "$name" -f tools/smoke/Dockerfile "$ctx" >/dev/null
@@ -125,19 +125,19 @@ in_2204() {
   local name
   name=$(image)
   mkdir -p target/linux-2204
-  docker run --rm -v "$PWD":/src -w /src -v stillroom-cargo:/root/.cargo/registry -v stillroom-sccache:/sccache \
-    -e SCCACHE_DIR=/sccache -e SCCACHE_CACHE_SIZE=20G -e STILLROOM_SCCACHE=1 -e CI=1 \
+  docker run --rm -v "$PWD":/src -w /src -v mezzotint-cargo:/root/.cargo/registry -v mezzotint-sccache:/sccache \
+    -e SCCACHE_DIR=/sccache -e SCCACHE_CACHE_SIZE=20G -e MEZZOTINT_SCCACHE=1 -e CI=1 \
     -e CARGO_TARGET_DIR=/src/target/linux-2204 -e MISE_IGNORED_CONFIG_PATHS=/src/mise.local.toml \
     "$name" bash -euc "mise trust -q; trap 'chown -R $(id -u):$(id -g) /src/target/linux-2204' EXIT; $1"
 }
 
-compile='cargo build -q --release -p stillroom-app --features cli --bins'
+compile='cargo build -q --release -p mezzotint-app --features cli --bins'
 
 case ${1:-} in
   build)
     pins
-    if [ -n "${STILLROOM_BIN_DIR:-}" ]; then
-      pack "$STILLROOM_BIN_DIR"
+    if [ -n "${MEZZOTINT_BIN_DIR:-}" ]; then
+      pack "$MEZZOTINT_BIN_DIR"
     else
       $compile
       pack "${CARGO_TARGET_DIR:-target}/release"

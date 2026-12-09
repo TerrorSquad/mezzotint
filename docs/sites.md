@@ -1,10 +1,10 @@
 # Writing a site definition
 
-A site definition is a small text file that tells Stillroom how to read one site's galleries: which addresses it
+A site definition is a small text file that tells Mezzotint how to read one site's galleries: which addresses it
 handles, where the gallery's pictures are listed, where each picture's full size is, and how the list goes on from
-page to page. With one, Stillroom can download from a site without a new release.
+page to page. With one, Mezzotint can download from a site without a new release.
 
-Stillroom already knows the gallery software many sites run (WordPress, Lychee and Piwigo galleries, and a
+Mezzotint already knows the gallery software many sites run (WordPress, Lychee and Piwigo galleries, and a
 listing page of galleries). Those built-in families are definitions too, written in the same format and read by the same rules as yours.
 
 Download only what you have the right to save.
@@ -12,7 +12,7 @@ Download only what you have the right to save.
 ## Where definitions live
 
 On the Downloads screen, open **Sites** and press **Open folder**. That makes (if needed) and opens the `sites`
-folder inside Stillroom's own folder in your library: `<data>/stillroom/sites/`. Every `.toml` file there is a
+folder inside Mezzotint's own folder in your library: `<data>/stillroom/sites/`. Every `.toml` file there is a
 definition. Press **Reload** after adding or changing one.
 
 - At most 200 files are read, each at most 64 KiB, plain files only (a link that points outside the folder is
@@ -21,8 +21,8 @@ definition. Press **Reload** after adding or changing one.
 - Each definition has an on/off switch in the list. Built-in families can be switched off too.
 - Definition files are plain text, even in an encrypted library: you write and edit them by hand, and they name
   sites, not pictures. Sites says so. Keep that in mind before writing one for a site you'd rather not have named on
-  disk. Stillroom's own record of which site uses which family (`prefs.json`) is sealed with the rest of the library.
-- Stillroom never writes a definition file itself.
+  disk. Mezzotint's own record of which site uses which family (`prefs.json`) is sealed with the rest of the library.
+- Mezzotint never writes a definition file itself.
 
 ## A first definition
 
@@ -64,7 +64,7 @@ At the top:
   under it, not `example.org` itself.
 - `paths`: regular expressions, at least one, matched against the address' path and query (`/album/12?x=1`).
   Named groups like `(?<album>\d+)` become variables.
-- `auto`: for a family only: `true` lets Stillroom try it by itself on a matching address, with `[detect]`.
+- `auto`: for a family only: `true` lets Mezzotint try it by itself on a matching address, with `[detect]`.
 - `fallback`: the id of a definition to read the pages with when the first API page refuses guests (see
   [fallback](#post-listing-fallback-detect-and-auto)).
 - `[vars]`: more variables, one per key (see [variables](#variables-and-templates)).
@@ -137,7 +137,7 @@ In `[listing]`:
 - `css`: the CSS selector of each gallery link; `attr` is the attribute (`href` if not given).
 - `json`: a JSON path to the gallery addresses.
 - `pattern`: only `"gallery"`: the page's links that match your "Gallery links look like" pattern (set under Send
-  to Stillroom).
+  to Mezzotint).
 - `next_css`: the next listing page's link, followed up to 50 pages (not with `json`).
 
 `css`, `json` or `pattern`, exactly one.
@@ -253,7 +253,7 @@ Which definition reads an address, first first:
 6. the families that match, asked as above;
 7. else the general page reader, as without any definition.
 
-Switched-off definitions and plugin sites are skipped. A plugin site obeys the same rules as a definition: Stillroom
+Switched-off definitions and plugin sites are skipped. A plugin site obeys the same rules as a definition: Mezzotint
 makes every request itself, pages only on the address' own site, pictures at full size only (see
 [plugins](plugins.md#site-plugins)). Which definition reads a download is decided when it is added, and again
 each time it is added again (pasting its address once more, or a watched gallery's check) while it isn't running.
@@ -277,12 +277,12 @@ key, variable or query parameter named like one is refused, compared without cas
 `apikey`, `key`, `token`, `access_token`, `password`, `pass`, `pass_hash`, `passwd`, `login`, `user_id`,
 `username`, `session`, `sid`, `auth`, `authorization`, `cookie`, `secret`, `signature`, and any name with
 `apikey`, `accesskey`, `token`, `secret`, `passw`, `session`, `sessid`, `cookie` or `signature` in it
-(`client_secret`, `x-api-key`). A site you are logged in to still works: Stillroom uses your own browser session
+(`client_secret`, `x-api-key`). A site you are logged in to still works: Mezzotint uses your own browser session
 (`cookies.txt`, or **Solve the check**), which a definition can't see.
 
 ```text
-bad.toml line 12: `api_key` looks like a credential, and a definition can't carry passwords, keys, tokens or sessions (Stillroom uses your own browser session for a site instead)
-bad.toml: the query parameter `api_key` looks like a credential, and a definition can't carry passwords, keys, tokens or sessions (Stillroom uses your own browser session for a site instead)
+bad.toml line 12: `api_key` looks like a credential, and a definition can't carry passwords, keys, tokens or sessions (Mezzotint uses your own browser session for a site instead)
+bad.toml: the query parameter `api_key` looks like a credential, and a definition can't carry passwords, keys, tokens or sessions (Mezzotint uses your own browser session for a site instead)
 bad.toml: `https://photos.example.org/api/album/{album}?page=…` has a user name or password in it, and a definition can't carry credentials
 ```
 
@@ -290,7 +290,7 @@ bad.toml: `https://photos.example.org/api/album/{album}?page=…` has a user nam
 `Accept: application/json` for JSON pages.
 
 ```text
-bad.toml line 13: unknown key `headers`: a definition can't set request headers, since they could carry a login (Stillroom uses your own browser session for a site instead)
+bad.toml line 13: unknown key `headers`: a definition can't set request headers, since they could carry a login (Mezzotint uses your own browser session for a site instead)
 ```
 
 **POST, forms and logins.** Every request is a GET. There is no key for a method, a form or a login step.
@@ -300,7 +300,7 @@ bad.toml line 5: unknown key `method`
 ```
 
 **Other sites' pages.** Pages and API answers come only from the address' own site, so a definition can't make
-Stillroom crawl a third site; pictures may come from anywhere public, since sites keep them on other hosts.
+Mezzotint crawl a third site; pictures may come from anywhere public, since sites keep them on other hosts.
 
 ```text
 bad.toml: `https://other.example.net/api/album/{album}?page=…` must start with {origin} or an address on the site's own hosts
@@ -345,7 +345,7 @@ screen in full.
 
 ## Testing with the Test button
 
-In Sites, paste an address in **Try an address** and press **Test**. Stillroom finds the definition that would
+In Sites, paste an address in **Try an address** and press **Test**. Mezzotint finds the definition that would
 read it, asks at most three pages (a redirect within one page counts as that page; never a picture or a
 thumbnail), and says in one line what it found: the
 definition's name, the title, how many pictures the first list page holds, the first full size's address (folder
@@ -390,7 +390,7 @@ watched check starts its next request; a Test in the editor and Find its galleri
 ## Sharing definitions
 
 - Write and share definitions only for sites you may download from.
-- Never put anything secret in a definition: Stillroom refuses it anyway, but keep cookies, keys and passwords out
+- Never put anything secret in a definition: Mezzotint refuses it anyway, but keep cookies, keys and passwords out
   of comments too.
 - Keep shared examples safe for work. The examples in this repository use public, open-access sources only.
 - Say in a comment at the top which public documentation or pages the definition follows, as the examples and the

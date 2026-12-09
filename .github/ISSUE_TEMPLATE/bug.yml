@@ -1,25 +1,25 @@
 name: Bug report
-description: Something in Stillroom doesn't work as Help says it should.
+description: Something in Mezzotint doesn't work as Help says it should.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting it. Stillroom keeps private libraries, so this form asks for nothing from yours:
+        Thank you for reporting it. Mezzotint keeps private libraries, so this form asks for nothing from yours:
         no library, no key, no addresses, no gallery names, no pictures and no screenshots of them.
         A security weakness goes through SECURITY.md instead, never here.
   - type: textarea
     id: details
     attributes:
       label: Version details
-      description: In Settings › About, press Copy details and paste what it copies. It carries the version, build and how Stillroom was installed, and no paths.
+      description: In Settings › About, press Copy details and paste what it copies. It carries the version, build and how Mezzotint was installed, and no paths.
       render: text
     validations:
       required: true
   - type: dropdown
     id: install
     attributes:
-      label: How Stillroom was installed
+      label: How Mezzotint was installed
       options:
         - AppImage
         - Homebrew

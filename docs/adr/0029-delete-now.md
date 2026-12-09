@@ -5,7 +5,7 @@
 
 ## Context
 
-ADR 0013 made the 30-day purge the one deletion Stillroom makes by itself: what waits in the Trash goes once it is 30
+ADR 0013 made the 30-day purge the one deletion Mezzotint makes by itself: what waits in the Trash goes once it is 30
 days old. ADR 0016 (a conversion's old copies) and ADR 0028 (Start over) added two more deletions, each after its
 own explicit step. The owner asked on 2026-12-22 whether things already in the Trash can be deleted by hand, or
 whether waiting 30 days is needed: a gallery set aside on purpose takes disk space for a month for no reason.
@@ -43,6 +43,6 @@ whether waiting 30 days is needed: a gallery set aside on purpose takes disk spa
 ## Consequences
 
 - The library format's list of deletions grows to four (the purge, a conversion, Start over, Delete now); the
-  purge stays the only one Stillroom makes by itself.
+  purge stays the only one Mezzotint makes by itself.
 - An interrupted gallery removal leaves a `.purging-` folder the Trash no longer lists; the next purge (or a
   conversion's `finish_purging`) removes it.

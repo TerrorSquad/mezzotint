@@ -23,7 +23,7 @@
 # prefs.json), Similar colour (from the palette; it sits in More) finds the start colour (x-colour.png), and the Duplicates screen
 # finds the fixture's look-alike pictures (x-duplicates.png) and C compares the first pair (x-compare.png).
 # Last, with SMOKE_LOCK=1 only, a keyed library: first with no key anywhere, its passphrase typed on Key needed
-# (x-passphrase.png); then opened with STILLROOM_KEY, "Lock after" 5 minutes in Settings, five real minutes with no
+# (x-passphrase.png); then opened with MEZZOTINT_KEY, "Lock after" 5 minutes in Settings, five real minutes with no
 # input (x-locked.png), then the key typed and Unlock (x-unlocked.png).
 # Before the Dark pass: a block of text pasted into the Downloads box lands in the arrivals panel (x-paste.png), and
 # the definition editor, opened from the palette, Tests an album definition on the fake site (x-site-editor.png).
@@ -41,14 +41,14 @@ mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-cargo build -q -p stillroom-app --release
-cargo build -q -p stillroom-fake-site --example serve
-SMOKE_FIXTURE="$work" cargo test -q -p stillroom-app --test smoke -- --ignored make_fixture >/dev/null
+cargo build -q -p mezzotint-app --release
+cargo build -q -p mezzotint-fake-site --example serve
+SMOKE_FIXTURE="$work" cargo test -q -p mezzotint-app --test smoke -- --ignored make_fixture >/dev/null
 # the lock step's library, sealed with a throwaway key (typed into the window, never on its command line)
 smoke_key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
 smoke_pass='a smoke passphrase'
 mkdir -p "$work/keyed"
-SMOKE_FIXTURE="$work/keyed" SMOKE_KEY="$smoke_key" SMOKE_PASS="$smoke_pass" cargo test -q -p stillroom-app --test smoke -- --ignored make_keyed_fixture >/dev/null
+SMOKE_FIXTURE="$work/keyed" SMOKE_KEY="$smoke_key" SMOKE_PASS="$smoke_pass" cargo test -q -p mezzotint-app --test smoke -- --ignored make_keyed_fixture >/dev/null
 # tiny gaps for the download step (the reference's defaults are seconds a request)
 printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$work/data/settings.json"
 # the fake site, for the Downloads step: it prints its address first
@@ -105,13 +105,13 @@ PY
 }
 start() {
   # the fake site is on the loopback, which the private-network guard lets through only with this; `extra` adds to
-  # the environment (the keyed run's STILLROOM_KEY)
-  # its own socket folder: a Stillroom already open elsewhere (another checkout's run) would take the hand-off
+  # the environment (the keyed run's MEZZOTINT_KEY)
+  # its own socket folder: a Mezzotint already open elsewhere (another checkout's run) would take the hand-off
   mkdir -p -m 700 "$home/runtime"
-  env "${extra[@]}" STILLROOM_RUNTIME_DIR="$home/runtime" STILLROOM_ALLOW_PRIVATE_NETWORK=1 HOME="$home" XDG_CONFIG_HOME="$home/config" STILLROOM_DATA_DIR="$data" \
-    STILLROOM_ENV_FILE="$home/empty.env" "$app" >>"$out/x-app.log" 2>&1 &
+  env "${extra[@]}" MEZZOTINT_RUNTIME_DIR="$home/runtime" MEZZOTINT_ALLOW_PRIVATE_NETWORK=1 HOME="$home" XDG_CONFIG_HOME="$home/config" MEZZOTINT_DATA_DIR="$data" \
+    MEZZOTINT_ENV_FILE="$home/empty.env" "$app" >>"$out/x-app.log" 2>&1 &
   pid=$!
-  wid=$(timeout 60 xdotool search --sync --name '^Stillroom$' | head -1) || { echo "xvfb: the window never appeared" >&2; exit 1; }
+  wid=$(timeout 60 xdotool search --sync --name '^Mezzotint$' | head -1) || { echo "xvfb: the window never appeared" >&2; exit 1; }
   # the window as big as the screen, so clicks land where the layout puts things
   xdotool windowmove "$wid" 0 0 windowsize "$wid" 1280 800
 }
@@ -185,7 +185,7 @@ sleep 1
 xdotool mousemove "${card[@]}" click 1
 shot x-gallery.png 4
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name', not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
 xdotool mousemove "${tile[@]}" click 1
 shot x-viewer.png
 # M33: the pointer on the side arrow to the next picture (the first picture has none back), x-arrows.png
@@ -243,7 +243,7 @@ below "$out/x-kenburns.png" "$out/x-kenburns-2-below.png"
   { echo "xvfb: Ken Burns didn't move the picture" >&2; exit 1; }
 xdotool key space
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name', not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
 # Picking: leave the viewer, Ctrl-click two tiles, set them aside, see them in the Trash, find it in the palette, and
 # take it back with Ctrl+Z
 xdotool key Escape
@@ -301,7 +301,7 @@ grep -qsE '"status": ?"done"' "$data"/stillroom/jobs/*.json || { echo "xvfb: the
 # the screen polls every 500 ms
 shot x-downloads.png 2
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name', not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
 # Watch the finished download from its row: the subscription is written, and the Watching section lists it
 xdotool mousemove "${job_watch[@]}" click 1
 for _ in $(seq 20); do
@@ -323,7 +323,7 @@ done
 grep -qs '"readAt"' "$data"/stillroom/favourites/* || { echo "xvfb: the organizer's read never finished" >&2; exit 1; }
 shot x-find.png 2
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name', not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
 # A site family: the fake Piwigo album downloads through the built-in definition (its probe finds the family; the
 # site's real Crawl-delay: 1 is kept, so this takes a few seconds). Nine pictures are saved; the one hidden from
 # guests fails, so the job ends Done with a failed picture.
@@ -500,7 +500,7 @@ xdotool key ctrl+shift+l
 shot x-panic.png 1
 [ "$(strip "$out/x-panic.png")" -eq 1 ] || { echo "xvfb: the panic key left the sidebar showing" >&2; exit 1; }
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name' after the panic, not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name' after the panic, not Mezzotint" >&2; exit 1; }
 xdotool key grave
 sleep 1
 # The panic paused everything, and prefs.json remembers it: Downloads shows its banner (x-paused.png); the palette's
@@ -521,7 +521,7 @@ sleep 1
 xdotool mousemove "${settings_desktop[@]}" click 1
 xdotool mousemove 700 700
 shot x-desktop.png 2
-# Settings › About from the palette's About Stillroom: the version, build and licences (x-about.png)
+# Settings › About from the palette's About Mezzotint: the version, build and licences (x-about.png)
 xdotool key ctrl+k
 sleep 1
 xdotool type --delay 20 "version and licences"
@@ -535,7 +535,7 @@ xdotool mousemove 700 700
 shot x-start-over.png 2
 xdotool key Escape
 sleep 1
-[ -f "$data/stillroom/prefs.json" ] && [ -z "$(find "$data" -maxdepth 1 -name '.stillroom-start-over-*')" ] ||
+[ -f "$data/stillroom/prefs.json" ] && [ -z "$(find "$data" -maxdepth 1 -name '.mezzotint-start-over-*')" ] ||
   { echo "xvfb: Start over's Cancel removed something" >&2; exit 1; }
 # A tour: Take a tour... opens Help at its tours, the first (First look) starts with its card beside the control it
 # rings (x-tour.png); Esc ends it where it began
@@ -581,7 +581,7 @@ shot x-site-editor.png 4
 # and a gallery in Justified rows; then Settings at Customise (toolbars, sidebar, start screen) (x-customise.png; the Keys editor is in tests/smoke.rs)
 kill $pid
 wait $pid 2>/dev/null || true
-python3 -I - "$data/stillroom/themes.json" "$repo/crates/stillroom-app/tests/fixtures/themes/harbour.json" <<'PY'
+python3 -I - "$data/stillroom/themes.json" "$repo/crates/mezzotint-app/tests/fixtures/themes/harbour.json" <<'PY'
 import json, sys
 json.dump({"themes": [{"id": "aaaa0001", "name": "Harbour", "set": json.load(open(sys.argv[2]))}]}, open(sys.argv[1], "w"))
 PY
@@ -602,7 +602,7 @@ look '{"themeId":null,"layout":null}'
 # The sample plugin installed as the install card would leave it (the native file picker can't be driven here): net
 # asked for example.org and granted, the host ticked
 mkdir -p "$data/stillroom/plugins"
-cp "$repo/crates/stillroom-plugins/tests/fixtures/sample.wasm" "$data/stillroom/plugins/sample.wasm"
+cp "$repo/crates/mezzotint-plugins/tests/fixtures/sample.wasm" "$data/stillroom/plugins/sample.wasm"
 python3 -I - "$data/stillroom/plugins.json" "$data/stillroom/plugins/sample.wasm" <<'PY'
 import hashlib, json, sys
 digest = hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest()
@@ -643,15 +643,15 @@ sleep 1
 xdotool key ctrl+3
 shot x-downloads-dark.png 2
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name', not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
 # The lock, only with SMOKE_LOCK=1 (it takes five real minutes; run it before a release): a keyed library opened
-# with STILLROOM_KEY, Lock after 5 minutes, then five real minutes without input (no test hook shortens it in the
+# with MEZZOTINT_KEY, Lock after 5 minutes, then five real minutes without input (no test hook shortens it in the
 # release build)
 if [ "${SMOKE_LOCK:-}" != 1 ]; then
   echo "xvfb: the 5-minute lock step skipped (SMOKE_LOCK=1 runs it)"
   exit 0
 fi
-# the passphrase first: no key anywhere Stillroom looks, so Key needed asks; the passphrase typed into its field
+# the passphrase first: no key anywhere Mezzotint looks, so Key needed asks; the passphrase typed into its field
 # opens it
 kill $pid
 wait $pid 2>/dev/null || true
@@ -667,7 +667,7 @@ shot x-passphrase.png 6
 [ "$(strip "$out/x-passphrase.png")" -gt 1 ] || { echo "xvfb: the passphrase didn't open it" >&2; exit 1; }
 kill $pid
 wait $pid 2>/dev/null || true
-extra=(STILLROOM_KEY="$smoke_key")
+extra=(MEZZOTINT_KEY="$smoke_key")
 start
 sleep 4
 xdotool key ctrl+comma
@@ -681,8 +681,8 @@ sleep 305
 import -window root "$out/x-locked.png"
 [ "$(strip "$out/x-locked.png")" -eq 1 ] || { echo "xvfb: still open after 5 idle minutes" >&2; exit 1; }
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the locked window is named '$name', not Stillroom" >&2; exit 1; }
-# STILLROOM_KEY is still in the environment: only the typed key opens it
+[ "$name" = Mezzotint ] || { echo "xvfb: the locked window is named '$name', not Mezzotint" >&2; exit 1; }
+# MEZZOTINT_KEY is still in the environment: only the typed key opens it
 xdotool mousemove "${unlock[@]}" click 1
 shot x-locked-empty.png 2
 [ "$(strip "$out/x-locked-empty.png")" -eq 1 ] || { echo "xvfb: Unlock with an empty field opened it" >&2; exit 1; }
@@ -692,13 +692,13 @@ xdotool key Return
 shot x-unlocked.png 4
 [ "$(strip "$out/x-unlocked.png")" -gt 1 ] || { echo "xvfb: the typed key didn't unlock it" >&2; exit 1; }
 name=$(xdotool getwindowname "$wid")
-[ "$name" = Stillroom ] || { echo "xvfb: the window is named '$name', not Stillroom" >&2; exit 1; }
+[ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
 INNER
 chmod +x "$work/run.sh"
 mkdir -p "$work/home" && : >"$work/home/empty.env"
 
 env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" \
-  xvfb-run -a -s '-screen 0 1280x800x24' "$work/run.sh" "$tgt/release/stillroom" "$work/data" "$PWD/$out" "$work/home" "$site" "$work/keyed/data" "$smoke_key" "$family" "$work/family.txt" "$smoke_pass" "$PWD"
+  xvfb-run -a -s '-screen 0 1280x800x24' "$work/run.sh" "$tgt/release/mezzotint" "$work/data" "$PWD/$out" "$work/home" "$site" "$work/keyed/data" "$smoke_key" "$family" "$work/family.txt" "$smoke_pass" "$PWD"
 echo "xvfb: $out/x-galleries.png x-folded.png x-gallery.png x-viewer.png x-arrows.png x-spread.png x-strip.png x-details.png x-hidden.png x-play-{1,2,pre,hidden,back}.png x-kenburns.png x-selected.png x-trash.png x-palette.png x-colour.png x-duplicates.png x-compare.png x-downloads.png x-watching.png x-find.png x-family-done.png x-sites-test.png x-help.png x-show-me.png x-keys.png x-filter.png x-saved.png x-security.png x-import.png x-tags.png x-collections.png x-rated.png x-smart-dialog.png x-smart-text.png x-smart.png x-more.png x-stats.png x-hide-menu.png x-hid.png x-revealed.png x-unhidden.png x-safe.png x-panic.png x-paused.png x-desktop.png x-about.png x-start-over.png x-tour.png x-paste.png x-site-editor.png x-justified.png x-theme.png x-customise.png x-rules.png x-plugin-hosts.png x-{galleries,gallery,viewer,downloads}-dark.png"
 [ "${SMOKE_LOCK:-}" = 1 ] && echo "xvfb: $out/x-lock-set.png x-locked.png x-locked-empty.png x-unlocked.png x-passphrase.png"
 exit 0

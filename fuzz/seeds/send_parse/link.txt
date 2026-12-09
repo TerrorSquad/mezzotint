@@ -1,1 +1,1 @@
-stillroom://send?urls=https%3A%2F%2Fexample.org%2Fg%2F1
+mezzotint://send?urls=https%3A%2F%2Fexample.org%2Fg%2F1

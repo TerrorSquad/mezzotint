@@ -1,0 +1,16 @@
+---
+source: crates/mezzotint-core/tests/cli.rs
+expression: "pretty(&v).replace(&site.base, \"<site>\")"
+---
+{
+  "jobs": [
+    {
+      "address": "<site>/g/cli-3-400-0",
+      "status": "done",
+      "pictures": 3,
+      "failed": 0,
+      "reason": null
+    }
+  ],
+  "ignored": 1
+}

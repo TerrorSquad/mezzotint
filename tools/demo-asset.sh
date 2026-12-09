@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds the sample pictures' release asset, stillroom-demo-1.zip (M28, decision 3), from
+# Builds the sample pictures' release asset, mezzotint-demo-1.zip (M28, decision 3), from
 # tools/demo-library/manifest.json: the same public-domain Met artworks (CC0) the screenshots use.
 # Usage: tools/demo-asset.sh [cache-dir] [out-file]
 # The pictures come from demo-library.sh's cache (default target/demo-images); any missing are fetched first by
 # running demo-library.sh into a throwaway folder. Each gallery is a folder named by its title, its pictures numbered
 # in the manifest's order, at most 1600 px on the long side, stripped, quality 85; CREDITS.txt at the top lists every
 # artwork. Entries are stored (not compressed), sorted, with fixed times and modes, so the same cache and
-# ImageMagick build the same bytes. Prints the size and SHA-256 to pin in crates/stillroom-core/src/demo.rs; the owner
+# ImageMagick build the same bytes. Prints the size and SHA-256 to pin in crates/mezzotint-core/src/demo.rs; the owner
 # uploads that exact file to the `demo-1` release. Needs python3 and imagemagick.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cache=${1:-target/demo-images}
-out=${2:-target/demo/stillroom-demo-1.zip}
+out=${2:-target/demo/mezzotint-demo-1.zip}
 mkdir -p "$(dirname "$out")" "$cache"
 
 missing=$(python3 -I - tools/demo-library/manifest.json "$cache" <<'PY'
@@ -34,7 +34,7 @@ manifest, cache, out = sys.argv[1:4]
 m = json.load(open(manifest))
 entries = {}
 credits = [
-    "Stillroom's sample pictures",
+    "Mezzotint's sample pictures",
     "",
     "Public-domain artworks from The Metropolitan Museum of Art's Open Access collection,",
     f"released under {m['licence']}: https://creativecommons.org/publicdomain/zero/1.0/",

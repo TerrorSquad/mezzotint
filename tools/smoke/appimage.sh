@@ -3,19 +3,19 @@
 # image's binaries load on that system's libraries, `--version` and `--help` answer, the window opens on the smoke
 # fixture library (target/smoke/x-appimage-<distro>.png) and integrates nothing by itself (no desktop entry, icons,
 # scheme handler or autostart entry until the owner asks), `--install-desktop` from it writes the image's own path
-# into the entry's Exec, a stillroom:// link through xdg-open reaches the one window as one ticked arrival row and
+# into the entry's Exec, a mezzotint:// link through xdg-open reaches the one window as one ticked arrival row and
 # asks the site for nothing (x-appimage-arrival-<distro>.png), and `--uninstall-desktop` takes the entry away. No FUSE
 # in a container: everything runs with APPIMAGE_EXTRACT_AND_RUN=1, as `--appimage-extract-and-run` does.
 #
 # Needs Docker. The AppImage is built first when missing (tools/appimage.sh); the fake site and the fixture library
 # are built in that script's Ubuntu 22.04 image, into target/linux-2204/. The two run images
-# (stillroom-appimage-run:<distro>: the distro, its X, Vulkan and font libraries, Xvfb, xdotool, ImageMagick and
-# xdg-utils, nothing of Stillroom's build) are kept between runs, one tag each.
+# (mezzotint-appimage-run:<distro>: the distro, its X, Vulkan and font libraries, Xvfb, xdotool, ImageMagick and
+# xdg-utils, nothing of Mezzotint's build) are kept between runs, one tag each.
 # VK_ICD_FILENAMES beside VK_DRIVER_FILES: 22.04's Vulkan loader (1.3.204) predates the newer name.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-[ -f "target/appimage/Stillroom-$version-x86_64.AppImage" ] || tools/appimage.sh
+[ -f "target/appimage/Mezzotint-$version-x86_64.AppImage" ] || tools/appimage.sh
 out=target/smoke
 smoke=target/appimage/smoke
 mkdir -p "$out"
@@ -23,10 +23,10 @@ rm -rf "$smoke"
 mkdir -p "$smoke"
 
 tools/appimage.sh in-2204 '
-  mise exec -- cargo build -q -p stillroom-fake-site --example serve
+  mise exec -- cargo build -q -p mezzotint-fake-site --example serve
   rm -rf target/linux-2204/appimage-fixture && mkdir -p target/linux-2204/appimage-fixture
   SMOKE_FIXTURE=/src/target/linux-2204/appimage-fixture mise exec -- \
-    cargo test -q -p stillroom-app --test smoke -- --ignored make_fixture >/dev/null'
+    cargo test -q -p mezzotint-app --test smoke -- --ignored make_fixture >/dev/null'
 
 # runs inside each container, under xvfb-run, as this machine's user
 cat >"$smoke/run.sh" <<'INNER'
@@ -38,8 +38,8 @@ say() { echo "appimage[$distro]: $*"; }
 work=$(mktemp -d)
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$work"' EXIT
-cp /src/target/appimage/Stillroom-*-x86_64.AppImage "$work/"
-app=$(ls "$work"/Stillroom-*-x86_64.AppImage)
+cp /src/target/appimage/Mezzotint-*-x86_64.AppImage "$work/"
+app=$(ls "$work"/Mezzotint-*-x86_64.AppImage)
 cp -r /src/target/linux-2204/appimage-fixture "$work/lib"
 data=$work/lib/data
 printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$data/settings.json"
@@ -52,19 +52,19 @@ lvp=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)
 
 export HOME=$home XDG_DATA_HOME=$home/data XDG_CONFIG_HOME=$home/config XDG_CACHE_HOME=$home/cache \
   XDG_RUNTIME_DIR=$home/run XDG_DATA_DIRS=/usr/local/share:/usr/share XDG_CONFIG_DIRS=/etc/xdg \
-  STILLROOM_DATA_DIR=$data STILLROOM_ENV_FILE=$work/empty.env STILLROOM_ALLOW_PRIVATE_NETWORK=1 \
+  MEZZOTINT_DATA_DIR=$data MEZZOTINT_ENV_FILE=$work/empty.env MEZZOTINT_ALLOW_PRIVATE_NETWORK=1 \
   VK_DRIVER_FILES=$lvp VK_ICD_FILENAMES=$lvp BROWSER=false APPIMAGE_EXTRACT_AND_RUN=1 TMPDIR=$work \
   MESA_SHADER_CACHE_DISABLE=true
 
 # the desktop integration an AppImage must not do by itself: a menu entry, icons, a scheme handler, start at login
-# (Stillroom's own config, the remembered data folder, is written as by any install)
+# (Mezzotint's own config, the remembered data folder, is written as by any install)
 written() { find "$home/data" "$home/config" -mindepth 1 -not -type d -not -path "$home/config/stillroom/*" | sort; }
-# the Stillroom processes: the runtime (the image's path) and the program it extracted
+# the Mezzotint processes: the runtime (the image's path) and the program it extracted
 count() { pgrep -fc "$app|$work/appimage_extracted_" || true; }
 
 # 1. the binaries load on this system's libraries
 (cd "$work" && "$app" --appimage-extract >/dev/null)
-for b in "$work"/squashfs-root/usr/bin/stillroom "$work"/squashfs-root/usr/bin/stillroom-cli; do
+for b in "$work"/squashfs-root/usr/bin/mezzotint "$work"/squashfs-root/usr/bin/mezzotint-cli; do
   missing=$(ldd "$b" | grep 'not found' || true)
   [ -z "$missing" ] || fail "$(basename "$b"): $missing"
 done
@@ -72,14 +72,14 @@ rm -rf "$work/squashfs-root"
 
 # 2. --version and --help, from the image
 v=$("$app" --version) || fail "--version failed"
-[ "$v" = "stillroom $(basename "$app" | sed 's/^Stillroom-\(.*\)-x86_64.AppImage$/\1/')" ] || fail "--version said '$v'"
+[ "$v" = "mezzotint $(basename "$app" | sed 's/^Mezzotint-\(.*\)-x86_64.AppImage$/\1/')" ] || fail "--version said '$v'"
 "$app" --help | grep -q -- '--install-desktop' || fail "--help doesn't list --install-desktop"
 say "$v; --help ok"
 
 # 3. the window, on the fixture library
 "$app" >"$out/x-appimage-$distro.log" 2>&1 &
 pids+=($!)
-wid=$(timeout 90 xdotool search --sync --name '^Stillroom$' | head -1) || fail "the window never appeared"
+wid=$(timeout 90 xdotool search --sync --name '^Mezzotint$' | head -1) || fail "the window never appeared"
 xdotool windowmove "$wid" 0 0 windowsize "$wid" 1280 800
 sleep 4
 import -window root "$out/x-appimage-$distro.png"
@@ -95,14 +95,14 @@ say "no menu entry, icons or handler written on first run"
 
 # 5. --install-desktop from the image: the entry runs the AppImage itself
 "$app" --install-desktop >/dev/null
-entry=$XDG_DATA_HOME/applications/io.github.TerrorSquad.Stillroom.desktop
+entry=$XDG_DATA_HOME/applications/io.github.TerrorSquad.Mezzotint.desktop
 [ -f "$entry" ] || fail "no entry at $entry"
 desktop-file-validate "$entry" || fail "the entry doesn't validate"
 exec_line=$(sed -n 's/^Exec=//p' "$entry")
 # quoted only when the path needs it (install::exec_arg)
 [ "$exec_line" = "$app %u" ] || [ "$exec_line" = "\"$app\" %u" ] || fail "the entry's Exec is '$exec_line', not $app %u"
-handler=$(xdg-mime query default x-scheme-handler/stillroom)
-[ "$handler" = io.github.TerrorSquad.Stillroom.desktop ] || fail "the stillroom:// handler is '$handler'"
+handler=$(xdg-mime query default x-scheme-handler/mezzotint)
+[ "$handler" = io.github.TerrorSquad.Mezzotint.desktop ] || fail "the mezzotint:// handler is '$handler'"
 say "--install-desktop: Exec=$exec_line"
 
 # 6. a link through xdg-open reaches the one window, as one ticked row, with no request
@@ -113,13 +113,13 @@ site=$(head -1 "$work/site.txt")
 [ -n "$site" ] || fail "the fake site didn't start"
 encoded=$(printf '%s' "$site/g/smoke-3-800-0" | sed 's/%/%25/g; s/:/%3A/g; s/\//%2F/g')
 before=$(count)
-xdg-open "stillroom://send?urls=$encoded" || fail "xdg-open couldn't open the link"
-# xdg-open may return before the program it started does: wait for every Stillroom but the first to be gone
+xdg-open "mezzotint://send?urls=$encoded" || fail "xdg-open couldn't open the link"
+# xdg-open may return before the program it started does: wait for every Mezzotint but the first to be gone
 for _ in $(seq 100); do [ "$(count)" -le "$before" ] && break; sleep 0.1; done
-[ "$(count)" -le "$before" ] || fail "the second Stillroom was still running after 10 s"
+[ "$(count)" -le "$before" ] || fail "the second Mezzotint was still running after 10 s"
 sleep 2
-n=$(xdotool search --name '^Stillroom$' | wc -l)
-[ "$n" -eq 1 ] || fail "$n windows named Stillroom, not one"
+n=$(xdotool search --name '^Mezzotint$' | wc -l)
+[ "$n" -eq 1 ] || fail "$n windows named Mezzotint, not one"
 import -window root "$out/x-appimage-arrival-$distro.png"
 # the row's box is ticked (filled with the accent), at its place as in tools/smoke/install.sh's x-arrivals.png
 tick=$(convert "$out/x-appimage-arrival-$distro.png" -crop 3x3+245+152 +repage -colorspace gray \
@@ -141,7 +141,7 @@ chmod +x "$smoke/run.sh"
 
 for distro in ubuntu:22.04 debian:12; do
   tag=${distro/:/-}
-  name=stillroom-appimage-run:$tag
+  name=mezzotint-appimage-run:$tag
   docker build -q -t "$name" --build-arg BASE="$distro" - >/dev/null <<'EOF'
 ARG BASE
 FROM $BASE

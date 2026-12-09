@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-Guidance for Claude Code working in Stillroom: a standalone native desktop app (Rust, GPUI) for browsing, viewing
-and downloading image galleries, with an optionally encrypted library on disk. Stillroom owns its library format
+Guidance for Claude Code working in Mezzotint: a standalone native desktop app (Rust, GPUI) for browsing, viewing
+and downloading image galleries, with an optionally encrypted library on disk. Mezzotint owns its library format
 (ADR 0010, "The library format" below): a change that would stop an existing library opening needs a migration and
 a test that opens the old shape.
 
@@ -11,7 +11,7 @@ a test that opens the old shape.
   when green it stamps the worktree's tree hash in `target/.check-stamp` (`tools/tree-hash.sh`), and a later
   `check` on the same tree runs the lints but skips the tests (`tools/check-tests.sh`); `mise run check -- --force`
   reruns them.
-- `mise run quick` (`tools/quick.sh`): fmt + clippy of the crates changed since HEAD and nextest of them and every crate depending on them (`rdeps`), or `mise run quick -- -p stillroom-core`. For iterating; it leaves out the slow set (below).
+- `mise run quick` (`tools/quick.sh`): fmt + clippy of the crates changed since HEAD and nextest of them and every crate depending on them (`rdeps`), or `mise run quick -- -p mezzotint-core`. For iterating; it leaves out the slow set (below).
 - Integration tests are one binary per crate, `tests/it.rs` (`autotests = false`, `[[test]]` rows in the crate's
   `Cargo.toml`): each `tests/*.rs` used to link the whole graph (GPUI, wasmtime, SQLCipher, tract) on its own, so a
   one-line change relinked dozens of huge binaries. A new test file is a `mod` in `tests/it.rs`, reaching the shared
@@ -39,7 +39,7 @@ a test that opens the old shape.
   (needs mold installed; CI and dist don't read it). Gain is small (line-tables-only debug info keeps links short).
   Stale `target/` grows huge after renames: `cargo clean` now and then (148 GB -> 12 GB on 2026-11-29).
 - QA tools (`mise run monkey`, `walk`, `fuzz`, the usage diary): "QA (M32)" below.
-- `mise run test`: nextest only. `mise run dev`: `stillroom-cli` (`ls`, `show`, `search`, `tags`, `tag`, `export`,
+- `mise run test`: nextest only. `mise run dev`: `mezzotint-cli` (`ls`, `show`, `search`, `tags`, `tag`, `export`,
   `download`, `--json`, `--key-stdin`: `docs/cli.md`). `mise run app`: the window (release build).
 - Per task (an agent working one task of a milestone): fmt, clippy, typos, taplo, the task's own tests and the
   modules it touches (`cargo nextest run -p <crate> --test it -E 'test(/module::/)'`), plus `help::` and `qa::copy::`
@@ -84,33 +84,33 @@ a test that opens the old shape.
   `docs/screenshots/` and `site/img/` come from `mise run shots` (`tools/shots.sh`): the same window on the demo
   library (`tools/demo-library.sh`, public-domain Met artworks listed in `tools/demo-library/manifest.json`), light
   and dark, 1x and @2x; its clicks are coordinates in a 1280x875 window. Look at every shot after a run.
-  The budgets (M29, plan `drafting-table/stillroom/plans/2026-12-21-m29-lean-and-fast.md`): `mise run bench` (`tools/bench.sh`) runs the
-  50k benches in release on a synthetic library (`examples/bench_library`, made once in `~/.cache/stillroom-bench`;
-  `STILLROOM_BENCH_DATA` names another), each asserting its budget: frames (median < 16 ms, worst < 50 ms), start-up
+  The budgets (M29, plan `drafting-table/mezzotint/plans/2026-12-21-m29-lean-and-fast.md`): `mise run bench` (`tools/bench.sh`) runs the
+  50k benches in release on a synthetic library (`examples/bench_library`, made once in `~/.cache/mezzotint-bench`;
+  `MEZZOTINT_BENCH_DATA` names another), each asserting its budget: frames (median < 16 ms, worst < 50 ms), start-up
   (`bench_start`: warm < 0.5 s, cold < 3 s, 400 MB), memory (1.2 GB after scrolling, `bench_play_rss` flat), and
   actions on a copy of it (`library_copy`, timed by `until`: the UI thread never held 50 ms, then the result drawn):
   set aside all of Starred < 2 s, More like this < 1.5 s (0.5 s with vectors; the first, hashing every picture,
   shows **Searching…**), Surprise me < 1 s. Nothing else may build meanwhile. `mise run size` (`tools/size.sh`): the dist build (fat LTO, one codegen unit, stripped;
   panics still unwind) at most 115 MB. Both run in CI on demand (`perf.yml`).
 - `mise run install-smoke` (`tools/smoke/install.sh`): `--install-desktop` in a temporary HOME and XDG folders under
-  Xvfb, the installed program's window, a `stillroom://` link through `xdg-open` and the desktop entry (one window, one
+  Xvfb, the installed program's window, a `mezzotint://` link through `xdg-open` and the desktop entry (one window, one
   ticked row, no request: `install_smoke_arrival_confirms`), Download, then `--uninstall-desktop`; `x-arrivals.png`,
   `x-arrived-done.png`. CI (started by hand before a release, `workflow_dispatch`) runs it on Linux; on macOS it checks the `--install-app` bundle (`plutil`, `codesign`,
   the scheme), and the Apple Event path is checked by hand on a Mac.
-- Libraries already on disk: `crates/stillroom-core/tests/fixtures/` holds a small library (plain and keyed, with
-  each file's time in `library-*.mtimes`), sealed files and a key-check written before Stillroom; tests open them
+- Libraries already on disk: `crates/mezzotint-core/tests/fixtures/` holds a small library (plain and keyed, with
+  each file's time in `library-*.mtimes`), sealed files and a key-check written before Mezzotint; tests open them
   through `common::fixture_library` / `common::fixture`. Fixed outputs are insta snapshots in `tests/snapshots/`
   (`INSTA_UPDATE=always` rewrites them; review the diff). The bookmarklet tests run its script with `node`
   (skipped without it, required on CI).
 
 ## Layout
 
-- `crates/stillroom-core`: headless library (keys, sealed files, galleries, pictures, stars, thumbnails, index) and the
-  `stillroom-cli` binary. No GUI dependency.
-- Search (M14): `crates/stillroom-core/src/query.rs` (the `Query`: parser, canonical text, `FIELDS`; pure),
+- `crates/mezzotint-core`: headless library (keys, sealed files, galleries, pictures, stars, thumbnails, index) and the
+  `mezzotint-cli` binary. No GUI dependency.
+- Search (M14): `crates/mezzotint-core/src/query.rs` (the `Query`: parser, canonical text, `FIELDS`; pure),
   `query_sql.rs` (a `Query` compiled to a `WHERE` with bound parameters; `galleries_matching` / `pictures_matching`),
   `searches.rs` (saved searches in `<data>/stillroom/searches.json`, changed only through `Edit::Searches`);
-  `crates/stillroom-app/src/filter_bar.rs` (the filter bar's chips and Save's name field). Rules:
+  `crates/mezzotint-app/src/filter_bar.rs` (the filter bar's chips and Save's name field). Rules:
   - One evaluator: grids filter only through `galleries_matching` / `pictures_matching` (an oracle lives in tests
     only). The query's text is the one source of truth: the filter bar edits it through `Query::set` and writes
     `to_string()` back into the box; saved searches store the text.
@@ -129,7 +129,7 @@ a test that opens the old shape.
   `max_buttons` is measured by `toolbar_fits_full`. A gallery's bar (`Place::Pictures`) has no room for choices
   (`max_buttons` 0): its sort stays 10 rem wide, View sits beside it, and Export… is `gallery.export` in its More
   menu. The sidebar is drawn no wider than leaves `MAIN_MIN_REM` (45.75 rem, measured) to the main area.
-- `crates/stillroom-core/src/download/`: the download engine. `Downloads` (`queue.rs`) owns a small tokio runtime and a
+- `crates/mezzotint-core/src/download/`: the download engine. `Downloads` (`queue.rs`) owns a small tokio runtime and a
   sync API (`add`, `act`, `snapshot`, `wait_idle`, `shutdown`); the app never touches tokio. `settings.rs`/`pace.rs`
   (settings.json, per-site pace, the night window: pure, clock and random passed in), `cookies.rs` (the jar),
   `net.rs` (the only file naming reqwest: lanes, robots, Retry-After, the private-network guard), `walk.rs` (the page
@@ -138,11 +138,11 @@ a test that opens the old shape.
   saved, sealed segment files in `<data>/stillroom/archive/`, the one-time import from `gallery.json`, compaction),
   `watch.rs` (subscriptions: `<data>/stillroom/subscriptions.json`, the pure scheduling maths, what a check does).
   `tests/download_e2e.rs` runs the whole engine on the fake site; `tests/watch_e2e.rs` the subscriptions.
-- `crates/stillroom-core/src/download/favourites/`: Find its galleries (a favourites folder or organizer), inside the
+- `crates/mezzotint-core/src/download/favourites/`: Find its galleries (a favourites folder or organizer), inside the
   same `Downloads` engine (`find`, `find_view`, `find_stop`, `folders`, `forget_folder`, `restore_folder`).
   `state.rs` (the per-folder file in `<data>/stillroom/favourites/`, `FolderState`, and the view),
   `read.rs` (the walk and photo reads). `tests/find_e2e.rs` finds and downloads on the fake site, plain and keyed.
-- `crates/stillroom-core/src/download/sites/`: site definitions (ADR 0011, docs/sites.md). `def.rs` (the TOML format,
+- `crates/mezzotint-core/src/download/sites/`: site definitions (ADR 0011, docs/sites.md). `def.rs` (the TOML format,
   `deny_unknown_fields`, `validate`, the credential and same-site rules, `redact`), `jpath.rs` (the JSON path subset),
   `mod.rs` (the registry: built-ins, the owner's `<data>/stillroom/sites/*.toml`, `profiles.json` read-only entries;
   on/off in `prefs.json` `siteDefinitions`, a site's assigned or detected definition in `sites.<site>.definition`,
@@ -150,41 +150,41 @@ a test that opens the old shape.
   `resolve`), `walk.rs` (the one interpreter: list pages, `[post]`, `[listing]`, probes, the Test) and `builtin/*.toml`
   (the families, embedded). `docs/sites/examples/` holds the SFW examples; `tests/sites_docs.rs` loads them and checks
   the docs page against the format and the validator.
-- `crates/stillroom-fake-site`: test-only fake gallery site (hand-written HTTP/1.1), used by stillroom-core and stillroom-app tests; `--example serve` prints its address for the window smoke.
+- `crates/mezzotint-fake-site`: test-only fake gallery site (hand-written HTTP/1.1), used by mezzotint-core and mezzotint-app tests; `--example serve` prints its address for the window smoke.
   `Site::fault(prefix, Fault, times)` (`faults.rs`) drops, stalls, trickles, resets mid-body, answers a 5xx with
   Retry-After or sends garbage for matching requests; core's `tests/faults.rs` runs the engine and the library under
   them and under `fsio`'s disk faults: a clear error, nothing lost, no half-written file.
-  `start_as(host, Family)` answers as one family's software does for guests: WordPress, Lychee, Piwigo and a listing page in `galleries.rs` (`tests/families_galleries.rs`). Family tests run every request gap at a tenth (`net::PACE_PER_MILLE`, `tests/families_common`): it exists only with stillroom-core's `test-pace` feature, which only dev-dependencies turn on (`pace_knob_test_only`); `tests/families_real_pace.rs`, its own binary since the scale is process-wide, keeps the real pace.
-- `crates/stillroom-app`: the `stillroom` window (GPUI via `gpui-kit`, ADR 0003): `startup.rs` (data folder and key,
+  `start_as(host, Family)` answers as one family's software does for guests: WordPress, Lychee, Piwigo and a listing page in `galleries.rs` (`tests/families_galleries.rs`). Family tests run every request gap at a tenth (`net::PACE_PER_MILLE`, `tests/families_common`): it exists only with mezzotint-core's `test-pace` feature, which only dev-dependencies turn on (`pace_knob_test_only`); `tests/families_real_pace.rs`, its own binary since the scale is process-wide, keeps the real pace.
+- `crates/mezzotint-app`: the `mezzotint` window (GPUI via `gpui-kit`, ADR 0003): `startup.rs` (data folder and key,
   pure), `app.rs` (root view, screens, sidebar), `screens.rs`, `prefs.rs` (`<data>/stillroom/prefs.json`),
   `slideshow.rs` (speeds, orders, the clock and fade maths, pure) and `preload.rs` (the decoded-picture budget, pure).
-  `send.rs` (the window's use of core's `send.rs`: `stillroom://send?urls=`, command-line addresses and
-  `parse_text`, caps and the ignored count, pure; it lives in stillroom-core so the CLI hands off with it),
+  `send.rs` (the window's use of core's `send.rs`: `mezzotint://send?urls=`, command-line addresses and
+  `parse_text`, caps and the ignored count, pure; it lives in mezzotint-core so the CLI hands off with it),
   `arrivals.rs` (the in-memory inbox and its confirm panel on Downloads), `instance.rs` (one window per user: the
-  socket's listening half; the client half, `stillroom-core/src/instance.rs`, is shared with the CLI), `bookmarklet.rs` (the "Send to Stillroom" script) and `install.rs` (`--install-desktop`,
+  socket's listening half; the client half, `mezzotint-core/src/instance.rs`, is shared with the CLI), `bookmarklet.rs` (the "Send to Mezzotint" script) and `install.rs` (`--install-desktop`,
   `--uninstall-desktop`, `--install-app`, from files embedded in the binary; the icon in `assets/`: `icon.svg`
-  master, `icon-small.svg` for 16-32 px, `icon-symbolic.svg`, `tray.svg`; `cargo run -p stillroom-app --example
-  make_icon` renders the PNGs and `Stillroom.icns`, and `icons_fresh` fails when they are stale).
+  master, `icon-small.svg` for 16-32 px, `icon-symbolic.svg`, `tray.svg`; `cargo run -p mezzotint-app --example
+  make_icon` renders the PNGs and `Mezzotint.icns`, and `icons_fresh` fails when they are stale).
   A slideshow is the viewer playing (`viewer.rs`), not a second screen. `watching.rs` (the Downloads screen's
   Watching section), `lock.rs` (auto-lock's rules, pure: when it applies, the idle maths, `unlock_sources`, the one
   policy for where a key may come from) and `unlock.rs` (the presence-checked keychain item, macOS only; ADR 0008).
 - On the desktop (M23, ADR 0022): core `download/own_prefs.rs` (the engine's part of `prefs.json`, `downloads`: the
   limits and `pauseAll`; the window and the CLI read it alike) and `instance.rs` / `send.rs` (the CLI's hand-off);
-  `bin/stillroom-cli.rs` and `docs/cli.md` (`tests/cli_docs.rs` checks the page against the commands). App: `tray.rs`
+  `bin/mezzotint-cli.rs` and `docs/cli.md` (`tests/cli_docs.rs` checks the page against the commands). App: `tray.rs`
   (a pure menu over `TrayState`, counts and flags only, and two backends: `ksni` on its own thread on Linux,
   `tray-icon` on macOS), `background.rs` (`keep_running`, `desktop.json`, start at login), `dock.rs` (the overall
   progress, its throttle, the two outlets) and Settings › Desktop in `settings.rs`. Rules:
-  - Pause everything is `StillroomApp::set_pause_everything` and nothing else (the sidebar switch, the palette's
+  - Pause everything is `MezzotintApp::set_pause_everything` and nothing else (the sidebar switch, the palette's
     `app.pause_everything`, the tray, the panic key): it saves `downloads.pauseAll` and calls
     `Downloads::set_paused_all`. Every new background path asks the same hold (`Net::hold`), never its own flag.
   - The tray and the dock carry counts and a percentage only: no gallery title, address, site or file name, nothing
     that notifies or pops up. Under quick-hide's cover and while locked: no counts, no progress. The tray's state
     type has no string field a name could go in (`tray_menu_has_no_names`); `launcher_entry_signal` holds the dock's
     two properties. Both update at most once a second, and a lock or the cover reaches them at once.
-  - The window may be closed with Stillroom running (`StillroomApp::new` needs no window; `attach` / `detach`):
+  - The window may be closed with Mezzotint running (`MezzotintApp::new` needs no window; `attach` / `detach`):
     anything a view holds goes in `detach` (`detach_lets_go` checks). Lock, auto-lock and quit work with no window.
-  - The CLI never runs a second engine beside a running Stillroom and never acts on an arrival alone; a key comes
-    from the environment (`STILLROOM_KEY`, `STILLROOM_ENV_FILE`), a `.env` or stdin (`--key-stdin`, `Zeroizing`),
+  - The CLI never runs a second engine beside a running Mezzotint and never acts on an arrival alone; a key comes
+    from the environment (`MEZZOTINT_KEY`, `MEZZOTINT_ENV_FILE`), a `.env` or stdin (`--key-stdin`, `Zeroizing`),
     never from an argument, and never reaches an error or output (`cli_key_*` tests). It shows the window's usual
     view: hidden galleries left out, no reveal, Safe mode not applied (`cli_hidden_left_out`).
   - Closing the window ends a reveal and its prompt and takes an encrypted library's copied picture
@@ -211,11 +211,11 @@ a test that opens the old shape.
     check.
   - Every user-visible change gets a plain line in `WHATS_NEW`, one entry per date, newest first.
   - Help links are `help:<topic>` only: the link handler drops every other address (`no_outside_links`).
-- The look (ADR 0006, `drafting-table/stillroom/design/2026-11-29-visual-pass.md`): `look.rs` (the appearance settings `Look`, a GPUI
+- The look (ADR 0006, `drafting-table/mezzotint/design/2026-11-29-visual-pass.md`): `look.rs` (the appearance settings `Look`, a GPUI
   global; their pure maths `Metrics`, accents, the mode from the system appearance; `apply`), `assets/theme.json`
-  ("Stillroom Light" and "Stillroom Dark" in gpui-kit's theme schema), `assets.rs` (`AppAssets`: gpui-kit's icons plus the
+  ("Mezzotint Light" and "Mezzotint Dark" in gpui-kit's theme schema), `assets.rs` (`AppAssets`: gpui-kit's icons plus the
   extras the app names), `chrome.rs` (the shared toolbar, icon button, empty state, boxed list and row, section
-  title, banner, centred card) and `settings.rs` (the Settings screen over `StillroomApp.prefs`, saved under
+  title, banner, centred card) and `settings.rs` (the Settings screen over `MezzotintApp.prefs`, saved under
   `appearance` in `prefs.json`). Milestone 22 (ADR 0021): `themes.rs` (imported themes: `check`, `store`, the Theme row),
   `keys_settings.rs` (Settings > Keys; `actions::rebind`), `customise.rs` (toolbars, sidebar, start screen: pure
   tables and their Settings sections), `grid_layout.rs` (`Layout`, `rows`, `Flow`: the pure geometry of every
@@ -227,7 +227,7 @@ a test that opens the old shape.
     accent. The titles font (`appearance.titleFont`) is read once per `apply` and reaches only `chrome::title_font`.
   - Built-in themes (M33): `themes::BUILTIN`, three files in `assets/themes/` (Catppuccin, Gruvbox, One Dark Pro) embedded
     with `include_str!`, checked once like an import (a failing one is left out and named, never a panic), ids
-    `builtin:<name>`, listed after Stillroom's own in the Theme select. Not in `themes.json`, not counted in
+    `builtin:<name>`, listed after Mezzotint's own in the Theme select. Not in `themes.json`, not counted in
     `MAX_THEMES`, not removable, and an import can't take their names. Written from the projects' palettes (MIT):
     `assets/themes/NOTICE` holds each source, licence and adapted colour and is shown in About after the crates
     (`about::THEME_NOTICE`; `builtin_theme_notices`: every `.json` there has a block); every `CONTRAST_PAIRS` pair
@@ -244,7 +244,7 @@ a test that opens the old shape.
     (strict update: a file that isn't JSON is refused, never replaced), forgotten at the 30-day purge.
   - The sidebar folds away whole only through `app.toggle_sidebar` (`secondary-b`, remembered in `prefs.json`
     `sidebar.folded`); the viewer still hides it whatever that says, and its own `B` (`viewer.sidebar`, memory only)
-    brings it back for one viewing (`StillroomApp::sidebar_shown`). Folded, `chrome::ToolbarLead` puts the unfold
+    brings it back for one viewing (`MezzotintApp::sidebar_shown`). Folded, `chrome::ToolbarLead` puts the unfold
     button (and the ☰ on Linux) first in every toolbar: no screen draws its own. A Show me ring or a tour step whose
     anchor is in `app::SIDEBAR_ANCHORS` unfolds it for its span and saves nothing; an anchor added to the sidebar
     joins that list (`sidebar_anchors_listed`).
@@ -293,7 +293,7 @@ a test that opens the old shape.
   `Screen::Collection(id)` is the Galleries grid with a fixed filter), `regroup_dialogs.rs` (Rename, Merge into…,
   Move to new gallery), and in `pictures.rs` the drag to reorder (Gallery order only, from a tile; the maths in
   `selection.rs`, one `Edit::Order` built with `order_with` per drop). Rules:
-  - Every library change the window makes is an `edits::Edit` applied through `StillroomApp::apply_edit` (one at a
+  - Every library change the window makes is an `edits::Edit` applied through `MezzotintApp::apply_edit` (one at a
     time, off the UI thread), which records its undo; a star's own writer applies it and sends `Edited` to record
     it. Nothing writes around it (but the deletions with no undo: Delete now, ADR 0029, and Start over), and an undo
     is an ordinary edit, never a file copy.
@@ -301,7 +301,7 @@ a test that opens the old shape.
     lists `actions::available`. A new action is a registry row first.
   - The window opens a browser in two places only, one open per click: Open the source page (`listing::web_page`,
     `http`/`https` only) and About's **Release notes** (the update check's `html_url`, on
-    `github.com/TerrorSquad/stillroom/releases/` only; ADR 0026). Help links never leave the app.
+    `github.com/TerrorSquad/mezzotint/releases/` only; ADR 0026). Help links never leave the app.
   - The 30-day purge runs `PURGE_AFTER` an open's first sync, off the UI thread, and a lock or quit stops it.
 - Labels and smart folders (M16, ADR 0017): core `labels.rs` (`labels.json`: gallery ratings and colour labels,
   picture ratings by file name; `tag-groups.json`), `seen.rs` (`seen.json` and `SeenWriter`'s batched writes, not
@@ -337,7 +337,7 @@ a test that opens the old shape.
     pick, Play all or Continue still in flight when the view narrows opens nothing.
   - Platform calls only through safe bindings (`unsafe` stays forbidden): a feature with none is left out on that
     system and Help says so (no screen-lock watch on macOS, no sharing switch on Linux).
-- Finding by look (ADR 0015): `crates/stillroom-core/src/looks/` (`model.rs` the pinned CLIP files, their download
+- Finding by look (ADR 0015): `crates/mezzotint-core/src/looks/` (`model.rs` the pinned CLIP files, their download
   and the tract runtime; `tokenizer.rs` the CLIP tokenizer over `regex`; `colours.rs` dominant colours in Oklab, pure;
   `mod.rs` the index's `looks` table, the indexer's batches and the searches by colour, words, picture and More like
   this; `duplicates.rs` near-copy pairs from the dHash table, capped at `PAIRS_KEPT`, and `not-same.json`). In the
@@ -382,12 +382,12 @@ a test that opens the old shape.
 - Ready to open (M27, ADR 0027): `docs/security/` (the threat model, the long form of Help's `encryption` topic:
   same claims, each defence naming the test that holds it; `threat_model_tests_exist`, `threat_model_matches_help`)
   and `tools/scrub/` (`scan.sh`, the history scan, report only; `gitleaks.toml`, `allow.toml`).
-- `crates/stillroom-sites`: what Stillroom knows about gallery sites, pure (no network, no disk): `scraper` (page
+- `crates/mezzotint-sites`: what Mezzotint knows about gallery sites, pure (no network, no disk): `scraper` (page
   reading, picture and gallery addresses), `favourites`, `naming`, `cookies` (the jar), `http` (robots.txt,
   Retry-After), `retry`, `similar` and `dhash`, `util` (sites, list pages, JS-style parsing). It follows JS semantics
   where saved files and pages expect them (`js.rs`, `utf16.rs`). Its own lints (not the workspace's pedantic set).
-  stillroom-core names it only in `src/ports.rs`.
-- `crates/stillroom-plugins` (ADR 0023, docs/plugins.md): the plugin host, behind stillroom-app's default-on
+  mezzotint-core names it only in `src/ports.rs`.
+- `crates/mezzotint-plugins` (ADR 0023, docs/plugins.md): the plugin host, behind mezzotint-app's default-on
   `plugins` feature; core and the CLI never depend on it (wasmtime-free). `wit/` (package `stillroom:plugin@0.1.0`,
   an interface per hook and per permission), `manifest.rs` (the `stillroom-plugin` custom section, pure),
   `permission.rs`, `runtime.rs` (wasmtime, limits, one fresh store per call, `stop_all`), `grants.rs`
@@ -429,12 +429,12 @@ a test that opens the old shape.
   - A plugin never makes a request of its own: `net.get` and a site hook's pages go through `Net` (lanes, gaps,
     robots.txt, Retry-After, the private-network guard, the speed limit), GET only, no cookie jar, no plugin headers,
     only to the hosts the owner ticked (`netHosts`, checked on every hop). A site hook's pages stay on the address'
-    own site; pictures go through `fetch.rs`, full size only, never a thumbnail. stillroom-plugins names no network
+    own site; pictures go through `fetch.rs`, full size only, never a thumbnail. mezzotint-plugins names no network
     crate.
   - `resolve`: assigned, the owner's TOML, a plugin site, profile, built-in, probe, scraper. The ports are set at
     open (`sync_plugin_ports`) and cleared in `retire_plugins`; the CLI sets none, so it runs no plugin and no rule.
   - A decoder's answer is checked against `MAX_PIXELS` / `MAX_ALLOC` and `w * h * 4` before any image is built; a
-    format Stillroom reads itself never routes to a plugin; no decoder, no thumbnail written; decodes are refused
+    format Mezzotint reads itself never routes to a plugin; no decoder, no thumbnail written; decodes are refused
     while covered, locked or converting.
   - Rules: every write one `Edit::Batch` through `apply_edit` (a plugin action's edit after it, its own step);
     `rules.json` changed only through `Edit::Rules`. Rules react only to arrivals (`GalleryAdded`, `DownloadDone`,
@@ -442,14 +442,14 @@ a test that opens the old shape.
     gallery); once per `(rule, gallery)` a session and a depth guard; no destructive action. Nothing runs under the
     cover, a lock, a conversion or a panic; a lock or close drops the bus.
   - The directory ships switched off (`directory::ENABLED = false`, a placeholder `PUBLIC_KEY` that verifies
-    nothing) until `TerrorSquad/stillroom-plugins-directory` is public; turning it on is a release that flips the
+    nothing) until `TerrorSquad/mezzotint-plugins-directory` is public; turning it on is a release that flips the
     const and pins the owner's key. The owner signs `index.json` offline with `tools/directory-sign.sh` (keygen,
     pubkey, sign); the private key never enters the repository or CI. Tests reach the path only through
     `TEST_SOURCE` / `Source::for_tests` behind the dev-only `test-directory` feature (`directory_url_knob_test_only`).
     The list is fetched only on **Check the directory** / **Refresh**, verified before parsing, held in memory until
     a lock or close; a listed file is matched by size and SHA-256, then its manifest's id, version and permissions,
     before M24's install card shows ("checked" in place of the unsigned warning). Nothing updates by itself.
-- Fresh eyes (M31, ADR 0028, plan `drafting-table/stillroom/plans/2026-12-19-m31-fresh-eyes.md`): core `start_over.rs` (`Options`,
+- Fresh eyes (M31, ADR 0028, plan `drafting-table/mezzotint/plans/2026-12-19-m31-fresh-eyes.md`): core `start_over.rs` (`Options`,
   `Plan`: `plan` (what goes, stays and is refused, with sizes; a walk that never follows a link), `carry_out`,
   `finish_interrupted`) and `fsio::remove_file` / `remove_dir` (`Op::Remove`); app `start_over_view.rs` (the Start
   over dialog and the steps outside the data folder: keychain, presence-checked item, `desktop.json`, start at
@@ -472,7 +472,7 @@ a test that opens the old shape.
     only: a command joins `MENU_BAR` once and reaches both systems.
   - An imported Zed theme passes the same `themes::check` as any theme file; `input.border` holds 3:1 on every
     surface a field sits on (`CONTRAST_PAIRS`), and an imported theme's is lifted, never refused.
-- Sample pictures (M28, plan `drafting-table/stillroom/plans/2026-12-20-m28-open-the-doors.md` decision 3): core `demo.rs` (the pinned
+- Sample pictures (M28, plan `drafting-table/mezzotint/plans/2026-12-20-m28-open-the-doors.md` decision 3): core `demo.rs` (the pinned
   `ASSET_URL`, `ALLOWED_HOSTS`, `SIZE`, `SHA256`, `ENABLED`; `fetch`, `unpack`, `add_samples`) and
   `tools/demo-asset.sh` (builds the zip from `tools/demo-library/manifest.json`, prints the size and digest to pin).
   Fetched only on the empty Galleries' **Add sample pictures** click, through `Net` with every hop on the pinned
@@ -491,16 +491,16 @@ a test that opens the old shape.
 - Slideshow code runs on the executor's clock (`cx.background_executor().now()` / `.timer()`), which tests move with
   `advance_clock`. It never calls `Instant::now`, `SystemTime::now` or `thread::sleep`; a test greps for them.
 - Rust and every tool version are pinned in `mise.toml`; run `mise install`. Lints in `[workspace.lints]`; `unsafe` is forbidden in our crates
-  (stillroom-sites denies it, allowing it only in its counting-allocator test).
+  (mezzotint-sites denies it, allowing it only in its counting-allocator test).
 
 ## QA (M32)
 
-Deterministic tools that click through the whole window, plus judgement. Load the `stillroom-qa` skill
-(`.claude/skills/stillroom-qa/`) to check or review a screen, read a failing QA tool, run the heuristic review, or
+Deterministic tools that click through the whole window, plus judgement. Load the `mezzotint-qa` skill
+(`.claude/skills/mezzotint-qa/`) to check or review a screen, read a failing QA tool, run the heuristic review, or
 triage a finding: it holds how to run and read each tool, charters per user task, the desktop heuristics and the
-triage rules. Plan: `drafting-table/stillroom/plans/2026-12-17-m32-qa-tooling.md`.
+triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md`.
 
-- **In CI and `check`** (`crates/stillroom-app/tests/qa/`, modules of the `it` binary, `test-support` only):
+- **In CI and `check`** (`crates/mezzotint-app/tests/qa/`, modules of the `it` binary, `test-support` only):
   - The control registry (`src/qa/controls.rs`): the shared builders (`chrome`'s helpers, `chrome::button` /
     `chrome::select`, `showme::anchor`, `actions::menu`) note each control's id, kind and action at paint; the root
     names each frame's screen with `qa::screen_name`. It exists only with `test-support` (`qa_registry_test_only`).
@@ -525,12 +525,12 @@ triage rules. Plan: `drafting-table/stillroom/plans/2026-12-17-m32-qa-tooling.md
   - Faults: core `tests/faults.rs` over `fsio` (ENOSPC, EIO, slow, vanishing), `chmod 0555`, damaged sealed files
     and the fake site's `Fault`s; app `tests/qa/faults.rs` for the banners and screens. A clear error, nothing lost,
     no half-written file, plain words (`io_words_are_plain`).
-  - `fuzz_corpus_replays` (core's, stillroom-plugins' and the app's `it`): `fuzz/`'s bodies over `fuzz/seeds/<target>/`.
+  - `fuzz_corpus_replays` (core's, mezzotint-plugins' and the app's `it`): `fuzz/`'s bodies over `fuzz/seeds/<target>/`.
 - **By hand** (or a `workflow_dispatch` workflow):
   - `mise run walk -- <task>` (`tools/qa/walk.sh`, `walk.py`): the release window (`--features test-support`)
     under Xvfb with xdotool, in `tools/smoke/linux.sh walk`'s container on a Mac, driven by
     `tools/qa/walks/<task>.walk` (the language: `src/qa/steps.rs`, `walk_dsl_parses`). Scripts name controls, never
-    coordinates: with `STILLROOM_QA_SOCKET` the window answers `where <id>` (`src/qa/socket.rs`; never in a dist
+    coordinates: with `MEZZOTINT_QA_SOCKET` the window answers `where <id>` (`src/qa/socket.rs`; never in a dist
     build, `qa_socket_absent_in_release`). Output: `target/qa/<task>-<stamp>/report.md`, a PNG per step,
     `counts.json`.
   - `mise run fuzz -- <target> [seconds]` (`tools/fuzz.sh`; `query_parse`, `query_sql`, `site_def`,
@@ -538,15 +538,15 @@ triage rules. Plan: `drafting-table/stillroom/plans/2026-12-17-m32-qa-tooling.md
     cargo-fuzz from rustup and `cargo install`, never `mise.toml`; `fuzz/` is outside the workspace. CI's `fuzz`
     workflow (by hand) runs each 60 s. A crash's minimised input goes into `fuzz/seeds/<target>/` with its fix.
   - `mise run soak -- [--minutes 60] [--seed N]` (`tools/qa/soak.sh`, Linux): one monkey seed in release on a copy
-    of the 50k bench library (made under `~/.cache/stillroom-soak/`, removed after), sampling RSS, fds and threads;
+    of the 50k bench library (made under `~/.cache/mezzotint-soak/`, removed after), sampling RSS, fds and threads;
     fails when they end higher than after warm-up by more than `monkey.rs`'s `SOAK_*` bounds, or at a dead end.
-  - Usage diary (`src/diary.rs`, dev builds only): `cargo run -p stillroom-app --features diary` with
-    `STILLROOM_DIARY=1` writes a 0600 JSON Lines file a day to `$XDG_STATE_HOME/stillroom/diary/`
-    (`~/Library/Logs/Stillroom/diary/` on macOS): action ids, screen and dialog kinds, undos, Esc, gaps; nothing of
+  - Usage diary (`src/diary.rs`, dev builds only): `cargo run -p mezzotint-app --features diary` with
+    `MEZZOTINT_DIARY=1` writes a 0600 JSON Lines file a day to `$XDG_STATE_HOME/stillroom/diary/`
+    (`~/Library/Logs/Mezzotint/diary/` on macOS): action ids, screen and dialog kinds, undos, Esc, gaps; nothing of
     the library (every field a `&'static str`), paused under the cover and while locked. A release build refuses
     the feature, dist never names it (`diary_never_in_release`). `tools/qa/diary.sh` summarises it (needs `jq`).
   - The heuristic review, before each milestone merges (advisory): the skill's procedure over the approved screens,
-    written to `drafting-table/stillroom/qa/review-<date>.md`; every severity 3-4 finding triaged before the merge.
+    written to `drafting-table/mezzotint/qa/review-<date>.md`; every severity 3-4 finding triaged before the merge.
 - **Rules new code keeps:**
   - A clickable control goes through a `chrome` helper or calls `qa::note` (`every_clickable_noted`), and has an
     accessible name (an icon button's is its registry label).
@@ -563,7 +563,7 @@ triage rules. Plan: `drafting-table/stillroom/plans/2026-12-17-m32-qa-tooling.md
 
 - The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`, `hidden.json`,
   `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `hashes.json`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
-  encrypted, and Stillroom's own `<data>/stillroom/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
+  encrypted, and Mezzotint's own `<data>/stillroom/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
   `favourites/`, `subscriptions.json`, `archive/`, `searches.json`, `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
   `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `plugins.json` and
 `plugins/<id>.wasm`, installed plugins and their grants (`askedHosts`, `netHosts` and `source`, file or directory,
@@ -574,8 +574,8 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   `sessions/*.json` and a key change seals sealed ones again).
 - Format identifiers (ADR 0010): sealed files start `STILLRM1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
   labels `stillroom/content|names|db`, a file's key from `stillroom/file`; `key-check` holds
-  `stillroom-key-check-v1`. Changing any of them makes every encrypted library unreadable. Environment variables are
-  `STILLROOM_*` (ADR 0007); `DATA_DIR`, `IMAGES_DIR` and `THUMBS_DIR` are read after their `STILLROOM_` names.
+  `stillroom-key-check-v1`. Changing any of them makes every encrypted library unreadable. They keep the Stillroom name, like `<data>/stillroom/`, the keychain entries, `stillroom-backup.json` and the plugin ABI (ADR 0030). Environment variables are
+  `MEZZOTINT_*` (ADR 0007); `DATA_DIR`, `IMAGES_DIR` and `THUMBS_DIR` are read after their `MEZZOTINT_` names.
 - It writes only new thumbnails (in the format's names), `starred.json`, the organising files (`tags.json`,
   `picture-tags.json`, `note.txt`, `cover.json`, `order.json`, `gallery.json` `title`: `organise.rs`, ADR 0014;
   read-modify-write under the index lock, unknown keys kept, one write per gallery file per edit, nothing deleted:
@@ -590,7 +590,7 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   undo removes only a link whose twin holds the same picture; refused for a gallery in use), new gallery folders (`mkdir_in_library`)
   and pictures (temp file + hard link), `gallery.json`, `<file>.deleted` + `deleted.json` (setting a picture aside,
   from the engine or the window, and restoring it), gallery moves to and from `images/.trash/<ms>-<name>/` and its
-  own files (`trash.rs`, ADR 0013), installed plugins (`stillroom-plugins` `grants.rs`, ADR 0023: `plugins/<id>.wasm`
+  own files (`trash.rs`, ADR 0013), installed plugins (`mezzotint-plugins` `grants.rs`, ADR 0023: `plugins/<id>.wasm`
 byte for byte and its `plugins.json` entry, sealed with a key, atomic; another plugin under the id replaced only on
 the owner's confirmed update; remove takes only that file and entry), and `<data>/stillroom/sites/<id>.toml` from the definition editor and import
   (`sites/edit.rs` `save`, ADR 0018: plain like the owner's own, atomic, never through a symlink, over an existing
@@ -619,15 +619,15 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   The archive keeps its digests: its own digest key (`archive/digest-key`, sealed) is written or sealed again.
   Its order: the new key is written to every chosen place and read back, and a sealed `key-check-next` is on disk,
   before the first file changes; the commit renames `key-check-next` over `key-check`; only then do the places move
-  (keychain `-next` entry to the main one, the `.env`'s `STILLROOM_NEXT_KEY` to `STILLROOM_KEY`, the passphrase's
+  (keychain `-next` entry to the main one, the `.env`'s `MEZZOTINT_NEXT_KEY` to `MEZZOTINT_KEY`, the passphrase's
   `next` to its wrap) and the journal go (`finish_commit`), and only once every place took it: a failed move stays
   on the Converting screen with Carry on. Resuming asks for the new key first, and for the old one only when the
-  new key doesn't open `key-check` yet. A new own file Stillroom writes gets an `OWN_FILES` row (`plugins.json` and `plugins/*` have theirs) (and a `FOLDER_REFS`
+  new key doesn't open `key-check` yet. A new own file Mezzotint writes gets an `OWN_FILES` row (`plugins.json` and `plugins/*` have theirs) (and a `FOLDER_REFS`
   row if it names gallery folders); `nothing_plain_left` holds the list.
 - Start over (`start_over.rs`, ADR 0028) is the third deletion, after a typed confirmation (`start over`, or
   `delete everything` with the galleries; with the key lost, Key needed's `plan_key_lost` is that with the galleries,
   the key's places and no key, `sites/` still kept, a gallery told by its `gallery.json`'s `STILLRM1` magic). It removes only what
-  Stillroom made: `<data>/stillroom/` whole, except
+  Mezzotint made: `<data>/stillroom/` whole, except
   `sites/` (the owner's definitions, unless **Also remove my site definitions**) and, for an encrypted library whose
   galleries stay and whose key isn't forgotten, `passphrase.json` and `library-id.json`; the thumbnails folder's
   thumbnail-shaped files, then the folder if empty (anything else listed and left; in a custom `THUMBS_DIR` only the
@@ -643,7 +643,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   it would remove refuses it whole, before anything changes. Order: refused while converting, while another process
   holds the `lock`, while covered or a plugin call runs; the library closes as a lock closes it; the keychain,
   `desktop.json` and start at login first; then one rename of `<data>/stillroom/` to
-  `<data>/.stillroom-start-over-<ms>/`, what stays renamed into a fresh `<data>/stillroom/`, the renamed tree removed
+  `<data>/.mezzotint-start-over-<ms>/`, what stays renamed into a fresh `<data>/stillroom/`, the renamed tree removed
   file by file; thumbnails; the galleries if chosen; the remembered `data-dir` last. `finish_interrupted`
   (`OpenLibrary::open`, `Library::locate`, the next Start over) removes leftover folders of exactly that shape.
 - Restore and import only add galleries under free names (never over one); an import whose `gallery.json` write
@@ -654,8 +654,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   reads back with its content id and the gallery is synced to disk. Writes
   outside the data folder: only the folder the owner picked (backup, export), the file the owner names in Settings'
   Export theme (a plain colours-and-fonts file, never inside the library), the `.env` the key came from (its
-  `STILLROOM_KEY` / `STILLROOM_NEXT_KEY` lines, the rest byte for byte), the keychain, and Start over's removals in
-  Stillroom's config folder (above). Export refuses a folder
+  `MEZZOTINT_KEY` / `MEZZOTINT_NEXT_KEY` lines, the rest byte for byte), the keychain, and Start over's removals in
+  Mezzotint's config folder (above). Export refuses a folder
   inside the library. No source path is ever recorded on import.
 
 ## Downloading rules
@@ -663,8 +663,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - Every request goes through `Net::polite_get`. Per-host lanes: pages one at a time, pictures `pictures_at_once`
   (at most 4); jittered gaps (x0.75-1.25) of the slowest of the three paces; robots.txt and Crawl-delay for pages;
   Retry-After on 429/503 pushes the whole host back, at most 2 retries. The private-network guard checks every hop
-  (DNS and IP literals); no proxy. The User-Agent is `download::UA` (robots.txt token `stillroom`), or the cookie
-  session's; `STILLROOM_USER_AGENT` replaces it only for sites in `cookies.txt` (saved sessions keep theirs).
+  (DNS and IP literals); no proxy. The User-Agent is `download::UA` (robots.txt token `mezzotint`), or the cookie
+  session's; `MEZZOTINT_USER_AGENT` replaces it only for sites in `cookies.txt` (saved sessions keep theirs).
 - A thumbnail address is never requested, and a thumbnail is never saved as a full-size picture: it waits
   (`ONLY_THUMB`) for the night retry.
 - A cookie value never reaches a log, a job file, a note, an error, `Debug` output or the screen (counts and names
@@ -759,58 +759,58 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - Only for an encrypted library (off by default, `prefs.json` `autoLock`): after N idle minutes or at system sleep.
   A lock is a full close: every `Arc<OpenLibrary>`, grid, viewer, thumbnail cache, atlas image, Find view and the
   engine are let go, so `Key` zeroizes and SQLCipher closes. The key field is made anew, so no edit history keeps it.
-- After a lock, and until the library opens again (whatever screen shows meanwhile), no key comes from `STILLROOM_KEY`,
+- After a lock, and until the library opens again (whatever screen shows meanwhile), no key comes from `MEZZOTINT_KEY`,
   `.env` or the plain keychain entry: only a typed key or the presence-checked item (`lock::unlock_sources`).
 - Locking writes only what the engine's ordinary shutdown saves. The title stays `privacy::TITLE`; a lock never
   raises or notifies, and under quick-hide's cover it happens unseen. Idle time runs on the executor's clock.
 - Lock when the screen locks (`autoLock.onScreenLock`, off by default, Linux only) and the panic key lock through
-  `StillroomApp::lock` too; for a plain library they put the cover up instead. The watch trusts any
+  `MezzotintApp::lock` too; for a plain library they put the cover up instead. The watch trusts any
   `ActiveChanged(true)` or logind `Lock` (a spoof can only lock), and hears only desktops that announce a lock.
 
 ## Arrivals, the socket and installing
 
-- Any web page can open a `stillroom://` link, so an arriving address never acts alone: no download, no Find read, no
+- Any web page can open a `mezzotint://` link, so an arriving address never acts alone: no download, no Find read, no
   request of any kind until a click in the arrivals panel (Download, or Find its galleries for a list page). Only
   `http`/`https` addresses are kept, the rest dropped and counted ("2 ignored"), never shown raw; at most 1000
   addresses and 1 MiB per arrival. Arrivals live in memory only, never on disk, and wait behind quick-hide's cover.
-  They appear only in the window: never in the title (always `Stillroom`), a notification, a log or a recent list
+  They appear only in the window: never in the title (always `Mezzotint`), a notification, a log or a recent list
   (no `add_recent_document`, no `CFBundleDocumentTypes`, the desktop entry's only `MimeType` is the scheme).
-- One engine per user: the socket lives in `STILLROOM_RUNTIME_DIR`, else
-  `$XDG_RUNTIME_DIR`, else `<temp>/stillroom-<uid>` (0700, refused if not ours); the socket file is 0600. A message is
+- One engine per user: the socket lives in `MEZZOTINT_RUNTIME_DIR`, else
+  `$XDG_RUNTIME_DIR`, else `<temp>/mezzotint-<uid>` (0700, refused if not ours); the socket file is 0600. A message is
   at most 1 MiB, read within 2 s, else dropped, and never logged. A later launch hands off and exits; one that gets no
-  answer in 2 s exits with a message instead of starting a second engine. Nothing in stillroom-core or stillroom-app
+  answer in 2 s exits with a message instead of starting a second engine. Nothing in mezzotint-core or mezzotint-app
   listens on TCP.
-- The CLI's `download` beside a running Stillroom hands its addresses over the same socket (a message with no
+- The CLI's `download` beside a running Mezzotint hands its addresses over the same socket (a message with no
   addresses, `instance::running`, only asks whether one is there and brings nothing forward); they wait in the
-  arrivals panel like any arrival. `stillroom --background` (what start at login runs) is accepted only on its own:
-  with a tray it opens no window, and beside a running Stillroom it exits quietly.
-- Besides CLAUDE.md's list above, the app writes `desktop.json` in Stillroom's config folder (beside the remembered
+  arrivals panel like any arrival. `mezzotint --background` (what start at login runs) is accepted only on its own:
+  with a tray it opens no window, and beside a running Mezzotint it exits quietly.
+- Besides CLAUDE.md's list above, the app writes `desktop.json` in Mezzotint's config folder (beside the remembered
   `data-dir` file; `keepRunning` and `plainTrayIcon`, plain, nothing about any library) and the start-at-login file
-  (Linux `$XDG_CONFIG_HOME/autostart/stillroom.desktop`, macOS `~/Library/LaunchAgents/app.stillroom.login.plist`):
-  atomic, marked ours (`X-Stillroom-Installed=true`, `StillroomInstalled`), removed only when ours, by Settings ›
+  (Linux `$XDG_CONFIG_HOME/autostart/mezzotint.desktop`, macOS `~/Library/LaunchAgents/app.mezzotint.login.plist`):
+  atomic, marked ours (`X-Mezzotint-Installed=true`, `MezzotintInstalled`), removed only when ours, by Settings ›
   Desktop or `--uninstall-desktop`; one without the mark is never changed or removed.
 - Installing writes only under the user's home (`$XDG_DATA_HOME` or `~/.local/share`, `~/Applications`) or `--to`: never
   the library, a system folder or `sudo`. It is idempotent; uninstall removes only what install wrote (the desktop file
-  only with `X-Stillroom-Installed=true`, the icons by name, our `mimeapps.list` line). The `.app` is ad-hoc signed only. Helpers
+  only with `X-Mezzotint-Installed=true`, the icons by name, our `mimeapps.list` line). The `.app` is ad-hoc signed only. Helpers
   (`update-desktop-database`, `xdg-mime`, `codesign`, `lsregister`) are best effort.
-- The desktop file is `io.github.TerrorSquad.Stillroom.desktop` (`install::app_id()`; uninstall also removes an old
-  `stillroom.desktop` marked ours). From an AppImage the entry's `Exec` is `"$APPIMAGE" %u`, and nothing is written
+- The desktop file is `io.github.TerrorSquad.Mezzotint.desktop` (`install::app_id()`; uninstall also removes an old
+  `mezzotint.desktop` marked ours). From an AppImage the entry's `Exec` is `"$APPIMAGE" %u`, and nothing is written
   on first run.
-- Packaging (M26, ADR 0026, plan `drafting-table/stillroom/plans/2026-12-18-m26-install-anywhere.md`): `packaging.rs` (core, pure:
+- Packaging (M26, ADR 0026, plan `drafting-table/mezzotint/plans/2026-12-18-m26-install-anywhere.md`): `packaging.rs` (core, pure:
   which install this is), `about.rs` (Settings › About), `packaging/` (the shared metainfo and desktop file in
-  `linux/`, the Homebrew cask template `homebrew/stillroom.rb.in`). Linux ships the
+  `linux/`, the Homebrew cask template `homebrew/mezzotint.rb.in`). Linux ships the
   AppImage and dist's archive (no AUR package: ADR 0026's 2026-12-09 amendment); macOS a cask in `TerrorSquad/homebrew-tap` (no Flatpak, no `.deb`:
   ADR 0026's 2026-12-22 amendment). Built and checked locally in containers: the AppImage by `tools/appimage.sh`
   (compiled in Ubuntu 22.04 for the glibc floor; `appimagetool` and its runtime pinned by address and SHA-256, cached
   in `~/.cache/stillroom/appimage/`) + `tools/smoke/appimage.sh` (Ubuntu 22.04, Debian 12; `appstreamcli validate`
   through `tools/appimage.sh metainfo`); `mise run package` runs both.
-  Checksums, SBOM, auditable binaries, attestations and `STILLROOM_BUILD_COMMIT` (`.github/build-setup.yml`) are dist
+  Checksums, SBOM, auditable binaries, attestations and `MEZZOTINT_BUILD_COMMIT` (`.github/build-setup.yml`) are dist
   settings; `release.yml` stays generated (`tools/check-dist.sh`, `release_yml_generated`). No dist installer and no
   dist custom jobs (0.34.0 writes their `uses:` as `$/…`). CI builds Linux only (dist's one target; macOS minutes
-  are dear): `release-extras.yml` runs on the Release workflow's completion (or by hand with a tag), packs that
+  are dear): `release-extras.yml` is started by hand with the tag once the Release workflow is done, packs that
   release's Linux binaries into the AppImage, uploads it with its `.sha256` and attestation, and writes the release
   notes. The macOS half is `tools/macos-release.sh <tag>`, run by the owner on a Mac: it builds both architectures
-  from the tag with the pinned Rust, packs `Stillroom.app` zips per architecture (the bundle from `--install-app
+  from the tag with the pinned Rust, packs `Mezzotint.app` zips per architecture (the bundle from `--install-app
   --to`, the CLI added, signed ad hoc), uploads them with their `.sha256`, adds the macOS rows to the notes and
   pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
   the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the metainfo's release (`extra-files`). macOS
@@ -822,7 +822,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - The repo is on GitHub (public). Push only when the user asks. Every workflow starts only by hand
   (`workflow_dispatch`), on purpose: no push, pull-request or schedule trigger (dist's `pr-run-mode = "skip"`).
   `mise run check` and the pre-push hook are the gate. A release: run Release Please, merge its PR, run it again;
-  that run dispatches `release.yml`, and Release extras follows it.
+  that run dispatches `release.yml`, then run Release extras by hand with the tag.
 - Licence GPL-3.0-or-later (`LICENSE`, every crate's `license.workspace`); cargo-deny allows only GPL-3-compatible
   dependency licences.
 - Community files (M27, ADR 0027): `CONTRIBUTING.md` (for people; CLAUDE.md stays the agents' guide, and every
@@ -839,6 +839,6 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - Working notes live outside this repository, in the private `TerrorSquad/drafting-table` (cloned beside this one,
   `../drafting-table`) under `stillroom/`: milestone plans (`plans/`), the roadmap, the backlog, the go-public
   checklist (`launch.md`), QA reviews and scan reports (`qa/`) and design notes (`design/`). A path
-  `drafting-table/stillroom/…` here names a file there. New plans, reviews and roadmap lines go there, never into
+  `drafting-table/mezzotint/…` here names a file there. New plans, reviews and roadmap lines go there, never into
   this repository; ADRs and the user-facing docs (`docs/cli.md`, `docs/sites.md`, `docs/plugins.md`,
   `docs/security/`) stay here.

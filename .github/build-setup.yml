@@ -2,7 +2,7 @@
 # Settings › About shows (about::build).
 - name: Name the build's commit
   shell: bash
-  run: echo "STILLROOM_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+  run: echo "MEZZOTINT_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
 # The Rust mise.toml pins, not the runner image's (an older one there can't build GPUI). Read from mise.toml, so the
 # version stays set in one place.
 - name: Use the pinned Rust

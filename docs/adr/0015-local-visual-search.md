@@ -14,7 +14,7 @@ colours and near copies don't.
 
 - **The model: CLIP ViT-B/32** (OpenAI's `clip-vit-base-patch32`) as exported to ONNX in the Hugging Face repository
   `Xenova/clip-vit-base-patch32`, pinned at commit `6b7c523703ae26e39be4b03774966f8571c7f523`. Four files, pinned by
-  size and SHA-256 in `crates/stillroom-core/src/looks/model.rs` (`FILES`), about 300 MB in all:
+  size and SHA-256 in `crates/mezzotint-core/src/looks/model.rs` (`FILES`), about 300 MB in all:
 
   | File | Bytes | SHA-256 |
   |---|---|---|
@@ -27,16 +27,16 @@ colours and near copies don't.
 - **Licences.** The repository's card (`README.md` at the pinned commit, front matter) says `license: mit` and
   `base_model: openai/clip-vit-base-patch32`. The weights are OpenAI's CLIP release; OpenAI's CLIP repository is
   under the MIT licence ("MIT License, Copyright (c) 2021 OpenAI", `LICENSE` at
-  https://github.com/openai/CLIP/blob/main/LICENSE). MIT is compatible with Stillroom's GPL-3.0-or-later, and the
-  weights are data fetched at the owner's click, never bundled or redistributed by Stillroom. The only copies in the
-  repository are `vocab.json` and `merges.txt` as tokenizer test fixtures (`crates/stillroom-core/tests/fixtures/
+  https://github.com/openai/CLIP/blob/main/LICENSE). MIT is compatible with Mezzotint's GPL-3.0-or-later, and the
+  weights are data fetched at the owner's click, never bundled or redistributed by Mezzotint. The only copies in the
+  repository are `vocab.json` and `merges.txt` as tokenizer test fixtures (`crates/mezzotint-core/tests/fixtures/
   looks/clip/`, MIT as above, with the notice in `LICENSE` beside them).
 - **OpenAI's guidance, recorded as guidance.** The Hugging Face card of `openai/clip-vit-base-patch32` carries no
   licence tag, and OpenAI's model card (`model-card.md` in the CLIP repository, "Out-of-Scope Use Cases") says:
   "**Any** deployed use case of the model - whether commercial or not - is currently out of scope. Non-deployed use
   cases such as image search in a constrained environment, are also not recommended unless there is thorough
   in-domain testing of the model with a specific, fixed class taxonomy." It also puts surveillance and facial
-  recognition always out of scope, and English only. This is advice, not a licence term: Stillroom uses the model
+  recognition always out of scope, and English only. This is advice, not a licence term: Mezzotint uses the model
   for one owner's private search over their own pictures, never to recognise people, and Help says the results are
   rankings that can be wrong. **Fallback:** if the OpenAI weights' terms are ever questioned, OpenCLIP's
   LAION-trained ViT-B/32 (MIT) is a drop-in: same tokenizer, same code, new pins.
@@ -70,7 +70,7 @@ colours and near copies don't.
   the download again. Files live in `<data>/stillroom/models/clip-vit-b32/`.
 - **Model files are plain.** Public weights; sealing 300 MB would only slow every load. Their presence says the
   feature was turned on, which Help states.
-- **Vectors in the index.** Colours and vectors live in one `looks` table in Stillroom's SQLCipher index, keyed by
+- **Vectors in the index.** Colours and vectors live in one `looks` table in Mezzotint's SQLCipher index, keyed by
   content-id file name, created if missing and never dropped by a schema bump.
 - **Ranked results outside the query engine.** Look searches return a ranked list of pictures shown in the
   library-wide grid; they are not query fields (the query evaluator filters, it doesn't rank).

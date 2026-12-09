@@ -1,6 +1,6 @@
 # A newcomer's first start: the welcome is still up over a library that already has galleries.
 open fresh
-note I've just opened Stillroom for the first time and want to see my pictures.
+note I've just opened Mezzotint for the first time and want to see my pictures.
 shot welcome
 click welcome-skip
 expect-not welcome-skip

@@ -5,10 +5,10 @@
 
 ## Context
 
-M25 lets a plugin read gallery sites, decode picture formats Stillroom doesn't know, act on arrivals through rules,
+M25 lets a plugin read gallery sites, decode picture formats Mezzotint doesn't know, act on arrivals through rules,
 and come from a signed directory. Each of these reaches further than M24's plugins (ADR 0023), which had no network
 at all. A plugin is code the owner didn't write: what it may reach, and through which door, has to be settled before
-any of it ships. Plan: `drafting-table/stillroom/plans/2026-12-16-m25-site-plugins-rules.md`; its owner answers (provisional, taken
+any of it ships. Plan: `drafting-table/mezzotint/plans/2026-12-16-m25-site-plugins-rules.md`; its owner answers (provisional, taken
 from the recommended defaults) are recorded there.
 
 ## Decision
@@ -24,7 +24,7 @@ from the recommended defaults) are recorded there.
   `polite` with `Kind::Page`, so the same lane, gap, robots.txt, Crawl-delay, Retry-After, speed limit and
   private-network guard (every hop, DNS and IP literals) as any page. The host is checked against the grants before
   anything is sent, and again on every redirect hop: a hop to an ungranted host is `denied`, not followed.
-  stillroom-plugins names no network crate (`plugins_name_no_network_crate`).
+  mezzotint-plugins names no network crate (`plugins_name_no_network_crate`).
 - **No cookie jar, no session.** A plugin's request is sent with `download::UA` and no `Cookie`, and nothing it is
   answered with lands in the jar. A plugin seeing what a logged-in page shows would leak the owner's session through
   the body; a site that needs a login stays a TOML definition's job (owner answer 2).
@@ -78,7 +78,7 @@ from the recommended defaults) are recorded there.
   RGBA. `max-side` asks for a smaller decode for a thumbnail (960, twice the tile). No metadata comes back.
 - **Routing** (core `decoders.rs`, the `Decoders` port on `OpenLibrary::set_decoders`): the manifest's `decoders`
   (at most 8, each with extensions and magic patterns within the first 64 bytes); magic first, then extension. A
-  format Stillroom reads itself is never routed to a plugin. Two claims of one format: the first installed wins and
+  format Mezzotint reads itself is never routed to a plugin. Two claims of one format: the first installed wins and
   the Plugins screen shows the other as "also claimed by" (owner answer 5).
 - **Caps before any image is built:** `width * height <= MAX_PIXELS`, `rgba.len() == w * h * 4` and `<= MAX_ALLOC`;
   anything else is a decode error, never a panic or a partial image. Input at most `import::MAX_PICTURE_BYTES`; the
@@ -113,7 +113,7 @@ from the recommended defaults) are recorded there.
 ### 5. The plugin directory
 
 - **Pinned source:** `directory::INDEX_URL` and `SIG_URL` (the public repository
-  `TerrorSquad/stillroom-plugins-directory`, owner answer 1), `ALLOWED_HOSTS` for plugin files and the ed25519
+  `TerrorSquad/mezzotint-plugins-directory`, owner answer 1), `ALLOWED_HOSTS` for plugin files and the ed25519
   `PUBLIC_KEY`, all in the binary. Not a pref: changing source is a release. The owner signs `index.json` offline
   with `tools/directory-sign.sh`; the key in the source is a placeholder that verifies nothing until then.
 - **Ships switched off:** `directory::ENABLED` is false until the repository is public; the Plugins screen's
@@ -130,7 +130,7 @@ from the recommended defaults) are recorded there.
   and SHA-256 matched to the entry, then loaded by `grants::install` and its manifest's id, version and permissions
   matched to the entry; any mismatch refuses before the card shows.
 - **The same card:** a listed plugin installs through M24's install card, nothing ticked, which says "From the
-  Stillroom plugin directory, checked" instead of the unsigned warning; `plugins.json` records `source:
+  Mezzotint plugin directory, checked" instead of the unsigned warning; `plugins.json` records `source:
   "directory"` and the digest. Checksums in a signed list make each file as trusted as the list; the signature
   means a compromised file host alone can't swap both.
 - **Updates:** after a **Refresh**, a plugin installed from the directory with a newer entry says **Update

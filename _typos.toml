@@ -4,9 +4,9 @@
 # full of ids and hashes.
 extend-exclude = [
   "*.snap",
-  "crates/stillroom-core/tests/fixtures/",
-  "crates/stillroom-core/src/download/sites/psl.dat",
-  "crates/stillroom-app/assets/third-party.txt",
+  "crates/mezzotint-core/tests/fixtures/",
+  "crates/mezzotint-core/src/download/sites/psl.dat",
+  "crates/mezzotint-app/assets/third-party.txt",
 ]
 
 [default]

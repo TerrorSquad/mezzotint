@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The macOS half of a release, run by hand on a Mac once the Release workflow has published the tag (CI builds only
-# Linux, to spare macOS minutes): builds Stillroom for Apple silicon and Intel from the tag, packs Stillroom.app per
-# architecture (signed ad hoc, ADR 0026), uploads Stillroom-<version>-macos-<arch>.zip and its .sha256 to the release,
+# Linux, to spare macOS minutes): builds Mezzotint for Apple silicon and Intel from the tag, packs Mezzotint.app per
+# architecture (signed ad hoc, ADR 0026), uploads Mezzotint-<version>-macos-<arch>.zip and its .sha256 to the release,
 # adds the macOS rows to the release notes and pushes the filled cask to TerrorSquad/homebrew-tap.
 #   tools/macos-release.sh v1.2.3
 # Needs: rustup, gh (signed in, write access here), git with push access to the tap. Builds in a clean worktree of
@@ -11,7 +11,7 @@ tag=${1:?usage: tools/macos-release.sh v1.2.3}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "macos-release: '$tag' isn't a release tag" >&2; exit 2; }
 [ "$(uname -s)" = Darwin ] || { echo "macos-release: run it on a Mac" >&2; exit 2; }
 version=${tag#v}
-repo=TerrorSquad/stillroom
+repo=TerrorSquad/mezzotint
 cd "$(dirname "$0")/.."
 root=$PWD
 work=$root/target/macos-release/$tag
@@ -26,38 +26,38 @@ rust=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' "$work/src/mise.toml")
 rustup toolchain install "$rust" --profile minimal --no-self-update \
   --target aarch64-apple-darwin --target x86_64-apple-darwin
 export RUSTUP_TOOLCHAIN=$rust
-STILLROOM_BUILD_COMMIT=$(git rev-parse "$tag^{commit}")
-export STILLROOM_BUILD_COMMIT
+MEZZOTINT_BUILD_COMMIT=$(git rev-parse "$tag^{commit}")
+export MEZZOTINT_BUILD_COMMIT
 
 for arch in aarch64 x86_64; do
   target=$arch-apple-darwin
-  (cd "$work/src" && cargo build --release --locked --target "$target" -p stillroom-app --bin stillroom --bin stillroom-cli)
+  (cd "$work/src" && cargo build --release --locked --target "$target" -p mezzotint-app --bin mezzotint --bin mezzotint-cli)
 done
 
-# Stillroom.app per architecture: the bundle `stillroom --install-app` writes (by this Mac's own build), each
+# Mezzotint.app per architecture: the bundle `mezzotint --install-app` writes (by this Mac's own build), each
 # architecture's two binaries put in, then signed ad hoc again, the CLI first (nested code)
 host=$(uname -m | sed 's/arm64/aarch64/')
 for arch in aarch64 x86_64; do
   bins=$work/src/target/$arch-apple-darwin/release
-  "$work/src/target/$host-apple-darwin/release/stillroom" --install-app --to "$work/out/$arch"
-  app=$work/out/$arch/Stillroom.app
-  install -m 755 "$bins/stillroom" "$bins/stillroom-cli" "$app/Contents/MacOS/"
-  codesign --force --sign - "$app/Contents/MacOS/stillroom-cli"
+  "$work/src/target/$host-apple-darwin/release/mezzotint" --install-app --to "$work/out/$arch"
+  app=$work/out/$arch/Mezzotint.app
+  install -m 755 "$bins/mezzotint" "$bins/mezzotint-cli" "$app/Contents/MacOS/"
+  codesign --force --sign - "$app/Contents/MacOS/mezzotint-cli"
   codesign --force --sign - "$app"
   codesign --verify --strict --deep "$app"
-  lipo -archs "$app/Contents/MacOS/stillroom" | grep -qx "${arch/aarch64/arm64}"
-  zip=Stillroom-$version-macos-$arch.zip
+  lipo -archs "$app/Contents/MacOS/mezzotint" | grep -qx "${arch/aarch64/arm64}"
+  zip=Mezzotint-$version-macos-$arch.zip
   ditto -c -k --keepParent "$app" "$work/out/$zip"
   (cd "$work/out" && shasum -a 256 "$zip" >"$zip.sha256")
 done
-gh release upload "$tag" --repo "$repo" --clobber "$work"/out/Stillroom-*-macos-*.zip*
+gh release upload "$tag" --repo "$repo" --clobber "$work"/out/Mezzotint-*-macos-*.zip*
 
 # the release notes: the macOS rows above the Linux one, once
 notes=$(gh release view "$tag" --repo "$repo" --json body --jq .body)
 if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
   url="https://github.com/$repo/releases/download/$tag"
-  rows="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/stillroom\`, or [Stillroom-$version-macos-aarch64.zip]($url/Stillroom-$version-macos-aarch64.zip) |
-| macOS, Intel | \`brew install --cask terrorsquad/tap/stillroom\`, or [Stillroom-$version-macos-x86_64.zip]($url/Stillroom-$version-macos-x86_64.zip) |"
+  rows="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-aarch64.zip]($url/Mezzotint-$version-macos-aarch64.zip) |
+| macOS, Intel | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-x86_64.zip]($url/Mezzotint-$version-macos-x86_64.zip) |"
   awk -v rows="$rows" '{ print } /^\| --- \| --- \|$/ && !done { print rows; done = 1 }' <<<"$notes" \
     | sed 's/^Every file has/The macOS app isn'"'"'t signed by an Apple Developer ID: open it the first time with right-click › Open. Every file has/' \
     >"$work/notes.md"
@@ -65,18 +65,18 @@ if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
 fi
 
 # the cask
-sha() { cut -d' ' -f1 "$work/out/Stillroom-$version-macos-$1.zip.sha256"; }
+sha() { cut -d' ' -f1 "$work/out/Mezzotint-$version-macos-$1.zip.sha256"; }
 git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
 mkdir -p "$work/tap/Casks"
 sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" -e "s/@SHA256_X86_64@/$(sha x86_64)/" \
-  "$work/src/packaging/homebrew/stillroom.rb.in" >"$work/tap/Casks/stillroom.rb"
-if grep -n '@[A-Z0-9_]*@' "$work/tap/Casks/stillroom.rb"; then echo "macos-release: an unfilled placeholder" >&2; exit 1; fi
+  "$work/src/packaging/homebrew/mezzotint.rb.in" >"$work/tap/Casks/mezzotint.rb"
+if grep -n '@[A-Z0-9_]*@' "$work/tap/Casks/mezzotint.rb"; then echo "macos-release: an unfilled placeholder" >&2; exit 1; fi
 cd "$work/tap"
-git add Casks/stillroom.rb
+git add Casks/mezzotint.rb
 if git diff --cached --quiet; then
   echo "macos-release: the cask is already $version"
 else
-  git commit -q -m "stillroom $version"
+  git commit -q -m "mezzotint $version"
   git push -q
 fi
 echo "macos-release: $tag's macOS zips are on the release and the cask is $version"

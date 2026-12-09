@@ -5,9 +5,9 @@
 
 ## Context
 
-People stay with tools like Hydrus and gallery-dl for two things Stillroom lacked: watching a gallery or an artist's
+People stay with tools like Hydrus and gallery-dl for two things Mezzotint lacked: watching a gallery or an artist's
 page so new pictures arrive by themselves, and an archive that stops a picture once deleted from coming back on the
-next download. Both touch the network and the disk, where Stillroom's rules are strict: polite downloading,
+next download. Both touch the network and the disk, where Mezzotint's rules are strict: polite downloading,
 nothing reads by itself, and nothing new written into the per-gallery files.
 
 ## Decision
@@ -23,7 +23,7 @@ nothing reads by itself, and nothing new written into the per-gallery files.
   no second network path and no new walker.
 - **The owner's standing click.** The rule "nothing reads by itself, a read never queues a download" still holds for
   everything else. A subscription is the owner's explicit, revocable choice, made with a Watch button: only its own
-  check reads by itself, and only a listing's check queues the new galleries it finds. A `stillroom://` arrival can
+  check reads by itself, and only a listing's check queues the new galleries it finds. A `mezzotint://` arrival can
   never make one.
 - **Watching a folder downloads galleries added after you start watching.** A listing's first clean check (a
   favourites folder's, or a site definition's listing) records every gallery it lists as a baseline (kept as `seen`
@@ -71,6 +71,6 @@ nothing reads by itself, and nothing new written into the per-gallery files.
   skipped, counted, and said on the Downloads screen (`Downloads::start_notes`).
 - The archive grows by 16 bytes per picture identity and never shrinks: there is no "forget this address". The
   tick in the Downloads box is the way past it.
-- Subscriptions and the archive are Stillroom's own files (`subscriptions.json`, `archive/`), sealed with a key.
+- Subscriptions and the archive are Mezzotint's own files (`subscriptions.json`, `archive/`), sealed with a key.
 - Left out, each easy to add later: a sidebar screen for subscriptions, per-subscription filters, importing or
   exporting gallery-dl or Hydrus archives, a full re-import button.

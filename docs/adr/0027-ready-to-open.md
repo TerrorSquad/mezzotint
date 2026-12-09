@@ -9,7 +9,7 @@ The repository is private and will go public after M27 and M28. Before then it n
 scanned for secrets, personal paths and pictures of unknown origin, and given the files contributors and security
 reporters look for: CONTRIBUTING, a code of conduct, a security policy, issue forms and a threat model. None of it
 is runtime code, but it sets rules every later change keeps (what may be committed, who may rewrite history, where
-a security report goes). Plan: `drafting-table/stillroom/plans/2026-12-19-m27-ready-to-open.md`; the owner's answers (2026-12-19) are
+a security report goes). Plan: `drafting-table/mezzotint/plans/2026-12-19-m27-ready-to-open.md`; the owner's answers (2026-12-19) are
 recorded there.
 
 ## Decision
@@ -35,14 +35,14 @@ recorded there.
 - **No agent rewrites history, force-pushes or deletes a ref.** Agents scan and prepare the recipe; the owner runs
   it.
 - **The scan (`tools/scrub/scan.sh`, `mise run scrub`) covers every commit of every ref:** secrets (gitleaks' rules
-  plus Stillroom's: `STILLROOM_KEY=` with a value, key texts, `passphrase.json`, cookies and sessions, `.env`
+  plus Mezzotint's: `MEZZOTINT_KEY=` with a value, key texts, `passphrase.json`, cookies and sessions, `.env`
   files, private keys, the directory signing key, tokens), personal paths and host names, emails other than the
   commit identities, real site hosts in tests, every blob over 1 MiB and every image (traced to a licence or
   flagged), commit identities, and the largest blobs. Known false positives (fixture keys, fuzz seeds) are in
   `tools/scrub/allow.toml`, each with a reason; a key-shaped string outside the fixtures is never silenced
   (`fixture_keys_are_allow_listed`).
 - **The full report stays in `target/scrub/`, never committed** (it may quote what it found). A summary of counts
-  and categories only goes into `drafting-table/stillroom/qa/scrub-2026-12-19.md` and the PR.
+  and categories only goes into `drafting-table/mezzotint/qa/scrub-2026-12-19.md` and the PR.
 - **Findings in `HEAD` are fixed in M27 as ordinary commits.** Findings only in history go into the owner's
   recipe (`git filter-repo` with `--invert-paths`, `--replace-text`, `--mailmap`), written down, not run.
 - **One rewrite, before going public, after the parked M26 branches merge** (owner answer 2026-12-19). It drops
@@ -103,8 +103,8 @@ recorded there.
 ### 7. The threat model is the long form of Help's Encryption page
 
 - **`docs/security/threat-model.md` follows Help's `encryption` topic** (M12, M18): same claims, same words; Help
-  stays the short in-app version and gains no outside link. It says what Stillroom keeps, whom it guards against
-  (the disk or a backup while locked, another local user, a web page opening `stillroom://`, a hostile site, a
+  stays the short in-app version and gains no outside link. It says what Mezzotint keeps, whom it guards against
+  (the disk or a backup while locked, another local user, a web page opening `mezzotint://`, a hostile site, a
   hostile plugin, a shoulder-surfer or screen share), each defence with its ADR (0008, 0009, 0010, 0016, 0019,
   0022, 0023, 0025, 0026), and what it does not protect against: malware running as the user while unlocked, a
   keylogger, the OS's swap and caches outside the library, file sizes, counts and times, a hidden gallery against

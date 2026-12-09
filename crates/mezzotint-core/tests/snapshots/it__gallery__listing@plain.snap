@@ -1,0 +1,151 @@
+---
+source: crates/mezzotint-core/tests/gallery.rs
+expression: "serde_json::to_string_pretty(&ours).unwrap()"
+---
+[
+  [
+    {
+      "name": "beta",
+      "title": "Beta Gallery",
+      "count": 2,
+      "bytes": 861,
+      "cover": "8a22bef74a3c.png",
+      "updated_at": "2026-02-05T00:00:00.000Z",
+      "tags": [],
+      "note": null,
+      "sources": [
+        "https://example.com/beta/old",
+        "https://example.com/beta"
+      ]
+    },
+    {
+      "name": "alpha",
+      "title": "alpha",
+      "count": 6,
+      "bytes": 1931,
+      "cover": "f27c1c4aeb48.webp",
+      "updated_at": "2026-01-03T10:00:00.000Z",
+      "tags": [
+        "beach",
+        "summer"
+      ],
+      "note": "A note.",
+      "sources": [
+        "https://example.com/alpha"
+      ]
+    },
+    {
+      "name": "delta",
+      "title": "delta",
+      "count": 0,
+      "bytes": 179,
+      "cover": null,
+      "updated_at": "2025-12-01T00:00:00.000Z",
+      "tags": [],
+      "note": null,
+      "sources": [
+        "https://example.com/delta"
+      ]
+    },
+    {
+      "name": "gamma",
+      "title": "gamma",
+      "count": 2,
+      "bytes": 565,
+      "cover": "2afa2971a7e7.jpg",
+      "updated_at": null,
+      "tags": [],
+      "note": null,
+      "sources": []
+    }
+  ],
+  {
+    "beta": [
+      {
+        "file": "3981f3cca2e0.png",
+        "width": 10,
+        "height": 10,
+        "bytes": 98,
+        "starred": false,
+        "hidden": false
+      },
+      {
+        "file": "8a22bef74a3c.png",
+        "width": 11,
+        "height": 11,
+        "bytes": 99,
+        "starred": false,
+        "hidden": false
+      }
+    ],
+    "alpha": [
+      {
+        "file": "f27c1c4aeb48.webp",
+        "width": 12,
+        "height": 34,
+        "bytes": 76,
+        "starred": false,
+        "hidden": false
+      },
+      {
+        "file": "ebd65cf2998e.jpg",
+        "width": 40,
+        "height": 10,
+        "bytes": 274,
+        "starred": true,
+        "hidden": false
+      },
+      {
+        "file": "6f9ca6296f94.png",
+        "width": 50,
+        "height": 50,
+        "bytes": 178,
+        "starred": false,
+        "hidden": true
+      },
+      {
+        "file": "40a397f48f6b.png",
+        "width": 300,
+        "height": 200,
+        "bytes": 118,
+        "starred": false,
+        "hidden": false
+      },
+      {
+        "file": "ca20dcc48187.jpg",
+        "width": 20,
+        "height": 22,
+        "bytes": 274,
+        "starred": false,
+        "hidden": false
+      },
+      {
+        "file": "dbe99f156b45.png",
+        "width": 16,
+        "height": 16,
+        "bytes": 103,
+        "starred": true,
+        "hidden": false
+      }
+    ],
+    "delta": [],
+    "gamma": [
+      {
+        "file": "2afa2971a7e7.jpg",
+        "width": 8,
+        "height": 6,
+        "bytes": 269,
+        "starred": false,
+        "hidden": false
+      },
+      {
+        "file": "938be1760a13.jpg",
+        "width": 6,
+        "height": 8,
+        "bytes": 269,
+        "starred": false,
+        "hidden": false
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 # Security policy
 
-Stillroom keeps private libraries, so a weakness in it matters. Thank you for taking the time to report one.
+Mezzotint keeps private libraries, so a weakness in it matters. Thank you for taking the time to report one.
 
 ## Reporting a weakness
 
@@ -17,7 +17,7 @@ There is no PGP key for now. GitHub's private reporting is encrypted in transit 
 
 ## What happens next
 
-- An acknowledgement within 7 days. That is a goal, not a promise: Stillroom has one maintainer.
+- An acknowledgement within 7 days. That is a goal, not a promise: Mezzotint has one maintainer.
 - A fix, then disclosure once a release carries it. You are credited if you want to be.
 - There is no bug bounty.
 
@@ -29,7 +29,7 @@ Only the latest release gets security fixes.
 
 In scope:
 
-- the app and the `stillroom-cli` command-line tool;
+- the app and the `mezzotint-cli` command-line tool;
 - the library format and its encryption (ADR 0010, ADR 0016);
 - the plugin sandbox (ADR 0023, ADR 0025);
 - the download engine's rules (the private-network guard, robots.txt, what may be requested).
@@ -40,5 +40,5 @@ Out of scope:
 - the content of the sites you download from;
 - an attacker who already holds your unlocked session and your key.
 
-What Stillroom guards against, and what it doesn't, is set out in the
+What Mezzotint guards against, and what it doesn't, is set out in the
 [threat model](docs/security/threat-model.md).

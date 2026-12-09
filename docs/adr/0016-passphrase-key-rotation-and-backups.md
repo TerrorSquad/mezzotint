@@ -6,10 +6,10 @@
 
 ## Amended 2026-12-22
 
-The owner's decisions for Milestone 34, "Passphrase first" (plan `drafting-table/stillroom/plans/2026-12-22-m34-passphrase-first.md`),
+The owner's decisions for Milestone 34, "Passphrase first" (plan `drafting-table/mezzotint/plans/2026-12-22-m34-passphrase-first.md`),
 replacing the parts of the decision below they touch. The original text is kept as it was written, for the
 reasoning. What doesn't change: files stay sealed with the random 256-bit key (ADR 0010), the passphrase wraps it
-exactly as below, a library made before stays as it is (no conversion), and the keychain, `STILLROOM_KEY`, the
+exactly as below, a library made before stays as it is (no conversion), and the keychain, `MEZZOTINT_KEY`, the
 `.env` and the CLI still read the key. The key is never derived from the passphrase: a change of passphrase would
 then seal every picture again, a weak passphrase would be the key itself, and a key change would lose its meaning.
 
@@ -63,7 +63,7 @@ writes outside the usual paths, so the rules are set down together here.
   OS, a 32-byte output. They are stored in the file, so they can rise later without a format change, and bounded
   when the file is read (m ≤ 1 GiB, t ≤ 20, p ≤ 16, exactly 16 bytes of salt, a 12-byte nonce, a 60-byte wrap,
   version 1, kdf `argon2id`, the file under 64 KiB): anything else is "damaged" before Argon2 runs, so a planted
-  file can't make Stillroom allocate or loop without limit; the file is read through one bounded open. A passphrase
+  file can't make Mezzotint allocate or loop without limit; the file is read through one bounded open. A passphrase
   is at least 10 characters and not only whitespace. The passphrase,
   the derived key and the unwrapped text live in `Zeroizing` buffers and never reach `Debug`, a log or an error.
 - **One field, one answer.** Key needed's field takes a key or a passphrase: text that parses as a key and opens
@@ -73,14 +73,14 @@ writes outside the usual paths, so the rules are set down together here.
   of which was tried. The field is made anew after every attempt. Save in keychain saves the unwrapped key, never
   the passphrase.
 - **A passphrase is a typed source** (ADR 0008): after an auto-lock it opens the library like a typed key, and
-  `STILLROOM_KEY`, `.env` and the plain keychain entry stay unread.
+  `MEZZOTINT_KEY`, `.env` and the plain keychain entry stay unread.
 - **Encrypting and rotating are one conversion engine** (milestone 18, Task 2): gallery by gallery into
   `.converting/` and swapped in, with a plain journal (`<data>/stillroom/convert.json`) that holds nothing secret,
   resumable at every step. A gallery is converted whole or not at all. While the journal exists the library can't
   be opened (`LibraryError::Converting`), so nothing acts on a half-converted library. The download archive keeps
   its own random digest key, stored sealed by the library key and sealed again by a conversion, so its digests stay
   valid and pictures removed before a conversion don't download again.
-  - The engine (`crates/stillroom-core/src/convert/`): `begin` refuses a running conversion, a wrong old key, an
+  - The engine (`crates/mezzotint-core/src/convert/`): `begin` refuses a running conversion, a wrong old key, an
     encrypted library to encrypt, a symbolic link anywhere in the galleries or among the own files it converts (the
     folders it leaves alone, such as a linked `models/`, aren't entered), anything in the thumbnails folder that
     isn't a gallery's folder of thumbnails (listed: a custom `THUMBS_DIR` may be shared), or free space under the
@@ -92,7 +92,7 @@ writes outside the usual paths, so the rules are set down together here.
     new key, every JSON file with old picture names replaced in keys and values, other files sealed again; each file
     read back), keep the renames sealed in `stillroom/convert-names/` (for job items), move the original to
     `.converting/<n>.old`, move the build in, record, then remove the original and the thumbnail files in
-    `thumbs/<g>` (only files shaped as Stillroom's thumbnails; the folder goes when that empties it). A stop before the
+    `thumbs/<g>` (only files shaped as Mezzotint's thumbnails; the folder goes when that empties it). A stop before the
     record redoes the gallery from the original (or finishes the swap if the original was already moved aside);
     after it, only the removal is left. Tests stop after every step and resume to the same library.
   - Encrypting names each gallery folder (and each `.trash/<ms>-<g>`) with a fresh 10-character id and sets
@@ -108,7 +108,7 @@ writes outside the usual paths, so the rules are set down together here.
     data folder `collections.json` is sealed (and renamed through `FOLDER_REFS`) and so is each `sessions/*.json`
     (a site's sign-in cookies: an Encrypt seals them, so no cookie stays readable; the reader opens either);
     `settings.json` and `profiles.json` are sealed again only when they are sealed already, as otherwise the library
-    couldn't read them after a key change (they are read, never made, by Stillroom).
+    couldn't read them after a key change (they are read, never made, by Mezzotint).
   - The archive (controller ruling, 2026-12-01, over the plan's "rebuild from `gallery.json`"): its digest key is
     `archive/digest-key`, `{"v":1,"key":"<64 hex>","over":"identity"|"sha256"}` sealed with the library key. A keyed
     library without one digests under the names sub-key as before; a rotation writes that key into the file (so
@@ -117,11 +117,11 @@ writes outside the usual paths, so the rules are set down together here.
 - **The order of key writes** (Task 3): the new key is written where the owner chose (the keychain, the `.env` it
   came from, the passphrase file's `next`) and a sealed `key-check-next` is on disk before the first file changes;
   the old key stops being needed only at the commit, when the last file is converted and `key-check-next` replaces
-  `key-check`. The `.env` rewrite touches only the `STILLROOM_KEY` and `STILLROOM_NEXT_KEY` lines, and leaves the
+  `key-check`. The `.env` rewrite touches only the `MEZZOTINT_KEY` and `MEZZOTINT_NEXT_KEY` lines, and leaves the
   file readable by its owner only (0600). The journal stays until every chosen place holds the new key: a place that
   won't take it (a full disk, a refused keychain) leaves the Converting screen on its failure with Carry on, which
   moves the key again; only then does `finish_commit` remove the journal. Until it does, start-up comes back to the
-  Converting screen, which reads the next-key places, so the new key is never left only in a place Stillroom stops
+  Converting screen, which reads the next-key places, so the new key is never left only in a place Mezzotint stops
   reading.
 - **Keychain entries are per library:** `stillroom://library-key/<library id>` and
   `stillroom://library-key-next/<library id>`, the id from `<data>/stillroom/library-id.json` (32 random hex
@@ -129,7 +129,7 @@ writes outside the usual paths, so the rules are set down together here.
   library: it is no secret, and the entry is read before any key is known. So a conversion, a Save in keychain or a
   start-up tidy of one library never reads, replaces or deletes another library's key. With no journal, start-up
   removes what a Start left without beginning (an orphaned `key-check-next`, the passphrase's `next`, this
-  library's next-key entry); the `.env`'s `STILLROOM_NEXT_KEY` line only when that file's `STILLROOM_KEY` opens this
+  library's next-key entry); the `.env`'s `MEZZOTINT_NEXT_KEY` line only when that file's `MEZZOTINT_KEY` opens this
   library. A key kept in the keychain is replaced there by a rotation: its box can't be unticked.
   Resuming after a stop or a crash asks for the new key first and the old one only if the new key doesn't open
   `key-check` yet (the commit not having happened): asked the other way round, an owner whose crash came after the
@@ -164,13 +164,13 @@ writes outside the usual paths, so the rules are set down together here.
 - The id in `library-id.json` is tied to its folder (a digest of the data folder's real path, never the path;
   salted with the id and left off backups since ADR 0019): a
   copied or moved folder makes an id of its own, remembers the earlier ones (`was`), and finds its key under them
-  or under the one shared `stillroom://library-key` entry that Stillroom used before entries were per library, each
+  or under the one shared `stillroom://library-key` entry that Mezzotint used before entries were per library, each
   only when it opens this folder's `key-check`, then copies it into its own entry. The shared and earlier entries
   are never changed or removed. A backup made under an earlier id is still this library's. The start-up tidy
   removes a next-key entry only when its key opens nothing here, and never while a Start is writing its places.
 - The Converting screen holds the old and the new key while it runs and has no auto-lock (no library is open to
   lock); quitting lets them go, and the run carries on next time.
-- A `STILLROOM_KEY` in the shell that a rotation retired stays where it is (the shell can't be rewritten): the
+- A `MEZZOTINT_KEY` in the shell that a rotation retired stays where it is (the shell can't be rewritten): the
   window passes over it when the keychain's key opens the library, but anything reading keys in `find_key`'s order
   (a future command-line tool) still takes it first.
 - Tests run Argon2 with tiny parameters (`m 64, t 1, p 1`) except one at the real cost; `argon2` and `blake2` are

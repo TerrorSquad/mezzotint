@@ -1,21 +1,21 @@
 <div align="center">
 
-<img src="crates/stillroom-app/assets/icon-128.png" alt="" width="96" height="96">
+<img src="crates/mezzotint-app/assets/icon-128.png" alt="" width="96" height="96">
 
-# Stillroom
+# Mezzotint
 
 **A fast, private, native gallery app for your desktop.**
 
 Browse, view, organise and download large image collections in a GPU-drawn window: no web view, no server, no
-account. Your library can be encrypted at rest. Written in Rust with [GPUI](https://www.gpui.rs).
+account. Your library can be encrypted at rest. Written in Rust with [GPUI](https://www.gpui.rs). Called Stillroom until 0.2.0.
 
-[Website](https://terrorsquad.github.io/stillroom/) · [Install](#install) · [What it does](#what-it-does) · [Never](#what-stillroom-will-never-do) ·
-[Releases](https://github.com/TerrorSquad/stillroom/releases/latest) · [Contributing](#contributing)
+[Website](https://terrorsquad.github.io/mezzotint/) · [Install](#install) · [What it does](#what-it-does) · [Never](#what-mezzotint-will-never-do) ·
+[Releases](https://github.com/TerrorSquad/mezzotint/releases/latest) · [Contributing](#contributing)
 
 ![Rust](https://img.shields.io/badge/rust-1.100-orange?logo=rust)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-blue)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-[![Latest release](https://img.shields.io/github/v/release/TerrorSquad/stillroom?sort=semver)](https://github.com/TerrorSquad/stillroom/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/TerrorSquad/mezzotint?sort=semver)](https://github.com/TerrorSquad/mezzotint/releases/latest)
 
 </div>
 
@@ -42,7 +42,7 @@ The pictures are public-domain artworks from The Metropolitan Museum of Art (CC0
 ## Why
 
 Image collections outgrow the tools for them: photo managers want your files in their database, web galleries want an
-account, and most viewers slow down at a few thousand pictures. Stillroom is a native app that stays quick at
+account, and most viewers slow down at a few thousand pictures. Mezzotint is a native app that stays quick at
 50,000 pictures, keeps your galleries as plain folders on your disk, and treats privacy as the default: an encrypted
 library stays encrypted, and nothing leaves your computer unless you click.
 
@@ -51,7 +51,7 @@ library stays encrypted, and nothing leaves your computer unless you click.
 **macOS** (Apple silicon or Intel):
 
 ```sh
-brew install --cask terrorsquad/tap/stillroom
+brew install --cask terrorsquad/tap/mezzotint
 ```
 
 It isn't signed by an Apple Developer ID, so open it the first time with right-click › **Open**.
@@ -60,13 +60,13 @@ It isn't signed by an Apple Developer ID, so open it the first time with right-c
 and later) or the plain archive.
 
 ```sh
-chmod +x Stillroom-*-x86_64.AppImage && ./Stillroom-*-x86_64.AppImage --install-desktop
+chmod +x Mezzotint-*-x86_64.AppImage && ./Mezzotint-*-x86_64.AppImage --install-desktop
 ```
 
 Every file has a `.sha256` and a build attestation beside it. Checking a download, the macOS zip, the desktop entry
 and building from source: [docs/install.md](docs/install.md).
 
-[releases]: https://github.com/TerrorSquad/stillroom/releases/latest
+[releases]: https://github.com/TerrorSquad/mezzotint/releases/latest
 
 ## What it does
 
@@ -97,12 +97,12 @@ and building from source: [docs/install.md](docs/install.md).
 
 ### Download, politely
 
-- **Paste a gallery address,** or a page of them, and Stillroom saves the full-size pictures: one page at a time per
+- **Paste a gallery address,** or a page of them, and Mezzotint saves the full-size pictures: one page at a time per
   site, with robots.txt, Retry-After and pauses between requests. Jobs survive a restart.
 - **Find a favourites folder's galleries,** then watch a gallery or a folder for what's new.
 - **Knows the software galleries run** (WordPress, Lychee, Piwigo), and a small TOML file teaches it another site,
   written and tested in the window.
-- **A "Send to Stillroom" bookmark** lists a page's galleries in the window; nothing is fetched until you click.
+- **A "Send to Mezzotint" bookmark** lists a page's galleries in the window; nothing is fetched until you click.
 - **A speed limit and download hours,** and a download archive so a picture you deleted is never fetched again.
 
   ![Find its galleries: an organizer's galleries ticked beside the Downloads screen](docs/screenshots/find.png)
@@ -111,7 +111,7 @@ More in [docs/downloading.md](docs/downloading.md) and [docs/sites.md](docs/site
 
 ### Private by default
 
-- **Encrypted libraries** (AES-256-GCM): pictures, names, the index and Stillroom's own files, opened with a
+- **Encrypted libraries** (AES-256-GCM): pictures, names, the index and Mezzotint's own files, opened with a
   passphrase, with a recovery key for when it's forgotten.
 - **Quick-hide** covers the window with one key; the **panic key** also stops downloads, locks and minimises.
 - **Auto-lock** after idle minutes, at sleep, or when the screen locks.
@@ -128,14 +128,14 @@ More in [docs/downloading.md](docs/downloading.md) and [docs/sites.md](docs/site
 - **Your toolbars, sidebar and start screen,** and a tray icon that keeps downloads going with the window closed.
 - **Plugins:** sandboxed WebAssembly picture actions, importers, exporters, sites and picture formats, each
   permission granted by hand ([docs/plugins.md](docs/plugins.md)); rules that act on each gallery as it arrives.
-- **`stillroom-cli`** lists, searches, tags, exports and downloads without a window ([docs/cli.md](docs/cli.md)).
+- **`mezzotint-cli`** lists, searches, tags, exports and downloads without a window ([docs/cli.md](docs/cli.md)).
 
   ![The command palette over the Trash, listing actions and help topics as you type](docs/screenshots/palette.png)
 
 Help is built in (F1), searchable, and **Show me** points at the control a topic is about; `?` lists every key.
 Settings and the environment variables: [docs/configuration.md](docs/configuration.md).
 
-## What Stillroom will never do
+## What Mezzotint will never do
 
 - **Send anything about you.** No telemetry, no analytics, no crash reporter, no account.
 - **Ask the network by itself.** No request without your click, except the downloads and watched checks you set up.
@@ -166,14 +166,14 @@ Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING
 change and the rules a change keeps. Please follow the [code of conduct](CODE_OF_CONDUCT.md). Found a security
 problem? Report it privately, as [SECURITY.md](SECURITY.md) says, never in a public issue.
 
-<a href="https://github.com/TerrorSquad/stillroom/graphs/contributors"><img src="https://contrib.rocks/image?repo=TerrorSquad/stillroom" alt="Stillroom's contributors"></a>
+<a href="https://github.com/TerrorSquad/mezzotint/graphs/contributors"><img src="https://contrib.rocks/image?repo=TerrorSquad/mezzotint" alt="Mezzotint's contributors"></a>
 
 Design decisions are recorded in [docs/adr](docs/adr); the threat model is in
 [docs/security](docs/security/threat-model.md).
 
 ## License
 
-Stillroom is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+Mezzotint is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
 License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
 version. See [LICENSE](LICENSE).
 

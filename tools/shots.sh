@@ -23,8 +23,8 @@ mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-cargo build -q -p stillroom-app --release
-cargo build -q -p stillroom-fake-site --example serve
+cargo build -q -p mezzotint-app --release
+cargo build -q -p mezzotint-fake-site --example serve
 tools/demo-library.sh "$work/data" "$cache"
 data=$work/data
 
@@ -35,7 +35,7 @@ from datetime import datetime, timedelta, timezone
 data = sys.argv[1]
 # times relative to now, so the screen says "10 hours ago" and "in about 14 hours" whenever it runs
 def ago(hours): return (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-own = os.path.join(data, "stillroom")
+own = os.path.join(data, "mezzotint")
 os.makedirs(os.path.join(own, "jobs"), exist_ok=True)
 def sha(s): return hashlib.sha1(s.encode()).hexdigest()[:12]
 def job(url, title, status, saved, when):
@@ -120,12 +120,12 @@ json.dump(prefs, open(path, "w"))
 PY
 }
 start() {
-  # its own socket folder: a Stillroom already open elsewhere (another checkout's run) would take the hand-off
+  # its own socket folder: a Mezzotint already open elsewhere (another checkout's run) would take the hand-off
   mkdir -p -m 700 "$home/runtime"
-  env GPUI_X11_SCALE_FACTOR="$scale" STILLROOM_RUNTIME_DIR="$home/runtime" STILLROOM_ALLOW_PRIVATE_NETWORK=1 HOME="$home" XDG_CONFIG_HOME="$home/config" \
-    STILLROOM_DATA_DIR="$data" STILLROOM_ENV_FILE="$home/empty.env" "$app" >>"$out/app.log" 2>&1 &
+  env GPUI_X11_SCALE_FACTOR="$scale" MEZZOTINT_RUNTIME_DIR="$home/runtime" MEZZOTINT_ALLOW_PRIVATE_NETWORK=1 HOME="$home" XDG_CONFIG_HOME="$home/config" \
+    MEZZOTINT_DATA_DIR="$data" MEZZOTINT_ENV_FILE="$home/empty.env" "$app" >>"$out/app.log" 2>&1 &
   pid=$!
-  wid=$(timeout 60 xdotool search --sync --name '^Stillroom$' | head -1) || { echo "shots: the window never appeared" >&2; exit 1; }
+  wid=$(timeout 60 xdotool search --sync --name '^Mezzotint$' | head -1) || { echo "shots: the window never appeared" >&2; exit 1; }
   xdotool windowmove "$wid" 0 0 windowsize "$wid" $((1280 * scale)) $((875 * scale))
 }
 stop() { kill $pid; wait $pid 2>/dev/null || true; }
@@ -158,9 +158,9 @@ editor_address=(1115 105) # and its Address box
 : >"$out/app.log"
 trap 'kill $pid 2>/dev/null || true' EXIT
 # each pass starts from the same state (the light pass's Watch and Find would show in the dark one)
-[ -d "$data.own" ] || cp -a "$data/stillroom" "$data.own"
+[ -d "$data.own" ] || cp -a "$data/mezzotint" "$data.own"
 for theme in light dark; do
-  rm -rf "$data/stillroom" && cp -a "$data.own" "$data/stillroom"
+  rm -rf "$data/mezzotint" && cp -a "$data.own" "$data/mezzotint"
   theme $theme
   start
   shot galleries 8
@@ -210,7 +210,7 @@ for theme in light dark; do
   shot watching 3
   # a watch is checked at once (and fails: its address is made up), so Find starts again from the staged state
   stop
-  rm -rf "$data/stillroom" && cp -a "$data.own" "$data/stillroom"
+  rm -rf "$data/mezzotint" && cp -a "$data.own" "$data/mezzotint"
   theme $theme
   start
   sleep 2
@@ -317,7 +317,7 @@ for theme in light dark; do
   shot site-editor 4
   stop
   # a gallery in justified rows (Settings' Layout): the grid the View button picks
-  rm -rf "$data/stillroom" && cp -a "$data.own" "$data/stillroom"
+  rm -rf "$data/mezzotint" && cp -a "$data.own" "$data/mezzotint"
   theme $theme justified
   start
   sleep 2
@@ -332,7 +332,7 @@ for scale in ${SHOTS_SCALES:-1 2}; do
   suffix=$([ "$scale" = 2 ] && echo @2x || true)
   env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" \
     xvfb-run -a -s "-screen 0 $((1280 * scale))x$((875 * scale))x24" \
-    "$work/run.sh" "$PWD/target/release/stillroom" "$data" "$PWD/$out" "$work/home" "$site" $scale "$suffix" "$family"
+    "$work/run.sh" "$PWD/target/release/mezzotint" "$data" "$PWD/$out" "$work/home" "$site" $scale "$suffix" "$family"
 done
 [ "${SHOTS_SCALES:-1 2}" = "1 2" ] || { echo "shots: $out/ (SHOTS_SCALES set: docs and site left alone)"; exit 0; }
 # docs/screenshots: the 1x shots, light without a suffix (the names the README uses)

@@ -2,16 +2,13 @@
 # attestation, and the release notes. CI builds only Linux; the macOS app and the Homebrew cask come from
 # tools/macos-release.sh, run by hand on a Mac once this has run.
 #
-# It runs once the Release workflow (release.yml, dist's) has published a release, and packs that release's own
-# binaries: nothing is compiled twice. Not one of dist's custom jobs, since dist 0.34.0 writes their `uses:` as
-# `$/.github/...`, which GitHub refuses (dist-workspace.toml). By hand: Actions > Release extras > Run, with the tag.
-# A dry run of release.yml (on a branch, no tag) and its pull-request plans start nothing here.
+# Started by hand once the Release workflow (release.yml, dist's) has published a release: Actions > Release extras >
+# Run, with the tag. It packs that release's own binaries: nothing is compiled twice. Not one of dist's custom jobs,
+# since dist 0.34.0 writes their `uses:` as `$/.github/...`, which GitHub refuses (dist-workspace.toml). No
+# workflow_run trigger: it never fired after a Release run that Release Please dispatched.
 name: Release extras
 
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -23,10 +20,8 @@ permissions:
   contents: read
 
 jobs:
-  # The release this is for: the tag a dispatched, successful Release run was started on, or the one typed in; empty
-  # (and every other job skipped) for anything else.
+  # The release this is for: the tag typed in; empty (and every other job skipped) when it isn't a release tag.
   tag:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-22.04
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -35,7 +30,7 @@ jobs:
       - id: tag
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+          TAG: ${{ inputs.tag }}
         run: |
           if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "'$TAG' isn't a release tag: nothing to add"
@@ -64,20 +59,20 @@ jobs:
           persist-credentials: false
       - name: Fetch the release's Linux binaries
         run: |
-          name=stillroom-app-x86_64-unknown-linux-gnu
+          name=mezzotint-app-x86_64-unknown-linux-gnu
           mkdir -p target/release-bins
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir target/release-bins \
             -p "$name.tar.xz" -p "$name.tar.xz.sha256"
           (cd target/release-bins && sha256sum -c "$name.tar.xz.sha256" && tar -xJf "$name.tar.xz")
-          echo "STILLROOM_BIN_DIR=$PWD/target/release-bins/$name" >> "$GITHUB_ENV"
+          echo "MEZZOTINT_BIN_DIR=$PWD/target/release-bins/$name" >> "$GITHUB_ENV"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq desktop-file-utils
       - name: Pack the AppImage
         run: tools/appimage.sh build
       - uses: actions/attest@v4
         with:
-          subject-path: target/appimage/Stillroom-*-x86_64.AppImage
+          subject-path: target/appimage/Mezzotint-*-x86_64.AppImage
       - name: Add it to the release
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber target/appimage/Stillroom-*-x86_64.AppImage*
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber target/appimage/Mezzotint-*-x86_64.AppImage*
 
   # The release page: what to download first, each file linked, then GitHub's own notes (every pull request with its
   # author, first-time contributors, the compare link) in place of release-please's commit list, which CHANGELOG.md
@@ -104,7 +99,7 @@ jobs:
 
           | System | |
           | --- | --- |
-          | Linux, x86_64 | $(link "Stillroom-$VERSION-x86_64.AppImage") or $(link stillroom-app-x86_64-unknown-linux-gnu.tar.xz) |
+          | Linux, x86_64 | $(link "Mezzotint-$VERSION-x86_64.AppImage") or $(link mezzotint-app-x86_64-unknown-linux-gnu.tar.xz) |
 
           Every file has a \`.sha256\`, and the Linux ones a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
 

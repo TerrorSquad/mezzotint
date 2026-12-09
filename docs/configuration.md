@@ -29,13 +29,13 @@ Open **Settings** with the gear at the bottom of the sidebar. Changes apply at o
 
 | Variable                         | What it does                                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `STILLROOM_DATA_DIR`             | The library folder (`DATA_DIR` is read too). Otherwise, the last one you opened.                                    |
-| `STILLROOM_IMAGES_DIR`           | Where the galleries live, if not `<data>/images` (`IMAGES_DIR` is read too).                                        |
-| `STILLROOM_THUMBS_DIR`           | Where thumbnails live, if not `<data>/thumbs` (`THUMBS_DIR` is read too).                                           |
-| `STILLROOM_KEY`                  | The library key (32 bytes, base64). Also read from `STILLROOM_ENV_FILE`, a `.env` file or the system keychain.      |
-| `STILLROOM_COOKIES`              | The `cookies.txt` to send with downloads, if not the one in the folder Stillroom starts from.                       |
-| `STILLROOM_USER_AGENT`           | The browser identity sent with the cookies from `cookies.txt` (a saved session keeps its own otherwise).            |
-| `STILLROOM_ALLOW_PRIVATE_NETWORK`| `1` lets downloads reach private-network addresses (a gallery on your LAN).                                         |
+| `MEZZOTINT_DATA_DIR`             | The library folder (`DATA_DIR` is read too). Otherwise, the last one you opened.                                    |
+| `MEZZOTINT_IMAGES_DIR`           | Where the galleries live, if not `<data>/images` (`IMAGES_DIR` is read too).                                        |
+| `MEZZOTINT_THUMBS_DIR`           | Where thumbnails live, if not `<data>/thumbs` (`THUMBS_DIR` is read too).                                           |
+| `MEZZOTINT_KEY`                  | The library key (32 bytes, base64). Also read from `MEZZOTINT_ENV_FILE`, a `.env` file or the system keychain.      |
+| `MEZZOTINT_COOKIES`              | The `cookies.txt` to send with downloads, if not the one in the folder Mezzotint starts from.                       |
+| `MEZZOTINT_USER_AGENT`           | The browser identity sent with the cookies from `cookies.txt` (a saved session keeps its own otherwise).            |
+| `MEZZOTINT_ALLOW_PRIVATE_NETWORK`| `1` lets downloads reach private-network addresses (a gallery on your LAN).                                         |
 
 ## The key and the keychain
 
@@ -43,7 +43,7 @@ Open **Settings** with the gear at the bottom of the sidebar. Changes apply at o
 the **recovery key**: save it somewhere safe, since it opens the library if the passphrase is forgotten. The
 passphrase wraps the key (Argon2id and AES-256-GCM, in `<data>/stillroom/passphrase.json`).
 
-On start Stillroom also looks for the key in `STILLROOM_KEY`, then `STILLROOM_ENV_FILE` or a `.env` file, then the
+On start Mezzotint also looks for the key in `MEZZOTINT_KEY`, then `MEZZOTINT_ENV_FILE` or a `.env` file, then the
 system keychain (Secret Service on Linux, such as GNOME Keyring or KWallet; Keychain on macOS). Without one it shows
 **Key needed**, which asks for the passphrase (or, with **Use the recovery key**, the key); **Save in keychain**
 means you're asked no more. Each library has its own keychain entry, `stillroom://library-key/<id>`.
@@ -54,5 +54,5 @@ carry on, and the old key works until the end. A key in the shell can't be rewri
 passphrase too. After a rotation, back up into a new, empty folder. **Encrypt this library…** does the same for a
 plain library.
 
-Stillroom keeps its own files (index, preferences) in `<data>/stillroom/`. It never recreates a missing custom
+Mezzotint keeps its own files (index, preferences) in `<data>/stillroom/`. It never recreates a missing custom
 folder, such as one on an unplugged drive, on your system disk.

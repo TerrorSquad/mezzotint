@@ -1,9 +1,9 @@
-# First start (M31 Task 2): no remembered folder and no library anywhere, as a newcomer meets Stillroom.
+# First start (M31 Task 2): no remembered folder and no library anywhere, as a newcomer meets Mezzotint.
 # Start a new library (made in the suggested folder on the click), the empty Galleries, a first download, viewing
 # it, Hide now and back, then Settings > Security, where a passphrase and a lock are set up. The review:
-# drafting-table/stillroom/qa/first-five-minutes-2026-12-19.md; T8 fixed what it found here.
+# drafting-table/mezzotint/qa/first-five-minutes-2026-12-19.md; T8 fixed what it found here.
 open none
-note I've just installed Stillroom and have never used it. I want somewhere to keep pictures.
+note I've just installed Mezzotint and have never used it. I want somewhere to keep pictures.
 shot choose-folder
 note It says a library is a folder, and offers to start a new one in the folder it suggests.
 click new-library
@@ -12,7 +12,7 @@ shot new-library
 note A one-line welcome. I'll read it, then get rid of it and see what's here.
 click welcome-skip
 shot empty-galleries
-note Can Stillroom surprise me with something yet?
+note Can Mezzotint surprise me with something yet?
 key ctrl+k
 type surprise
 shot palette-surprise

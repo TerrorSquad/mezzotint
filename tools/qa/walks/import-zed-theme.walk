@@ -1,6 +1,6 @@
 # Import a Zed theme file (M31 T10).
 open plain
-note I like my editor's colours; I want Stillroom to look the same.
+note I like my editor's colours; I want Mezzotint to look the same.
 click nav-settings
 shot settings
 click theme-import

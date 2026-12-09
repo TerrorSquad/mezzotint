@@ -8,7 +8,7 @@
 Milestone 30 has the viewer's details panel say what a picture says about itself (camera, lens, exposure, the date
 taken, the prompt and seed an image generator wrote), offers tags the CLIP model sees in a picture, adds a compare
 view to Duplicates and opens JPEG XL. A picture's metadata is the owner's private business (a place, a prompt), so
-how it is read and where it may go matters more than what is shown. Plan: `drafting-table/stillroom/plans/2026-12-15-m30-know-your-pictures.md`.
+how it is read and where it may go matters more than what is shown. Plan: `drafting-table/mezzotint/plans/2026-12-15-m30-know-your-pictures.md`.
 
 ## Decision
 
@@ -123,7 +123,7 @@ how it is read and where it may go matters more than what is shown. Plan: `draft
 - AVIF: `picture_mime` no longer answers `image/avif` (nothing here decodes it); HEIC and AVIF stay out (owner
   answer 6).
 - Search: `type:jxl`, through the existing `type:` field (the file's extension).
-- Size, measured: a release `stillroom-cli` grows from 33.74 MB to 35.71 MB stripped (+1.97 MB, 43.00 to 45.31 MB
+- Size, measured: a release `mezzotint-cli` grows from 33.74 MB to 35.71 MB stripped (+1.97 MB, 43.00 to 45.31 MB
   unstripped), over the plan's 1.0-1.5 MB estimate. Measured by building the binary before and after (no
   `cargo bloat` here); the window carries the same decoder, so its cost is the same order.
 

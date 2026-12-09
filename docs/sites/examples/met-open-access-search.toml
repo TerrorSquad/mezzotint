@@ -8,7 +8,7 @@
 #   `primaryImageSmall` a smaller copy, which is never read. `primaryImage` is empty for a work that isn't open
 #   access, so that picture fails with "The site doesn't show this picture's full size to guests".
 # The search page's address (www.metmuseum.org) and the API (collectionapi.metmuseum.org) are the same site, so
-# the API may be asked. The museum asks for at most 80 requests a second; Stillroom's own pace is far slower,
+# the API may be asked. The museum asks for at most 80 requests a second; Mezzotint's own pace is far slower,
 # and `[pace]` keeps at least half a second between pages, as a courtesy to a public service.
 format = 1
 id = "met-open-access"

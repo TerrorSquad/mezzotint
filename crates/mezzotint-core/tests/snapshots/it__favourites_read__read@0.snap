@@ -1,0 +1,76 @@
+---
+source: crates/mezzotint-core/tests/favourites_read.rs
+expression: "kept(&view, &state, &e.site.base)"
+---
+{
+  "view": {
+    "galleries": [
+      {
+        "url": "SITE/gallery/5",
+        "title": "First gallery",
+        "favourites": 2
+      },
+      {
+        "url": "SITE/gallery/6",
+        "title": null,
+        "favourites": 1
+      },
+      {
+        "url": "SITE/gallery/7",
+        "title": null,
+        "favourites": 1
+      },
+      {
+        "url": "SITE/gallery/8",
+        "title": null,
+        "favourites": 1
+      }
+    ],
+    "failed": [],
+    "holds": "photos",
+    "pages": 2,
+    "photos": 5,
+    "done": 5,
+    "capped": null,
+    "error": null,
+    "check": null
+  },
+  "state": {
+    "url": "SITE/showfavorites.php?userid=5&folderid=1",
+    "photos": {
+      "SITE/photo/501": {
+        "url": "SITE/photo/501",
+        "gallery": {
+          "url": "SITE/gallery/5",
+          "title": "First gallery"
+        }
+      },
+      "SITE/photo/502": {
+        "url": "SITE/photo/502",
+        "gallery": {
+          "url": "SITE/gallery/5",
+          "title": "its gallery"
+        }
+      },
+      "SITE/photo/503": {
+        "url": "SITE/photo/503",
+        "gallery": {
+          "url": "SITE/gallery/6"
+        }
+      },
+      "SITE/photo/504": {
+        "url": "SITE/photo/504",
+        "gallery": {
+          "url": "SITE/gallery/7"
+        }
+      },
+      "SITE/photo/505": {
+        "url": "SITE/photo/505",
+        "gallery": {
+          "url": "SITE/gallery/8"
+        }
+      }
+    },
+    "holds": "photos"
+  }
+}

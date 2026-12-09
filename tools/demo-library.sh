@@ -16,7 +16,7 @@ import hashlib, json, os, re, subprocess, sys, time, urllib.request
 manifest, data, cache = sys.argv[1:4]
 m = json.load(open(manifest))
 # a generic name, as the museums ask of API clients; nothing about who runs it
-ua = {"User-Agent": "stillroom-demo-library-builder"}
+ua = {"User-Agent": "mezzotint-demo-library-builder"}
 for g, gallery in enumerate(m["galleries"]):
     # the folder is a slug (the format's gallery names: a-z, 0-9 and -); the title is in gallery.json
     folder = os.path.join(data, "images", re.sub(r"[^a-z0-9]+", "-", gallery["title"].lower()).strip("-"))

@@ -191,7 +191,7 @@ mod plugin {
     use super::{is_archive, natural, pages, title_of};
 
     wit_bindgen::generate!({
-        path: "../../../crates/stillroom-plugins/wit",
+        path: "../../../crates/mezzotint-plugins/wit",
         world: "plugin",
     });
 

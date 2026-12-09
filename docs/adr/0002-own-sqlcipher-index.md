@@ -1,4 +1,4 @@
-# 0002. Stillroom keeps an index, SQLCipher with the db sub-key
+# 0002. Mezzotint keeps an index, SQLCipher with the db sub-key
 
 - Date: 2026-11-29
 - Status: Accepted
@@ -10,7 +10,7 @@ rebuilt from the files and kept in step by per-gallery stamps avoids that, as lo
 
 ## Decision
 
-- Stillroom keeps its cache at `<data>/stillroom/index.db` (tables `galleries` and `pictures`), only ever read from
+- Mezzotint keeps its cache at `<data>/stillroom/index.db` (tables `galleries` and `pictures`), only ever read from
   the files. `list_galleries` / `read_gallery` answer from it after a stamp check per gallery.
 - A stamp is the mtimes (ms) of the gallery folder, its stamped JSON files and `thumbs/<gallery>`, joined with ':';
   '' (always read again) when any is from the last 2 s. A changed stamp reads the gallery again; a folder gone from
@@ -23,7 +23,7 @@ rebuilt from the files and kept in step by per-gallery stamps avoids that, as lo
   when it won't open: damaged, made with another key, encrypted while no key is loaded, or plain while one is. It is
   deleted and rebuilt from the files (with the loaded key, or plain). A lock held by another connection past the
   busy timeout is the one exception: reported, never deleted under it. That is safe only because the index is a
-  cache of files Stillroom reads, holding nothing of its own. Writes take the lock up front (`BEGIN IMMEDIATE`), so
+  cache of files Mezzotint reads, holding nothing of its own. Writes take the lock up front (`BEGIN IMMEDIATE`), so
   two connections never fail each other with `SQLITE_BUSY_SNAPSHOT`.
 
 ## Consequences

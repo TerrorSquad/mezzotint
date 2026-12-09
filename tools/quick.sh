@@ -1,7 +1,7 @@
 #!/bin/sh
 # fmt + clippy + nextest for the crates touched since HEAD, or for the `-p <crate>` arguments given.
 # The tests run are the changed crates' and every crate depending on them (nextest's rdeps), as a change to
-# stillroom-core can break stillroom-app's tests. `mise run check` stays the gate before a commit.
+# mezzotint-core can break mezzotint-app's tests. `mise run check` stays the gate before a commit.
 cd "$(git rev-parse --show-toplevel)"
 pkgs="$*"
 filter=""

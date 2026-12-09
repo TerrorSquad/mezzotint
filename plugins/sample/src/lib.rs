@@ -19,7 +19,7 @@ use stillroom::plugin::types::{Error, Gallery};
 use stillroom::plugin::{export, import, library, pictures, write};
 
 wit_bindgen::generate!({
-    path: "../../crates/stillroom-plugins/wit",
+    path: "../../crates/mezzotint-plugins/wit",
     world: "plugin-decoder",
 });
 

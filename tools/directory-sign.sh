@@ -3,7 +3,7 @@
 #
 # The private key stays offline: make it on a machine (or an encrypted drive) that never holds a checkout pushed
 # anywhere, keep it there, and never commit it, paste it into CI or put it in this repository. Only the public key
-# goes into the binary (`directory::PUBLIC_KEY` in crates/stillroom-core/src/directory.rs), and only the signature
+# goes into the binary (`directory::PUBLIC_KEY` in crates/mezzotint-core/src/directory.rs), and only the signature
 # (`index.json.sig`) goes into the directory repository beside `index.json`.
 #
 #   tools/directory-sign.sh keygen <key.pem>            make the key (once), print its public half for PUBLIC_KEY
@@ -11,7 +11,7 @@
 #   tools/directory-sign.sh sign <key.pem> <index.json> write <index.json>.sig (64 raw bytes) and check it
 #
 # Sign the exact bytes you publish: any change to index.json after signing (a reformat, a line ending) makes every
-# Stillroom say "The directory's list didn't check out".
+# Mezzotint say "The directory's list didn't check out".
 set -eu
 
 die() {

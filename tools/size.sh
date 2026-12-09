@@ -5,9 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 budget=$((115 * 1000 * 1000))
-cargo build -q -p stillroom-app --profile dist --features cli
-for bin in stillroom stillroom-cli; do
+cargo build -q -p mezzotint-app --profile dist --features cli
+for bin in mezzotint mezzotint-cli; do
   echo "size: $bin $(($(stat -c %s "target/dist/$bin") / 1000 / 1000)) MB"
 done
-size=$(stat -c %s target/dist/stillroom)
-[ "$size" -le "$budget" ] || { echo "size: stillroom is $((size / 1000 / 1000)) MB, over the $((budget / 1000 / 1000)) MB budget" >&2; exit 1; }
+size=$(stat -c %s target/dist/mezzotint)
+[ "$size" -le "$budget" ] || { echo "size: mezzotint is $((size / 1000 / 1000)) MB, over the $((budget / 1000 / 1000)) MB budget" >&2; exit 1; }

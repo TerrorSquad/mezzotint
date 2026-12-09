@@ -6,7 +6,7 @@ rust = { version = "1.100.1", components = "rustfmt,clippy", targets = "wasm32-u
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
 "aqua:EmbarkStudios/cargo-deny" = "0.22.2"
 "github:bnjbvr/cargo-machete" = "0.10.1"
-# The third-party licence list (about.toml, tools/licences.sh -> crates/stillroom-app/assets/third-party.txt).
+# The third-party licence list (about.toml, tools/licences.sh -> crates/mezzotint-app/assets/third-party.txt).
 "github:EmbarkStudios/cargo-about" = "0.9.3"
 # Spelling (_typos.toml) and TOML formatting (.taplo.toml).
 "aqua:crate-ci/typos" = "1.52.2"
@@ -17,27 +17,27 @@ rust = { version = "1.100.1", components = "rustfmt,clippy", targets = "wasm32-u
 "aqua:mozilla/sccache" = "0.20.1"
 # Makes the plugin fixtures components (`component new`) and checks the WIT (`component wit`).
 "aqua:bytecodealliance/wasm-tools" = "1.262.0"
-# The approved screenshots (crates/stillroom-app/tests/screens/) are in Git LFS: without it they are pointer files.
+# The approved screenshots (crates/mezzotint-app/tests/screens/) are in Git LFS: without it they are pointer files.
 "aqua:git-lfs/git-lfs" = "3.8.1"
 # Release builds (dist-workspace.toml); tools/check-dist.sh checks release.yml against it.
 cargo-dist = "0.34.0"
 
 [env]
 # sccache (above) wraps rustc; incremental builds of our own crates stay as they are. Not under CI (GitHub's
-# runners): no cache survives there to reuse. The smoke container sets STILLROOM_SCCACHE and a shared cache volume.
-RUSTC_WRAPPER = "{% if env.CI and not env.STILLROOM_SCCACHE %}{% else %}sccache{% endif %}"
+# runners): no cache survives there to reuse. The smoke container sets MEZZOTINT_SCCACHE and a shared cache volume.
+RUSTC_WRAPPER = "{% if env.CI and not env.MEZZOTINT_SCCACHE %}{% else %}sccache{% endif %}"
 
 [tasks.dev]
-description = "Run the stillroom-cli: mise run dev -- ls"
-run = "cargo run -p stillroom-core --bin stillroom-cli --"
+description = "Run the mezzotint-cli: mise run dev -- ls"
+run = "cargo run -p mezzotint-core --bin mezzotint-cli --"
 
 [tasks.app]
-description = "Run the Stillroom window"
-run = "cargo run -p stillroom-app --release --bin stillroom"
+description = "Run the Mezzotint window"
+run = "cargo run -p mezzotint-app --release --bin mezzotint"
 
 [tasks.profile]
 description = "The window with Tracy profiling (release, `profile` feature): open Tracy's GUI and connect"
-run = "cargo run -p stillroom-app --release --features profile --bin stillroom"
+run = "cargo run -p mezzotint-app --release --features profile --bin mezzotint"
 
 [tasks.smoke]
 description = "The real window under Xvfb: screenshots in target/smoke/"
@@ -72,7 +72,7 @@ description = "tests/smoke.rs in a Linux container, checked against tests/screen
 run = "tools/smoke/linux.sh"
 
 [tasks.install-smoke]
-description = "The desktop install under Xvfb: a stillroom:// link reaches the one window (install_smoke_arrival_confirms)"
+description = "The desktop install under Xvfb: a mezzotint:// link reaches the one window (install_smoke_arrival_confirms)"
 run = "tools/smoke/install.sh"
 
 [tasks.package]
@@ -80,7 +80,7 @@ description = "Build the AppImage and smoke it in containers (Ubuntu 22.04, Debi
 run = "tools/appimage.sh && tools/smoke/appimage.sh"
 
 [tasks.plugin-fixture]
-description = "Rebuild the plugin fixtures (plugins/) into crates/stillroom-plugins/tests/fixtures/ with SHA256SUMS"
+description = "Rebuild the plugin fixtures (plugins/) into crates/mezzotint-plugins/tests/fixtures/ with SHA256SUMS"
 run = "tools/plugin-fixture.sh"
 
 [tasks.plugin-examples]
@@ -88,7 +88,7 @@ description = "Rebuild the first-party example plugins (plugins/examples/) into 
 run = "tools/plugin-examples.sh"
 
 [tasks.licences]
-description = "Regenerate the third-party licence list Settings › About shows (crates/stillroom-app/assets/third-party.txt)"
+description = "Regenerate the third-party licence list Settings › About shows (crates/mezzotint-app/assets/third-party.txt)"
 run = "tools/licences.sh"
 
 [tasks.test]
@@ -118,5 +118,5 @@ description = "Scan every commit of every ref for secrets, personal paths, big b
 run = "tools/scrub/scan.sh"
 
 [tasks.quick]
-description = "While iterating: fmt, clippy and tests of the crates changed since HEAD (or: mise run quick -- -p stillroom-core)"
+description = "While iterating: fmt, clippy and tests of the crates changed since HEAD (or: mise run quick -- -p mezzotint-core)"
 run = "tools/quick.sh"

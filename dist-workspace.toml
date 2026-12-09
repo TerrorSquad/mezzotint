@@ -12,7 +12,7 @@ ci = "github"
 # custom jobs (`global-artifacts-jobs`, `publish-jobs`): dist 0.34.0 writes them as `uses: $/.github/workflows/...`,
 # which GitHub refuses, and release.yml is never edited by hand.
 targets = ["x86_64-unknown-linux-gnu"]
-# Only stillroom-app is released (stillroom-core is publish = false); its cli feature adds the `stillroom-cli` binary.
+# Only mezzotint-app is released (mezzotint-core is publish = false); its cli feature adds the `mezzotint-cli` binary.
 features = ["cli"]
 install-path = "CARGO_HOME"
 # ADR 0026 decision 4: a .sha256 per file and a combined sha256.sum, a CycloneDX SBOM, the dependency list embedded in
@@ -21,7 +21,7 @@ checksum = "sha256"
 cargo-cyclonedx = true
 cargo-auditable = true
 github-attestations = true
-# STILLROOM_BUILD_COMMIT for Settings › About (about::build)
+# MEZZOTINT_BUILD_COMMIT for Settings › About (about::build)
 github-build-setup = "../build-setup.yml"
 # beside the README and LICENSE dist adds by itself: the MPL-2.0 notice for the public suffix list in the binary
 include = ["THIRD-PARTY-NOTICES.md"]

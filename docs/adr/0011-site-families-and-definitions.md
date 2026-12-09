@@ -1,20 +1,20 @@
 # 0011. Site families are built-in TOML definitions, read by the one interpreter that reads the owner's own
 
 - Date: 2026-11-29
-- Status: Accepted (amended 2026-12-09: the image-board families were removed; Stillroom ships only the gallery
+- Status: Accepted (amended 2026-12-09: the image-board families were removed; Mezzotint ships only the gallery
   families below)
 
 ## Context
 
-Stillroom's page reader works for sites that show their pictures in plain pages, and `profiles.json` tunes it per
+Mezzotint's page reader works for sites that show their pictures in plain pages, and `profiles.json` tunes it per
 site. Many sites instead run the same gallery software (WordPress, Lychee, Piwigo), which answers a
 public API or regular markup, and some show only samples to the page reader while the API names the original.
-Owners also want to teach Stillroom a new site without waiting for a release. Every new way to read a site is a new
+Owners also want to teach Mezzotint a new site without waiting for a release. Every new way to read a site is a new
 way to be impolite, to save a sample as the full size, or to carry a secret in a file someone shares.
 
 ## Decision
 
-- **Built-ins are definitions.** Each family is a TOML file in `crates/stillroom-core/src/download/sites/builtin/`,
+- **Built-ins are definitions.** Each family is a TOML file in `crates/mezzotint-core/src/download/sites/builtin/`,
   embedded with `include_str!` and read by the same parser, validator and interpreter (`sites/def.rs`,
   `sites/walk.rs`) as the owner's files in `<data>/stillroom/sites/`. A family's special needs became format
   features any definition can use: `[detect]` and `auto` (recognising the software), `fallback` (an API closed to
@@ -54,7 +54,7 @@ way to be impolite, to save a sample as the full size, or to carry a secret in a
 - **Caps.** A definition file is at most 64 KiB and at most 200 are read; a gallery reads at most 200 list pages and
   10 000 pictures; a listing read follows at most 50 pages; `per_page` is 1 to 1000, `page_start` at most
   1 000 000, `end_status` only 400, 404 or 410.
-- **No gallery-dl code.** gallery-dl is GPL-2.0-only, which can't be combined with Stillroom's GPL-3.0-or-later,
+- **No gallery-dl code.** gallery-dl is GPL-2.0-only, which can't be combined with Mezzotint's GPL-3.0-or-later,
   and nothing was taken from it or any other GPL downloader: no code, no extractor patterns, no regular
   expressions, no test data. Running it as an external tool was rejected too: it would bring its own network path
   past the polite lanes and the full-size rule. Each family was written from the software's own public
@@ -87,7 +87,7 @@ Copied from each built-in's header comment.
 - **The Met** retired its one-answer `/v1/search` on 2026-10-01; the example uses the paged `/v1.1/search`
   (offset paging). Its search answers bare object ids, so `{item}` (the item itself) was added for `page_url`.
 - **Wikimedia Commons'** robots.txt asks every robot to stay out of `/w/`, which holds `api.php` and the category
-  pages' next links. Stillroom keeps robots.txt for pages, so the planned MediaWiki API example (cursor paging on
+  pages' next links. Mezzotint keeps robots.txt for pages, so the planned MediaWiki API example (cursor paging on
   `continue.gcmcontinue`) would be refused at its first page. The example reads the category page and each file's
   page instead (`paging = "none"`, a category's first 200 files). Cursor paging stays covered by the fake site's
   tests.

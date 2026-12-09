@@ -4,7 +4,7 @@
 #   blobs.tsv         personal paths, host names and emails found in any blob, with the paths that held it
 #   big.tsv           every blob over 1 MiB, and images.tsv every image, with whether HEAD still has it
 #   identities.txt    commit authors and committers; trailers.txt the Claude attribution lines per kind
-#   summary.txt       counts per category (what drafting-table/stillroom/qa/scrub-*.md copies; never the values)
+#   summary.txt       counts per category (what drafting-table/mezzotint/qa/scrub-*.md copies; never the values)
 # The report may quote what it found: it stays in target/, never committed. Nothing here rewrites anything.
 set -eu
 cd "$(git rev-parse --show-toplevel)"

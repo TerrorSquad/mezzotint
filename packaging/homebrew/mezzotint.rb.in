@@ -1,0 +1,44 @@
+# The Homebrew cask in TerrorSquad/homebrew-tap (Casks/mezzotint.rb), filled with the version and the two zips'
+# SHA-256 and pushed by tools/macos-release.sh (run on a Mac) on each release, without these top comment lines. The
+# zips are that script's Mezzotint-<version>-macos-<arch>.zip (cask_names_release_files). Mezzotint.app is signed
+# ad hoc only (ADR 0026): the caveat says how to open it the first time.
+cask "mezzotint" do
+  arch arm: "aarch64", intel: "x86_64"
+
+  version "@VERSION@"
+  sha256 arm:   "@SHA256_AARCH64@",
+         intel: "@SHA256_X86_64@"
+
+  url "https://github.com/TerrorSquad/mezzotint/releases/download/v#{version}/Mezzotint-#{version}-macos-#{arch}.zip"
+  name "Mezzotint"
+  desc "Browse, view and download image galleries"
+  homepage "https://github.com/TerrorSquad/mezzotint"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  # Info.plist asks for macOS 11 (install.rs), older than any Homebrew supports: no minimum to state
+  depends_on :macos
+
+  app "Mezzotint.app"
+  binary "#{appdir}/Mezzotint.app/Contents/MacOS/mezzotint"
+  binary "#{appdir}/Mezzotint.app/Contents/MacOS/mezzotint-cli"
+
+  # Mezzotint's own files outside the library only: the remembered data folder, desktop.json, the start-at-login
+  # agent and the socket folder. Never the library (wherever it is), its key or the keychain.
+  zap trash: [
+        "~/Library/Application Support/stillroom/data-dir",
+        "~/Library/Application Support/stillroom/desktop.json",
+        "~/Library/Caches/mezzotint",
+        "~/Library/LaunchAgents/app.mezzotint.login.plist",
+        "~/Library/Saved Application State/io.github.TerrorSquad.Mezzotint.savedState",
+      ],
+      rmdir: "~/Library/Application Support/mezzotint"
+
+  caveats <<~EOS
+    Mezzotint isn't signed by Apple. The first time, open it from Applications with right-click (or Control-click)
+    and Open, then Open again in the dialog.
+  EOS
+end

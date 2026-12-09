@@ -5,7 +5,7 @@
 
 ## Context
 
-Until now Stillroom never deleted a library file: the download engine set a replaced or similar picture aside
+Until now Mezzotint never deleted a library file: the download engine set a replaced or similar picture aside
 (`<file>.deleted`, its time in the folder's `deleted.json`) and nothing ever removed it. Milestone 13 lets the owner
 set pictures and whole galleries aside from the window and get them back from a Trash screen. Things set aside need
 to go away in the end, or the trash only grows; and the library format already has a trash of its own
@@ -13,7 +13,7 @@ to go away in the end, or the trash only grows; and the library format already h
 
 ## Decision
 
-- **The format's own trash, one implementation.** `crates/stillroom-core/src/trash.rs` sets pictures aside and back
+- **The format's own trash, one implementation.** `crates/mezzotint-core/src/trash.rs` sets pictures aside and back
   (rename to and from `<file>.deleted`, the time in `deleted.json`, sealed with a key, one write per gallery) and
   moves a gallery to `images/.trash/<ms>-<name>/` and back (to a free name when `<name>` was taken meanwhile: `-2`
   plain, a new random id with a key). The engine's single-picture set-aside (`store::set_aside`) is the same code
@@ -53,8 +53,8 @@ to go away in the end, or the trash only grows; and the library format already h
 
 ## Consequences
 
-- Stillroom now deletes library files, but only through the purge, only by shape, only after 30 days.
-- A library's existing trash (from before Stillroom, or from the engine) shows on the Trash screen and is purged on
+- Mezzotint now deletes library files, but only through the purge, only by shape, only after 30 days.
+- A library's existing trash (from before Mezzotint, or from the engine) shows on the Trash screen and is purged on
   the same schedule.
 - One lock serialises every `deleted.json` change in the library; the edits are short renames and one JSON write.
 - A gallery restored into a taken name comes back as `<name>-2` (or a new id with a key) while its download job

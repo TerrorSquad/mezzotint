@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <!-- Plain tray icon: a dot in a ring that says nothing about Mezzotint. Black on transparent, a template image for
+       the macOS menu bar (only its alpha counts). One filled path (the ring an even-odd annulus, never a stroke):
+       GTK's symbolic loader fills every shape, which would fill a stroked ring's inside; Plasma recolours
+       ColorScheme-Text. -->
+  <style>.ColorScheme-Text{color:#000}</style>
+  <path class="ColorScheme-Text" fill="currentColor" fill-rule="evenodd"
+        d="M11 3a8 8 0 1 0 0 16a8 8 0 1 0 0-16ZM11 5a6 6 0 1 1 0 12a6 6 0 1 1 0-12ZM11 8.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"/>
+</svg>

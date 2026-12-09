@@ -1,9 +1,0 @@
----
-source: crates/stillroom-core/tests/gallery.rs
-assertion_line: 207
-expression: "run(&[\"ls\"])"
----
-Beta Gallery	2 pictures	861 B
-alpha	6 pictures	1.9 KB
-delta	0 pictures	179 B
-gamma	2 pictures	565 B

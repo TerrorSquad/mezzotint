@@ -29,7 +29,7 @@ library and its key. A lost key left a dead end. Decision 1 is extended, not rep
 - **Why it is safe to offer.** Without the key nothing can be read, so deleting reveals nothing. The risk is deleting a
   library whose key would turn up later; hence the typed `delete everything`, the "where it might be" text before the
   button, and **never after a lock**: a library locked a moment ago, or whose key is in the keychain or a `.env` that
-  a lock stops Stillroom reading, must not look lost. It is offered only when Key needed shows because nothing opened
+  a lock stops Mezzotint reading, must not look lost. It is offered only when Key needed shows because nothing opened
   the library at start (a wrong key typed in this session is exactly the lost-key case; the phrase guards it).
 
 The original text below is kept as it was written.
@@ -38,38 +38,38 @@ The original text below is kept as it was written.
 
 M31 walks the whole app as a newcomer before M28 builds the first impression on it. Most of its work is fixes
 found by that walk; five parts shape the code and need settling first. The largest is **Start over**: the owner
-asked for a way to "purge every file Stillroom created", which makes it a third deletion beside ADR 0013's 30-day
-purge and ADR 0016's conversion, and the only one that removes Stillroom's own folder, keychain entries and per-user
+asked for a way to "purge every file Mezzotint created", which makes it a third deletion beside ADR 0013's 30-day
+purge and ADR 0016's conversion, and the only one that removes Mezzotint's own folder, keychain entries and per-user
 files. The others are guided tours on Show me's ring, the macOS menu bar's commands on Linux, importing Zed theme
-files, and text-field borders at WCAG's 3:1. Plan: `drafting-table/stillroom/plans/2026-12-19-m31-fresh-eyes.md` (decisions 2, 3, 5, 7
+files, and text-field borders at WCAG's 3:1. Plan: `drafting-table/mezzotint/plans/2026-12-19-m31-fresh-eyes.md` (decisions 2, 3, 5, 7
 and 8); its owner answers (provisional, the plan's defaults) are recorded there.
 
 ## Decision
 
 ### 1. Start over: the third deletion
 
-- **What it is:** Stillroom forgets this library and itself. Everything it made goes; the owner's pictures stay
+- **What it is:** Mezzotint forgets this library and itself. Everything it made goes; the owner's pictures stay
   unless they also ask for those; the window returns to Choose folder as on a first start, with this folder
   suggested.
-- **Removed (only what Stillroom made, each named in the dialog with its size):**
+- **Removed (only what Mezzotint made, each named in the dialog with its size):**
   - `<data>/stillroom/` whole (the index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`, `favourites/`,
     `subscriptions.json`, `archive/`, `searches.json`, `not-same.json`, `site-health.json`, `library-id.json`,
     `places.json`, `labels.json`, `tag-groups.json`, `seen.json`, `smart-folders.json`, `plugins.json`, `plugins/`,
     `rules.json`, `themes.json`, `views.json`, `models/`, `passphrase.json`, the `lock`), except what is kept below.
-  - From the thumbnails folder, only files shaped as Stillroom's thumbnails, then the folder if it is then empty. A
+  - From the thumbnails folder, only files shaped as Mezzotint's thumbnails, then the folder if it is then empty. A
     custom `THUMBS_DIR` may be shared: anything else there is listed and left (the conversion's rule), and there only
-    the folders named after this library's galleries (in `images/` or its Trash) are Stillroom's (review 2026-12-02:
+    the folders named after this library's galleries (in `images/` or its Trash) are Mezzotint's (review 2026-12-02:
     another program's `.webp` pictures in a shared folder would have gone).
   - This library's keychain entries (`stillroom://library-key/<id>` and `…-next/<id>`) and, on macOS, the
     presence-checked item, when the key is forgotten (below). Never the old shared `stillroom://library-key` or
     another library's entry (ADR 0016: nothing done for one library touches another's).
-  - In Stillroom's config folder: the remembered `data-dir` file only when it names this library, `desktop.json`,
-    and the start-at-login file only when it carries our mark (`X-Stillroom-Installed=true`, `StillroomInstalled`);
+  - In Mezzotint's config folder: the remembered `data-dir` file only when it names this library, `desktop.json`,
+    and the start-at-login file only when it carries our mark (`X-Mezzotint-Installed=true`, `MezzotintInstalled`);
     the config folder itself only when it is then empty.
 - **Kept, and the dialog says so:** the galleries folder and everything in it (pictures, `gallery.json`, the
   organising files, `.deleted` pictures, `images/.trash/`); `collections.json` and `key-check` (they belong to the
   galleries: an encrypted gallery without its `key-check` can't be told from a damaged one); `settings.json`,
-  `profiles.json`, `sessions/` and `cookies.txt` (Stillroom reads them, never makes them); the `.env` and the
+  `profiles.json`, `sessions/` and `cookies.txt` (Mezzotint reads them, never makes them); the `.env` and the
   environment variables a key came from; backups wherever they were made; the installed program and its menu entry;
   the owner's site definitions in `<data>/stillroom/sites/` unless **Also remove my site definitions** is ticked
   (the owner's own work, often hand-written).
@@ -79,15 +79,15 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
   folder is listed and left, and the folder goes only when it is then empty. A custom `IMAGES_DIR` is treated the
   same way. Shape matching is the purge's own rule, so a stray file of the owner's is never taken.
 - **The program and its menu entry stay.** `--uninstall-desktop` or the package manager removes those, and the
-  dialog says so in one line. Starting over is about data; removing the way to launch Stillroom (on a Mac possibly
-  the running `.app`) surprises, and AppImage, Flatpak and AUR installs aren't Stillroom's to remove.
+  dialog says so in one line. Starting over is about data; removing the way to launch Mezzotint (on a Mac possibly
+  the running `.app`) surprises, and AppImage, Flatpak and AUR installs aren't Mezzotint's to remove.
 - **Confirmation:** the dialog lists what goes, what stays and what is refused, says "This can't be undone. Back up
   first?" with a **Back up…** button (Settings › Backup), and enables its button only once the owner types
   `start over` (or `delete everything` with the second tick). `app.start_over` ("Start over…") opens the dialog and
   never acts alone. A typed phrase is the usual guard for an action with no undo.
 - **Where it lives:** the end of Settings › About and the palette, only with a library open and unlocked; never on
   Locked, Key needed or Converting. **No CLI command:** the keychain steps are the window's, a destructive command
-  in a script is easy to run by accident, and the CLI never runs beside a running Stillroom anyway.
+  in a script is easy to run by accident, and the CLI never runs beside a running Mezzotint anyway.
 - **Encrypted libraries:**
   - The dialog asks for the passphrase or the key before its button enables (the reveal's prompt). Someone who
     walks up to an unlocked window shouldn't be able to destroy without the secret.
@@ -107,17 +107,17 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
      the keychain steps have what they need.
   3. Outside the data folder first: the keychain entries (when chosen), `desktop.json`, start at login. Each step is
      idempotent.
-  4. `<data>/stillroom/` is renamed to `<data>/.stillroom-start-over-<ms>/` in one atomic rename; what stays (`sites/`,
+  4. `<data>/stillroom/` is renamed to `<data>/.mezzotint-start-over-<ms>/` in one atomic rename; what stays (`sites/`,
      and with the key kept `passphrase.json` and `library-id.json`) is renamed into a new `<data>/stillroom/`; then
      the renamed tree is removed file by file.
   5. Thumbnails by shape; then the galleries, when chosen.
   6. The remembered `data-dir` last; the window shows Choose folder.
   Before step 4's rename nothing in the data folder has changed. A crash after it leaves a
-  `.stillroom-start-over-<ms>` folder, which `start_over::finish_interrupted` (called by `OpenLibrary::open`,
+  `.mezzotint-start-over-<ms>` folder, which `start_over::finish_interrupted` (called by `OpenLibrary::open`,
   `Library::locate` and the next Start over) removes: folders of exactly that shape only. One rename makes the cut
   atomic, as the purge's `.trash/.purging-<entry>` does; a journal inside the folder being removed would go with it.
 - **Never through a link, never outside the folders it names:** `plan` walks with `symlink_metadata`; a symlink
-  anywhere it would remove refuses the whole Start over up front, listed ("Stillroom won't remove through a link:
+  anywhere it would remove refuses the whole Start over up front, listed ("Mezzotint won't remove through a link:
   remove these yourself"), and nothing is removed.
 - **Through `fsio`:** removals are `fsio::remove_file` (never follows a link) and `fsio::remove_dir` (an empty
   folder only) under a new `Op::Remove`, so `test-hooks`' `Faults` reach them; a fault leaves a state a rerun
@@ -171,7 +171,7 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
 - **`#rrggbbaa` is read;** a translucent colour is composited over the theme's background before any contrast lift,
   since gpui-kit draws its tokens on that background.
 - **No Zed themes are bundled** (each would need its licence recorded, ADR 0027's asset audit). Export stays
-  gpui-kit's schema, the format Stillroom's own import reads whole.
+  gpui-kit's schema, the format Mezzotint's own import reads whole.
 
 ### 5. Field borders at 3:1
 
@@ -184,10 +184,10 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
 
 ## Consequences
 
-- Stillroom has three deletions, each by shape, never through a link and through `fsio`: the purge, a conversion
+- Mezzotint has three deletions, each by shape, never through a link and through `fsio`: the purge, a conversion
   and Start over. Start over is the only one that touches `<data>/stillroom/` as a whole, the keychain or the config
   folder, and the only one that can take galleries, only on a second tick and a second phrase.
-- A crash during Start over leaves either an untouched library or a `.stillroom-start-over-<ms>` folder the next
+- A crash during Start over leaves either an untouched library or a `.mezzotint-start-over-<ms>` folder the next
   open finishes; there is no half-started state to resume.
 - An encrypted library started over with its galleries kept still opens with its key or passphrase; forgetting the
   key is a deliberate act that needs the key typed.

@@ -1,5 +1,5 @@
 [package]
-name = "stillroom-fuzz"
+name = "mezzotint-fuzz"
 version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -13,17 +13,17 @@ cargo-fuzz = true
 
 [features]
 # the plugin manifest target pulls in the plugin host (wasmtime); the other targets don't need it
-plugins = ["dep:stillroom-plugins"]
+plugins = ["dep:mezzotint-plugins"]
 # the theme import target pulls in the window's crate (GPUI), without its plugin host
-app = ["dep:stillroom-app", "dep:serde_json"]
+app = ["dep:mezzotint-app", "dep:serde_json"]
 
 [dependencies]
 libfuzzer-sys = "0.4"
 jiff = { version = "1", default-features = false, features = ["std"] }
 tempfile = "3"
-stillroom-core = { path = "../crates/stillroom-core", features = ["test-hooks"] }
-stillroom-plugins = { path = "../crates/stillroom-plugins", optional = true }
-stillroom-app = { path = "../crates/stillroom-app", default-features = false, optional = true }
+mezzotint-core = { path = "../crates/mezzotint-core", features = ["test-hooks"] }
+mezzotint-plugins = { path = "../crates/mezzotint-plugins", optional = true }
+mezzotint-app = { path = "../crates/mezzotint-app", default-features = false, optional = true }
 serde_json = { version = "1", optional = true }
 
 [profile.release]

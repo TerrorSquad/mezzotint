@@ -5,12 +5,12 @@
 
 ## Context
 
-ADR 0011 gave Stillroom site definitions: TOML files the owner drops in `<data>/stillroom/sites/`, read by the one
-interpreter and validator the built-in families use. Writing one meant an editor outside Stillroom, a restart of
+ADR 0011 gave Mezzotint site definitions: TOML files the owner drops in `<data>/stillroom/sites/`, read by the one
+interpreter and validator the built-in families use. Writing one meant an editor outside Mezzotint, a restart of
 the Sites list and a Test press per try. Milestone 20 brings the writing into the window (an editor with a live
 test, importing a file someone shared), shows which sites work and why the others don't, repairs a gallery with
 missing pictures, keeps the tags a site lists, and lets the owner cap the download rate and choose its hours.
-Each is a new way to ask a site for too much, to write where Stillroom shouldn't, or to leak a secret.
+Each is a new way to ask a site for too much, to write where Mezzotint shouldn't, or to leak a secret.
 
 ## Decision
 
@@ -65,11 +65,11 @@ Each is a new way to ask a site for too much, to write where Stillroom shouldn't
   (downloads, subscription checks, night retries), never the owner's own clicks: a job's and a check's `Stop` is
   `held_to_hours`, and `Net::polite` waits for the hours before each request (robots.txt included) while one under
   way finishes. The hours are whole hours by the local clock; the wait is `next_in_window`'s, so DST moves it as it
-  moves the night window, and the clock is looked at again at least each minute. Both are Stillroom-only settings in `prefs.json`; `settings.json` is never written.
+  moves the night window, and the clock is looked at again at least each minute. Both are Mezzotint-only settings in `prefs.json`; `settings.json` is never written.
 - **The public suffix list** (vendored, read with `include_str!`; MPL-2.0, compatible with GPL-3.0-or-later) is used
   for the walk's same-site rule only. Every stored key that names a site keeps `site_of`, so nothing stored changes
   and no index step is needed.
-  - Where: `crates/stillroom-core/src/download/sites/psl.dat`, the file as published at
+  - Where: `crates/mezzotint-core/src/download/sites/psl.dat`, the file as published at
     <https://publicsuffix.org/list/public_suffix_list.dat>, byte for byte (its first lines keep its licence notice,
     `VERSION: 2026-11-29_08-21-45_UTC` and `COMMIT: a41d76414645d0089818616ea680f45238f35c83`), fetched 2026-11-30.
     SHA-256 `ea32cc08a4ce51c987b1f52d548ebb2c331c168c001b2a406b89104eebb66c19`, pinned by `psl.rs`'s test: a

@@ -7,12 +7,12 @@
 
 Until now the window used gpui-kit's stock light theme: no dark mode, no accent, and nothing that followed the
 desktop. The owner asked for light and dark, an accent colour, text size, density, thumbnail size and a font choice,
-applied live and remembered with the library. The look is in `drafting-table/stillroom/design/2026-11-29-visual-pass.md`.
+applied live and remembered with the library. The look is in `drafting-table/mezzotint/design/2026-11-29-visual-pass.md`.
 
 ## Decision
 
-- **One theme file plus an accent overlay.** `crates/stillroom-app/assets/theme.json` holds two neutral themes, "Stillroom
-  Light" and "Stillroom Dark", in gpui-kit's theme schema, embedded with `include_str!`. `look::apply` loads it once,
+- **One theme file plus an accent overlay.** `crates/mezzotint-app/assets/theme.json` holds two neutral themes, "Mezzotint
+  Light" and "Mezzotint Dark", in gpui-kit's theme schema, embedded with `include_str!`. `look::apply` loads it once,
   switches the mode with `Theme::change`, then sets the accent's handful of keys (primary and its button, ring, link,
   slider, progress, caret, selection) with `Theme::update`, which is gpui-kit's documented order. Ten accents
   (libadwaita's nine and Graphite) are fixed values in `look.rs`. A generated colour system (Linear's LCH) was

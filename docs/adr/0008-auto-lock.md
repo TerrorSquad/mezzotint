@@ -14,11 +14,11 @@ leave the process, and opening it again must take more than sitting down at the 
 - **What a lock protects:** the key and the decrypted pictures in this process's memory, and the screen. The lock
   is a full close, not a cover: every `Arc<OpenLibrary>` is dropped (grids, viewer, thumbnail caches, GPU atlas
   images, Find views) and the download engine is shut down, so `Key`'s `ZeroizeOnDrop` runs and the SQLCipher
-  connection closes. `engine_shutdown_releases_library` (stillroom-core) pins that nothing of the engine keeps a
+  connection closes. `engine_shutdown_releases_library` (mezzotint-core) pins that nothing of the engine keeps a
   handle after `Downloads::shutdown()` and drop, with a finished Find read, a running job and an archive flush.
-- **What it doesn't protect:** a key the owner put in the environment (`STILLROOM_KEY`) or a `.env` stays readable
+- **What it doesn't protect:** a key the owner put in the environment (`MEZZOTINT_KEY`) or a `.env` stays readable
   there; a memory dump taken while unlocked; anything another program copied out.
-- **Kept in memory across a lock, on purpose:** `stillroom://` arrivals still waiting to be confirmed go back to the
+- **Kept in memory across a lock, on purpose:** `mezzotint://` arrivals still waiting to be confirmed go back to the
   in-memory inbox (addresses only, never written to disk), so they show again after unlock. If the owner opens
   another folder instead, they land in that library's Downloads panel, still waiting for a click. The app's own
   `prefs.json` settings stay loaded too (appearance, the auto-lock settings, the gallery-name pattern): they hold no
@@ -29,13 +29,13 @@ leave the process, and opening it again must take more than sitting down at the 
   releasing it, on the private heap and on the fallback path alike (the build doesn't set `SQLCIPHER_OMIT_MALLOC`).
   So the derived keys don't outlive the connection. `cipher_memory_security` (wiping every page buffer SQLite
   frees) stays off: it costs speed on every query and the page cache goes with the connection anyway.
-- **Unlocking after a lock** never reads `STILLROOM_KEY`, `.env` or the plain keychain entry again (`lock::unlock_sources`):
+- **Unlocking after a lock** never reads `MEZZOTINT_KEY`, `.env` or the plain keychain entry again (`lock::unlock_sources`):
   they would open it for whoever sits at the desk. Only a typed key, or a keychain item the OS reads after checking
   the person.
   - **Linux:** the typed key only. The Secret Service checks nobody at read time, so `unlock::available()` is false.
   - **macOS:** the route in order of preference, all through security-framework 3.7's safe API (no `unsafe`, no
     LocalAuthentication bindings, never the `security` command with the key on its command line):
-    1. a generic password (`stillroom-unlock` / `STILLROOM_KEY`) with `USER_PRESENCE` access control, so every read asks
+    1. a generic password (`mezzotint-unlock` / `MEZZOTINT_KEY`) with `USER_PRESENCE` access control, so every read asks
        for Touch ID or the login password;
     2. if macOS refuses that for the ad-hoc-signed bundle (`errSecMissingEntitlement`, -34018: the data-protection
        keychain wants a signing team), a legacy item trusting no application. security-framework 3.7 has no safe
@@ -43,7 +43,7 @@ leave the process, and opening it again must take more than sitting down at the 
     3. otherwise the typed key.
   - **The spike's outcome:** no Mac was at hand when this was written, so route 3 ships: `unlock::available()` is
     false on macOS too. Route 1 is written (`unlock::save` / `read`, macOS only) with a by-hand test
-    (`unlock_round_trip`, ignored) to run from `stillroom --install-app`'s bundle and from the bare binary. If it
+    (`unlock_round_trip`, ignored) to run from `mezzotint --install-app`'s bundle and from the bare binary. If it
     works from both, `available()` turns true on macOS in a follow-up that records it here.
 - **Triggers:** GPUI (gpui-pre 0.3.14) exposes system sleep (`App::on_system_sleep`: macOS
   `NSWorkspaceWillSleepNotification`, Linux logind `PrepareForSleep`) but not screen lock. Sleep locks (when on);
@@ -64,5 +64,5 @@ leave the process, and opening it again must take more than sitting down at the 
   again; `shutdown_cuts_long_import_short`), and a listing check's waiting thread sees the shutdown within a second.
 - `lock::unlock_sources` is the one policy: opening reads the environment, `.env` and the plain keychain entry only
   when it allows them, and Unlock with an empty field falls back on the presence-checked item only when it allows
-  that. The app remembers a lock until the library opens again, so a problem screen in between (another Stillroom
+  that. The app remembers a lock until the library opens again, so a problem screen in between (another Mezzotint
   holding the library, another folder chosen) still takes no key from them.

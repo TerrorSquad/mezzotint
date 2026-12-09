@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Summarises a dev build's usage diary (crates/stillroom-app/src/diary.rs): actions per screen, how they were
+# Summarises a dev build's usage diary (crates/mezzotint-app/src/diary.rs): actions per screen, how they were
 # started, the undo rate, the most-undone actions, dialogs closed without acting and the slowest steps.
 # usage: tools/qa/diary.sh [diary files...]   (default: every day in the diary's folder)
 set -euo pipefail
@@ -8,13 +8,13 @@ command -v jq >/dev/null || { echo "diary.sh needs jq" >&2; exit 1; }
 
 if [ $# -eq 0 ]; then
   if [ "$(uname)" = Darwin ]; then
-    dir="$HOME/Library/Logs/Stillroom/diary"
+    dir="$HOME/Library/Logs/Mezzotint/diary"
   else
     dir="${XDG_STATE_HOME:-$HOME/.local/state}/stillroom/diary"
   fi
   shopt -s nullglob
   set -- "$dir"/*.jsonl
-  [ $# -gt 0 ] || { echo "no diary in $dir (a dev build with --features diary and STILLROOM_DIARY=1 writes one)" >&2; exit 1; }
+  [ $# -gt 0 ] || { echo "no diary in $dir (a dev build with --features diary and MEZZOTINT_DIARY=1 writes one)" >&2; exit 1; }
 fi
 
 cat "$@" | jq -rs '

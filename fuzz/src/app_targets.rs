@@ -1,9 +1,9 @@
-//! The theme import's fuzz body (M31 T10): a module of `fuzz/` (with its `app` feature) and of stillroom-app's `it`
+//! The theme import's fuzz body (M31 T10): a module of `fuzz/` (with its `app` feature) and of mezzotint-app's `it`
 //! test binary, like `core_targets.rs`. A theme file is checked whole, gpui-kit's own or a Zed family mapped by
 //! `from_zed`: an error and never a panic, and what passes is one or two themes, at most one of each mode.
 #![allow(clippy::missing_panics_doc)]
 
-use stillroom_app::themes;
+use mezzotint_app::themes;
 
 /// A theme file's text: through `check` (the sniff, `from_zed`, then `check_value`), and any JSON straight through
 /// `from_zed`.

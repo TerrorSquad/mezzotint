@@ -1,6 +1,6 @@
-# Writing a Stillroom plugin
+# Writing a Mezzotint plugin
 
-A Stillroom plugin is one `.wasm` file: a WebAssembly component built for `wasm32-unknown-unknown` (no WASI), with a
+A Mezzotint plugin is one `.wasm` file: a WebAssembly component built for `wasm32-unknown-unknown` (no WASI), with a
 small manifest inside it. The owner installs it from **Plugins › Install from file…** (or, once it opens, from the
 plugin directory: see below), sees what it asks for with nothing ticked, and grants each permission separately. A
 plugin can offer five kinds of hook:
@@ -10,8 +10,8 @@ plugin can offer five kinds of hook:
 - **Importers**: rows under **Import from…**, run on a folder or file the owner picks.
 - **Exporters**: rows under **Export to…**, writing files into a folder the owner picks.
 - **Sites** (M25): galleries of a site the [site-definition format](sites.md) can't describe, read for downloads;
-  Stillroom makes every request.
-- **Decoders** (M25): picture formats Stillroom doesn't read (camera RAW, Photoshop), turned into pixels when a
+  Mezzotint makes every request.
+- **Decoders** (M25): picture formats Mezzotint doesn't read (camera RAW, Photoshop), turned into pixels when a
   picture is shown or thumbnailed.
 
 A rule (the Rules screen) can also run a plugin's picture action on each arriving gallery it matches, as if the
@@ -36,7 +36,7 @@ Each example has a README with its permissions and its pure logic tested nativel
 
 A plugin runs only for the length of one call, in a fresh instance: nothing it keeps in memory survives to the
 next call. It has no filesystem, no network of its own (only `net.get`, below), no clock and no randomness beyond what the host passes in; a component
-that imports anything Stillroom doesn't offer (WASI included) is refused at install. Each call is bounded:
+that imports anything Mezzotint doesn't offer (WASI included) is refused at install. Each call is bounded:
 
 | Limit | Value |
 |---|---|
@@ -67,9 +67,9 @@ while the owner has them revealed), a set-aside picture, a cookie, the library's
 | `library.write` | `write.*`: tags, picture tags, notes, titles, collections, ratings, `add-picture`, and for importers `new-gallery`; never a delete |
 | `ui.menu` | its actions in the right-click menus and the palette |
 | `files.export` | `export.write`: a file into the folder the owner picked in the Export dialog |
-| `net` | `net.get`: one page (HTML or JSON, at most 8 MiB) from a host in `net-hosts` the owner ticked, through Stillroom's polite downloader; no cookies, no headers, never a picture |
+| `net` | `net.get`: one page (HTML or JSON, at most 8 MiB) from a host in `net-hosts` the owner ticked, through Mezzotint's polite downloader; no cookies, no headers, never a picture |
 | `decode` | the `decoder` hook: the bytes of one picture in a format the manifest's `decoders` claim, in memory, to turn into RGBA |
-| `sites.read` | the `site` hook: reading the manifest's `sites` for downloads; Stillroom fetches every page (on the address' own site) and every picture itself |
+| `sites.read` | the `site` hook: reading the manifest's `sites` for downloads; Mezzotint fetches every page (on the address' own site) and every picture itself |
 
 A call into a permission the owner didn't grant returns `error::denied`; it never traps, so a plugin can carry on
 with less. Every write a call makes is collected and applied after it returns `ok`, as one edit the owner can undo
@@ -84,7 +84,7 @@ private network, and carries no cookie and no session.
 
 ## The interfaces
 
-The WIT lives in `crates/stillroom-plugins/wit/`, package `stillroom:plugin@0.1.0`; each interface carries its own
+The WIT lives in `crates/mezzotint-plugins/wit/`, package `stillroom:plugin@0.1.0`; each interface carries its own
 version. A picture action exports:
 
 ```wit
@@ -150,7 +150,7 @@ set off now is held only by Pause everything.
 ### Site plugins
 
 A site plugin exports `site` and needs `sites.read`; the manifest's `sites` say which addresses it reads (`hosts`
-with `net-hosts`' rules, `paths` as a site definition's regular expressions, at most 8 sites). Stillroom calls
+with `net-hosts`' rules, `paths` as a site definition's regular expressions, at most 8 sites). Mezzotint calls
 `read(site, address, pages)` with no pages first; the plugin answers with what it needs next:
 
 ```wit
@@ -163,7 +163,7 @@ with `net-hosts`' rules, `paths` as a site definition's regular expressions, at 
   }
 ```
 
-Stillroom fetches every page itself, through its polite downloader, and only on the address' own site: a page
+Mezzotint fetches every page itself, through its polite downloader, and only on the address' own site: a page
 elsewhere comes back as an error and is never asked for. It fetches the pictures too, at full size only: `thumb` is
 kept, never requested, and a `full` that looks like a thumbnail address is dropped. Limits per address: 32 calls,
 64 pages (8 per answer), 10 000 pictures, 200 tags; past the page and call limits the download fails with "The
@@ -181,7 +181,7 @@ stays a definition's job.
 `format` is the manifest's decoder id. `probe` sees the first 64 KiB and may decline a variant the plugin can't
 read. `decode` gets the whole picture (at most 128 MiB) in memory and returns 8-bit RGBA, `width * height * 4`
 bytes; `max-side` (960 for a thumbnail) is a hint for a smaller decode, such as an embedded preview. An answer over
-Stillroom's pixel or memory caps, or whose length doesn't match its size, is refused before anything is built.
+Mezzotint's pixel or memory caps, or whose length doesn't match its size, is refused before anything is built.
 Without an on decoder those pictures stay in the library unthumbnailed, and **Import** takes their extension only
 while one is on.
 
@@ -220,9 +220,9 @@ sites = [{ id = "albums", name = "Album pages", hosts = ["example.org"], paths =
 
 A decoder (M25, `decode`) claims a format by `extensions` (three or four lower-case letters, what the library names
 a picture by) and `magic` (hex bytes at an offset within the first 64): at most 8 decoders, 16 extensions and 8
-patterns of at most 16 bytes each. Magic is matched first, then the extension; a format Stillroom reads itself (JPEG,
+patterns of at most 16 bytes each. Magic is matched first, then the extension; a format Mezzotint reads itself (JPEG,
 PNG, GIF, WebP, TIFF, JPEG XL) never reaches a plugin, and when two plugins claim one format the first installed
-wins. What `decode` returns is checked against Stillroom's pixel and memory caps before anything is built from it.
+wins. What `decode` returns is checked against Mezzotint's pixel and memory caps before anything is built from it.
 
 Ask only for what the plugin uses: at install, an interface the component imports without its permission declared
 is refused.
@@ -234,7 +234,7 @@ WIT:
 
 ```rust
 wit_bindgen::generate!({
-    path: "../../crates/stillroom-plugins/wit",
+    path: "../../crates/mezzotint-plugins/wit",
     world: "plugin",
 });
 
@@ -278,7 +278,7 @@ With the toolchain pinned in `mise.toml` (`mise install`: Rust with the `wasm32-
 ```sh
 cargo build --release --target wasm32-unknown-unknown            # the core module
 wasm-tools component new target/wasm32-unknown-unknown/release/my_plugin.wasm -o component.wasm
-cargo run -p stillroom-plugins --bin embed-manifest -- component.wasm manifest.toml my-plugin.wasm
+cargo run -p mezzotint-plugins --bin embed-manifest -- component.wasm manifest.toml my-plugin.wasm
 ```
 
 `embed-manifest` (in this repository) appends the manifest as the component's custom section; `my-plugin.wasm` is
@@ -288,18 +288,18 @@ machine, and tests rebuild and compare them.
 
 ## Plugins from a file are unsigned
 
-Stillroom installs any plugin file the owner picks, with a warning that it isn't signed. The permissions are the
+Mezzotint installs any plugin file the owner picks, with a warning that it isn't signed. The permissions are the
 guard: grant only what a plugin needs, and only to plugins from somewhere you trust.
 
 ## The plugin directory
 
-The **Directory** tab on **Plugins** lists plugins from a public repository, `TerrorSquad/stillroom-plugins-directory`:
+The **Directory** tab on **Plugins** lists plugins from a public repository, `TerrorSquad/mezzotint-plugins-directory`:
 one `index.json` and its ed25519 signature `index.json.sig`. The addresses, the hosts plugin files may come from
-and the public key are pinned in Stillroom (`crates/stillroom-core/src/directory.rs`). The directory ships switched
+and the public key are pinned in Mezzotint (`crates/mezzotint-core/src/directory.rs`). The directory ships switched
 off (`directory::ENABLED` is false) until that repository is public; until then the tab says it isn't open and
 nothing is asked.
 
-Stillroom asks for the list only when the owner presses **Check the directory** or **Refresh**, checks its signature
+Mezzotint asks for the list only when the owner presses **Check the directory** or **Refresh**, checks its signature
 before reading it, and keeps it in memory until the library locks or closes. **Install…** fetches the plugin's file,
 compares its size and SHA-256 with the entry, loads it as a picked file is loaded, and compares its manifest's id,
 version and permissions with the entry; only then does the usual install card show, saying the file was checked.
@@ -315,10 +315,10 @@ To list a plugin, add an entry to `index.json` (`deny_unknown_fields`; at most 5
   "plugins": [{
     "id": "psd", "name": "Photoshop files", "version": "0.1.0",
     "description": "Shows .psd files by the flattened picture saved inside them.",
-    "author": "Stillroom", "homepage": "https://github.com/TerrorSquad/stillroom-plugins-directory",
+    "author": "Mezzotint", "homepage": "https://github.com/TerrorSquad/mezzotint-plugins-directory",
     "permissions": ["decode"], "netHosts": [],
-    "url": "https://github.com/TerrorSquad/stillroom-plugins-directory/releases/download/psd-0.1.0/psd.wasm",
-    "sha256": "<lower-case hex SHA-256 of the file>", "size": 123456, "minStillroom": "0.25"
+    "url": "https://github.com/TerrorSquad/mezzotint-plugins-directory/releases/download/psd-0.1.0/psd.wasm",
+    "sha256": "<lower-case hex SHA-256 of the file>", "size": 123456, "minMezzotint": "0.25"
   }]
 }
 ```

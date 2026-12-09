@@ -20,13 +20,13 @@ use stillroom::plugin::write;
 
 #[cfg(not(feature = "wasi"))]
 wit_bindgen::generate!({
-    path: "../../crates/stillroom-plugins/wit",
+    path: "../../crates/mezzotint-plugins/wit",
     world: "plugin-decoder",
 });
 
 #[cfg(feature = "wasi")]
 wit_bindgen::generate!({
-    path: ["../../crates/stillroom-plugins/wit", "wit/wasi-filesystem", "wit/misbehave"],
+    path: ["../../crates/mezzotint-plugins/wit", "wit/wasi-filesystem", "wit/misbehave"],
     world: "stillroom:misbehave/misbehave-wasi",
     generate_all,
 });

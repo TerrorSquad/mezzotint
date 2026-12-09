@@ -5304,6 +5304,142 @@ dependencies = [
 ]
 
 [[package]]
+name = "mezzotint-app"
+version = "0.1.1"
+dependencies = [
+ "async-channel",
+ "ed25519-dalek",
+ "futures-lite",
+ "gpui-kit",
+ "image",
+ "indexmap",
+ "insta",
+ "jiff 1.0.3",
+ "ksni",
+ "mezzotint-app",
+ "mezzotint-core",
+ "mezzotint-fake-site",
+ "mezzotint-plugins",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "proptest",
+ "rand 0.10.4",
+ "rand_chacha 0.9.0",
+ "regex",
+ "resvg 0.46.0",
+ "rustix",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "tracing-subscriber",
+ "tracing-tracy",
+ "tray-icon",
+ "url",
+ "zbus 5.19.0",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "mezzotint-core"
+version = "0.1.1"
+dependencies = [
+ "aes-gcm",
+ "argon2",
+ "bytes",
+ "ed25519-dalek",
+ "fast_image_resize",
+ "hkdf 0.13.0",
+ "hmac 0.13.0",
+ "image",
+ "indexmap",
+ "insta",
+ "jiff 1.0.3",
+ "jxl-oxide",
+ "kamadak-exif",
+ "mezzotint-core",
+ "mezzotint-fake-site",
+ "mezzotint-sites",
+ "percent-encoding",
+ "png 0.18.1",
+ "proptest",
+ "rand 0.10.4",
+ "regex",
+ "reqwest",
+ "rusqlite",
+ "rustix",
+ "rustls",
+ "scraper",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "tract-onnx",
+ "unicode-normalization",
+ "unicode-properties",
+ "url",
+ "webp",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "mezzotint-fake-site"
+version = "0.1.1"
+dependencies = [
+ "image",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "mezzotint-plugins"
+version = "0.1.1"
+dependencies = [
+ "image",
+ "jiff 1.0.3",
+ "mezzotint-core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
+ "wasmparser",
+ "wasmtime",
+ "wat",
+]
+
+[[package]]
+name = "mezzotint-sites"
+version = "0.1.1"
+dependencies = [
+ "ego-tree",
+ "hex",
+ "image",
+ "regex",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha1",
+ "thiserror 2.0.21",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8229,142 +8365,6 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
-
-[[package]]
-name = "stillroom-app"
-version = "0.1.1"
-dependencies = [
- "async-channel",
- "ed25519-dalek",
- "futures-lite",
- "gpui-kit",
- "image",
- "indexmap",
- "insta",
- "jiff 1.0.3",
- "ksni",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "proptest",
- "rand 0.10.4",
- "rand_chacha 0.9.0",
- "regex",
- "resvg 0.46.0",
- "rustix",
- "security-framework",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "stillroom-app",
- "stillroom-core",
- "stillroom-fake-site",
- "stillroom-plugins",
- "tempfile",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "tracing-subscriber",
- "tracing-tracy",
- "tray-icon",
- "url",
- "zbus 5.19.0",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "stillroom-core"
-version = "0.1.1"
-dependencies = [
- "aes-gcm",
- "argon2",
- "bytes",
- "ed25519-dalek",
- "fast_image_resize",
- "hkdf 0.13.0",
- "hmac 0.13.0",
- "image",
- "indexmap",
- "insta",
- "jiff 1.0.3",
- "jxl-oxide",
- "kamadak-exif",
- "percent-encoding",
- "png 0.18.1",
- "proptest",
- "rand 0.10.4",
- "regex",
- "reqwest",
- "rusqlite",
- "rustix",
- "rustls",
- "scraper",
- "semver",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.11.3",
- "stillroom-core",
- "stillroom-fake-site",
- "stillroom-sites",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "tract-onnx",
- "unicode-normalization",
- "unicode-properties",
- "url",
- "webp",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "stillroom-fake-site"
-version = "0.1.1"
-dependencies = [
- "image",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "stillroom-plugins"
-version = "0.1.1"
-dependencies = [
- "image",
- "jiff 1.0.3",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "stillroom-core",
- "tempfile",
- "thiserror 2.0.21",
- "toml 1.2.3+spec-1.1.0",
- "wasmparser",
- "wasmtime",
- "wat",
-]
-
-[[package]]
-name = "stillroom-sites"
-version = "0.1.1"
-dependencies = [
- "ego-tree",
- "hex",
- "image",
- "regex",
- "scraper",
- "serde",
- "serde_json",
- "sha1",
- "thiserror 2.0.21",
- "unicode-normalization",
- "url",
-]
 
 [[package]]
 name = "str_indices"
