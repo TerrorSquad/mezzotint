@@ -54,7 +54,8 @@ library stays encrypted, and nothing leaves your computer unless you click.
 brew install --cask terrorsquad/tap/mezzotint
 ```
 
-It isn't signed by an Apple Developer ID, so open it the first time with right-click › **Open**.
+It isn't signed by an Apple Developer ID, so macOS blocks it the first time: open it once, then click **Open Anyway** in
+**System Settings › Privacy & Security**, or run `xattr -dr com.apple.quarantine /Applications/Mezzotint.app`.
 
 **Linux** (x86_64, glibc 2.35 or newer: Ubuntu 22.04, Debian 12 and later): the newest AppImage into
 `~/Applications`, then the app menu entry and `mezzotint://` links. Run it again to update.

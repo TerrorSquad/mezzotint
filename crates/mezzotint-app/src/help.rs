@@ -959,7 +959,8 @@ run. If you move the AppImage, run `--install-desktop` again.
 
 On macOS, `brew install --cask terrorsquad/tap/mezzotint` puts Mezzotint.app in your Applications folder and \
 `mezzotint` and `mezzotint-cli` on your path. From a zip or a source build, `mezzotint --install-app` writes the app \
-there instead. Mezzotint isn't signed by Apple, so the first time open it with right-click and Open.
+there instead. Mezzotint isn't signed by Apple, so macOS blocks it the first time: open it once, then choose Open \
+Anyway in the Privacy and Security part of the system settings, or run `xattr -dr com.apple.quarantine /Applications/Mezzotint.app` in a terminal.
 
 Every file of a release has a `.sha256` beside it: `sha256sum -c` on the file checks your download.
 

@@ -64,7 +64,7 @@ if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
 | macOS, Intel | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-x86_64.zip]($url/Mezzotint-$version-macos-x86_64.zip) |"
   # through the environment: macOS's awk refuses a newline in a -v value
   ROWS=$rows awk '{ print } /^\| --- \| --- \|$/ && !done { print ENVIRON["ROWS"]; done = 1 }' <<<"$notes" \
-    | sed 's/^Every file has/The macOS app isn'"'"'t signed by an Apple Developer ID: open it the first time with right-click › Open. Every file has/' \
+    | sed 's|^Every file has|The macOS app isn'"'"'t signed by an Apple Developer ID: the first time, click Open Anyway in System Settings › Privacy \& Security, or run `xattr -dr com.apple.quarantine /Applications/Mezzotint.app`. Every file has|' \
     >"$work/notes.md"
   gh release edit "$tag" --repo "$repo" --notes-file "$work/notes.md"
 fi

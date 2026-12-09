@@ -14,8 +14,15 @@ brew install --cask terrorsquad/tap/mezzotint
 ```
 
 That puts Mezzotint.app in Applications and `mezzotint` and `mezzotint-cli` on your path; `brew upgrade` updates
-it. The app isn't signed by an Apple Developer ID, so the first time macOS refuses it: in Applications right-click (or
-Control-click) Mezzotint, choose **Open**, then **Open** again. After that it opens normally.
+it. The app isn't signed by an Apple Developer ID, so the first time macOS blocks it. Open it once and dismiss the
+warning, then in **System Settings › Privacy & Security** click **Open Anyway** next to "Mezzotint was blocked" (and
+**Open** in the dialog). After that it opens normally. Or, in a terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Mezzotint.app
+```
+
+(Right-click › Open no longer gets past this on macOS 15 Sequoia and later.)
 
 Without Homebrew: download `Mezzotint-<version>-macos-aarch64.zip` (Apple silicon) or `-x86_64.zip` (Intel) from
 the release, unzip it, move Mezzotint.app to Applications and open it the same way.

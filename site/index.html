@@ -284,8 +284,9 @@
             <pre class="command"><code>brew install --cask terrorsquad/tap/mezzotint</code></pre>
             <p class="note">
               <strong>First launch on macOS:</strong> Mac builds are not signed with an Apple Developer ID yet, so macOS
-              refuses Mezzotint the first time. Right-click (or Control-click) the app, choose <strong>Open</strong>,
-              then <strong>Open</strong> again. After that it opens normally.
+              blocks Mezzotint the first time. Open it once, then in <strong>System Settings › Privacy &amp; Security</strong>
+              click <strong>Open Anyway</strong>. After that it opens normally. Or run
+              <code>xattr -dr com.apple.quarantine /Applications/Mezzotint.app</code>.
             </p>
             <div class="platform">
               <h3>Linux</h3>
