@@ -28,6 +28,8 @@ use gpui_kit::{
     ParentElement as _, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
     TestSupportExt as _, TextSystem, Window, div, px, rems, transparent_black,
 };
+use mezzotint_core::download::own_prefs::{PAGES_PER_MINUTE, PICTURES_PER_MINUTE};
+use std::ops::RangeInclusive;
 use std::sync::OnceLock;
 
 /// One page of Settings, chosen in the list on the screen's left. Only one shows at a time.
@@ -206,6 +208,13 @@ pub const ENTRIES: &[Entry] = &[
     entry("Check the backup", Category::Backup, "backup", Only::Always),
     entry("Restore from a backup…", Category::Backup, "backup", Only::Always),
     entry("Speed limit", Category::Downloads, "speed-limit", Only::Engine),
+    entry("Pages a minute", Category::Downloads, "pages-per-minute", Only::Engine),
+    entry(
+        "Pictures a minute",
+        Category::Downloads,
+        "pictures-per-minute",
+        Only::Engine,
+    ),
     entry(
         "Download only between",
         Category::Downloads,
@@ -290,6 +299,9 @@ pub struct SettingsState {
     pub accent_picker: Entity<ColorPickerState>,
     /// Settings › Downloads: the speed limit's field and the download hours' two selects.
     pub speed_limit: Entity<InputState>,
+    /// **Pages a minute** and **Pictures a minute**: empty for no limit.
+    pub pages_per_minute: Entity<InputState>,
+    pub pictures_per_minute: Entity<InputState>,
     pub from_hour: Entity<Labels>,
     pub to_hour: Entity<Labels>,
     /// **Search settings**: finds rows on every page by their labels.
@@ -316,6 +328,26 @@ pub fn parse_speed(text: &str) -> Result<Option<u32>, &'static str> {
         return Ok(None);
     }
     t.parse::<u32>().ok().filter(|k| *k > 0).map(Some).ok_or(NOT_A_SPEED)
+}
+
+/// A requests-a-minute field as typed: `Ok(None)` empty (no limit), `Ok(Some(n))` a whole number within `bounds`;
+/// anything else is the field's note, and the last good value stays.
+pub fn parse_per_minute(text: &str, bounds: &RangeInclusive<u32>) -> Result<Option<u32>, String> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    t.parse::<u32>()
+        .ok()
+        .filter(|n| bounds.contains(n))
+        .map(Some)
+        .ok_or_else(|| {
+            format!(
+                "A whole number from {} to {}, or empty for no limit",
+                bounds.start(),
+                bounds.end()
+            )
+        })
 }
 
 /// The slider's step for an interval: faster to the right, as a speed slider reads.
@@ -430,6 +462,27 @@ impl SettingsState {
             .detach();
         }
         let (speed_limit, from_hour, to_hour, mut watch) = download_controls(app, window, cx);
+        let (pages_per_minute, pages_watch) = per_minute_field(
+            app.prefs.downloads.pages_per_minute,
+            PAGES_PER_MINUTE,
+            |d, n| DownloadPrefs {
+                pages_per_minute: n,
+                ..d
+            },
+            window,
+            cx,
+        );
+        let (pictures_per_minute, pictures_watch) = per_minute_field(
+            app.prefs.downloads.pictures_per_minute,
+            PICTURES_PER_MINUTE,
+            |d, n| DownloadPrefs {
+                pictures_per_minute: n,
+                ..d
+            },
+            window,
+            cx,
+        );
+        watch.extend([pages_watch, pictures_watch]);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(SEARCH_SETTINGS));
         watch.push(
             cx.subscribe_in(&search, window, |app, input, e: &InputEvent, window, cx| match e {
@@ -512,6 +565,8 @@ impl SettingsState {
         ]);
         SettingsState {
             speed_limit,
+            pages_per_minute,
+            pictures_per_minute,
             from_hour,
             to_hour,
             speed,
@@ -590,6 +645,33 @@ fn download_controls(
         }),
     ];
     (speed_limit, from_hour, to_hour, watch)
+}
+
+/// A requests-a-minute field (**Pages a minute**, **Pictures a minute**): saved as it is typed when it reads, so the
+/// engine takes the new limit at once, as the speed limit does.
+fn per_minute_field(
+    now: Option<u32>,
+    bounds: RangeInclusive<u32>,
+    with: fn(DownloadPrefs, Option<u32>) -> DownloadPrefs,
+    window: &mut Window,
+    cx: &mut Context<MezzotintApp>,
+) -> (Entity<InputState>, Subscription) {
+    let field = cx.new(|cx| {
+        let mut state = InputState::new(window, cx).placeholder("No limit");
+        if let Some(n) = now {
+            state.set_value(n.to_string(), window, cx);
+        }
+        state
+    });
+    let watch = cx.subscribe(&field, move |app, input, e: &InputEvent, cx| {
+        if matches!(e, InputEvent::Change)
+            && let Ok(n) = parse_per_minute(&input.read(cx).value(), &bounds)
+        {
+            app.set_download_prefs(with(app.prefs.downloads, n), cx);
+        }
+        cx.notify();
+    });
+    (field, watch)
 }
 
 /// A segment of a segmented control.
@@ -1115,19 +1197,36 @@ fn slideshow(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
     ]
 }
 
+/// A requests-a-minute field (`settings-<id>`) with its unit, and its note (`<id>-bad`) when what's typed doesn't
+/// read.
+fn per_minute_row(
+    id: &'static str,
+    state: &Entity<InputState>,
+    bounds: RangeInclusive<u32>,
+    cx: &gpui_kit::App,
+) -> (impl IntoElement, Option<(&'static str, String)>) {
+    let note = parse_per_minute(&state.read(cx).value(), &bounds).err();
+    (unit_field(id, state, "to each site"), note.map(|n| (id, n)))
+}
+
+/// A Downloads field (`settings-<id>`) with its unit after it.
+fn unit_field(id: &str, state: &Entity<InputState>, unit: &'static str) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("settings-{id}")))
+        .test_support()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(div().w(rems(7.)).child(Input::new(state)))
+        .child(unit)
+}
+
 /// Settings › Downloads: the speed limit and the download hours. Shown with the engine running (an open library).
 fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<MezzotintApp>) -> AnyElement {
     let d = app.prefs.downloads;
     let typed = state.speed_limit.read(cx).value();
     let bad = parse_speed(&typed).is_err();
-    let field = div()
-        .id("settings-speed-limit")
-        .test_support()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(div().w(rems(7.)).child(Input::new(&state.speed_limit)))
-        .child("KB/s");
+    let field = unit_field("speed-limit", &state.speed_limit, "KB/s");
     let on = d.hours.is_some();
     let switch = Switch::new("download-hours-switch")
         .checked(on)
@@ -1160,18 +1259,27 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
                     .child(Select::new(&state.to_hour).accessibility_label("Until").disabled(!on)),
             ),
     );
+    let (pages, pages_bad) = per_minute_row("pages-per-minute", &state.pages_per_minute, PAGES_PER_MINUTE, cx);
+    let (pictures, pictures_bad) = per_minute_row(
+        "pictures-per-minute",
+        &state.pictures_per_minute,
+        PICTURES_PER_MINUTE,
+        cx,
+    );
     let night = app.downloads.as_ref().and_then(|dl| dl.retry_window());
     let apart =
         matches!((d.limits().1, night), (Some(h), Some(n)) if !mezzotint_core::download::pace::hours_meet(h, n));
     let mut notes: Vec<AnyElement> = Vec::new();
-    if bad {
+    // a field's note when what's typed doesn't read: the last good value stays
+    let speed_bad = bad.then(|| ("speed-limit", NOT_A_SPEED.to_string()));
+    for (id, note) in [speed_bad, pages_bad, pictures_bad].into_iter().flatten() {
         notes.push(
             div()
-                .id("speed-limit-bad")
+                .id(SharedString::from(format!("{id}-bad")))
                 .test_support()
                 .text_color(cx.theme().danger)
                 .text_size(rems(0.875))
-                .child(NOT_A_SPEED)
+                .child(note)
                 .into_any_element(),
         );
     }
@@ -1193,6 +1301,8 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
     }
     let rows = vec![
         anchor("speed-limit", row("Speed limit", field, cx)).into_any_element(),
+        anchor("pages-per-minute", row("Pages a minute", pages, cx)).into_any_element(),
+        anchor("pictures-per-minute", row("Pictures a minute", pictures, cx)).into_any_element(),
         anchor("download-hours", row("Download only between", hours, cx)).into_any_element(),
     ];
     div()
@@ -1203,8 +1313,9 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
         .child(boxed_list(None, rows, cx))
         .children(notes)
         .child(crate::chrome::meta(
-            "The speed limit covers every picture and page downloads read. Outside the hours no download or \
-             watched check starts its next request; Find and a Test in the editor still run.",
+            "The speed limit and the requests a minute cover every picture and page Mezzotint reads, Find and a Test \
+             in the editor too, and never make a site faster than its pace. Outside the hours no download or watched \
+             check starts its next request; Find and a Test still run.",
             cx,
         ))
         .into_any_element()
@@ -1667,6 +1778,22 @@ pub fn render(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzotin
 #[cfg(test)]
 mod tests {
     use super::{Category, ENTRIES, Only, category_of, matching, speed_step, step_interval};
+
+    #[test]
+    fn per_minute_parses_within_bounds() {
+        use super::parse_per_minute;
+        let b = 1..=600;
+        assert_eq!(parse_per_minute("  ", &b), Ok(None));
+        assert_eq!(parse_per_minute(" 30 ", &b), Ok(Some(30)));
+        assert_eq!(parse_per_minute("600", &b), Ok(Some(600)));
+        for bad in ["0", "601", "-1", "1.5", "lots"] {
+            assert_eq!(
+                parse_per_minute(bad, &b),
+                Err("A whole number from 1 to 600, or empty for no limit".into()),
+                "{bad}"
+            );
+        }
+    }
     use crate::slideshow::SPEEDS;
 
     #[test]

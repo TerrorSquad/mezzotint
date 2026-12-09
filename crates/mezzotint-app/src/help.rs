@@ -1885,17 +1885,25 @@ without a web address.",
     Topic {
         id: "speed-and-hours",
         title: "Download speed and hours",
-        keywords: &["speed", "limit", "bandwidth", "slow", "hours", "schedule", "night", "time", "kb"],
+        keywords: &[
+            "speed", "limit", "bandwidth", "slow", "hours", "schedule", "night", "time", "kb", "requests", "rate",
+            "minute", "pages", "pictures",
+        ],
         body: "\
 In **Settings**, under **Downloads**, **Speed limit** caps how fast Mezzotint downloads, in KB/s, for every \
 download and watched check together; leave it empty for no limit.
+
+**Pages a minute** and **Pictures a minute** cap how many requests Mezzotint makes to each site a minute, pages and \
+pictures counted apart (pictures often come from a site's own picture server). Leave them empty for no limit. They \
+cover every read, Find its galleries and a Test in the definition editor too, and apply at once to downloads \
+already running.
 
 **Download only between** keeps downloads and watched checks to the hours you choose, by your computer's clock. \
 Outside them, no download starts its next request (one under way finishes), and each waiting row on Downloads says \
 \"Waiting for download hours\". Retries at night wait for the hours too: when the two never meet, Settings says so. \
 Find its galleries and a Test in the definition editor still run when you ask.
 
-Neither ever makes Mezzotint faster than a site's [pace](help:pace).",
+None of these ever makes Mezzotint faster than a site's [pace](help:pace): each only slows it down.",
         place: Some(Place::Settings),
         show_me: Some("speed-limit"),
         tour: None,
@@ -2125,6 +2133,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Settings, Downloads has Pages a minute and Pictures a minute: how many requests Mezzotint makes to \
+each site a minute, pages and pictures apart. Both are off until you set them.",
             "Start over shows the words to type in bold, and the field's hint now reads delete everything when \
 the galleries are ticked too.",
             "Move to Trash works on a selection that includes a gallery still downloading: the rest go, that one \
