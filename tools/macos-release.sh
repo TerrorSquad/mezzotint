@@ -62,7 +62,8 @@ if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
   url="https://github.com/$repo/releases/download/$tag"
   rows="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-aarch64.zip]($url/Mezzotint-$version-macos-aarch64.zip) |
 | macOS, Intel | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-x86_64.zip]($url/Mezzotint-$version-macos-x86_64.zip) |"
-  awk -v rows="$rows" '{ print } /^\| --- \| --- \|$/ && !done { print rows; done = 1 }' <<<"$notes" \
+  # through the environment: macOS's awk refuses a newline in a -v value
+  ROWS=$rows awk '{ print } /^\| --- \| --- \|$/ && !done { print ENVIRON["ROWS"]; done = 1 }' <<<"$notes" \
     | sed 's/^Every file has/The macOS app isn'"'"'t signed by an Apple Developer ID: open it the first time with right-click › Open. Every file has/' \
     >"$work/notes.md"
   gh release edit "$tag" --repo "$repo" --notes-file "$work/notes.md"
