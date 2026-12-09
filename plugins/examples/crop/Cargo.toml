@@ -1,0 +1,32 @@
+[package]
+name = "stillroom-plugin-crop"
+description = "A first-party example Stillroom plugin: Crop to square and Trim borders, each a new picture in the same gallery"
+edition = "2024"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+image = { version = "=0.25.6", default-features = false, features = [
+  "png",
+  "jpeg",
+  "gif",
+  "webp",
+] }
+
+# The bindings: the component's side only (native builds run the tests).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = { version = "=0.62.0", default-features = false, features = [
+  "macros",
+  "realloc",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

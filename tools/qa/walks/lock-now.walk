@@ -1,0 +1,15 @@
+# Lock an encrypted library with Lock now (no cover, no pause, no minimise: the panic key's extras), and open it again.
+open keyed
+note I'm stepping away for a while and want the library locked, without the panic key's cover and pause.
+shot opened
+key ctrl+k
+type lock now
+shot palette
+key Return
+shot locked
+click label:Recovery key
+type AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+key Return
+shot after-return
+wait nav-galleries
+shot unlocked

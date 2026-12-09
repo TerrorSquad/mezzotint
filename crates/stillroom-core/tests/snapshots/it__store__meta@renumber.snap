@@ -1,0 +1,46 @@
+---
+source: crates/stillroom-core/tests/store.rs
+expression: "texts[0]"
+---
+{
+  "title": "Kept",
+  "sources": [
+    {
+      "url": "https://e.com/g/1",
+      "selector": "img",
+      "scrapedAt": "2026-01-01T00:00:00.000Z",
+      "saved": 1,
+      "stated": null,
+      "later": true
+    }
+  ],
+  "files": [
+    {
+      "file": "aaaaaaaaaaaa.jpg",
+      "offset": 7,
+      "via": "a",
+      "width": 1,
+      "height": 2,
+      "bytes": 3,
+      "was": [
+        "cccccccccccc.jpg"
+      ],
+      "newer": {
+        "x": [
+          1,
+          2
+        ]
+      },
+      "page": "https://e.com/g/1?p=2"
+    },
+    {
+      "file": "bbbbbbbbbbbb.png",
+      "offset": 8,
+      "via": "img",
+      "width": null,
+      "height": null,
+      "bytes": null,
+      "src": "https://e.com/2.png"
+    }
+  ]
+}

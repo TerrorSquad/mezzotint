@@ -1,0 +1,23 @@
+---
+source: crates/stillroom-core/tests/store.rs
+expression: "texts[0]"
+---
+{
+  "sources": [
+    {
+      "url": "https://e.com/g/2",
+      "selector": null,
+      "scrapedAt": "2026-11-29T10:00:00.000Z",
+      "saved": 2,
+      "stated": null
+    },
+    {
+      "url": "https://e.com/g/1",
+      "selector": null,
+      "scrapedAt": "2026-11-29T10:00:00.000Z",
+      "saved": 2,
+      "stated": 9
+    }
+  ],
+  "files": []
+}

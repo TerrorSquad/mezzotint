@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy · Stillroom</title>
+    <meta
+      name="description"
+      content="What Stillroom keeps on your computer, how an encrypted library is protected, and exactly when the app goes online."
+    />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/stillroom/privacy.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Stillroom" />
+    <meta property="og:title" content="Privacy · Stillroom" />
+    <meta
+      property="og:description"
+      content="What stays on your computer, how encryption works, and when the app makes network requests."
+    />
+    <meta property="og:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+    <meta property="og:url" content="https://terrorsquad.github.io/stillroom/privacy.html" />
+    <meta property="og:image:alt" content="Stillroom: a fast, private gallery app for Linux and macOS" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28" /><span>Stillroom</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href="./#features">Features</a></li>
+            <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="./#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+        <h1>Privacy</h1>
+        <p class="lede">
+          Stillroom is a desktop app with no account, no cloud and no server of its own. This page says what it keeps,
+          how an encrypted library is protected, and every reason it goes online.
+        </p>
+
+        <h2 id="on-your-computer">What stays on your computer</h2>
+        <p>Everything. Stillroom keeps it all in the library folder you choose on first start:</p>
+        <ul>
+          <li>Your galleries: plain folders of pictures, each with a small <code>gallery.json</code> (title, where it came from) and files such as your stars.</li>
+          <li>Thumbnails, made on your computer the first time a picture is shown.</li>
+          <li>
+            Stillroom's own files in <code>stillroom/</code> inside the library: the index (a cache it can rebuild),
+            your preferences, download jobs, the download archive, the galleries you watch, and cookies sites set
+            (saved with owner-only permissions).
+          </li>
+        </ul>
+        <p>
+          Nothing is uploaded or synced anywhere. If you want a copy elsewhere, you copy the folder yourself. Stillroom
+          never recreates a missing custom folder, such as one on an unplugged drive, on your system disk.
+        </p>
+
+        <h2 id="encryption">Encryption</h2>
+        <p>
+          An encrypted library has a key (32 random bytes), and Settings can encrypt a plain library in place. In an
+          encrypted library, Stillroom writes everything sealed, and it stays sealed on disk (the
+          one exception, site definitions you write yourself, is below):
+        </p>
+        <ul>
+          <li>Pictures, thumbnails, <code>gallery.json</code>, preferences, jobs, partial downloads and saved cookies are sealed with AES-256-GCM.</li>
+          <li>The index is a SQLCipher database, keyed from the same key.</li>
+          <li>Picture files are named by a keyed hash and new gallery folders get a random name, with the title kept inside the sealed <code>gallery.json</code>. Folder and file names say nothing about what is in them.</li>
+        </ul>
+        <p>
+          Stillroom finds the key in the <code>STILLROOM_KEY</code> environment variable, then a <code>.env</code>
+          file, then your system keychain (Secret Service on Linux, such as GNOME Keyring or KWallet; Keychain on
+          macOS). Without it, the app shows <strong>Key needed</strong> and opens nothing. You can paste the key there
+          and save it in the keychain; only a key that actually opens the library is saved.
+        </p>
+        <p>
+          <strong>Auto-lock</strong> closes an encrypted library after the idle time you pick or when the computer
+          sleeps. Stillroom forgets the key, so nothing decrypted stays in its memory, and unlocking takes the key again.
+        </p>
+        <h3>What encryption does not cover</h3>
+        <ul>
+          <li>A key kept in an environment variable or a <code>.env</code> file stays readable there, locked or not.</li>
+          <li>Anything copied out of the app while it was unlocked is no longer Stillroom's to protect.</li>
+          <li>
+            Site definitions you write yourself (<code>.toml</code> files in the library's <code>stillroom/sites/</code>
+            folder) are plain text, since you edit them by hand. They name the sites you wrote them for, not your
+            pictures. Which site uses which family is kept in the sealed preferences.
+          </li>
+          <li>
+            A passphrase can stand in for the key: the key is wrapped with AES-256-GCM under a key Argon2id makes from
+            the passphrase, in <code>passphrase.json</code>. Typing it unlocks the library as typing the key does.
+          </li>
+        </ul>
+
+        <h2 id="on-screen">On screen</h2>
+        <ul>
+          <li>The quick-hide key covers the whole window at once, on every screen.</li>
+          <li>Thumbnails can stay blurred until you hover them.</li>
+          <li>The window title never names the gallery or picture you are looking at.</li>
+        </ul>
+
+        <h2 id="network">When Stillroom goes online</h2>
+        <p>
+          Stillroom sends no telemetry, analytics or crash reports. It makes network
+          requests only for these reasons, each one started or set up by you. Watching and retries then run unattended
+          while Stillroom is open:
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">What it requests</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>You choose <strong>Download</strong></td>
+                <td>The gallery's pages and its full-size pictures, plus that site's <code>robots.txt</code>.</td>
+              </tr>
+              <tr>
+                <td>You choose <strong>Find its galleries</strong></td>
+                <td>The pages of the favourites folder or organizer you gave it, to list the galleries there, plus that site's <code>robots.txt</code>.</td>
+              </tr>
+              <tr>
+                <td>You watch a gallery or listing</td>
+                <td>That page again on the schedule you picked (every 6 hours at the most), unattended while Stillroom is open, plus that site's <code>robots.txt</code>; then the pictures of any new gallery.</td>
+              </tr>
+              <tr>
+                <td>A download is waiting to retry</td>
+                <td>The pictures it still needs, unattended at the retry time in your download settings (by default, at night, while Stillroom is open).</td>
+              </tr>
+              <tr>
+                <td>You turn on <strong>Check for updates</strong> (off at first)</td>
+                <td>The latest release's details from GitHub (<code>api.github.com</code>), once a day, and when you choose <strong>Check now</strong>. Nothing about you is sent, and nothing is downloaded or installed.</td>
+              </tr>
+              <tr>
+                <td>You choose <strong>Add sample pictures</strong></td>
+                <td>One zip of public-domain artworks from Stillroom's GitHub releases, checked against its size and digest before it is opened.</td>
+              </tr>
+              <tr>
+                <td>You download the model for <strong>Search by look</strong></td>
+                <td>The model's files from Hugging Face, at a pinned version, each checked against its size and digest. Searching itself never goes online.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>How those requests behave:</p>
+        <ul>
+          <li>They go to the site you named and to the hosts its pages point to for the pictures (often a separate image server). Nothing goes anywhere else. The User-Agent says Stillroom, so sites can see what is asking.</li>
+          <li>Requests are paced per site and follow robots.txt, Crawl-delay and Retry-After.</li>
+          <li>
+            Cookies from a saved session or a <code>cookies.txt</code> you provide are sent only to their own site.
+            Cookie values are never shown, logged or written into a job.
+          </li>
+          <li>
+            Addresses on your private network (your router, other machines on your LAN) are refused unless you set
+            <code>STILLROOM_ALLOW_PRIVATE_NETWORK=1</code>.
+          </li>
+        </ul>
+        <p>
+          The <strong>Send to Stillroom</strong> bookmarklet runs in your browser on the page you are already viewing.
+          It passes that page's gallery addresses to the app on your computer through a <code>stillroom://</code>
+          link. Nothing is requested until you confirm in the app.
+        </p>
+
+        <h2 id="this-site">This website</h2>
+        <p>
+          This site is static HTML and one stylesheet. It uses no cookies, no analytics, no scripts and no third-party
+          fonts or embeds. The host that serves it may keep its own access logs.
+        </p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Stillroom is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/stillroom">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/stillroom/releases/latest">Releases</a></li>
+          <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+# typos (crate-ci/typos): spelling in code, Help text and docs. Run by `mise run check` and CI.
+[files]
+# Upstream data (the CLIP tokenizer, the public suffix list, the generated third-party licence texts) and snapshots
+# full of ids and hashes.
+extend-exclude = [
+  "*.snap",
+  "crates/stillroom-core/tests/fixtures/",
+  "crates/stillroom-core/src/download/sites/psl.dat",
+  "crates/stillroom-app/assets/third-party.txt",
+]
+
+[default]
+# Words like these, inside other words, are not typos.
+extend-ignore-re = [
+  "PNGs",
+  "`Nd`",
+  # misspelt on purpose: an unknown field and a near-miss key are what those tests check
+  "[Ww]idht",
+  "pasword",
+]
+
+[default.extend-words]
+# upstream file names and other apps' names
+Resouce = "Resouce"
+vartex = "vartex"
+lifes = "lifes" # still lifes, the art term
+goe = "goe" # Japanese, a mountain pass
+numer = "numer" # the image crate's numer_denom_ms
+iy = "iy"
+abd = "abd" # test ids and typed prefixes
+delt = "delt"
+caf = "caf"
+ba = "ba"
+librarys = "librarys"
+dbe = "dbe" # inside content ids

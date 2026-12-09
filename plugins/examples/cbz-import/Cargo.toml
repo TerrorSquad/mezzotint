@@ -1,0 +1,39 @@
+[package]
+name = "stillroom-plugin-cbz-import"
+description = "A first-party example Stillroom plugin: imports a .cbz or .zip comic archive as one gallery"
+edition = "2024"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# zip 4: 5 and later pull getrandom with wasm-bindgen on wasm32, an import the host refuses
+# (https://github.com/zip-rs/zip2/issues/1369; move up once that is fixed).
+zip = { version = "=4.6.1", default-features = false, features = [
+  "deflate-flate2",
+] }
+# Only to pick zip's deflate backend: miniz_oxide, pure Rust (no zlib, which wouldn't build for wasm32).
+flate2 = { version = "1.1", default-features = false, features = [
+  "rust_backend",
+] }
+
+# The bindings: the component's side only (native builds run the tests).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = { version = "=0.62.0", default-features = false, features = [
+  "macros",
+  "realloc",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# flate2 is named only to choose zip's pure-Rust deflate backend; nothing calls it directly.
+[package.metadata.cargo-machete]
+ignored = ["flate2"]

@@ -1,0 +1,48 @@
+// Stillroom's plugin world (ADR 0023). A plugin is a component built for wasm32-unknown-unknown: no WASI. It may
+// import only these interfaces, each behind the permission named beside it in `src/permission.rs`, and it exports
+// the hooks it offers. Each interface carries its own version, so a hook can change without breaking the others.
+package stillroom:plugin@0.1.0;
+
+/// Shared shapes: handles and errors.
+interface types {
+  /// An opaque gallery handle, minted per call and meaningless after it.
+  type gallery = u64;
+  /// An opaque picture handle, minted per call and meaningless after it.
+  type picture = u64;
+
+  /// Why the host refused a call.
+  enum error {
+    /// The permission wasn't granted; the plugin can carry on.
+    denied,
+    /// The handle isn't one this call was given.
+    unknown-handle,
+    /// Over a size or count cap.
+    too-large,
+    /// The value was refused (a bad name, an empty title).
+    invalid,
+    /// The call was stopped (lock, cover, Cancel).
+    stopped,
+  }
+}
+
+world plugin {
+  import library;
+  import pictures;
+  import write;
+  import %export;
+  import %import;
+  import net;
+
+  export picture-action;
+  export importer;
+  export exporter;
+  export site;
+}
+
+/// A plugin that also decodes (M25): everything `plugin` offers, plus the `decoder` hook. The host binds this world,
+/// so a component built against `plugin` alone still loads and simply offers no decoder.
+world plugin-decoder {
+  include plugin;
+
+  export decoder;
+}

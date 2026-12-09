@@ -1,0 +1,35 @@
+{
+  "title": "Beta Gallery",
+  "sources": [
+    {
+      "url": "https://example.com/beta/old",
+      "selector": null,
+      "scrapedAt": "2026-01-01T00:00:00.000Z",
+      "saved": 1
+    },
+    {
+      "url": "https://example.com/beta",
+      "selector": null,
+      "scrapedAt": "2026-02-05T00:00:00.000Z",
+      "saved": 1
+    }
+  ],
+  "files": [
+    {
+      "file": "3981f3cca2e0.png",
+      "offset": 0,
+      "via": "",
+      "width": 10,
+      "height": 10,
+      "bytes": null
+    },
+    {
+      "file": "8a22bef74a3c.png",
+      "offset": 1,
+      "via": "",
+      "width": 11,
+      "height": 11,
+      "bytes": null
+    }
+  ]
+}

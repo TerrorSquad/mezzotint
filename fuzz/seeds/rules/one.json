@@ -1,0 +1,1 @@
+{"version": 1, "rules": [{"id": "abcd1234", "name": "Tag new", "on": true, "when": ["added", "downloadDone"], "match": "site:example.org width>=100", "matchAll": true, "actions": [{"tag": ["new"]}, {"rate": 3}, {"label": "red"}, "hide", {"collection": "zzzz9999"}, {"plugin": {"plugin": "p", "action": "a"}}], "created": 1}]}

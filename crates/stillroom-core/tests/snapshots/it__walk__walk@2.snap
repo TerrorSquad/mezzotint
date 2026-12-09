@@ -1,0 +1,90 @@
+---
+source: crates/stillroom-core/tests/walk.rs
+expression: /pictures/x
+---
+{
+  "name": "site-pictures-x",
+  "title": null,
+  "stated": 7,
+  "items": [
+    {
+      "offset": 0,
+      "via": "http://site/s/x-7-800-0/0#0",
+      "thumb": "http://site/images/thumbs/x-0-800-0.jpeg?secure=t0",
+      "variants": [
+        "http://site/p/x-0-800-0.jpeg"
+      ],
+      "page": "http://site/pictures/x?view=2&page=0",
+      "onPage": 0,
+      "shownOn": "http://site/s/x-7-800-0/0"
+    },
+    {
+      "offset": 1,
+      "via": "http://site/s/x-7-800-0/0#1",
+      "thumb": "http://site/images/thumbs/x-1-800-0.png?secure=t1",
+      "variants": [
+        "http://site/p/x-1-800-0.png"
+      ],
+      "page": "http://site/pictures/x?view=2&page=0",
+      "onPage": 1,
+      "shownOn": "http://site/s/x-7-800-0/0"
+    },
+    {
+      "offset": 2,
+      "via": "http://site/s/x-7-800-0/0#2",
+      "thumb": "http://site/images/thumbs/x-2-800-0.webp?secure=t2",
+      "variants": [
+        "http://site/p/x-2-800-0.webp"
+      ],
+      "page": "http://site/pictures/x?view=2&page=0",
+      "onPage": 2,
+      "shownOn": "http://site/s/x-7-800-0/0"
+    },
+    {
+      "offset": 3,
+      "via": "http://site/s/x-7-800-0/0#3",
+      "thumb": "http://site/images/thumbs/x-3-800-0.jpeg?secure=t3",
+      "variants": [
+        "http://site/p/x-3-800-0.jpeg"
+      ],
+      "page": "http://site/pictures/x?view=2&page=1",
+      "onPage": 0,
+      "shownOn": "http://site/s/x-7-800-0/3"
+    },
+    {
+      "offset": 4,
+      "via": "http://site/s/x-7-800-0/0#4",
+      "thumb": "http://site/images/thumbs/x-4-800-0.png?secure=t4",
+      "variants": [
+        "http://site/p/x-4-800-0.png"
+      ],
+      "page": "http://site/pictures/x?view=2&page=1",
+      "onPage": 1,
+      "shownOn": "http://site/s/x-7-800-0/3"
+    },
+    {
+      "offset": 5,
+      "via": "http://site/s/x-7-800-0/0#5",
+      "thumb": "http://site/images/thumbs/x-5-800-0.webp?secure=t5",
+      "variants": [
+        "http://site/p/x-5-800-0.webp"
+      ],
+      "page": "http://site/pictures/x?view=2&page=1",
+      "onPage": 2,
+      "shownOn": "http://site/s/x-7-800-0/3"
+    },
+    {
+      "offset": 6,
+      "via": "http://site/s/x-7-800-0/0#6",
+      "thumb": "http://site/images/thumbs/x-6-800-0.jpeg?secure=t6",
+      "variants": [
+        "http://site/p/x-6-800-0.jpeg"
+      ],
+      "page": "http://site/pictures/x?view=2&page=2",
+      "onPage": 0,
+      "shownOn": "http://site/s/x-7-800-0/6"
+    }
+  ],
+  "notes": [],
+  "warnings": []
+}

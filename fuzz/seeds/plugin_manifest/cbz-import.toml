@@ -1,0 +1,6 @@
+id = "cbz-import"
+name = "Comic archive import"
+version = "0.1.0"
+description = "Imports each .cbz or .zip comic archive in the picked source as one gallery, its pages in reading order."
+permissions = ["library.write"]
+importers = [{ id = "cbz", label = "Comic archives (.cbz, .zip)" }]

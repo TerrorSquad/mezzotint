@@ -1,0 +1,11 @@
+# Restore from the Trash, some time later.
+open plain
+note Yesterday I put a gallery in the Trash; today I want it back.
+right-click gallery-card-0
+click menu:Move to Trash
+click nav-trash
+shot trash
+click trash-restore-all
+shot restored
+click nav-galleries
+shot galleries

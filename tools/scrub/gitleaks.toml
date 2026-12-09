@@ -1,0 +1,37 @@
+# Stillroom's secret rules on top of gitleaks' own (ADR 0027): the pre-commit hook (forge.toml), `mise run check`
+# and the history scan (tools/scrub/scan.sh) all read this file. Run gitleaks from the repository root: the
+# known false positives are in tools/scrub/allow.toml, which this file extends (and which extends the defaults).
+title = "stillroom"
+
+[extend]
+path = "tools/scrub/allow.toml"
+
+# A library key given a value: `STILLROOM_KEY=...`, `STILLROOM_NEXT_KEY=...`, in a .env, a script or a doc.
+[[rules]]
+id = "stillroom-key"
+description = "A Stillroom library key with a value"
+regex = '''STILLROOM_(?:NEXT_)?KEY\s*[=:]\s*["']?([A-Za-z0-9+/_-]{32,}={0,2})'''
+secretGroup = 1
+keywords = ["stillroom_key", "stillroom_next_key"]
+
+# A passphrase wrap (passphrase.json): its salt and wrapped key text never belong in the repository.
+[[rules]]
+id = "stillroom-passphrase-wrap"
+description = "A passphrase.json wrap"
+regex = '''"(?:wrapped|ciphertext)"\s*:\s*"([A-Za-z0-9+/=_-]{40,})"'''
+secretGroup = 1
+keywords = ["wrapped", "ciphertext"]
+
+# A browser session's cookie value in a Netscape cookies.txt line (domain, flag, path, secure, expiry, name, value).
+[[rules]]
+id = "stillroom-cookies-txt"
+description = "A cookies.txt line with a value"
+regex = '''(?m)^\.?[a-z0-9.-]+\.[a-z]{2,}\t(?:TRUE|FALSE)\t/\S*\t(?:TRUE|FALSE)\t\d{9,}\t\S+\t(\S{16,})$'''
+secretGroup = 1
+keywords = ["\ttrue\t", "\tfalse\t"]
+
+# Files that carry secrets by their name alone.
+[[rules]]
+id = "stillroom-secret-file"
+description = "A key, passphrase, cookie or session file committed"
+path = '''(?:^|/)(?:\.env(?:\..+)?|passphrase\.json|cookies\.(?:txt|json)|sessions/[^/]+\.json|[^/]*\.pem|key-check-next)$'''

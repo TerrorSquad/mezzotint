@@ -1,0 +1,10 @@
+# Fold the sidebar away for the whole window, then bring it back (M33 T5).
+open plain
+note I want the pictures to have the whole window, so the sidebar should get out of the way.
+click sidebar-fold
+expect-not sidebar
+shot folded
+note Now I want it back, from the button at the left end of the toolbar.
+click sidebar-fold
+expect sidebar
+shot unfolded

@@ -1,0 +1,6 @@
+---
+source: crates/stillroom-core/tests/organise.rs
+expression: "text(&lib, None, &g, file)"
+---
+Line one
+line two

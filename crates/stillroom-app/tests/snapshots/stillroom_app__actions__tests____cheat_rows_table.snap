@@ -1,0 +1,51 @@
+---
+source: crates/stillroom-app/src/actions.rs
+assertion_line: 2087
+expression: text
+---
+Galleries
+Ctrl+F           Search galleries: Puts the cursor in the galleries search.
+Esc              Stop selecting: Stops picking galleries.
+Ctrl+A           Select all galleries: Picks every gallery shown, or none when all were picked.
+
+Viewer
+Left             Previous picture: Shows the previous picture.
+Right            Next picture: Shows the next picture.
+Home             First picture: Goes to the first picture.
+End              Last picture: Goes to the last picture.
+Shift+Left       Previous gallery: Goes to the previous gallery's first picture, in a gallery's viewer.
+Shift+Right      Next gallery: Goes to the next gallery's first picture, in a gallery's viewer.
+F                Fit, fill or 1:1: Fits the picture in the window, fills the window, or shows it at its own size.
+P                Star: Stars the picture, or unstars it.
+I                Picture details: Shows or hides the picture's details.
+Shift+F          Full screen: Turns full screen on or off.
+H                Hide controls: Hides or shows the controls, and moving with the keys leaves them hidden.
+B                Sidebar: Shows or hides the sidebar beside the viewer.
+Esc              Back: Closes a panel or the list of keys, zooms out, or closes the viewer.
+Space            Play or pause: Plays or pauses the slideshow.
+] +              Faster: Makes the slideshow faster.
+[ -              Slower: Makes the slideshow slower.
+T                Next transition: Switches to the slideshow's next transition.
+L                Loop: Turns looping on or off.
+S                Shuffle: Shuffles the pictures, or puts them back in gallery order.
+O                Next order: Goes to the next order: gallery order, largest file first, highest resolution first, shuffle.
+Delete Backspace Move to Trash: Moves the picture to the Trash, where it waits 30 days.
+Shift+F10        Picture menu: Opens the picture's menu, to choose from it with the arrow keys and Enter.
+M                More like this: Shows the pictures that look most like this one.
+Shift+T          Tag…: Adds tags to the picture, or takes them off.
+0                Clear rating: Takes the picture's rating off.
+1                Rate 1 star: Rates the picture 1 star.
+2                Rate 2 stars: Rates the picture 2 stars.
+3                Rate 3 stars: Rates the picture 3 stars.
+4                Rate 4 stars: Rates the picture 4 stars.
+5                Rate 5 stars: Rates the picture 5 stars.
+K                Pause or play the animation: Pauses an animated picture, or plays it again.
+,                Previous frame: Pauses an animated picture and shows its previous frame.
+.                Next frame: Pauses an animated picture and shows its next frame.
+R                Rotate right: Turns the picture on screen a quarter turn clockwise, for now: the file is never changed.
+Shift+R          Rotate left: Turns the picture on screen a quarter turn anticlockwise, for now: the file is never changed.
+X                Flip: Mirrors the picture on screen left to right, for now: the file is never changed.
+V                Next view: Shows one picture, two pages side by side, or every picture in one long strip, in turn.
+Down Page Down   Scroll down: Scrolls the strip down most of a screen.
+Up Page Up       Scroll up: Scrolls the strip up most of a screen.
+Ctrl+C           Copy picture: Puts the picture on the clipboard; from an encrypted library it leaves again after a minute.

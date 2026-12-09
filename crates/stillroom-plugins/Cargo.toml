@@ -1,0 +1,46 @@
+[package]
+autotests = false
+name = "stillroom-plugins"
+description = "Stillroom's plugin host: the WIT interfaces, the manifest and the permissions (ADR 0023)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# the "now" a plugin's search query is read against (`date:` terms)
+jiff = { workspace = true }
+serde = { workspace = true }
+# plugins.json
+serde_json = { workspace = true }
+# the stored digest of each installed component
+sha2 = { workspace = true }
+# installed plugins live in the library, sealed with its key (grants.rs)
+stillroom-core = { path = "../stillroom-core" }
+thiserror = { workspace = true }
+toml = { workspace = true }
+# The sandbox (ADR 0023): component model and cranelift only; no WASI, no cache, no pooling allocator
+wasmtime = { version = "51.0.1", default-features = false, features = [
+  "runtime",
+  "cranelift",
+  "component-model",
+  "parallel-compilation",
+  "std",
+] }
+
+# the manifest's custom section, read before compiling; the version wasmtime already brings in
+wasmparser = { version = "0.263.0", default-features = false, features = ["std", "component-model"] }
+
+[dev-dependencies]
+# hand-written components for the sandbox tests
+wat = "1"
+tempfile = { workspace = true }
+# pictures for the capability tests
+image = { workspace = true }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"

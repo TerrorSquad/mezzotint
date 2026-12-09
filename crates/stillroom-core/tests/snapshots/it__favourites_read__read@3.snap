@@ -1,0 +1,74 @@
+---
+source: crates/stillroom-core/tests/favourites_read.rs
+expression: "kept(&view, &state, &e.site.base)"
+---
+{
+  "view": {
+    "galleries": [
+      {
+        "url": "SITE/gallery/7",
+        "title": "First gallery",
+        "favourites": 2
+      },
+      {
+        "url": "SITE/gallery/8",
+        "title": null,
+        "favourites": 1
+      },
+      {
+        "url": "SITE/gallery/9",
+        "title": null,
+        "favourites": 1
+      }
+    ],
+    "failed": [
+      {
+        "url": "SITE/photo/705?captcha=1",
+        "reason": "gone (HTTP 404)"
+      }
+    ],
+    "holds": "photos",
+    "pages": 1,
+    "photos": 5,
+    "done": 5,
+    "capped": null,
+    "error": null,
+    "check": null
+  },
+  "state": {
+    "url": "SITE/showfavorites.php?userid=7&folderid=captcha",
+    "photos": {
+      "SITE/photo/701": {
+        "url": "SITE/photo/701?captcha=1",
+        "gallery": {
+          "url": "SITE/gallery/7",
+          "title": "First gallery"
+        }
+      },
+      "SITE/photo/702": {
+        "url": "SITE/photo/702?captcha=1",
+        "gallery": {
+          "url": "SITE/gallery/7",
+          "title": "its gallery"
+        }
+      },
+      "SITE/photo/703": {
+        "url": "SITE/photo/703?captcha=1",
+        "gallery": {
+          "url": "SITE/gallery/8"
+        }
+      },
+      "SITE/photo/704": {
+        "url": "SITE/photo/704?captcha=1",
+        "gallery": {
+          "url": "SITE/gallery/9"
+        }
+      },
+      "SITE/photo/705": {
+        "url": "SITE/photo/705?captcha=1",
+        "failed": "gone (HTTP 404)"
+      }
+    },
+    "holds": "photos"
+  }
+}

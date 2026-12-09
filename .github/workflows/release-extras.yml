@@ -1,0 +1,201 @@
+# What a release carries beside dist's archives (ADR 0026): the AppImage and the macOS app (Stillroom.app, signed ad
+# hoc, a zip per architecture), each with its .sha256 and a build attestation, then the Homebrew cask pushed to
+# TerrorSquad/homebrew-tap.
+#
+# It runs once the Release workflow (release.yml, dist's) has published a release, and packs that release's own
+# binaries: nothing is compiled twice. Not one of dist's custom jobs, since dist 0.34.0 writes their `uses:` as
+# `$/.github/...`, which GitHub refuses (dist-workspace.toml). By hand: Actions > Release extras > Run, with the tag.
+# A dry run of release.yml (on a branch, no tag) and its pull-request plans start nothing here.
+name: Release extras
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag (v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # The release this is for: the tag a dispatched, successful Release run was started on, or the one typed in; empty
+  # (and every other job skipped) for anything else.
+  tag:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+        run: |
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "'$TAG' isn't a release tag: nothing to add"
+            exit 0
+          fi
+          draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          [ "$draft" = false ] || { echo "$TAG's release isn't published yet" >&2; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  appimage:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          persist-credentials: false
+      - name: Fetch the release's Linux binaries
+        run: |
+          name=stillroom-app-x86_64-unknown-linux-gnu
+          mkdir -p target/release-bins
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir target/release-bins \
+            -p "$name.tar.xz" -p "$name.tar.xz.sha256"
+          (cd target/release-bins && sha256sum -c "$name.tar.xz.sha256" && tar -xJf "$name.tar.xz")
+          echo "STILLROOM_BIN_DIR=$PWD/target/release-bins/$name" >> "$GITHUB_ENV"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq desktop-file-utils
+      - name: Pack the AppImage
+        run: tools/appimage.sh build
+      - uses: actions/attest@v4
+        with:
+          subject-path: target/appimage/Stillroom-*-x86_64.AppImage
+      - name: Add it to the release
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber target/appimage/Stillroom-*-x86_64.AppImage*
+
+  macos:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: macos-15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    outputs:
+      sha256-aarch64: ${{ steps.zip.outputs.sha256-aarch64 }}
+      sha256-x86_64: ${{ steps.zip.outputs.sha256-x86_64 }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.tag.outputs.tag }}
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps:
+      # Stillroom.app per architecture, from that architecture's release binaries. The bundle (Info.plist, icon) is
+      # the one `stillroom --install-app` writes, made by this runner's own (arm64) binary; each architecture's
+      # `stillroom` and `stillroom-cli` then go in and the whole is signed ad hoc again (the CLI first: nested code).
+      - id: zip
+        run: |
+          set -euo pipefail
+          mkdir -p bins out
+          for arch in aarch64 x86_64; do
+            name=stillroom-app-$arch-apple-darwin
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir bins -p "$name.tar.xz" -p "$name.tar.xz.sha256"
+            (cd bins && shasum -a 256 -c "$name.tar.xz.sha256" && tar -xJf "$name.tar.xz")
+          done
+          for arch in aarch64 x86_64; do
+            bins/stillroom-app-aarch64-apple-darwin/stillroom --install-app --to "out/$arch"
+            app=out/$arch/Stillroom.app
+            install -m 755 "bins/stillroom-app-$arch-apple-darwin/stillroom" \
+              "bins/stillroom-app-$arch-apple-darwin/stillroom-cli" "$app/Contents/MacOS/"
+            codesign --force --sign - "$app/Contents/MacOS/stillroom-cli"
+            codesign --force --sign - "$app"
+            codesign --verify --strict --deep "$app"
+            lipo -archs "$app/Contents/MacOS/stillroom" | grep -qx "${arch/aarch64/arm64}"
+            zip=Stillroom-$VERSION-macos-$arch.zip
+            ditto -c -k --keepParent "$app" "out/$zip"
+            (cd out && shasum -a 256 "$zip" > "$zip.sha256")
+            echo "sha256-$arch=$(cut -d' ' -f1 "out/$zip.sha256")" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/attest@v4
+        with:
+          subject-path: out/Stillroom-*-macos-*.zip
+      - name: Add them to the release
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/Stillroom-*-macos-*.zip*
+
+  # The cask filled from the zips just uploaded, committed to the tap with HOMEBREW_TAP_SSH_KEY (the private half of a
+  # write deploy key on TerrorSquad/homebrew-tap: it can push there and nowhere else). Pre-releases leave the tap alone.
+  # The release page: what to download first, each file linked, then GitHub's own notes (every pull request with its
+  # author, first-time contributors, the compare link) in place of release-please's commit list, which CHANGELOG.md
+  # keeps.
+  notes:
+    needs: [tag, appimage, macos]
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.tag.outputs.tag }}
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps:
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          link() { echo "[$1]($url/$1)"; }
+          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body)
+          cat > notes.md <<NOTES
+          ## Download
+
+          | System | |
+          | --- | --- |
+          | macOS, Apple silicon | \`brew install --cask terrorsquad/tap/stillroom\`, or $(link "Stillroom-$VERSION-macos-aarch64.zip") |
+          | macOS, Intel | \`brew install --cask terrorsquad/tap/stillroom\`, or $(link "Stillroom-$VERSION-macos-x86_64.zip") |
+          | Linux, x86_64 | $(link "Stillroom-$VERSION-x86_64.AppImage"), \`yay -S stillroom-bin\` from the AUR, or $(link stillroom-app-x86_64-unknown-linux-gnu.tar.xz) |
+
+          The macOS app isn't signed by an Apple Developer ID: open it the first time with right-click › Open. Every file
+          has a \`.sha256\` and a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
+
+          $generated
+          NOTES
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+
+  cask:
+    needs: [tag, macos]
+    if: needs.tag.outputs.tag != '' && !contains(needs.tag.outputs.version, '-')
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      SHA_ARM: ${{ needs.macos.outputs.sha256-aarch64 }}
+      SHA_INTEL: ${{ needs.macos.outputs.sha256-x86_64 }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          path: stillroom
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: TerrorSquad/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
+          path: tap
+      - name: Commit Casks/stillroom.rb
+        run: |
+          set -euo pipefail
+          for s in "$SHA_ARM" "$SHA_INTEL"; do [[ $s =~ ^[0-9a-f]{64}$ ]] || { echo "bad sha256 '$s'" >&2; exit 1; }; done
+          mkdir -p tap/Casks
+          sed -e '/^#/d' -e "s/@VERSION@/$VERSION/" -e "s/@SHA256_AARCH64@/$SHA_ARM/" -e "s/@SHA256_X86_64@/$SHA_INTEL/" \
+            stillroom/packaging/homebrew/stillroom.rb.in > tap/Casks/stillroom.rb
+          if grep -n '@[A-Z0-9_]*@' tap/Casks/stillroom.rb; then echo "an unfilled placeholder" >&2; exit 1; fi
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/stillroom.rb
+          git diff --cached --quiet && { echo "the cask is already $VERSION"; exit 0; }
+          git commit -m "stillroom $VERSION"
+          git push

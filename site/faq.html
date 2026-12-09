@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FAQ · Stillroom</title>
+    <meta name="description" content="Short answers about Stillroom: platforms, cost, encryption, downloads and what is coming." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/stillroom/faq.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Stillroom" />
+    <meta property="og:title" content="FAQ · Stillroom" />
+    <meta property="og:description" content="Short answers about Stillroom: platforms, cost, encryption, downloads and what is coming." />
+    <meta property="og:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+    <meta property="og:url" content="https://terrorsquad.github.io/stillroom/faq.html" />
+    <meta property="og:image:alt" content="Stillroom: a fast, private gallery app for Linux and macOS" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28" /><span>Stillroom</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href="./#features">Features</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="faq.html" aria-current="page">FAQ</a></li>
+            <li><a href="./#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page faq">
+      <div class="wrap narrow">
+        <h1>FAQ</h1>
+        <p class="lede">Short answers. If yours isn't here, the README on GitHub goes into more detail.</p>
+
+        <details open>
+          <summary>What is Stillroom?</summary>
+          <div>
+            <p>
+              A desktop app for image galleries. It downloads them at full size, keeps them as a library in a folder
+              on your computer, and lets you browse, view and play slideshows of them quickly. It is a native window
+              written in Rust with GPUI, not a web page in a wrapper.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Which systems does it run on?</summary>
+          <div>
+            <p>
+              Linux (Wayland or X11) and macOS. Releases are built for Linux on x86_64 and for Macs with Apple Silicon
+              or Intel. On Linux the window draws through Vulkan, so you need a Vulkan driver; Mesa's works. There is
+              no Windows version.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What does it cost?</summary>
+          <div>
+            <p>
+              Nothing. Stillroom is free software under the GPL-3.0-or-later: you can use it, read the source, change
+              it and share it under that licence.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Why does macOS refuse to open it the first time?</summary>
+          <div>
+            <p>
+              Mac builds are not signed with an Apple Developer ID yet. Right-click (or Control-click) the app, choose
+              <strong>Open</strong>, then <strong>Open</strong> again. macOS remembers your choice, and after that it
+              opens normally.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Does it send anything about me anywhere?</summary>
+          <div>
+            <p>
+              No. There is no account, no telemetry and no crash reporting, and the update check is off until you turn it on. It goes online only to
+              fetch what you asked for: from the site you named and the hosts its pages use for pictures. The <a href="privacy.html#network">privacy page</a>
+              lists every case.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How does encryption work, and can I encrypt my existing library?</summary>
+          <div>
+            <p>
+              An encrypted library is sealed with a key: pictures, thumbnails, names and the index all stay encrypted
+              on disk, and Stillroom reads the key from the environment, a <code>.env</code> file or your system
+              keychain. To encrypt a library you already have, use <strong>Encrypt this library…</strong> in
+              Settings, Security: it converts it in place, gallery by gallery, and can carry on after a crash. A
+              passphrase can unlock it in place of the key. Details are on the
+              <a href="privacy.html#encryption">privacy page</a>.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What happens if I lose the key?</summary>
+          <div>
+            <p>
+              The library cannot be opened. There is no recovery and no back door, which is the point of encrypting it.
+              Keep a copy of the key somewhere safe, such as a password manager.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Which sites can it download from?</summary>
+          <div>
+            <p>
+              Stillroom reads gallery pages over plain HTTP, using what it knows about common gallery layouts plus
+              per-site settings you can add. It does not get past logins, paywalls or bot checks for you: if a site
+              needs you signed in, you can give it that site's cookies in a <code>cookies.txt</code> file. It knows
+              the gallery software many sites run (WordPress, Lychee and Piwigo), and you can teach it a new site with a small site definition file you
+              can read and fix yourself. Those files stay plain text, even in an encrypted library.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Will it hammer the sites I download from?</summary>
+          <div>
+            <p>
+              No. It fetches one page at a time per site with gaps between requests, follows robots.txt, Crawl-delay
+              and Retry-After, and slows down when a site asks it to. Watched galleries are checked every 6 hours at
+              the most.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Does Stillroom lock my pictures into its own format?</summary>
+          <div>
+            <p>
+              No. A gallery is a normal folder of picture files with a few small JSON files next to them. Stillroom's
+              index is only a cache, rebuilt from those files whenever it needs to be. In an encrypted library the
+              files are sealed, so you need Stillroom (and the key) to read them.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How big a library can it handle?</summary>
+          <div>
+            <p>
+              It is built and tested against a library of about 300 galleries and 50,000 pictures, where the median frame
+              while scrolling stays under 16 ms. Only the rows on screen are built, and thumbnails are decoded off the
+              main thread.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What is coming next?</summary>
+          <div>
+            <p>
+              Whatever people ask for most. Ideas and bug reports are welcome as
+              <a href="https://github.com/TerrorSquad/stillroom/issues">issues</a>; releases say what changed.
+              There are no promises with dates.
+            </p>
+          </div>
+        </details>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Stillroom is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/stillroom">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/stillroom/releases/latest">Releases</a></li>
+          <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

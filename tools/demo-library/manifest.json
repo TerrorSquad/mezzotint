@@ -1,0 +1,783 @@
+{
+ "licence": "CC0 1.0 (public domain)",
+ "galleries": [
+  {
+   "title": "Hokusai prints",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP141063.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36491",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "South Wind, Clear Sky (Gaifū kaisei), also known as Red Fuji, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP141062.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36490",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Storm below Mount Fuji (Sanka no haku u), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140976.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36492",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Ejiri in Suruga Province (Sunshū Ejiri), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140977.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36493",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Rōben Waterfall at Ōyama in Sagami Province (Sōshū Ōyama Rōben no taki), from the series A Tour of Waterfalls in Various Provinces (Shokoku taki meguri)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1827",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP141246.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36484",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Kintai Bridge in Suō Province (Suō no kuni Kintaibashi), from the series Remarkable Views of Bridges in Various Provinces (Shokoku meikyō kiran)",
+     "artist": "Katsushika Hokusai",
+     "date": "1827–30",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP141228.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36489",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Reflection in Lake at Misaka in Kai Province (Kōshū Misaka suimen), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140993.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36495",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Shichirigahama in Sagami Province (Sōshū Shichirigahama), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140979.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36496",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "The Lake at Hakone in Sagami Province (Sōshū Hakone kosui), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140992.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36498",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "At Sea off Kazusa (Kazusa no kairo), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140984.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36502",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Enoshima in Sagami Province (Sōshū Enoshima), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140985.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36503",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Cranes on Branch of Snow-covered Pine",
+     "artist": "Katsushika Hokusai",
+     "date": "late 1820s",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP146847.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/37107",
+     "credit": "The Metropolitan Museum of Art, The Francis Lathrop Collection, Purchase, Frederick C. Hewitt Fund, 1911"
+    },
+    {
+     "title": "View from the Other Side of Fuji from the Minobu River (Minobugawa ura Fuji), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140978.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36494",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Tama River in Musashi Province (Bushū Tamagawa), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140980.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36497",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Mishima Pass in Kai Province (Kōshū Mishima goe), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140981.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36499",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Fujimigahara in Owari Province (Bishū Fujimigahara), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140982.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36500",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "“Umezawa Manor in Sagami Province,” from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei, Sōshū Umezawa zai)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140983.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36501",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Tsukudajima in Musashi Province (Buyō Tsukudajima), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140986.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36504",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Ushibori in Hitachi Province (Jōshū Ushibori), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140994.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36508",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Cushion Pine at Aoyama (Aoyama enza no matsu), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Katsushika Hokusai",
+     "date": "ca. 1830–32",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP140995.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36509",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    }
+   ]
+  },
+  {
+   "title": "Hiroshige: views of Japan",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "Sudden Shower over Shin-Ōhashi Bridge and Atake (Ōhashi Atake no yūdachi), from the series One Hundred Famous Views of Edo (Meisho Edo hyakkei)",
+     "artist": "Utagawa Hiroshige",
+     "date": "1857",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP121525.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36461",
+     "credit": "The Metropolitan Museum of Art, Purchase, Joseph Pulitzer Bequest, 1918"
+    },
+    {
+     "title": "Evening Cherries on Gotem Yama",
+     "artist": "Utagawa Hiroshige",
+     "date": "1830",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP123237.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36510",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Cherry Blossoms at Arashiyama, from the series Famous Places of Kyōto",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1834",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP120462.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36515",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Morning Mist at Mishima",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1833",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP122173.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36520",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Sudden Shower at Shōno, from the series Fifty-three Stations of the Tōkaidō",
+     "artist": "Utagawa Hiroshige",
+     "date": "1834–35",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP122216.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36521",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "The Autumn Moon at Ishiyama on Lake Biwa",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1835",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP121541.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36527",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Clearing Weather at Awazu, Lake Biwa",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1835",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP121543.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36529",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Geese Alighting at Katada, Lake Biwa",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1835",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP122117.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36530",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Night Rain at Karasaki, from the series Eight Views of Ōmi (Ōmi hakkei no uchi)",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1835",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP122118.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36531",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Evening Snow on Hira, Lake Biwa",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1835",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP122120.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36533",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "Sailing Boats Returning to Yabase, Lake Biwa",
+     "artist": "Utagawa Hiroshige",
+     "date": "ca. 1835",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP122121.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36534",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    },
+    {
+     "title": "View of Mount Fuji from Koshigaya, Province of Musashi (Musashi, Koshigaya Zai), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+     "artist": "Utagawa Hiroshige",
+     "date": "4th month, Horse year 1858",
+     "image": "https://images.metmuseum.org/CRDImages/as/original/DP120490.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/36537",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1914"
+    }
+   ]
+  },
+  {
+   "title": "Still lifes",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "Still Life",
+     "artist": "Georg Flegel",
+     "date": "probably ca. 1625–30",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-25893-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436305",
+     "credit": "The Metropolitan Museum of Art, Gift of Dr. W. Bopp, 1921"
+    },
+    {
+     "title": "Vanitas Still Life",
+     "artist": "Jacques de Gheyn II",
+     "date": "1603",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP143209.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436485",
+     "credit": "The Metropolitan Museum of Art, Charles B. Curtis, Marquand, Victor Wilbour Memorial, and The Alfred N. Punnett Endowment Funds, 1974"
+    },
+    {
+     "title": "Still Life with Pansies",
+     "artist": "Henri Fantin-Latour",
+     "date": "1874",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1576.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436294",
+     "credit": "The Metropolitan Museum of Art, The Mr. and Mrs. Henry Ittleson Jr. Purchase Fund, 1966"
+    },
+    {
+     "title": "Still Life with Lobster and Fruit",
+     "artist": "Abraham van Beyeren",
+     "date": "probably early 1650s",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP143207.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/435663",
+     "credit": "The Metropolitan Museum of Art, Gift of Edith Neuman de Végvár, in honor of her husband, Charles Neuman de Végvár, 1971"
+    },
+    {
+     "title": "Still Life of Fruit and Nuts",
+     "artist": "Giuseppe Ruoppolo",
+     "date": "ca. 1660–69",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-19777-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/816520",
+     "credit": "The Metropolitan Museum of Art, Bequest of Errol M. Rudman, 2020"
+    },
+    {
+     "title": "Still Life with Flowers and Fruit",
+     "artist": "Henri Fantin-Latour",
+     "date": "1866",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1980.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436293",
+     "credit": "The Metropolitan Museum of Art, Purchase, Mr. and Mrs. Richard J. Bernhard Gift, by exchange, 1980"
+    },
+    {
+     "title": "Still Life with Teapot and Fruit",
+     "artist": "Paul Gauguin",
+     "date": "1896",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1027.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/437999",
+     "credit": "The Metropolitan Museum of Art, The Walter H. and Leonore Annenberg Collection, Gift of Walter H. and Leonore Annenberg, 1997, Bequest of Walter H. Annenberg, 2002"
+    },
+    {
+     "title": "Still Life with Roses and Fruit",
+     "artist": "Henri Fantin-Latour",
+     "date": "1863",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT8649.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436292",
+     "credit": "The Metropolitan Museum of Art, Bequest of Alice A. Hay, 1987"
+    },
+    {
+     "title": "Still Life with Apples and Pears",
+     "artist": "Paul Cézanne",
+     "date": "ca. 1891–92",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-14936-049.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/435883",
+     "credit": "The Metropolitan Museum of Art, Bequest of Stephen C. Clark, 1960"
+    },
+    {
+     "title": "Still Life: A Banqueting Scene",
+     "artist": "Jan Davidsz de Heem",
+     "date": "ca. 1640–41",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP104986.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436637",
+     "credit": "The Metropolitan Museum of Art, Charles B. Curtis Fund, 1912"
+    },
+    {
+     "title": "Still Life with Flowers and Prickly Pears",
+     "artist": "Auguste Renoir",
+     "date": "ca. 1885",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP257756.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/441104",
+     "credit": "The Metropolitan Museum of Art, Bequest of Catherine Vance Gaisman, 2010"
+    },
+    {
+     "title": "Still Life with Fruit, Glassware, and a Wanli Bowl",
+     "artist": "Willem Kalf",
+     "date": "1659",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP145932.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436805",
+     "credit": "The Metropolitan Museum of Art, Maria DeWitt Jesup Fund, 1953"
+    }
+   ]
+  },
+  {
+   "title": "Sea and shore",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "A Storm off the Normandy Coast",
+     "artist": "Eugène Isabey",
+     "date": "probably 1850s",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP169472.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/438950",
+     "credit": "The Metropolitan Museum of Art, Gift of The Eugene Victor Thaw Art Foundation, 2007"
+    },
+    {
+     "title": "Harbor Scene with a Grotto and Fishermen Hauling in Nets",
+     "artist": "Joseph Vernet",
+     "date": "",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP312862.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/437886",
+     "credit": "The Metropolitan Museum of Art, Bequest of Catherine D. Wentworth, 1948"
+    },
+    {
+     "title": "Ship by Moonlight",
+     "artist": "Ivan Konstantinovich Aivazovsky (Hovhannes Aivazian)",
+     "date": "",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-23290-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/437979",
+     "credit": "The Metropolitan Museum of Art, Bequest of Mary Jane Dastich, in memory of her husband, General Frank Dastich, 1975"
+    },
+    {
+     "title": "Marine: The Waterspout",
+     "artist": "Gustave Courbet",
+     "date": "1870",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1965.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436006",
+     "credit": "The Metropolitan Museum of Art, H. O. Havemeyer Collection, Gift of Horace Havemeyer, 1929"
+    },
+    {
+     "title": "Calm Sea",
+     "artist": "Simon de Vlieger",
+     "date": "after 1640",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP147592.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/437914",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1906"
+    },
+    {
+     "title": "The Calm Sea",
+     "artist": "Gustave Courbet",
+     "date": "1869",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1973.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436005",
+     "credit": "The Metropolitan Museum of Art, H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929"
+    },
+    {
+     "title": "The Sea",
+     "artist": "Gustave Courbet",
+     "date": "1865 or later",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-24650-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436021",
+     "credit": "The Metropolitan Museum of Art, Purchase, Dikran G. Kelekian Gift, 1922"
+    },
+    {
+     "title": "The North Cape by Moonlight",
+     "artist": "Peder Balke",
+     "date": "1848",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-1740-001_cropped.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/441379",
+     "credit": "The Metropolitan Museum of Art, Gift of Christen Sveaas, in celebration of the Museum's 150th Anniversary, 2019"
+    },
+    {
+     "title": "The \"Kearsarge\" at Boulogne",
+     "artist": "Edouard Manet",
+     "date": "1864",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-25464-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/438144",
+     "credit": "The Metropolitan Museum of Art, Gift of Peter H. B. Frelinghuysen, and Purchase, Mr. and Mrs. Richard J. Bernhard Gift, by exchange, Gifts of Mr. and Mrs. Richard Rodgers and Joanne Toor Cummings, by exchange, and Drue Heinz Trust, The Dillon Fund, The Vincent Astor Foundation, Mr. and Mrs. Henry R. Kravis, The Charles Engelhard Foundation, and Florence and Herbert Irving Gifts, 1999"
+    },
+    {
+     "title": "The Fishing Boat",
+     "artist": "Gustave Courbet",
+     "date": "1865",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-14936-031.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436012",
+     "credit": "The Metropolitan Museum of Art, Gift of Mary Goldenberg, 1899"
+    },
+    {
+     "title": "Boats on the Seacoast at Etaples",
+     "artist": "Charles-François Daubigny",
+     "date": "1871",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1981.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/436084",
+     "credit": "The Metropolitan Museum of Art, Catharine Lorillard Wolfe Collection, Wolfe Fund, 1903"
+    },
+    {
+     "title": "Marine",
+     "artist": "Salomon van Ruysdael",
+     "date": "1650",
+     "image": "https://images.metmuseum.org/CRDImages/ep/original/DP145942.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/437587",
+     "credit": "The Metropolitan Museum of Art, Purchase, 1871"
+    }
+   ]
+  },
+  {
+   "title": "Botanical drawings",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "Botanical Study",
+     "artist": "Mary Delany",
+     "date": "ca. 1772–82",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP801159.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/360446",
+     "credit": "The Metropolitan Museum of Art, Harris Brisbane Dick Fund, 1925"
+    },
+    {
+     "title": "Botanical Studies (recto); Botanical Studies (verso)",
+     "artist": "Anonymous, French, 19th century",
+     "date": "ca. 1820",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP823471.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/362545",
+     "credit": "The Metropolitan Museum of Art, Anonymous Gift, 1968"
+    },
+    {
+     "title": "Botanical Studies",
+     "artist": "Anonymous, French, 19th century",
+     "date": "ca. 1820",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP823474.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/362627",
+     "credit": "The Metropolitan Museum of Art, Anonymous Gift, 1968"
+    },
+    {
+     "title": "Botanical Study",
+     "artist": "Anonymous, French, 19th century",
+     "date": "ca. 1820",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP823473.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/362554",
+     "credit": "The Metropolitan Museum of Art, Anonymous Gift, 1968"
+    },
+    {
+     "title": "Botanical Study of a type of Yellow Gentian (genus Gentiana Major) (recto); Botanical Study of the Ascyrum Hypericoides (verso)",
+     "artist": "Anonymous, French, 19th century",
+     "date": "ca. 1820",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP823476.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/362555",
+     "credit": "The Metropolitan Museum of Art, Anonymous Gift, 1968"
+    },
+    {
+     "title": "Botanical Study with a Species of the Nettle Family (genus Urtica)",
+     "artist": "Anonymous, French, 19th century",
+     "date": "ca. 1820",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP823477.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/362558",
+     "credit": "The Metropolitan Museum of Art, Anonymous Gift, 1968"
+    },
+    {
+     "title": "Gloriosa Superba (Climbing Lily)",
+     "artist": "Pierre Joseph Redouté",
+     "date": "ca. 1810",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP880040.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/697703",
+     "credit": "The Metropolitan Museum of Art, Gift of Anne H. Bass, 2015"
+    },
+    {
+     "title": "Winged passionflower (Passiflora alata)",
+     "artist": "Sydenham Teak Edwards",
+     "date": "1799",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP807539.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/385749",
+     "credit": "The Metropolitan Museum of Art, Edward Pearce Casey Fund, 2009"
+    },
+    {
+     "title": "Hyacinths, from \"The Temple of Flora, or Garden of Nature\"",
+     "artist": "Thomas Warner",
+     "date": "June 1, 1801",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP861133.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/395105",
+     "credit": "The Metropolitan Museum of Art, Gift of Joyce Bullock Darrell, 2014"
+    },
+    {
+     "title": "The Blue Egyptian Water Lily, from \"The Temple of Flora, or Garden of Nature\"",
+     "artist": "Joseph Constantine Stadler",
+     "date": "September 11, 1804",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP861134.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/395106",
+     "credit": "The Metropolitan Museum of Art, Gift of Joyce Bullock Darrell, 2014"
+    },
+    {
+     "title": "Erica Fulgida",
+     "artist": "Pierre Joseph Redouté",
+     "date": "1813",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP880039.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/697702",
+     "credit": "The Metropolitan Museum of Art, Gift of Anne H. Bass, 2015"
+    },
+    {
+     "title": "Four Tulips: Boter man (Butter Man), Joncker (Nobleman), Grote geplumaceerde (The Great Plumed One), and Voorwint (With the Wind)",
+     "artist": "Jacob Marrel",
+     "date": "ca. 1635–45",
+     "image": "https://images.metmuseum.org/CRDImages/dp/original/DP805339.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/337769",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1968"
+    }
+   ]
+  },
+  {
+   "title": "Arms and armour",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "Armor",
+     "artist": "",
+     "date": "ca. 1400–1450 and later",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP-46028-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/23205",
+     "credit": "The Metropolitan Museum of Art, Bashford Dean Memorial Collection, Gift of Helen Fahnestock Hubbard, in memory of her father, Harris C. Fahnestock, 1929"
+    },
+    {
+     "title": "Armor (Gusoku)",
+     "artist": "Saotome Ietada",
+     "date": "16th and 18th centuries",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DT253026.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/22521",
+     "credit": "The Metropolitan Museum of Art, Gift of Bashford Dean, 1914"
+    },
+    {
+     "title": "Armor (Gusoku)",
+     "artist": "Bamen Tomotsugu",
+     "date": "18th century",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DT5334.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/24975",
+     "credit": "The Metropolitan Museum of Art, Gift of Etsuko O. Morris and John H. Morris Jr., in memory of Dr. Frederick M. Pedersen, 2001"
+    },
+    {
+     "title": "Armor of Emperor Ferdinand I (1503–1564)",
+     "artist": "Kunz Lochner",
+     "date": "dated 1549",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP-12881-007.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/23944",
+     "credit": "The Metropolitan Museum of Art, Purchase, Rogers Fund and George D. Pratt Gift, 1933"
+    },
+    {
+     "title": "Armor of Henry II, King of France (reigned 1547–59)",
+     "artist": "Jean Cousin the Elder",
+     "date": "ca. 1555",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP256970.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/24671",
+     "credit": "The Metropolitan Museum of Art, Harris Brisbane Dick Fund, 1939"
+    },
+    {
+     "title": "Armor (Yoroi) of Ashikaga Takauji (1305–1358)",
+     "artist": "",
+     "date": "early 14th century",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP-18838-005.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/22506",
+     "credit": "The Metropolitan Museum of Art, Gift of Bashford Dean, 1914"
+    },
+    {
+     "title": "Armet",
+     "artist": "LIONARDO",
+     "date": "ca. 1440",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP160171.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/24686",
+     "credit": "The Metropolitan Museum of Art, Gift of Stephen V. Grancsay, 1942"
+    },
+    {
+     "title": "Sallet in the Shape of a Lion's Head",
+     "artist": "",
+     "date": "ca. 1475–80",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP237081.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/22860",
+     "credit": "The Metropolitan Museum of Art, Harris Brisbane Dick Fund, 1923"
+    },
+    {
+     "title": "Burgonet",
+     "artist": "Filippo Negroli",
+     "date": "dated 1543",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP-12880-022.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/22634",
+     "credit": "The Metropolitan Museum of Art, Gift of J. Pierpont Morgan, 1917"
+    },
+    {
+     "title": "Shield of Henry II of France (reigned 1547–59)",
+     "artist": "",
+     "date": "ca. 1555",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP273556.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/23948",
+     "credit": "The Metropolitan Museum of Art, Harris Brisbane Dick Fund, 1934"
+    },
+    {
+     "title": "Shield for the Field or Tournament (Targe)",
+     "artist": "",
+     "date": "ca. 1450",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP-46315-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/22876",
+     "credit": "The Metropolitan Museum of Art, Gift of Mrs. Florence Blumenthal, 1925"
+    },
+    {
+     "title": "Helmet with Aventail",
+     "artist": "",
+     "date": "late 15th–16th century",
+     "image": "https://images.metmuseum.org/CRDImages/aa/original/DP152928.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/24813",
+     "credit": "The Metropolitan Museum of Art, Purchase, Anonymous Gift, 1950"
+    }
+   ]
+  },
+  {
+   "title": "Egyptian art",
+   "source": "https://www.metmuseum.org/art/collection",
+   "items": [
+    {
+     "title": "Lion Cub",
+     "artist": "",
+     "date": "ca. 3100–2900 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP244929.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/544077",
+     "credit": "The Metropolitan Museum of Art, Purchase, Fletcher Fund and The Guide Foundation Inc. Gift, 1966"
+    },
+    {
+     "title": "Cult Image of the God Ptah",
+     "artist": "",
+     "date": "ca. 945–600 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP-39614-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/549169",
+     "credit": "The Metropolitan Museum of Art, Anne and John V. Hansen Egyptian Purchase Fund, 2007"
+    },
+    {
+     "title": "Relief of Nebhepetre Mentuhotep II and the Goddess Hathor",
+     "artist": "",
+     "date": "ca. 2010–2000 B.C.",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP322047.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/548212",
+     "credit": "The Metropolitan Museum of Art, Gift of Egypt Exploration Fund, 1907"
+    },
+    {
+     "title": "Whip Handle in the Shape of a Horse",
+     "artist": "",
+     "date": "ca. 1386–1347 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP-17703-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/544853",
+     "credit": "The Metropolitan Museum of Art, Purchase, Edward S. Harkness Gift, 1926"
+    },
+    {
+     "title": "Head of King Seti II Wearing the Blue Crown",
+     "artist": "",
+     "date": "ca. 1214–1208 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP-24217-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/544752",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1934"
+    },
+    {
+     "title": "Sphinx of Hatshepsut",
+     "artist": "",
+     "date": "ca. 1473–1458 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP-24216-003.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/544442",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1931"
+    },
+    {
+     "title": "Portrait of the Boy Eutyches",
+     "artist": "",
+     "date": "100–150 CE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP-25887-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/547951",
+     "credit": "The Metropolitan Museum of Art, Gift of Edward S. Harkness, 1918"
+    },
+    {
+     "title": "Mummy Mask of a Woman",
+     "artist": "",
+     "date": "60–70 CE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DT10852.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/547257",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund, 1919"
+    },
+    {
+     "title": "Statuette of Isis with the infant Horus",
+     "artist": "",
+     "date": "332–30 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP241036.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/548310",
+     "credit": "The Metropolitan Museum of Art, Purchase, Joseph Pulitzer Bequest Fund, 1955"
+    },
+    {
+     "title": "Model of a Granary with Scribes",
+     "artist": "",
+     "date": "ca. 1981–1975 B.C.",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP351557.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/545281",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund and Edward S. Harkness Gift, 1920"
+    },
+    {
+     "title": "Arm Panel From a Ceremonial Chair of Thutmose IV",
+     "artist": "",
+     "date": "ca. 1396–1386 BCE",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP-17705-001.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/544826",
+     "credit": "The Metropolitan Museum of Art, Theodore M. Davis Collection, Bequest of Theodore M. Davis, 1915"
+    },
+    {
+     "title": "Guardian Figure",
+     "artist": "",
+     "date": "ca. 1919–1885 B.C.",
+     "image": "https://images.metmuseum.org/CRDImages/eg/original/DP330260.jpg",
+     "page": "https://www.metmuseum.org/art/collection/search/543864",
+     "credit": "The Metropolitan Museum of Art, Rogers Fund and Edward S. Harkness Gift, 1914"
+    }
+   ]
+  }
+ ]
+}

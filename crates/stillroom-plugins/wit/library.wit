@@ -1,0 +1,35 @@
+package stillroom:plugin@0.1.0;
+
+/// `library.read`: what a gallery and its pictures say, never where they live.
+interface library {
+  use types.{gallery, picture, error};
+
+  record gallery-info {
+    handle: gallery,
+    title: string,
+    tags: list<string>,
+    rating: option<u8>,
+    colour: option<string>,
+    note: string,
+    /// The source's site name only, never the address' path or query.
+    site: option<string>,
+  }
+
+  record picture-info {
+    handle: picture,
+    /// The gallery the picture is in (a handle in the same call).
+    gallery: gallery,
+    width: u32,
+    height: u32,
+    /// The file kind ("jpeg", "png", ...).
+    kind: string,
+    tags: list<string>,
+    rating: option<u8>,
+  }
+
+  /// Galleries matching a search query (Stillroom's own syntax); hidden galleries are never listed.
+  galleries: func(query: string) -> result<list<gallery-info>, error>;
+  describe-gallery: func(handle: gallery) -> result<gallery-info, error>;
+  describe-picture: func(handle: picture) -> result<picture-info, error>;
+  pictures: func(handle: gallery) -> result<list<picture-info>, error>;
+}

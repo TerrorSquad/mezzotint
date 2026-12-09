@@ -1,0 +1,295 @@
+//! The Watching section on the Downloads screen, against a real engine on a temp library and the local fake site:
+//! its rows and controls (interval, night, Pause / Resume, Check now, Remove with Undo), "Watch this folder" in the
+//! Find panel, and the section behind quick-hide's cover and off screen.
+#![allow(clippy::unwrap_used)]
+
+use crate::common;
+
+use common::{env, start};
+// not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use jiff::ZonedDateTime;
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+use stillroom_app::app::{Screen, StillroomApp};
+use stillroom_app::downloads::{DownloadsView, POLL};
+use stillroom_app::find::FindView;
+use stillroom_app::watching::{WatchingView, checked_line};
+use stillroom_core::download::favourites::FindHow;
+use stillroom_core::download::fetch::RETRY_DELAY_MS;
+use stillroom_core::download::queue::{Downloads, WatchAction};
+use stillroom_core::download::watch::{Subscription, WatchKind};
+use stillroom_core::stored::write_stored;
+
+const GALLERY: &str = "/g/w1-3-800-0";
+const ORGANIZER: &str = "/organizer/5/trip";
+
+struct Fixture {
+    site: stillroom_fake_site::Site,
+    data: PathBuf,
+    d: tempfile::TempDir,
+    _rt: tokio::runtime::Runtime,
+}
+
+fn fixture() -> Fixture {
+    RETRY_DELAY_MS.store(10, Ordering::Relaxed);
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(stillroom_fake_site::start("127.0.0.1"));
+    site.set(|k| k.photo_delay = Duration::from_millis(20));
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library(d.path(), None, &[]);
+    let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
+    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    Fixture { site, data, d, _rt: rt }
+}
+
+fn open<'a>(cx: &'a mut TestAppContext, f: &Fixture) -> (Entity<StillroomApp>, &'a mut VisualTestContext) {
+    let vars = [
+        ("DATA_DIR", f.data.to_str().unwrap()),
+        ("STILLROOM_ALLOW_PRIVATE_NETWORK", "1"),
+    ];
+    let (view, cx) = start(cx, env(f.d.path(), &vars));
+    frame(cx);
+    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
+    frame(cx);
+    (view, cx)
+}
+
+fn frame(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(TestWindowExt::render_frame);
+    cx.run_until_parked();
+}
+
+fn dl(view: &Entity<StillroomApp>, cx: &mut VisualTestContext) -> Arc<Downloads> {
+    view.read_with(cx, |app, _| app.downloads.clone()).unwrap()
+}
+
+fn screen(view: &Entity<StillroomApp>, cx: &mut VisualTestContext) -> Entity<DownloadsView> {
+    view.read_with(cx, |app, _| app.downloads_view.clone()).unwrap()
+}
+
+fn watching(view: &Entity<StillroomApp>, cx: &mut VisualTestContext) -> Entity<WatchingView> {
+    screen(view, cx).read_with(cx, |v, _| v.watching.clone())
+}
+
+fn click(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    });
+    frame(cx);
+}
+
+fn until(what: &str, f: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !f() {
+        assert!(Instant::now() < deadline, "timed out waiting: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn label(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
+    let id = id.into();
+    cx.update(|window, _| window.find(id).label().map(str::to_string))
+}
+
+fn shown(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
+fn only(view: &Entity<StillroomApp>, cx: &mut VisualTestContext) -> Subscription {
+    let mut subs = dl(view, cx).watches();
+    assert_eq!(subs.len(), 1, "{subs:?}");
+    subs.remove(0)
+}
+
+/// The fake site's gallery downloaded and watched (from its job row), the section showing it.
+fn watched_gallery(view: &Entity<StillroomApp>, cx: &mut VisualTestContext, f: &Fixture) {
+    let engine = dl(view, cx);
+    assert!(engine.add(&[f.site.url(GALLERY)])[0].is_ok());
+    assert!(engine.wait_idle(Duration::from_secs(10)));
+    screen(view, cx).update(cx, DownloadsView::refresh);
+    frame(cx);
+    click(cx, ("job-watch", 0usize));
+    assert!(shown(cx, "watching"), "the section shows");
+}
+
+#[gpui_kit::test]
+fn watching_rows_and_controls(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    assert!(!shown(cx, "watching"), "hidden while nothing is watched");
+    watched_gallery(&view, cx, &f);
+    let w = watching(&view, cx);
+    assert_eq!(w.read_with(cx, |w, _| w.subs.len()), 1);
+    assert_eq!(only(&view, cx).every_hours, 24);
+
+    // "Every 3 days", as the select confirms it: the row shows it at once, before the engine answers
+    let id = only(&view, cx).id;
+    let shown_at_once = w.update(cx, |w, cx| {
+        w.act(&id, WatchAction::Every(72), cx);
+        w.subs[0].every_hours
+    });
+    assert_eq!(shown_at_once, 72, "no snap back while the engine answers");
+    frame(cx);
+    assert_eq!(only(&view, cx).every_hours, 72);
+
+    click(cx, ("watch-night", 0usize));
+    assert!(only(&view, cx).night_only, "only at night");
+
+    click(cx, ("watch-pause", 0usize));
+    assert!(only(&view, cx).paused);
+    let line = w.read_with(cx, |w, _| checked_line(&w.subs[0], jiff::Timestamp::now()));
+    assert_eq!(line, "Paused");
+    assert_eq!(label(cx, ("watch-pause", 0usize)).as_deref(), Some("Resume"));
+    click(cx, ("watch-pause", 0usize));
+    assert!(!only(&view, cx).paused, "resumed");
+    assert_eq!(label(cx, ("watch-pause", 0usize)).as_deref(), Some("Pause"));
+
+    // Check now: the next tick asks the site
+    let engine = dl(&view, cx);
+    let before = f.site.hits_to(GALLERY).len();
+    click(cx, ("watch-check", 0usize));
+    engine.watch_due(&ZonedDateTime::now());
+    until("the check asked the site", || f.site.hits_to(GALLERY).len() > before);
+    assert!(engine.wait_idle(Duration::from_secs(10)));
+
+    // Remove, then Undo puts it back as it was: settings, last check and schedule (not checked at once)
+    let was = only(&view, cx);
+    assert!(was.last_checked.is_some());
+    click(cx, ("watch-remove", 0usize));
+    assert!(engine.watches().is_empty(), "removed");
+    assert!(shown(cx, "watching"), "the section stays for its Undo");
+    click(cx, "watch-undo");
+    let s = only(&view, cx);
+    assert_eq!(
+        (s.url, s.every_hours, s.night_only, s.paused),
+        (f.site.url(GALLERY), 72, true, false)
+    );
+    assert_eq!(
+        (s.last_checked, s.next_at, s.fails),
+        (was.last_checked, was.next_at, was.fails)
+    );
+    assert!(!shown(cx, "watch-undo"));
+    engine.shutdown();
+}
+
+#[gpui_kit::test]
+fn find_watch_button(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    let url = f.site.url(ORGANIZER);
+    let u = url.clone();
+    screen(&view, cx).update(cx, |v, cx| v.open_find(u, FindHow::default(), cx));
+    frame(cx);
+    let panel: Entity<FindView> = screen(&view, cx).read_with(cx, |v, _| v.find.clone()).unwrap();
+    let engine = dl(&view, cx);
+    let id = panel.read_with(cx, |p, _| p.read.as_ref().unwrap().id.clone());
+    until("the read", || engine.find_view(&id).unwrap().finished);
+    cx.executor().advance_clock(stillroom_app::find::POLL);
+    frame(cx);
+    assert!(engine.watches().is_empty(), "a read alone watches nothing");
+    click(cx, "find-watch");
+    let s = only(&view, cx);
+    assert_eq!((s.url, s.kind, s.every_hours), (url, WatchKind::Listing, 24));
+    assert_eq!(label(cx, "find-watch").as_deref(), Some("Watching"));
+    assert!(shown(cx, "watching"), "the section lists it");
+    assert!(engine.snapshot().is_empty(), "watching queues nothing by itself");
+}
+
+#[gpui_kit::test]
+fn watching_hidden_behind_cover(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    watched_gallery(&view, cx, &f);
+    assert!(shown(cx, ("watch-pause", 0usize)));
+    view.update(cx, StillroomApp::toggle_hidden);
+    frame(cx);
+    assert!(shown(cx, "cover"));
+    for id in ["watching", "watch-rows", "watch-checked-0"] {
+        assert!(!shown(cx, id), "{id} drawn under the cover");
+    }
+    assert!(!shown(cx, ("watch-pause", 0usize)));
+    cx.update(|window, _| {
+        let title = window.window_title();
+        assert!(!title.contains("127.0.0.1") && !title.contains("w1"), "{title}");
+    });
+    view.update(cx, StillroomApp::toggle_hidden);
+    frame(cx);
+    assert!(shown(cx, "watching"));
+
+    // off screen the subscriptions aren't read
+    view.update(cx, |app, cx| app.go(Screen::Galleries, cx));
+    frame(cx);
+    let w = watching(&view, cx);
+    let reads = w.read_with(cx, |w, _| w.reads);
+    for _ in 0..4 {
+        cx.executor().advance_clock(POLL * 4);
+        frame(cx);
+    }
+    assert_eq!(w.read_with(cx, |w, _| w.reads), reads, "read while off screen");
+    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
+    frame(cx);
+    cx.executor().advance_clock(POLL);
+    frame(cx);
+    assert!(w.read_with(cx, |w, _| w.reads) > reads, "read again once shown");
+}
+
+/// Every label the Downloads screen names now, painted or as an accessible name.
+fn labels_now(cx: &mut VisualTestContext) -> Vec<String> {
+    use gpui_kit::test::TestQueryExt as _;
+    cx.update(|window, _| {
+        let mut all: Vec<String> = gpui_kit::base::test_support::texts(window)
+            .iter()
+            .map(|t| t.text().to_string())
+            .collect();
+        all.extend(window.elements().iter().filter_map(|e| e.label().map(str::to_string)));
+        all
+    })
+}
+
+/// The Watching line shows once a download has finished and nothing is watched yet, its `?` opening the topic; the
+/// topic's **Watch** and **Watching** are the row's button before and after a click.
+#[gpui_kit::test]
+fn watch_hint_after_a_finished_download(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    assert!(!shown(cx, "watch-hint"), "nothing finished yet");
+    let engine = dl(&view, cx);
+    assert!(engine.add(&[f.site.url(GALLERY)])[0].is_ok());
+    assert!(engine.wait_idle(Duration::from_secs(10)));
+    screen(&view, cx).update(cx, DownloadsView::refresh);
+    frame(cx);
+    assert!(shown(cx, "watch-hint"));
+    assert!(labels_now(cx).contains(&stillroom_app::downloads::WATCH_HINT.to_string()));
+    let topic = stillroom_app::help::topic("watching").unwrap();
+    let named = stillroom_app::help::labels(topic.body);
+    assert!(named.contains(&"Watch") && labels_now(cx).contains(&"Watch".to_string()));
+    click(cx, "help-watching");
+    assert_eq!(
+        view.read_with(cx, |app, _| app.screen.clone()),
+        Screen::Help(Some("watching".into()))
+    );
+    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
+    frame(cx);
+    click(cx, ("job-watch", 0usize));
+    assert!(shown(cx, "watching") && !shown(cx, "watch-hint"), "the section instead");
+    assert!(named.contains(&"Watching") && labels_now(cx).contains(&"Watching".to_string()));
+    // the section's own ? goes to the same topic
+    click(cx, "help-watching");
+    assert_eq!(
+        view.read_with(cx, |app, _| app.screen.clone()),
+        Screen::Help(Some("watching".into()))
+    );
+}

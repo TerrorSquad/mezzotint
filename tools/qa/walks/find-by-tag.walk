@@ -1,0 +1,10 @@
+# Find a gallery's pictures by a tag.
+open plain
+note I tagged galleries once; I want the ones tagged "beach".
+click galleries-search
+type tag:beach
+shot results
+note Can I see the pictures of what I found?
+click gallery-card-0
+wait picture-tile-0
+shot pictures

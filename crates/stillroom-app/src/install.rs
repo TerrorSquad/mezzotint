@@ -1,0 +1,646 @@
+//! Installing Stillroom as a desktop app, from files built into the binary: on Linux a desktop entry handling
+//! `stillroom://` links, with the icon; on macOS a `Stillroom.app` bundle owning the scheme. Only the user's own
+//! folders are written (the XDG data folder, `~/Applications` or the folder named with `--to`), never a system one,
+//! and the helpers run afterwards (`update-desktop-database`, `xdg-mime`, `codesign`, `lsregister`) are best effort.
+
+use std::ffi::OsStr;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use stillroom_core::packaging::Install;
+
+pub use stillroom_core::send::SCHEME;
+pub const BUNDLE_ID: &str = "io.github.TerrorSquad.Stillroom";
+pub const APP_NAME: &str = "Stillroom";
+
+/// The app id (ADR 0026): the desktop file is named after it (`<app id>.desktop`).
+#[must_use]
+pub const fn app_id() -> &'static str {
+    BUNDLE_ID
+}
+
+/// The desktop file's name before M26 (`stillroom.desktop`): install and uninstall remove it when it is marked ours.
+pub const OLD_DESKTOP: &str = "stillroom.desktop";
+
+/// The desktop file's name: `io.github.TerrorSquad.Stillroom.desktop`.
+#[must_use]
+pub fn desktop_name() -> String {
+    format!("{}.desktop", app_id())
+}
+
+/// The line that marks a desktop file as ours: uninstall removes nothing without it.
+pub(crate) const MARKER: &str = "X-Stillroom-Installed=true";
+
+pub const ICON_SVG: &[u8] = include_bytes!("../assets/icon.svg");
+/// The one-colour doorway GNOME shows where it wants a symbolic icon (`hicolor/symbolic/apps`).
+pub const ICON_SYMBOLIC: &[u8] = include_bytes!("../assets/icon-symbolic.svg");
+/// The tray glyphs (`tray.rs`), installed as the symbolic icons the tray names (`tray::icon_name`): a panel finds them
+/// by name and recolours them for its own light or dark.
+pub const TRAY_SVG: &[u8] = include_bytes!("../assets/tray.svg");
+pub const TRAY_PLAIN_SVG: &[u8] = include_bytes!("../assets/tray-plain.svg");
+/// The hicolor sizes, rendered from `ICON_SVG` (`icon-small.svg` up to 32 px) by `examples/make_icon.rs`; 1024 goes
+/// only into the `.icns`.
+pub const ICON_PNGS: [(u32, &[u8]); 9] = [
+    (16, include_bytes!("../assets/icon-16.png")),
+    (22, include_bytes!("../assets/icon-22.png")),
+    (24, include_bytes!("../assets/icon-24.png")),
+    (32, include_bytes!("../assets/icon-32.png")),
+    (48, include_bytes!("../assets/icon-48.png")),
+    (64, include_bytes!("../assets/icon-64.png")),
+    (128, include_bytes!("../assets/icon-128.png")),
+    (256, include_bytes!("../assets/icon-256.png")),
+    (512, include_bytes!("../assets/icon-512.png")),
+];
+/// The window's own icon (X11 `_NET_WM_ICON`; Wayland and macOS take it from the desktop entry or the bundle).
+pub const WINDOW_ICON: &[u8] = ICON_PNGS[6].1;
+pub const ICNS: &[u8] = include_bytes!("../assets/Stillroom.icns");
+
+const LSREGISTER: &str =
+    "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+
+/// What an install or uninstall did: the files written (or removed), and what each helper did or that it wasn't found.
+#[derive(Debug, Default)]
+pub struct Installed {
+    pub written: Vec<PathBuf>,
+    pub notes: Vec<String>,
+}
+
+/// One argument by the Desktop Entry spec's rules. A plain path goes in bare: xdg-open's own fallback (no desktop
+/// session) takes the Exec line's first word as the program, quotes and all, and would hand a quoted one's link to the
+/// browser instead. Anything else is in double quotes with `"`, `` ` ``, `$` and `\` escaped by a backslash, `%`
+/// doubled (it starts field codes), and then the string value's own escapes (`\\`, `\n`) on top.
+pub(crate) fn exec_arg(arg: &str) -> String {
+    if !arg.is_empty()
+        && arg
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/._+-,:@".contains(&b))
+    {
+        return arg.to_owned();
+    }
+    let mut quoted = String::from("\"");
+    for c in arg.chars() {
+        match c {
+            '"' | '`' | '$' | '\\' => {
+                quoted.push('\\');
+                quoted.push(c);
+            }
+            '%' => quoted.push_str("%%"),
+            _ => quoted.push(c),
+        }
+    }
+    quoted.push('"');
+    quoted.replace('\\', "\\\\").replace('\n', "\\n")
+}
+
+/// The `.desktop` file: it opens `exe` with a `stillroom://` link (`%u`), and handles that scheme and nothing
+/// else, so no file type opens in Stillroom and nothing lands in a recent-files list.
+#[must_use]
+pub fn desktop_entry(exe: &Path) -> String {
+    format!(
+        "[Desktop Entry]
+Type=Application
+Name={APP_NAME}
+Comment=Browse, view and download image galleries
+Exec={} %u
+Icon={SCHEME}
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=x-scheme-handler/{SCHEME};
+StartupWMClass={SCHEME}
+{MARKER}
+",
+        exec_arg(&exe.to_string_lossy())
+    )
+}
+
+/// `$XDG_DATA_HOME` when it is an absolute path (the spec ignores a relative one), else `~/.local/share`.
+fn data_home(env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+    if let Some(dir) = env("XDG_DATA_HOME").map(PathBuf::from).filter(|d| d.is_absolute()) {
+        return Ok(dir);
+    }
+    home(env).map(|h| h.join(".local/share"))
+}
+
+pub(crate) fn home(env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+    env("HOME")
+        .map(PathBuf::from)
+        .filter(|d| d.is_absolute())
+        .ok_or_else(|| io::Error::other("HOME is not set"))
+}
+
+/// The files the desktop install owns, by their fixed names under the data folder (`name`: the scheme they are
+/// named after).
+fn desktop_files(data: &Path, name: &str) -> Vec<(PathBuf, &'static [u8])> {
+    let icons = data.join("icons/hicolor");
+    let mut files: Vec<_> = ICON_PNGS
+        .iter()
+        .map(|&(size, png)| (icons.join(format!("{size}x{size}/apps/{name}.png")), png))
+        .collect();
+    files.push((icons.join(format!("scalable/apps/{name}.svg")), ICON_SVG));
+    files.push((icons.join(format!("symbolic/apps/{name}-symbolic.svg")), ICON_SYMBOLIC));
+    files.push((icons.join(format!("symbolic/apps/{name}-tray-symbolic.svg")), TRAY_SVG));
+    files.push((
+        icons.join(format!("symbolic/apps/{name}-tray-plain-symbolic.svg")),
+        TRAY_PLAIN_SVG,
+    ));
+    files
+}
+
+/// Writes through a temporary file beside `path` and a rename, so a reader never sees half a file.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let written = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
+}
+
+/// The path the desktop entry should name for `exe`. `current_exe` follows symlinks, so under Homebrew it is the
+/// versioned `Cellar/<name>/<version>/bin` copy, gone after `brew upgrade`. So: the first absolute `PATH` entry with a
+/// file of that name that is the same file (Homebrew's `bin/` link, `~/.cargo/bin`, a nix profile), else Homebrew's
+/// own `bin/` for a Cellar path, else `exe` itself.
+#[must_use]
+pub fn stable_exe(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> PathBuf {
+    let (Some(name), Ok(real)) = (exe.file_name(), std::fs::canonicalize(exe)) else {
+        return exe.to_path_buf();
+    };
+    let mut candidates: Vec<PathBuf> = env("PATH").map_or_else(Vec::new, |p| std::env::split_paths(&p).collect());
+    // Homebrew's prefix is the folder holding Cellar; $HOMEBREW_PREFIX says the same when it is set
+    if let Some(i) = exe.components().position(|c| c.as_os_str() == "Cellar") {
+        candidates.extend(env("HOMEBREW_PREFIX").map(|p| PathBuf::from(p).join("bin")));
+        candidates.push(exe.components().take(i).collect::<PathBuf>().join("bin"));
+    }
+    candidates
+        .into_iter()
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(name))
+        .find(|path| std::fs::canonicalize(path).is_ok_and(|c| c == real))
+        .unwrap_or_else(|| exe.to_path_buf())
+}
+
+/// `$XDG_CONFIG_HOME` when absolute, else `~/.config`: where `xdg-mime default` records the link handler.
+pub(crate) fn config_home(env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+    if let Some(dir) = env("XDG_CONFIG_HOME").map(PathBuf::from).filter(|d| d.is_absolute()) {
+        return Ok(dir);
+    }
+    home(env).map(|h| h.join(".config"))
+}
+
+/// `mimeapps.list` without the lines `xdg-mime default` wrote for us (`x-scheme-handler/stillroom=` our desktop
+/// file, by its name now or the one before M26), or None when there is no such line. A handler the user
+/// pointed elsewhere, and every other line, stays.
+fn without_our_handler(text: &str) -> Option<String> {
+    let ours = |line: &str| {
+        line.split_once('=').is_some_and(|(key, value)| {
+            key.trim() == format!("x-scheme-handler/{SCHEME}")
+                && [desktop_name().as_str(), OLD_DESKTOP].contains(&value.trim().trim_end_matches(';'))
+        })
+    };
+    if !text.lines().any(ours) {
+        return None;
+    }
+    let mut out: String = text.lines().filter(|l| !ours(l)).collect::<Vec<_>>().join("\n");
+    out.push('\n');
+    Some(out)
+}
+
+/// Runs a helper, best effort: the note says what it did, or that it is missing or failed; never an error. It gets
+/// our own idea of the user's folders, so a test's temporary ones are what it changes too.
+fn helper(env: &impl Fn(&str) -> Option<String>, program: &str, args: &[&OsStr]) -> String {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    for key in ["HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"] {
+        if let Some(value) = env(key) {
+            cmd.env(key, value);
+        }
+    }
+    let name = Path::new(program)
+        .file_name()
+        .map_or(program.into(), |n| n.to_string_lossy());
+    match cmd.status() {
+        Ok(status) if status.success() => format!("ran {name}"),
+        Ok(status) => format!("{name} failed ({status}); the install itself is done"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => format!("{name} not found; skipped"),
+        Err(e) => format!("{name} didn't run ({}); skipped", e.kind()),
+    }
+}
+
+/// Which install this is, by `env` and the real Homebrew and AUR marks.
+fn install_kind(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> Install {
+    stillroom_core::packaging::detect(env, exe, &|p: &Path| p.exists())
+}
+
+/// The program the desktop entry runs: an AppImage's own path (`$APPIMAGE`: the program inside it lives in a mount
+/// that goes when it quits), else `stable_exe`. An AppImage moved later needs `--install-desktop` again.
+#[must_use]
+pub fn entry_program(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> PathBuf {
+    match install_kind(env, exe) {
+        Install::AppImage { path } => path,
+        _ => stable_exe(env, exe),
+    }
+}
+
+/// `--install-desktop`: the desktop entry and the icons under the user's data folder, then the desktop database and
+/// the `stillroom://` handler updated. Running it again rewrites the same bytes. An entry under the old name
+/// (`stillroom.desktop`) marked ours goes, so the menu shows one Stillroom.
+pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io::Result<Installed> {
+    if cfg!(target_os = "macos") {
+        return Err(io::Error::other("On macOS use --install-app"));
+    }
+    // a path that isn't text can't be written into the entry faithfully
+    if exe.to_str().is_none() {
+        return Err(io::Error::other("the program's path isn't valid text"));
+    }
+    let data = data_home(env)?;
+    let apps = data.join("applications");
+    let desktop = apps.join(desktop_name());
+    match std::fs::read_to_string(&desktop) {
+        Ok(text) if !text.lines().any(|l| l.trim() == MARKER) => {
+            return Err(io::Error::other(format!(
+                "{} is there and Stillroom didn't write it; move it away to install",
+                desktop.display()
+            )));
+        }
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    let mut out = Installed::default();
+    write_atomic(&desktop, desktop_entry(&entry_program(env, exe)).as_bytes())?;
+    out.written.push(desktop);
+    // the old name, only when ours (a hand-made one is kept, with a note)
+    let mut old = Installed::default();
+    remove_entry(&apps.join(OLD_DESKTOP), MARKER, &mut old)?;
+    out.notes
+        .extend(old.written.iter().map(|p| format!("removed {}", p.display())));
+    out.notes.extend(old.notes);
+    for (path, bytes) in desktop_files(&data, SCHEME) {
+        write_atomic(&path, bytes)?;
+        out.written.push(path);
+    }
+    out.notes
+        .push(helper(env, "update-desktop-database", &[apps.as_os_str()]));
+    let handler = format!("x-scheme-handler/{SCHEME}");
+    let file = desktop_name();
+    out.notes.push(helper(
+        env,
+        "xdg-mime",
+        &["default".as_ref(), file.as_ref(), handler.as_ref()],
+    ));
+    Ok(out)
+}
+
+/// Removes a desktop file only when it carries `marker` (one the user made by hand is kept, with a note).
+pub(crate) fn remove_entry(desktop: &Path, marker: &str, out: &mut Installed) -> io::Result<()> {
+    match std::fs::read_to_string(desktop) {
+        Ok(text) if text.lines().any(|l| l.trim() == marker) => {
+            std::fs::remove_file(desktop)?;
+            out.written.push(desktop.to_path_buf());
+        }
+        Ok(_) => out
+            .notes
+            .push(format!("kept {}: Stillroom didn't install it", desktop.display())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
+/// Removes the icons named after `name`, by their fixed names.
+fn remove_files(data: &Path, name: &str, out: &mut Installed) -> io::Result<()> {
+    for (path, _) in desktop_files(data, name) {
+        match std::fs::remove_file(&path) {
+            Ok(()) => out.written.push(path),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// `--uninstall-desktop`: removes what the install wrote. The desktop file only when it carries our marker (one the
+/// user made by hand is kept), Start at login's autostart entry the same way, the icons by their fixed names, and the `stillroom://` handler line in
+/// `mimeapps.list` when it still names our entry. The entry under its old name (`stillroom.desktop`) goes too, by
+/// the same marker. `written` lists what was removed or changed.
+pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<Installed> {
+    let data = data_home(env)?;
+    let apps = data.join("applications");
+    let mut out = Installed::default();
+    remove_entry(&apps.join(desktop_name()), MARKER, &mut out)?;
+    remove_entry(&apps.join(OLD_DESKTOP), MARKER, &mut out)?;
+    remove_files(&data, SCHEME, &mut out)?;
+    // Start at login's autostart entry, when it is ours
+    if let Some(login) = crate::background::login_item(env) {
+        remove_entry(&login, crate::background::login_mark(), &mut out)?;
+    }
+    let list = config_home(env)?.join("mimeapps.list");
+    // a dotfiles setup links mimeapps.list: the file it points to is changed, the link kept
+    let list = std::fs::canonicalize(&list).unwrap_or(list);
+    match std::fs::read_to_string(&list) {
+        Ok(text) => {
+            if let Some(kept) = without_our_handler(&text) {
+                write_atomic(&list, kept.as_bytes())?;
+                out.written.push(list);
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    out.notes
+        .push(helper(env, "update-desktop-database", &[apps.as_os_str()]));
+    Ok(out)
+}
+
+/// The bundle's `Info.plist`: it owns `stillroom://` and declares no document types, so Finder opens no file in it and
+/// nothing goes in a recent-documents list.
+#[must_use]
+pub fn info_plist(version: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>{SCHEME}</string>
+	<key>CFBundleIdentifier</key>
+	<string>{BUNDLE_ID}</string>
+	<key>CFBundleName</key>
+	<string>{APP_NAME}</string>
+	<key>CFBundleDisplayName</key>
+	<string>{APP_NAME}</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>{version}</string>
+	<key>CFBundleVersion</key>
+	<string>{version}</string>
+	<key>CFBundleIconFile</key>
+	<string>{APP_NAME}</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>11.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.photography</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>{BUNDLE_ID}.send</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>{SCHEME}</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
+"#
+    )
+}
+
+/// Builds `<to>/Stillroom.app` with a copy of `exe`: first complete in `<to>/.Stillroom.app.tmp`, then swapped in, so an
+/// old bundle goes only once the new one is whole. Plain files, so it runs (and is tested) on Linux too.
+pub fn write_app_bundle(exe: &Path, to: &Path) -> io::Result<PathBuf> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let app = to.join(format!("{APP_NAME}.app"));
+    let tmp = to.join(format!(".{APP_NAME}.app.tmp"));
+    let old = to.join(format!(".{APP_NAME}.app.old"));
+    for leftover in [&tmp, &old] {
+        remove_dir_if_there(leftover)?;
+    }
+    let contents = tmp.join("Contents");
+    std::fs::create_dir_all(contents.join("MacOS"))?;
+    std::fs::create_dir_all(contents.join("Resources"))?;
+    std::fs::write(contents.join("Info.plist"), info_plist(env!("CARGO_PKG_VERSION")))?;
+    let bin = contents.join("MacOS").join(SCHEME);
+    std::fs::copy(exe, &bin)?;
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755))?;
+    std::fs::write(contents.join("Resources").join(format!("{APP_NAME}.icns")), ICNS)?;
+    if std::fs::symlink_metadata(&app).is_ok() {
+        std::fs::rename(&app, &old)?;
+        if let Err(e) = std::fs::rename(&tmp, &app) {
+            // the old bundle goes back: a failed install never leaves no app at all
+            let _ = std::fs::rename(&old, &app);
+            return Err(e);
+        }
+        remove_dir_if_there(&old)?;
+    } else {
+        std::fs::rename(&tmp, &app)?;
+    }
+    Ok(app)
+}
+
+fn remove_dir_if_there(dir: &Path) -> io::Result<()> {
+    match std::fs::remove_dir_all(dir) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// `--install-app` (macOS only; Linux has `--install-desktop`): the bundle in `to`, else `~/Applications`, then signed ad hoc and, in
+/// `~/Applications` only, registered with the system's link register (`lsregister`), so `stillroom://` links open it at
+/// once. A bundle put elsewhere with `--to` (a test's folder, one about to be moved) is left unregistered.
+pub fn install_app(env: &impl Fn(&str) -> Option<String>, exe: &Path, to: Option<&Path>) -> io::Result<Installed> {
+    if !cfg!(target_os = "macos") {
+        return Err(io::Error::other("On Linux use --install-desktop"));
+    }
+    let register = to.is_none();
+    let to = match to {
+        Some(dir) => dir.to_path_buf(),
+        None => home(env)?.join("Applications"),
+    };
+    let app = write_app_bundle(exe, &to)?;
+    let mut out = Installed::default();
+    let flags: [&OsStr; 4] = ["--force".as_ref(), "--sign".as_ref(), "-".as_ref(), app.as_os_str()];
+    out.notes.push(helper(env, "codesign", &flags));
+    if register {
+        out.notes
+            .push(helper(env, LSREGISTER, &["-f".as_ref(), app.as_os_str()]));
+    }
+    out.written.push(app);
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(text: &str, key: &str) -> Vec<String> {
+        let prefix = format!("{key}=");
+        text.lines()
+            .filter_map(|l| l.strip_prefix(&prefix).map(str::to_string))
+            .collect()
+    }
+
+    #[test]
+    fn desktop_entry_fields() {
+        let entry = desktop_entry(Path::new("/opt/my apps/$HOME/stillroom"));
+        assert!(entry.starts_with("[Desktop Entry]\n"));
+        for (key, want) in [
+            ("Type", "Application"),
+            ("Name", "Stillroom"),
+            ("Comment", "Browse, view and download image galleries"),
+            ("Icon", "stillroom"),
+            ("Terminal", "false"),
+            ("Categories", "Graphics;Viewer;"),
+            ("StartupWMClass", "stillroom"),
+            ("X-Stillroom-Installed", "true"),
+        ] {
+            assert_eq!(value(&entry, key), [want], "{key}");
+        }
+        // quoted, `$` escaped by the quoting rules, and that backslash doubled by the string rules
+        assert_eq!(value(&entry, "Exec"), [r#""/opt/my apps/\\$HOME/stillroom" %u"#]);
+        assert_eq!(exec_arg(r#"a"b\c`d%e"#), r#""a\\"b\\\\c\\`d%%e""#);
+        // a plain path goes in bare, so xdg-open without a desktop session finds the program (install smoke)
+        assert_eq!(
+            value(&desktop_entry(Path::new("/home/me/.cargo/bin/stillroom")), "Exec"),
+            ["/home/me/.cargo/bin/stillroom %u"]
+        );
+        assert_eq!(exec_arg("/a b"), r#""/a b""#);
+        assert_eq!(exec_arg(""), r#""""#);
+    }
+
+    #[test]
+    fn desktop_entry_validates() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("stillroom.desktop");
+        std::fs::write(&path, desktop_entry(Path::new("/opt/my apps/$x/stillroom"))).unwrap();
+        match Command::new("desktop-file-validate").arg(&path).output() {
+            Ok(out) => assert!(
+                out.status.success() && out.stdout.is_empty(),
+                "{}",
+                String::from_utf8_lossy(&out.stdout)
+            ),
+            Err(_) => println!("skipped: desktop-file-validate not on PATH"),
+        }
+    }
+
+    #[test]
+    fn desktop_entry_only_scheme() {
+        let entry = desktop_entry(Path::new("/usr/bin/stillroom"));
+        assert_eq!(value(&entry, "MimeType"), ["x-scheme-handler/stillroom;"]);
+    }
+
+    #[test]
+    fn plist_has_scheme_no_documents() {
+        let plist = info_plist("1.2.3");
+        // balanced tags: every opening tag has its close, in order
+        let mut open = Vec::new();
+        for tag in plist.split('<').skip(1).map(|t| t.split('>').next().unwrap()) {
+            if tag.starts_with('?') || tag.starts_with('!') || tag.ends_with('/') {
+                continue;
+            }
+            if let Some(name) = tag.strip_prefix('/') {
+                assert_eq!(open.pop(), Some(name.to_string()), "{plist}");
+            } else {
+                open.push(tag.split(' ').next().unwrap().to_string());
+            }
+        }
+        assert!(open.is_empty(), "{open:?}");
+        let pair = |k: &str, v: &str| format!("<key>{k}</key>\n\t<string>{v}</string>");
+        for (k, v) in [
+            ("CFBundleExecutable", "stillroom"),
+            ("CFBundleIdentifier", BUNDLE_ID),
+            ("CFBundleName", "Stillroom"),
+            ("CFBundleDisplayName", "Stillroom"),
+            ("CFBundlePackageType", "APPL"),
+            ("CFBundleShortVersionString", "1.2.3"),
+            ("CFBundleVersion", "1.2.3"),
+            ("CFBundleIconFile", "Stillroom"),
+            ("LSMinimumSystemVersion", "11.0"),
+            ("LSApplicationCategoryType", "public.app-category.photography"),
+        ] {
+            assert!(plist.contains(&pair(k, v)), "{k}");
+        }
+        assert!(plist.contains("<key>NSHighResolutionCapable</key>\n\t<true/>"));
+        assert!(plist.contains(&format!(
+            "<key>CFBundleURLName</key>\n\t\t\t<string>{BUNDLE_ID}.send</string>"
+        )));
+        assert!(plist.contains(
+            "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>stillroom</string>\n\t\t\t</array>"
+        ));
+        assert!(!plist.contains("CFBundleDocumentTypes"));
+        if cfg!(target_os = "macos") {
+            let d = tempfile::tempdir().unwrap();
+            let path = d.path().join("Info.plist");
+            std::fs::write(&path, &plist).unwrap();
+            assert!(
+                Command::new("plutil")
+                    .arg("-lint")
+                    .arg(&path)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+    }
+
+    #[test]
+    fn handler_line_removed_only_when_ours() {
+        let text = "[Default Applications]\nimage/png=viewer.desktop;\nx-scheme-handler/stillroom=stillroom.desktop;\n";
+        assert_eq!(
+            without_our_handler(text).unwrap(),
+            "[Default Applications]\nimage/png=viewer.desktop;\n"
+        );
+        assert_eq!(without_our_handler("x-scheme-handler/stillroom=other.desktop;\n"), None);
+        assert_eq!(without_our_handler("image/png=stillroom.desktop;\n"), None);
+    }
+
+    #[test]
+    fn stable_exe_prefers_path_link() {
+        use std::os::unix::fs::symlink;
+        let d = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(d.path()).unwrap();
+        let cellar = root.join("brew/Cellar/stillroom/1.0/bin");
+        std::fs::create_dir_all(&cellar).unwrap();
+        let exe = cellar.join("stillroom");
+        std::fs::write(&exe, b"bin").unwrap();
+        let (other, linked) = (root.join("other"), root.join("linked"));
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::create_dir_all(&linked).unwrap();
+        std::fs::write(other.join("stillroom"), b"bin").unwrap();
+        symlink(&exe, linked.join("stillroom")).unwrap();
+        let path = std::env::join_paths(["relative".as_ref(), other.as_path(), linked.as_path()]).unwrap();
+        let path = path.into_string().unwrap();
+        let env = |k: &str| (k == "PATH").then(|| path.clone());
+        assert_eq!(
+            stable_exe(&env, &exe),
+            linked.join("stillroom"),
+            "a same-named other file is skipped"
+        );
+        let only_other = other.display().to_string();
+        let env = |k: &str| (k == "PATH").then(|| only_other.clone());
+        let bin = root.join("brew/bin");
+        assert_eq!(stable_exe(&env, &exe), exe, "no link to it: the program itself");
+        std::fs::create_dir_all(&bin).unwrap();
+        symlink(&exe, bin.join("stillroom")).unwrap();
+        assert_eq!(
+            stable_exe(&env, &exe),
+            bin.join("stillroom"),
+            "Homebrew's bin/ for a Cellar path"
+        );
+        assert_eq!(
+            stable_exe(&env, Path::new("/nowhere/stillroom")),
+            Path::new("/nowhere/stillroom")
+        );
+    }
+
+    #[test]
+    fn data_home_needs_absolute() {
+        let env = |k: &str| match k {
+            "XDG_DATA_HOME" => Some("relative".to_string()),
+            "HOME" => Some("/home/u".to_string()),
+            _ => None,
+        };
+        assert_eq!(data_home(&env).unwrap(), Path::new("/home/u/.local/share"));
+        assert!(data_home(&|_: &str| None).is_err());
+    }
+}

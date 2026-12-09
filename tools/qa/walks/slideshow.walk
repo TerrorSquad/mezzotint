@@ -1,0 +1,11 @@
+# Start a slideshow.
+open plain
+note I want to sit back and watch a gallery play.
+click gallery-card-0
+wait slideshow
+click slideshow
+shot playing
+key space
+shot paused
+key Escape
+shot stopped

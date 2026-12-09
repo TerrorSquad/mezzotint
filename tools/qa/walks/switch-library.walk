@@ -1,0 +1,10 @@
+# Switch to another library.
+open plain
+note I keep a second library on another disk and want to open it.
+key ctrl+k
+type switch library
+shot palette
+key Return
+pick library
+wait nav-galleries
+shot switched

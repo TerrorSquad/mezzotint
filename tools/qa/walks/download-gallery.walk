@@ -1,0 +1,11 @@
+# Download a gallery: paste its address, press Download, see it arrive.
+open plain
+note I have a gallery's address and want it in my library.
+click nav-downloads
+click label:Paste gallery addresses, one per line
+type $SITE/g/walk-3-800-0
+click download-add
+note Did it work? Where is my gallery?
+shot downloading
+click nav-galleries
+shot galleries-after

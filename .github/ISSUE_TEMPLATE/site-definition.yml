@@ -1,0 +1,40 @@
+name: Site family
+description: Ask for a family of gallery software Stillroom should read, never one named site.
+labels: ["site-family"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Stillroom reads sites by the software they run (a family: a kind of image board, a gallery program), never by
+        site. A request to support one named site is closed. See docs/sites.md: you can often write a definition
+        yourself.
+  - type: input
+    id: software
+    attributes:
+      label: Software
+      description: The name of the gallery software, for example a board engine or a self-hosted gallery program.
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: The software's public documentation or source
+      description: A link to its own docs, API description or source repository, not to a site that runs it.
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: What its pages look like to a guest
+      description: How a gallery or a post is laid out, where the full-size picture is, any public API. No sign-in, no cookies.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Rules
+      options:
+        - label: This asks for a family of software, not for one named site.
+          required: true
+        - label: I removed addresses and anything private from this request.
+          required: true

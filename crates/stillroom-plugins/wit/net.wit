@@ -1,0 +1,37 @@
+package stillroom:plugin@0.1.0;
+
+/// `net`: one page from a site the owner granted, through Stillroom's polite downloader (its lanes, gaps,
+/// robots.txt, Retry-After and private-network guard). GET only; no headers in or out, no cookies; a redirect to a
+/// host not granted isn't followed. Never pictures: a plugin returns their addresses and Stillroom fetches them.
+interface net {
+  enum fetch-kind {
+    /// Asks for HTML.
+    page,
+    /// Asks for JSON (`Accept: application/json`).
+    json,
+  }
+
+  record page {
+    /// The final address, after redirects.
+    url: string,
+    status: u16,
+    content-type: string,
+    /// At most 8 MiB.
+    body: list<u8>,
+  }
+
+  enum net-error {
+    /// Not a granted host (or not http/https), or `net` isn't granted.
+    denied,
+    /// A private network address, or the site's robots.txt said no.
+    refused,
+    /// The body is over 8 MiB.
+    too-large,
+    timeout,
+    /// The call was stopped (lock, cover, Cancel, its deadline).
+    stopped,
+    failed,
+  }
+
+  get: func(url: string, kind: fetch-kind) -> result<page, net-error>;
+}

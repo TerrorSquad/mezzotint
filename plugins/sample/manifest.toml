@@ -1,0 +1,24 @@
+id = "sample"
+name = "Sample"
+version = "0.1.0"
+description = "Tags landscapes, mirrors a picture, reads a page, imports a list, exports an index, reads PPM and albums."
+permissions = [
+  "library.read",
+  "pictures.read",
+  "library.write",
+  "ui.menu",
+  "files.export",
+  "net",
+  "decode",
+  "sites.read",
+]
+net-hosts = ["example.org"]
+actions = [
+  { id = "tag-landscape", label = "Tag as landscape", applies-to = "pictures" },
+  { id = "mirror-copy", label = "Mirror copy", applies-to = "pictures" },
+  { id = "fetch-page", label = "Fetch example.org", applies-to = "galleries" },
+]
+importers = [{ id = "list-txt", label = "A list.txt folder" }]
+exporters = [{ id = "index-html", label = "An index.html page" }]
+decoders = [{ id = "ppm", name = "PPM", extensions = ["ppm"], magic = [{ offset = 0, hex = "5036" }] }]
+sites = [{ id = "albums", name = "Album pages", hosts = ["example.org"], paths = ['^/album/\d+$', '^/albums$'] }]

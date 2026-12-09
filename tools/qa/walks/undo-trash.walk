@@ -1,0 +1,8 @@
+# Undo a mistaken Move to Trash.
+open plain
+note I moved the wrong gallery to the Trash; I want it back right away.
+right-click gallery-card-0
+click menu:Move to Trash
+shot gone
+key ctrl+z
+shot back

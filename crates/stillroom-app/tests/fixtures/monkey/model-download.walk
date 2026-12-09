@@ -1,0 +1,8 @@
+# seeds 3010 and 3016 (1198 and 1915 steps): Settings' Download for Search by look fetched the CLIP model from the
+# internet, and its .part file showed up as a library change with no undo. The walks now ask a loopback address
+# (refused by the private-network guard) and the model folder is a download, not library content.
+click nav-settings
+click settings-cat-looks
+click looks-on-toggle
+click looks-download
+click nav-help

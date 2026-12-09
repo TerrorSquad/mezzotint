@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# The AppImage (ADR 0026, decision 2): target/appimage/Stillroom-<version>-x86_64.AppImage and its .sha256.
+#
+#   tools/appimage.sh            compiles `stillroom` and `stillroom-cli` (release, the `cli` feature as dist builds
+#                                them) in an Ubuntu 22.04 container, so glibc 2.35 is the floor whatever this machine
+#                                runs, into target/linux-2204/ (kept: reruns compile only what changed; sccache shared
+#                                with tools/smoke/linux.sh), then packs them here
+#   tools/appimage.sh build      the same where it runs (CI on ubuntu-22.04); with STILLROOM_BIN_DIR set it packs the
+#                                binaries found there (dist's) instead of compiling
+#   tools/appimage.sh metainfo   appstreamcli validate --pedantic on packaging/linux/ (appstream 1.0 or later: this
+#                                machine's, else an Ubuntu 24.04 container's)
+#   tools/appimage.sh pins       appimage_tool_digest_pinned: the tool and runtime are tagged releases with a SHA-256
+#   tools/appimage.sh in-2204 'cmd'  runs cmd in that 22.04 build image over this checkout (tools/smoke/appimage.sh
+#                                builds the fake site and the fixture library with it)
+#
+# appimagetool and the type 2 runtime are downloaded once from their pinned release addresses into
+# ~/.cache/stillroom/appimage/ ($XDG_CACHE_HOME) and checked against their pinned SHA-256 every time they are used.
+# AppDir: AppRun (a link to usr/bin/stillroom; the runtime sets $APPIMAGE, which --install-desktop writes into the
+# entry's Exec), usr/bin/{stillroom,stillroom-cli}, the desktop file and metainfo from packaging/linux/, the icons
+# under the app id. The Vulkan loader, Mesa and the X and Wayland libraries are the host's. No update information (no
+# zsync): the update check tells the owner a release exists. Nothing is written on the owner's machine on first run.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+app_id=io.github.TerrorSquad.Stillroom
+# pinned: a tagged release each, never `continuous`; a new pin's digest is GitHub's own for the asset
+# (`gh api repos/AppImage/appimagetool/releases/tags/<tag>`, `.assets[].digest`)
+tool_url=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+tool_sha=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/stillroom/appimage
+
+fail() { echo "appimage: $*" >&2; exit 1; }
+
+# appimage_tool_digest_pinned
+pins() {
+  local url sha
+  for url in "$tool_url" "$runtime_url"; do
+    [[ $url =~ ^https://github\.com/AppImage/[a-z0-9-]+/releases/download/[0-9.]+/[A-Za-z0-9._-]+$ ]] ||
+      fail "$url is not a pinned release"
+  done
+  for sha in "$tool_sha" "$runtime_sha"; do
+    [[ $sha =~ ^[0-9a-f]{64}$ ]] || fail "'$sha' is not a SHA-256"
+  done
+  echo "appimage: appimage_tool_digest_pinned ok" >&2
+}
+
+# downloads once into the cache, and checks the digest every time it is used
+fetch() {
+  local url=$1 sha=$2 file
+  file=$cache/$(basename "$url")
+  if [ ! -f "$file" ]; then
+    mkdir -p "$cache"
+    curl -fsSL --retry 3 -o "$file.part" "$url"
+    mv "$file.part" "$file"
+  fi
+  echo "$sha  $file" | sha256sum -c --quiet - >&2 || { rm -f "$file"; fail "$file doesn't match its pinned SHA-256"; }
+  chmod +x "$file"
+  printf '%s' "$file"
+}
+
+# the AppDir from the binaries in $1, then the image
+pack() {
+  local bins=$1 version out=target/appimage dir=target/appimage/AppDir b s
+  version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+  for b in stillroom stillroom-cli; do [ -x "$bins/$b" ] || fail "no $bins/$b"; done
+  rm -rf "$dir"
+  mkdir -p "$dir/usr/bin" "$dir/usr/share/applications" "$dir/usr/share/metainfo"
+  install -m755 "$bins/stillroom" "$bins/stillroom-cli" "$dir/usr/bin/"
+  ln -s usr/bin/stillroom "$dir/AppRun"
+  install -m644 "packaging/linux/$app_id.desktop" "$dir/usr/share/applications/"
+  install -m644 "packaging/linux/$app_id.metainfo.xml" "$dir/usr/share/metainfo/"
+  ln -s "usr/share/applications/$app_id.desktop" "$dir/$app_id.desktop"
+  local assets=crates/stillroom-app/assets
+  for s in 16 22 24 32 48 64 128 256 512; do
+    install -Dm644 "$assets/icon-$s.png" "$dir/usr/share/icons/hicolor/${s}x$s/apps/$app_id.png"
+  done
+  install -Dm644 "$assets/icon.svg" "$dir/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
+  install -Dm644 "$assets/icon-symbolic.svg" "$dir/usr/share/icons/hicolor/symbolic/apps/$app_id-symbolic.svg"
+  ln -s "usr/share/icons/hicolor/256x256/apps/$app_id.png" "$dir/$app_id.png"
+  ln -s "$app_id.png" "$dir/.DirIcon"
+  desktop-file-validate "$dir/usr/share/applications/$app_id.desktop"
+
+  local tool runtime image=$out/Stillroom-$version-x86_64.AppImage
+  tool=$(fetch "$tool_url" "$tool_sha")
+  runtime=$(fetch "$runtime_url" "$runtime_sha")
+  rm -f "$image" "$image.sha256"
+  # Run without FUSE (a container has none): the tool from its own extracted copy. ARCH, or it reads the ELF and stops
+  # at two binaries. --no-appstream: `metainfo` validates with a newer appstream than the tool's. On GitHub Actions the
+  # tool would guess zsync update information from GITHUB_REPOSITORY: unset, there is none (decision 2).
+  env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 \
+    "$tool" --no-appstream --runtime-file "$runtime" "$dir" "$image" >&2
+  (cd "$out" && sha256sum "$(basename "$image")" >"$(basename "$image").sha256")
+  echo "appimage: $image ($(du -h "$image" | cut -f1))"
+}
+
+metainfo() {
+  local p=packaging/linux
+  if command -v appstreamcli >/dev/null && appstreamcli --version | grep -q 'version: [1-9]'; then
+    appstreamcli validate --pedantic --no-net "$p/$app_id.metainfo.xml"
+    desktop-file-validate "$p/$app_id.desktop"
+  else
+    # 22.04's appstream (0.15) predates <developer>
+    docker run --rm -v "$PWD/$p":/p:ro ubuntu:24.04 bash -euc '
+      apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq appstream \
+        desktop-file-utils >/dev/null 2>&1
+      appstreamcli validate --pedantic --no-net /p/'"$app_id"'.metainfo.xml
+      desktop-file-validate /p/'"$app_id"'.desktop'
+  fi
+}
+
+# tools/smoke/Dockerfile on Ubuntu 22.04: the same packages and toolchain as the window smoke's
+image() {
+  local ctx=target/appimage/image name=stillroom-smoke-2204
+  mkdir -p "$ctx"
+  awk '/^\[/{p=($0=="[tools]")} p' mise.toml >"$ctx/mise.toml"
+  docker build -q --build-arg BASE=ubuntu:22.04 -t "$name" -f tools/smoke/Dockerfile "$ctx" >/dev/null
+  printf '%s' "$name"
+}
+
+# runs $1 (a bash script) in the 22.04 image over this checkout; what it builds lands in target/linux-2204/, handed
+# back to this machine's user
+in_2204() {
+  local name
+  name=$(image)
+  mkdir -p target/linux-2204
+  docker run --rm -v "$PWD":/src -w /src -v stillroom-cargo:/root/.cargo/registry -v stillroom-sccache:/sccache \
+    -e SCCACHE_DIR=/sccache -e SCCACHE_CACHE_SIZE=20G -e STILLROOM_SCCACHE=1 -e CI=1 \
+    -e CARGO_TARGET_DIR=/src/target/linux-2204 -e MISE_IGNORED_CONFIG_PATHS=/src/mise.local.toml \
+    "$name" bash -euc "mise trust -q; trap 'chown -R $(id -u):$(id -g) /src/target/linux-2204' EXIT; $1"
+}
+
+compile='cargo build -q --release -p stillroom-app --features cli --bins'
+
+case ${1:-} in
+  build)
+    pins
+    if [ -n "${STILLROOM_BIN_DIR:-}" ]; then
+      pack "$STILLROOM_BIN_DIR"
+    else
+      $compile
+      pack "${CARGO_TARGET_DIR:-target}/release"
+    fi
+    ;;
+  pins) pins ;;
+  metainfo) metainfo ;;
+  image) image ;;
+  in-2204) in_2204 "$2" ;;
+  "")
+    pins
+    metainfo
+    in_2204 "mise exec -- $compile"
+    pack target/linux-2204/release
+    ;;
+  *) fail "usage: tools/appimage.sh [build|metainfo|pins|image]" ;;
+esac

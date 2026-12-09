@@ -1,0 +1,14 @@
+# Start over on a throwaway library, then open it again as new.
+open plain
+note This library was a test: I want Stillroom to forget it and start afresh, keeping the pictures.
+key ctrl+k
+type start over
+key Return
+shot start-over
+type start over
+click start-over-confirm
+wait use-folder
+shot choose-folder
+click use-folder
+wait nav-galleries
+shot reopened

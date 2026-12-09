@@ -1,0 +1,10 @@
+# Back up the library.
+open plain
+note I want a copy of my library on another disk.
+click nav-settings
+click settings-cat-backup
+shot backup
+click backup-choose
+pick empty
+click backup-run
+shot backed-up

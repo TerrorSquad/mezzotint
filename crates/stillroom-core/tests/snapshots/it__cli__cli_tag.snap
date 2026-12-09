@@ -1,0 +1,21 @@
+---
+source: crates/stillroom-core/tests/cli.rs
+expression: pretty(&r.json())
+---
+{
+  "tagged": [
+    {
+      "gallery": "alpha",
+      "tags": [
+        "beach",
+        "sunset"
+      ]
+    },
+    {
+      "gallery": "beta",
+      "tags": [
+        "sunset"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# Rate a picture.
+open plain
+note I want to give the picture I'm looking at four stars.
+click gallery-card-0
+wait picture-tile-0
+click picture-tile-0
+stall The viewer shows no rating control until a picture has one: a newcomer has to know the number keys rate.
+key 4
+shot rated
+key Escape
+shot grid

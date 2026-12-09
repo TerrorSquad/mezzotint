@@ -1,0 +1,17 @@
+# Every dialog closes with Esc.
+open plain
+note I opened things by accident and want them gone with Esc.
+key ctrl+k
+shot palette-open
+key Escape
+shot palette-closed
+click smart-new
+shot smart
+key Escape
+shot smart-closed
+click collection-new
+key Escape
+shot collection-closed
+click galleries-more
+key Escape
+shot more-closed

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stillroom: download, keep and view image galleries</title>
+    <meta
+      name="description"
+      content="Stillroom downloads image galleries at full size, keeps them as a private library on your own disk, supports encrypted libraries, and shows them fast in a native window. Free software for Linux and macOS."
+    />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/stillroom/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stillroom" />
+    <meta property="og:url" content="https://terrorsquad.github.io/stillroom/" />
+    <meta property="og:title" content="Stillroom: download, keep and view image galleries" />
+    <meta
+      property="og:description"
+      content="Download galleries at full size, keep them as a private library on your own disk, and view them fast. Native, for Linux and macOS."
+    />
+    <meta property="og:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Stillroom: a fast, private gallery app for Linux and macOS" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28" /><span>Stillroom</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="hero">
+        <div class="wrap">
+          <p class="eyebrow">Your galleries, kept close</p>
+          <h1>Download galleries at full size. Keep&nbsp;them. View them fast.</h1>
+          <p class="lede">
+            A native app for Linux and macOS that saves image galleries to a private library on your own disk and
+            shows them in a quick, keyboard-driven viewer. It opens encrypted libraries too.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#install">Install for macOS or Linux</a>
+            <a class="text-link" href="https://github.com/TerrorSquad/stillroom">Source on GitHub</a>
+          </div>
+          <p class="requirements">
+            <span>macOS on Apple Silicon or Intel</span> <span>Linux x86_64, Wayland or X11</span>
+            <span>Free, GPL-3.0-or-later</span>
+          </p>
+        </div>
+        <div class="wrap hero-shot">
+          <figure class="frame fade">
+            <picture>
+              <source
+                srcset="img/galleries-dark.webp 1x, img/galleries-dark@2x.webp 2x"
+                media="(prefers-color-scheme: dark)"
+              />
+              <img
+                src="img/galleries-light.webp"
+                srcset="img/galleries-light.webp 1x, img/galleries-light@2x.webp 2x"
+                width="1280"
+                height="875"
+                alt="The Galleries screen: a sidebar with Galleries, Starred and Downloads, and a grid of gallery covers with picture counts, sizes and dates."
+                fetchpriority="high"
+              />
+            </picture>
+          </figure>
+        </div>
+        <ul class="trust wrap" aria-label="At a glance">
+          <li>Free software, GPL-3.0</li>
+          <li>No telemetry</li>
+          <li>No account</li>
+          <li>Native, written in Rust</li>
+        </ul>
+      </div>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <div class="wrap two">
+          <div>
+            <h2 id="privacy-title">Private by default</h2>
+            <p class="intro">
+              No account, no cloud, no analytics. Your library is a folder on your computer, and Stillroom goes online
+              only to fetch what you asked for.
+            </p>
+            <a class="button secondary" href="privacy.html">Read the privacy details</a>
+          </div>
+          <ul class="checks">
+            <li>No telemetry or crash reports, and no update check unless you turn it on. Nothing is sent about you or your library.</li>
+            <li>
+              Requests go to the sites you download from, find galleries on or watch, and to the hosts their pages
+              point to for pictures. Nowhere else.
+            </li>
+            <li>An encrypted library stays encrypted on disk: pictures, names, thumbnails and the index.</li>
+            <li>A quick-hide key covers the window, thumbnails can stay blurred, and the title never says what is open.</li>
+            <li>Addresses on your private network are refused unless you turn that on.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="features" class="alt" aria-labelledby="features-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="features-title">What it does today</h2>
+            <p>Everything here ships in the current build.</p>
+          </div>
+
+          <figure class="frame clip">
+            <picture>
+              <!-- reduced motion: the still Galleries screen instead of the clip -->
+              <source srcset="img/galleries-light.webp" media="(prefers-reduced-motion: reduce)" />
+              <img
+                src="img/browse.webp"
+                width="960"
+                height="600"
+                loading="lazy"
+                alt="A short clip: the Galleries grid, a gallery of Hokusai prints opened, and one picture in the viewer, stepping to the next."
+              />
+            </picture>
+          </figure>
+
+          <div class="showcase">
+            <article class="show">
+              <figure class="frame">
+                <picture>
+                  <source srcset="img/viewer-dark.webp 1x, img/viewer-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
+                  <img
+                    src="img/viewer-light.webp"
+                    srcset="img/viewer-light.webp 1x, img/viewer-light@2x.webp 2x"
+                    width="1280"
+                    height="875"
+                    loading="lazy"
+                    alt="The viewer: one picture filling a dark stage, with Back, a 1 of 60 counter, star, play and timer controls at the top and a filmstrip of thumbnails below."
+                  />
+                </picture>
+              </figure>
+              <h3>A viewer that keeps up</h3>
+              <p>
+                Fit, fill or 1:1, zoom at the cursor, pan, a filmstrip and details. <kbd>←</kbd> <kbd>→</kbd> move
+                through a gallery, <kbd>Space</kbd> plays, <kbd>P</kbd> stars, <kbd>?</kbd> lists every key.
+              </p>
+            </article>
+            <article class="show">
+              <figure class="frame">
+                <picture>
+                  <source srcset="img/gallery-dark.webp 1x, img/gallery-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
+                  <img
+                    src="img/gallery-light.webp"
+                    srcset="img/gallery-light.webp 1x, img/gallery-light@2x.webp 2x"
+                    width="1280"
+                    height="875"
+                    loading="lazy"
+                    alt="A gallery named gamma with 60 pictures in a three-column grid, two of them starred, with Starred only, Slideshow and a sort menu in the toolbar."
+                  />
+                </picture>
+              </figure>
+              <h3>Built for big libraries</h3>
+              <p>
+                Grids stay smooth past 50,000 pictures: only visible rows are built, and thumbnails decode off the main
+                thread, nearest first. Sort, star, and show only the starred.
+              </p>
+            </article>
+            <article class="show">
+              <figure class="frame">
+                <picture>
+                  <source srcset="img/slideshow-dark.webp 1x, img/slideshow-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
+                  <img
+                    src="img/slideshow-light.webp"
+                    srcset="img/slideshow-light.webp 1x, img/slideshow-light@2x.webp 2x"
+                    width="1280"
+                    height="875"
+                    loading="lazy"
+                    alt="A slideshow playing on a dark stage, with a progress line at the top, pause and timer controls, and a filmstrip below."
+                  />
+                </picture>
+              </figure>
+              <h3>Slideshows</h3>
+              <p>
+                One gallery, several, the whole library or just your starred pictures, with a choice of speed, shuffle,
+                loop and fade.
+              </p>
+            </article>
+            <article class="show">
+              <figure class="frame">
+                <picture>
+                  <source srcset="img/settings-dark.webp 1x, img/settings-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
+                  <img
+                    src="img/settings-light.webp"
+                    srcset="img/settings-light.webp 1x, img/settings-light@2x.webp 2x"
+                    width="1280"
+                    height="875"
+                    loading="lazy"
+                    alt="The Settings screen with Appearance (theme, accent colours, text size, density, thumbnail size, font), Privacy (blur thumbnails, quick-hide key) and Slideshow sections."
+                  />
+                </picture>
+              </figure>
+              <h3>Settings that apply at once</h3>
+              <p>
+                Light, dark or follow the system, ten accents, text size, density, thumbnail size and font. There is no
+                OK button: changes take effect as you make them.
+              </p>
+            </article>
+          </div>
+
+          <ul class="compact">
+            <li>
+              <h3>Full-size downloads</h3>
+              <p>Paste addresses; each is a job you can stop, resume and retry, even after a restart. Never a thumbnail in place of a picture.</p>
+            </li>
+            <li>
+              <h3>Polite to sites</h3>
+              <p>One page at a time per site, with gaps. Follows robots.txt, Crawl-delay and Retry-After.</p>
+            </li>
+            <li>
+              <h3>Find a page's galleries</h3>
+              <p>Lists every gallery in a favourites folder or organizer, read in the background. Tick the ones you want.</p>
+            </li>
+            <li>
+              <h3>Send to Stillroom</h3>
+              <p>A bookmarklet hands the page you're on to the app. Nothing is requested until you choose Download.</p>
+            </li>
+            <li>
+              <h3>Watching</h3>
+              <p>A gallery or listing checked on a schedule, every 6 hours to once a week, while the app is open.</p>
+            </li>
+            <li>
+              <h3>Site families and definitions</h3>
+              <p>Knows the gallery software many sites run, and learns a new site from a small file you can read and fix.</p>
+            </li>
+            <li>
+              <h3>Download archive</h3>
+              <p>A picture you saved once and deleted since is never fetched again.</p>
+            </li>
+            <li>
+              <h3>Encrypted libraries</h3>
+              <p>
+                Everything on disk stays sealed (AES-256-GCM, SQLCipher). Encrypt a plain library in place, unlock
+                with a passphrase, and keep sealed backups on another drive.
+              </p>
+            </li>
+            <li>
+              <h3>Auto-lock</h3>
+              <p>An encrypted library locks after idle minutes or when the computer sleeps, and the key is forgotten.</p>
+            </li>
+            <li>
+              <h3>Your files, your folder</h3>
+              <p>Galleries are plain folders of pictures. The index is a cache Stillroom rebuilds from them.</p>
+            </li>
+            <li><h3>Tags, notes and collections</h3><p>Organise in the library's own files: tags, notes, ratings, colour labels, collections and smart folders.</p></li>
+            <li><h3>Find by look, offline</h3><p>Search by colour, plain words or a picture you drop in, and find near-copies. Nothing leaves your computer.</p></li>
+            <li><h3>Know your pictures</h3><p>Camera, exposure and AI generation settings read from the file, and a histogram. GPS only when you ask.</p></li>
+            <li><h3>Help where you are</h3><p>Help for every screen with Show me, guided tours, a command palette, and undo for what you change.</p></li>
+            <li><h3>Deeper privacy</h3><p>Hidden galleries, Safe mode, a panic key, and locking along with your screen.</p></li>
+            <li><h3>Plugins and rules</h3><p>Sandboxed plugins add sites, formats, importers and exporters, each permission granted by you. Rules sort what arrives.</p></li>
+            <li><h3>Make it yours</h3><p>Built-in and imported themes (Zed's too), any key, your own toolbar buttons and start screen.</p></li>
+            <li><h3>More ways to read</h3><p>Two-page spreads, a vertical strip, animated GIF, WebP and APNG, JPEG XL, Ken Burns slideshows.</p></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="install" aria-labelledby="install-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="install-title">Install Stillroom</h2>
+            <p>One command with Homebrew on macOS; an AppImage or the AUR on Linux.</p>
+          </div>
+          <div class="install-main">
+            <pre class="command"><code>brew install --cask terrorsquad/tap/stillroom</code></pre>
+            <p class="note">
+              <strong>First launch on macOS:</strong> Mac builds are not signed with an Apple Developer ID yet, so macOS
+              refuses Stillroom the first time. Right-click (or Control-click) the app, choose <strong>Open</strong>,
+              then <strong>Open</strong> again. After that it opens normally.
+            </p>
+          </div>
+          <div class="install">
+            <div>
+              <h3>Linux</h3>
+              <p>
+                Download the AppImage (or the plain x86_64 archive) from
+                <a href="https://github.com/TerrorSquad/stillroom/releases">the Releases page</a>, make it executable
+                and run it. You need a Vulkan driver; Mesa's is fine. On Arch Linux, <code>stillroom-bin</code> from
+                the AUR installs it with its menu entry. Each file has a <code>.sha256</code> beside it to check with
+                <code>sha256sum -c</code>.
+              </p>
+            </div>
+            <div>
+              <h3>Build from source</h3>
+              <p>With <a href="https://mise.jdx.dev">mise</a>, which installs the pinned Rust toolchain.</p>
+              <pre><code>git clone \
+https://github.com/TerrorSquad/stillroom
+cd stillroom
+mise install
+mise run app</code></pre>
+            </div>
+            <div>
+              <h3>Add it to your apps</h3>
+              <p>
+                From an AppImage, an archive or a source build, so links from the Send to Stillroom bookmarklet open
+                it. No <code>sudo</code> needed.
+              </p>
+              <pre><code># Linux
+stillroom --install-desktop
+# macOS
+stillroom --install-app</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Stillroom is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/stillroom">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/stillroom/releases/latest">Releases</a></li>
+          <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

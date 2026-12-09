@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "url": "https://example.com/delta",
+      "selector": null,
+      "scrapedAt": "2025-12-01T00:00:00.000Z",
+      "saved": 1
+    }
+  ],
+  "files": []
+}

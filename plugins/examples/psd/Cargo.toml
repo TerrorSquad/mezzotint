@@ -1,0 +1,28 @@
+[package]
+name = "stillroom-plugin-psd"
+description = "A first-party example Stillroom plugin: shows Photoshop (PSD) files by their flattened composite"
+edition = "2024"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# MIT OR Apache-2.0, pure Rust: reads the PSD's composite image data
+psd = { version = "=0.3.5", default-features = false }
+
+# The bindings: the component's side only (native builds run the tests).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = { version = "=0.62.0", default-features = false, features = [
+  "macros",
+  "realloc",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

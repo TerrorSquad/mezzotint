@@ -1,0 +1,35 @@
+# A Wikimedia Commons category: its files, read from the category page and each file's own page.
+# Source: the pages Commons serves to guests (checked 2026-11-29). A category page lists up to 200 of its files,
+# each an `li.gallerybox` holding an `a.mw-file-description` link to `/wiki/File:<name>` around a thumbnail; a
+# file's page links the file as uploaded ("Original file", in `.fullMedia`) on upload.wikimedia.org. The
+# thumbnails are kept beside each picture, never asked for.
+# Why not the MediaWiki API (https://www.mediawiki.org/wiki/API:Categorymembers, paged by
+# `continue.gcmcontinue`)? Commons' robots.txt asks every robot to stay out of `/w/`, which holds `api.php`, and
+# Stillroom keeps robots.txt for every page it reads. The category's "next page" links are under `/w/` too, so
+# only a category's first 200 files are read: pick a smaller category, or a subcategory.
+format = 1
+id = "commons-category"
+name = "Wikimedia Commons category"
+kind = "site"
+hosts = ["commons.wikimedia.org"]
+# https://commons.wikimedia.org/wiki/Category:Sunsets
+paths = ['^/wiki/(?<cat>Category:[^?#]+)$']
+
+[gallery]
+title = [{ css = "#firstHeading .mw-page-title-main" }, { css = "h1" }]
+
+# the category page itself: read once, for the title and the files
+[list]
+url = "{origin}/wiki/{cat}"
+paging = "none"
+css = "li.gallerybox a.mw-file-description"
+attr = "href"
+thumb = "img.src"
+
+[post]
+css = ".fullMedia a"
+attr = "href"
+
+# Wikimedia's servers are run by a charity: a page a second at most
+[pace]
+page_delay_ms = 1000

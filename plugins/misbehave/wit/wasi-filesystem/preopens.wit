@@ -1,0 +1,6 @@
+// A stand-in for WASI's filesystem: only its name matters, the host must refuse any component importing it.
+package wasi:filesystem@0.2.0;
+
+interface preopens {
+  get-directories: func() -> list<string>;
+}

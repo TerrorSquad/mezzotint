@@ -1,0 +1,31 @@
+# Known false positives for tools/scrub/gitleaks.toml (ADR 0027), each with its reason. Only throwaway test
+# values go here, by exact value or path: a key-shaped string outside the fixtures is never silenced.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Throwaway fixture keys: sequential or repeated bytes, made for the tests, opening nothing real"
+regexTarget = "match"
+regexes = [
+  # K1, bytes 0..31: crates/stillroom-core/tests/fixtures/library-keyed, key-check-k1, the smoke and walk scripts
+  '''AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
+  # K1 with its first byte changed (the wrong-key tests)
+  '''AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
+  '''BBECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
+  # bytes 31..62 and 32..63: the second key in the rotate tests
+  '''HyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4=''',
+  '''ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=''',
+  # all zeros and all 0xfb-shaped bytes: the malformed-key tests
+  '''AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA[A/]=''',
+  '''(?:/\+){21}8=''',
+]
+
+[[allowlists]]
+description = "Fuzz seeds and sealed fixtures: random or crafted bytes for the parsers, no secret in them"
+paths = [
+  '''(?:^|/)fuzz/seeds/''',
+  '''(?:^|/)crates/stillroom-core/tests/fixtures/(?:sealed-\d+\.bin|key-check-k1|library-keyed/)''',
+  # the fixture key K1 wrapped under the 10-character "1234567890" (`old_short_passphrase_still_opens`)
+  '''(?:^|/)crates/stillroom-core/tests/fixtures/passphrase-short\.json$''',
+]

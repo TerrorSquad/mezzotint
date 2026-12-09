@@ -1,0 +1,21 @@
+id = "misbehave"
+name = "Misbehave"
+version = "0.1.0"
+description = "The sandbox's bad citizens: spins, grows, recurses, keeps state, writes without a grant, decodes untruthfully and reads a site badly."
+permissions = ["ui.menu", "library.write", "decode", "sites.read"]
+actions = [
+  { id = "spin", label = "Spin forever", applies-to = "pictures" },
+  { id = "grow", label = "Grow memory", applies-to = "pictures" },
+  { id = "recurse", label = "Recurse deeply", applies-to = "pictures" },
+  { id = "stash", label = "Count calls", applies-to = "pictures" },
+  { id = "write-ungranted", label = "Write without a grant", applies-to = "pictures" },
+  { id = "wasi", label = "Touch the filesystem", applies-to = "pictures" },
+]
+decoders = [
+  { id = "lie", name = "Wrong length", extensions = ["lie"] },
+  { id = "big", name = "Two gibibytes", extensions = ["big"] },
+  { id = "gig", name = "Too many pixels", extensions = ["gig"] },
+  { id = "slo", name = "Never returns", extensions = ["slo"] },
+  { id = "trp", name = "Traps", extensions = ["trp"] },
+]
+sites = [{ id = "bad", name = "Bad site", hosts = ["example.org"], paths = ['^/bad/'] }]

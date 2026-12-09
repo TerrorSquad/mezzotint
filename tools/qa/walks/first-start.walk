@@ -1,0 +1,47 @@
+# First start (M31 Task 2): no remembered folder and no library anywhere, as a newcomer meets Stillroom.
+# Start a new library (made in the suggested folder on the click), the empty Galleries, a first download, viewing
+# it, Hide now and back, then Settings > Security, where a passphrase and a lock are set up. The review:
+# drafting-table/stillroom/qa/first-five-minutes-2026-12-19.md; T8 fixed what it found here.
+open none
+note I've just installed Stillroom and have never used it. I want somewhere to keep pictures.
+shot choose-folder
+note It says a library is a folder, and offers to start a new one in the folder it suggests.
+click new-library
+wait nav-galleries
+shot new-library
+note A one-line welcome. I'll read it, then get rid of it and see what's here.
+click welcome-skip
+shot empty-galleries
+note Can Stillroom surprise me with something yet?
+key ctrl+k
+type surprise
+shot palette-surprise
+stall With no galleries Surprise me isn't offered as a command at all, only as a Help topic: nothing says why.
+key Escape
+note I have a gallery's address from a site and want it in here.
+click nav-downloads
+shot downloads
+click label:Paste gallery addresses, one per line
+type $SITE/g/walk-3-800-0
+click download-add
+shot downloading
+click nav-galleries
+wait gallery-card-0
+shot first-gallery
+click gallery-card-0
+wait picture-tile-0
+click picture-tile-0
+shot viewer
+note Someone walks in: I want the screen covered now, then back.
+key grave
+shot covered
+key grave
+shot uncovered
+key Escape
+note I want this library to need a passphrase, and to lock it when I step away.
+click nav-settings
+click settings-cat-security
+shot security
+note There's a Passphrase row: it says Encrypt this library, just below it, sets one; that asks for a passphrase.
+click convert-encrypt
+shot encrypt-dialog

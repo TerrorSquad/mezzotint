@@ -1,0 +1,18 @@
+package stillroom:plugin@0.1.0;
+
+/// `library.write`: organising writes and new pictures, collected by the host and applied as one undoable edit
+/// after the call returns ok. No deletes of any kind.
+interface write {
+  use types.{gallery, picture, error};
+
+  set-tags: func(handle: gallery, tags: list<string>) -> result<_, error>;
+  set-picture-tags: func(handle: picture, tags: list<string>) -> result<_, error>;
+  set-note: func(handle: gallery, note: string) -> result<_, error>;
+  set-title: func(handle: gallery, title: string) -> result<_, error>;
+  add-to-collection: func(handle: gallery, collection: string) -> result<_, error>;
+  rate: func(handle: picture, stars: u8) -> result<_, error>;
+  /// A new picture in a gallery; the host checks it is a picture kind the library accepts.
+  add-picture: func(handle: gallery, bytes: list<u8>, name-hint: string) -> result<_, error>;
+  /// Importers only: a new gallery under a free name.
+  new-gallery: func(title: string) -> result<gallery, error>;
+}

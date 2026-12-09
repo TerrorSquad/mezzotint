@@ -1,0 +1,51 @@
+[hooks.pre-commit]
+enabled = true
+
+[hooks.pre-commit.tools.fmt]
+command = "cargo"
+args = ["fmt"]
+extensions = [".rs"]
+pass_files = false
+type = "system"
+restage = true
+group = "format"
+
+# Secrets in what is about to be committed (ADR 0027): gitleaks with Stillroom's rules, values redacted.
+[hooks.pre-commit.tools.gitleaks]
+command = "mise"
+args = [
+  "exec",
+  "--",
+  "gitleaks",
+  "git",
+  "--pre-commit",
+  "--staged",
+  "--no-banner",
+  "--redact",
+  "--config",
+  "tools/scrub/gitleaks.toml",
+  ".",
+]
+pass_files = false
+type = "system"
+group = "secrets"
+
+[hooks.commit-msg]
+enabled = true
+
+[hooks.commit-msg.policy]
+conventional_commits = true
+require_ticket = false
+
+[hooks.pre-push]
+enabled = true
+
+[hooks.pre-push.tools.test]
+command = "tools/pre-push.sh"
+args = []
+type = "system"
+
+[hooks.pre-push.tools.lfs]
+command = "tools/lfs-push.sh"
+args = []
+type = "system"

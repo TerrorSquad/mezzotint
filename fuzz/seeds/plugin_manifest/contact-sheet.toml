@@ -1,0 +1,6 @@
+id = "contact-sheet"
+name = "Contact sheet"
+version = "0.1.0"
+description = "Writes each chosen gallery as contact sheets: PNG pages of small pictures with their numbers, under the gallery's title."
+permissions = ["library.read", "pictures.read", "files.export"]
+exporters = [{ id = "contact-sheet-png", label = "Contact sheets (PNG)" }]

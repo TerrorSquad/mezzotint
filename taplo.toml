@@ -1,0 +1,8 @@
+# taplo: TOML formatting, checked by `mise run check` and CI. Kept close to how the files were written by hand.
+# Build output (the smoke image's copy of mise.toml in target/smoke-image/) isn't ours to format.
+exclude = ["target/**", "**/target/**"]
+
+[formatting]
+column_width = 120
+align_comments = false
+array_auto_collapse = false

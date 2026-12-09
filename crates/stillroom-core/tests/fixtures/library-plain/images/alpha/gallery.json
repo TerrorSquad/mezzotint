@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {
+      "url": "https://example.com/alpha",
+      "selector": null,
+      "scrapedAt": "2026-01-03T10:00:00.000Z",
+      "saved": 1
+    }
+  ],
+  "files": [
+    {
+      "file": "40a397f48f6b.png",
+      "offset": 3,
+      "via": "",
+      "width": 300,
+      "height": 200,
+      "bytes": null
+    },
+    {
+      "file": "ebd65cf2998e.jpg",
+      "offset": 1,
+      "via": "",
+      "width": null,
+      "height": null,
+      "bytes": null
+    },
+    {
+      "file": "f27c1c4aeb48.webp",
+      "offset": 2,
+      "via": "",
+      "width": null,
+      "height": null,
+      "bytes": null
+    },
+    {
+      "file": "6f9ca6296f94.png",
+      "offset": 0,
+      "via": "",
+      "width": null,
+      "height": null,
+      "bytes": null
+    }
+  ]
+}

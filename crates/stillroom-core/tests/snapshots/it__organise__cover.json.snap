@@ -1,0 +1,5 @@
+---
+source: crates/stillroom-core/tests/organise.rs
+expression: "text(&lib, None, &g, file)"
+---
+{"file":"40a397f48f6b.png"}

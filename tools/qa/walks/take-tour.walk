@@ -1,0 +1,20 @@
+# The first look from the welcome (M31 T9): Take the tour, Next through every step, Done.
+open fresh
+note It's my first time here. The welcome offers a tour, so I'll take it before I touch anything.
+shot welcome
+click welcome-tour
+expect tour-card
+shot first-step
+click tour-next
+shot downloads-step
+click tour-next
+click tour-next
+click tour-next
+click tour-next
+click tour-next
+shot last-step
+note That's the last step; Done should put me back where I started.
+click tour-next
+expect-not tour-card
+expect-not welcome-tour
+shot back

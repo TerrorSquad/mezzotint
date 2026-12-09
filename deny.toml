@@ -1,0 +1,41 @@
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Every licence here is compatible with Stillroom's GPL-3.0-or-later (Apache-2.0 and MPL-2.0 included); no
+# GPL-2.0-only or other copyleft that conflicts with GPLv3 is allowed.
+allow = [
+  "GPL-3.0-or-later",
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "MPL-2.0",
+  "0BSD",
+  "CC0-1.0",
+  # wasmtime and cranelift (the plugin host, ADR 0023): the LLVM exception only adds permissions (owner answer, M24)
+  "Apache-2.0 WITH LLVM-exception",
+]
+
+# SQLite's public-domain blessing and libtomcrypt's WTFPL, inside the vendored SQLCipher only
+# webpki-root-certs' permissive data licence: Mozilla's root list, which rustls-platform-verifier uses only on wasm32
+# (never built here; the system's roots are used), but cargo deny checks every target
+exceptions = [
+  { crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] },
+  { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
+  # ksni (the Linux tray, stillroom-app/src/tray.rs) is released under the Unlicense, which the FSF lists as a
+  # GPL-compatible free licence; allowed for ksni alone (the owner's ruling, milestone 23)
+  { crate = "ksni", allow = ["Unlicense"] },
+  # xxhash-rust (gpui-kit 0.13's file watcher, notify) is under the Boost Software License 1.0, permissive and listed
+  # by the FSF as GPL-compatible; allowed for it alone
+  { crate = "xxhash-rust", allow = ["BSL-1.0"] },
+]
+
+[bans]
+multiple-versions = "warn"

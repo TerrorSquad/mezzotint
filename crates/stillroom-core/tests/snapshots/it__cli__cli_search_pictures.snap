@@ -1,0 +1,16 @@
+---
+source: crates/stillroom-core/tests/cli.rs
+expression: pretty(&r.json())
+---
+{
+  "pictures": [
+    {
+      "gallery": "alpha",
+      "file": "ebd65cf2998e.jpg"
+    },
+    {
+      "gallery": "alpha",
+      "file": "dbe99f156b45.png"
+    }
+  ]
+}

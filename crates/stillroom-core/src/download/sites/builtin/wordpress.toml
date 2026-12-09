@@ -1,0 +1,35 @@
+# WordPress galleries: a post's or page's pictures, read through the REST API.
+# Source: the REST API handbook, https://developer.wordpress.org/rest-api/reference/media/ (`/wp/v2/media` with
+# `parent`, `per_page` up to 100 and `page`; `source_url` is "URL to the original attachment file"), and
+# WordPress's own code, https://github.com/WordPress/wordpress-develop (src/wp-includes/rest-api/endpoints/
+# class-wp-rest-posts-controller.php: a page past the last answers 400 `rest_post_invalid_page_number`;
+# class-wp-rest-attachments-controller.php: `media_details` is the attachment's metadata, whose `original_image`
+# names the uploaded file when WordPress scaled a big upload down to a `-scaled` copy, kept beside it). The post's
+# id is in its `link[rel=shortlink]` (`/?p=<id>`). The `-WxH` copies in `media_details.sizes` are never read.
+# Only pictures attached to the post are listed: one a gallery borrows from another post is left out.
+# Assignment only: almost any address could be WordPress. A REST API closed to guests (401/403, as security
+# plugins do) falls back to the page's own gallery block (`wordpress-html`).
+format = 1
+id = "wordpress"
+name = "WordPress gallery"
+kind = "family"
+fallback = "wordpress-html"
+paths = ['^/']
+
+[vars]
+post = { page = 'link[rel="shortlink"]', attr = "href", regex = '[?&]p=(\d+)' }
+
+[gallery]
+title = [{ css = "h1" }, { css = 'meta[property="og:title"]', attr = "content" }]
+
+# no `per_page`: a short page isn't the end; past the last page WordPress answers 400
+[list]
+url = "{origin}/wp-json/wp/v2/media?parent={post}&per_page=100&page={page}"
+json = ["[*]"]
+# the upload itself when WordPress scaled it (a file name beside the `-scaled` copy), else `source_url`. The same
+# `original_image` also names the upload behind a `-rotated` copy (WordPress turns a photo by its EXIF orientation
+# and keeps the original), so the file as uploaded is saved, its orientation still in its EXIF.
+full = ["media_details.original_image", "source_url"]
+full_base = "source_url"
+thumb = "media_details.sizes.thumbnail.source_url"
+end_status = [400]

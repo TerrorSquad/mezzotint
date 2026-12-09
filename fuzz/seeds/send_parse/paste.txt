@@ -1,0 +1,2 @@
+see https://example.org/g/1, and (http://example.org/a?b=c).
+ftp://x javascript:alert(1) https://user:pw@example.org/

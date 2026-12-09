@@ -1,0 +1,14 @@
+# Lock an encrypted library and open it again.
+open keyed
+note I'm stepping away and want the library locked, then opened again with my key.
+shot opened
+key ctrl+shift+l
+shot locked
+key grave
+shot uncovered
+click label:Recovery key
+type AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+key Return
+shot after-return
+wait nav-galleries
+shot unlocked

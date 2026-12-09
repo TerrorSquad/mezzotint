@@ -1,0 +1,30 @@
+---
+source: crates/stillroom-core/tests/health.rs
+expression: "serde_json::to_string_pretty(&raw).unwrap()"
+---
+{
+  "sites": {
+    "example.net": {
+      "failed": 3000,
+      "recent": [
+        {
+          "at": 3000,
+          "cause": "only-thumbnails"
+        }
+      ]
+    },
+    "example.org": {
+      "ok": 1000,
+      "failed": 2000,
+      "recent": [
+        {
+          "at": 1000
+        },
+        {
+          "at": 2000,
+          "cause": "robots"
+        }
+      ]
+    }
+  }
+}

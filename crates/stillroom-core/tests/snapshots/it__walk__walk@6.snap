@@ -1,0 +1,35 @@
+---
+source: crates/stillroom-core/tests/walk.rs
+expression: /gallery/7
+---
+{
+  "name": "site-gallery-7",
+  "title": null,
+  "stated": null,
+  "items": [
+    {
+      "offset": 0,
+      "via": "http://site/s/f7-2-800-0/0#0",
+      "thumb": null,
+      "variants": [
+        "http://site/p/f7-0-800-0.jpeg"
+      ],
+      "page": "http://site/gallery/7",
+      "onPage": 0,
+      "shownOn": "http://site/s/f7-2-800-0/0"
+    },
+    {
+      "offset": 1,
+      "via": "http://site/s/f7-2-800-0/0#1",
+      "thumb": null,
+      "variants": [
+        "http://site/p/f7-1-800-0.png"
+      ],
+      "page": "http://site/gallery/7",
+      "onPage": 1,
+      "shownOn": "http://site/s/f7-2-800-0/0"
+    }
+  ],
+  "notes": [],
+  "warnings": []
+}

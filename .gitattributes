@@ -1,0 +1,1 @@
+crates/stillroom-app/tests/screens/**/*.png filter=lfs diff=lfs merge=lfs -text

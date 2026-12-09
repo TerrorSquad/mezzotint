@@ -1,0 +1,10 @@
+# Make a rule.
+open plain
+note I want galleries from one site tagged automatically when they arrive.
+key ctrl+k
+type rules
+key Return
+shot rules
+stall Match takes query text (site:example.org rating>=4); the dialog has no chips to build it.
+click rules-empty-new
+shot dialog

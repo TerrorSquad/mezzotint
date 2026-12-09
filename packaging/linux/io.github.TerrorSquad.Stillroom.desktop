@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Stillroom
+Comment=Browse, view and download image galleries
+Exec=stillroom %u
+Icon=io.github.TerrorSquad.Stillroom
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=x-scheme-handler/stillroom;

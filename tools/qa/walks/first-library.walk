@@ -1,0 +1,13 @@
+# A newcomer's first start: the welcome is still up over a library that already has galleries.
+open fresh
+note I've just opened Stillroom for the first time and want to see my pictures.
+shot welcome
+click welcome-skip
+expect-not welcome-skip
+note Now I want to look inside a gallery.
+click gallery-card-0
+wait picture-tile-0
+click picture-tile-0
+shot viewer
+key Escape
+shot back

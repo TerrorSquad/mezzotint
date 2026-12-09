@@ -1,0 +1,25 @@
+name: perf
+# The size and performance budgets (M29): `mise run size` (the dist build at most 115 MB) and `mise run bench` (the
+# 50k benches on a synthetic library, lavapipe rendering). Started by hand (Actions > perf > Run workflow), e.g.
+# before a release: Actions minutes on a private repo are paid, and the fat-LTO build alone takes about 10 minutes.
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  budgets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev mesa-vulkan-drivers
+      - uses: jdx/mise-action@v2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: tools/size.sh
+      # a fresh synthetic library each run (deterministic: the same pictures every time)
+      - run: tools/bench.sh "$RUNNER_TEMP/bench-library"

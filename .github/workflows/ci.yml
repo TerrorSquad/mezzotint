@@ -1,0 +1,68 @@
+name: ci
+# Started by hand only (Actions > ci > Run workflow), e.g. before a release: every change already passes
+# `mise run check` locally (the pre-push hook). A deliberate choice, not a stopgap: it stays manual.
+on:
+  workflow_dispatch:
+
+# No incremental state to keep between runs, and no debug info: CI only builds and runs the tests once.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # the approved screenshots (tests/screens/) are in Git LFS
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      # GPUI's build needs fontconfig and xcb/xkbcommon headers; lavapipe, Xvfb, xdotool and ImageMagick run the
+      # window headless and under a virtual display; desktop-file-utils and xdg-utils check the desktop install.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev mesa-vulkan-drivers xvfb xdotool xclip imagemagick desktop-file-utils xdg-utils
+      # Rust and the cargo tools come from mise.toml, so CI and every machine use the same versions.
+      - uses: jdx/mise-action@v2
+      # Only main saves the cache; other branches restore main's, which keeps the total under the 10 GB limit.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # clippy --all-targets compiles every test on each OS.
+      - run: cargo fmt --check
+      - run: taplo fmt --check
+      - run: typos
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo machete
+      - run: cargo deny check
+      # The bundle as --install-app writes it. Opening stillroom:// links isn't tried here: hosted macOS runners can't
+      # be relied on to deliver Apple Events to a GUI app, so that is checked by hand on a Mac.
+      - if: runner.os == 'macOS'
+        run: |
+          cargo build --release -p stillroom-app
+          target/release/stillroom --install-app --to "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/Stillroom.app"
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --verbose "$app"
+          scheme=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" "$app/Contents/Info.plist")
+          test "$scheme" = stillroom
+      # The desktop entry routes a stillroom:// link to the one running window (screenshots in target/smoke/).
+      - if: runner.os == 'Linux'
+        run: tools/smoke/install.sh
+      # node (preinstalled on the runners) runs the bookmarklet on fake pages (stillroom-app tests/bookmarklet.rs).
+      # The wasm32-unknown-unknown target and wasm-tools come from mise.toml, so fixtures_fresh (stillroom-plugins
+      # tests/fixtures.rs) must rebuild the plugin fixtures here and find them unchanged, never skip.
+      - run: cargo nextest run --workspace --no-tests=pass
+        env:
+          STILLROOM_REQUIRE_WASM: 1
+      # A screen that no longer matches tests/screens/linux/: its shot and <name>.diff.png (changes in red).
+      - if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-screens
+          path: target/smoke/

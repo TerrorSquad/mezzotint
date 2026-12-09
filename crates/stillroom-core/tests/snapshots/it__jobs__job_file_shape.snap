@@ -1,0 +1,65 @@
+---
+source: crates/stillroom-core/tests/jobs.rs
+expression: "serde_json::to_string_pretty(&shown).unwrap()"
+---
+{
+  "id": "[id]",
+  "url": "http://site/g/f-2-800-0",
+  "selector": "#gallery",
+  "slideshowSelector": "#slideshow",
+  "filter": {},
+  "name": "[name]",
+  "status": "done",
+  "error": null,
+  "stated": null,
+  "pagesRead": 1,
+  "complete": true,
+  "retries": 0,
+  "items": [
+    {
+      "offset": 0,
+      "via": "http://site/s/f-2-800-0/0#0",
+      "thumb": null,
+      "variants": [
+        "http://site/p/f-0-800-0.jpeg"
+      ],
+      "page": "http://site/g/f-2-800-0",
+      "onPage": 0,
+      "shownOn": "http://site/s/f-2-800-0/0",
+      "status": "saved",
+      "attempts": 0,
+      "file": "56213d51873f.jpg",
+      "src": "http://site/p/f-0-800-0.jpeg",
+      "width": 800,
+      "height": 600,
+      "bytes": 33616
+    },
+    {
+      "offset": 1,
+      "via": "http://site/s/f-2-800-0/0#1",
+      "thumb": null,
+      "variants": [
+        "http://site/p/f-1-800-0.png"
+      ],
+      "page": "http://site/g/f-2-800-0",
+      "onPage": 1,
+      "shownOn": "http://site/s/f-2-800-0/0",
+      "status": "saved",
+      "attempts": 0,
+      "file": "d42497822692.png",
+      "src": "http://site/p/f-1-800-0.png",
+      "width": 800,
+      "height": 600,
+      "bytes": 9017
+    }
+  ],
+  "recent": [
+    "56213d51873f.jpg",
+    "d42497822692.png"
+  ],
+  "added": 2,
+  "notes": [],
+  "warnings": [],
+  "createdAt": "[createdAt]",
+  "updatedAt": "[updatedAt]"
+}

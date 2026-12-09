@@ -1,0 +1,26 @@
+name: Feature request
+description: Something Stillroom could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the need first, then the idea. Leave out addresses, gallery names and anything private.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you are trying to do
+      description: The task, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you picture it working. Other programs that do it well are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else

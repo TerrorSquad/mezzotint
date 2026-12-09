@@ -1,0 +1,12 @@
+# Tag a gallery.
+open plain
+note I want to tag this gallery "holiday".
+click gallery-card-0
+wait gallery-edit-tags
+click gallery-edit-tags
+shot editor
+type holiday
+key Return
+shot typed
+key Escape
+shot tagged

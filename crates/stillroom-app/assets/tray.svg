@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <!-- The tray glyph: black on transparent, a template image for the macOS menu bar (only its alpha counts). As a
+       Linux symbolic icon the panel recolours it: GTK fills every path, Plasma sets ColorScheme-Text's colour. -->
+  <style>.ColorScheme-Text{color:#000}</style>
+  <path class="ColorScheme-Text" fill="currentColor" d="M5 17V9a6 6 0 0 1 12 0v8h-2V9a4 4 0 0 0-8 0v8ZM2 17h18v2H2Z"/>
+</svg>

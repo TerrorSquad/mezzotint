@@ -1,0 +1,5 @@
+# Steps dist adds to each build job before it builds (dist-workspace.toml `github-build-setup`): the commit
+# Settings › About shows (about::build).
+- name: Name the build's commit
+  shell: bash
+  run: echo "STILLROOM_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"

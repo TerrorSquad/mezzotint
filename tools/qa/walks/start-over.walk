@@ -1,0 +1,10 @@
+# Start over: read what it would remove, then change my mind.
+open plain
+note I want to see what starting over would take, without doing it yet.
+key ctrl+k
+type start over
+shot palette
+key Return
+shot start-over
+click start-over-cancel
+shot cancelled

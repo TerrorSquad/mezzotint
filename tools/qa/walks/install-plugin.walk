@@ -1,0 +1,10 @@
+# Install a plugin from the directory.
+open plain
+note I heard a plugin can do this for me; I want to install one.
+key ctrl+k
+type plugins
+key Return
+shot plugins
+click plugins-tab-directory
+shot directory
+stall The Directory tab says the directory "isn't open yet" and offers no way to open it.

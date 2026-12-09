@@ -1,0 +1,8 @@
+# Hide a gallery, then reveal it.
+open plain
+note I want this gallery out of sight, and back later.
+right-click gallery-card-0
+click menu:Hide
+shot hidden
+key ctrl+shift+h
+shot revealed

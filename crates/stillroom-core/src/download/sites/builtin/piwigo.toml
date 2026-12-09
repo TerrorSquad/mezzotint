@@ -1,0 +1,27 @@
+# Piwigo galleries: an album (a category), read through the guest web API.
+# Source: Piwigo's own code, https://github.com/Piwigo/Piwigo (include/ws_functions/pwg.categories.php:
+# `pwg.categories.getImages` with `cat_id`, `per_page` and `page` counted from 0, answering
+# `{stat, result: {paging, images}}`; include/ws_functions.inc.php, `ws_std_get_urls`: `element_url` is the
+# original, left out when guests may not see originals; `derivatives` are the smaller sizes and are never read;
+# `pwg.session.getStatus` answers `stat` to anyone). An install in a folder (`/photos/index.php?/category/5`) asks
+# its own `ws.php` beside it.
+format = 1
+id = "piwigo"
+name = "Piwigo gallery"
+kind = "family"
+auto = true
+paths = ['^/(?<base>(?:[^?]*/)?)index\.php\?/category/(?<cat>\d+)']
+
+[detect]
+url = "{origin}/{base}ws.php?format=json&method=pwg.session.getStatus"
+json = "stat"
+
+# no `per_page`: an install may hold fewer pictures to a page than asked for, so a short page isn't the end; an
+# empty one is
+[list]
+url = "{origin}/{base}ws.php?format=json&method=pwg.categories.getImages&cat_id={cat}&per_page=100&page={page}"
+page_start = 0
+json = ["result.images[*]"]
+full = ["element_url"]
+thumb = "derivatives.thumb.url"
+item_title = "name"

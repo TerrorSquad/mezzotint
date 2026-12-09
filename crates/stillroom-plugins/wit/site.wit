@@ -1,0 +1,57 @@
+package stillroom:plugin@0.1.0;
+
+/// A hook (ADR 0025): a site the site-definition format can't describe, read by a plugin. The plugin only reads:
+/// Stillroom makes every request (pages on the address' own site, through its polite downloader; pictures through
+/// its own picture fetch) and hands back the pages the plugin asked for. Full size only: a `full` address that looks
+/// like a thumbnail is never fetched, and `thumb` is kept, never fetched.
+interface site {
+  /// A page for Stillroom to fetch, on the address' own site.
+  record page-request {
+    url: string,
+    /// Asks for JSON (`Accept: application/json`).
+    json: bool,
+  }
+
+  /// A page as it came back.
+  record fetched {
+    /// The final address, after redirects on the site.
+    url: string,
+    status: u16,
+    body: string,
+  }
+
+  /// One asked page: what came back, or why it wasn't fetched (another site, a network error).
+  record page {
+    asked: string,
+    got: result<fetched, string>,
+  }
+
+  record picture-ref {
+    /// The full-size picture.
+    full: string,
+    /// Kept, never fetched.
+    thumb: option<string>,
+    name: option<string>,
+  }
+
+  record gallery-answer {
+    title: option<string>,
+    /// At most 200.
+    tags: list<string>,
+    /// At most 10 000 over the whole gallery.
+    pictures: list<picture-ref>,
+    /// The gallery's next list page: Stillroom fetches it and calls `read` with it.
+    next: option<string>,
+  }
+
+  variant site-answer {
+    /// Pages to fetch and hand back in the next call (at most 8; at most 32 calls and 64 pages per address).
+    fetch(list<page-request>),
+    gallery(gallery-answer),
+    /// Gallery addresses, for Find its galleries (at most 1 000).
+    listing(list<string>),
+  }
+
+  /// `site` is one of the manifest's `sites` ids; `pages` are the ones the last answer asked for (none at first).
+  read: func(site: string, address: string, pages: list<page>) -> result<site-answer, string>;
+}

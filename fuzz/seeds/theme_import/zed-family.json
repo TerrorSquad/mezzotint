@@ -1,0 +1,71 @@
+{
+  "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
+  "name": "Tidewater",
+  "author": "stillroom tests",
+  "themes": [
+    {
+      "name": "Tidewater Light",
+      "appearance": "light",
+      "style": {
+        "background": "#f4f1ea",
+        "surface.background": "#ece7dc",
+        "elevated_surface.background": "#fbf9f4",
+        "panel.background": "#efeae0",
+        "border": "#d6cfc0",
+        "border.variant": "#e2dccf",
+        "text": "#1f2a30",
+        "text.muted": "#4e5a61",
+        "text.accent": "#2a6f8f",
+        "element.background": "#e6e0d3",
+        "element.hover": "#1f2a301a",
+        "element.selected": "#1f2a302e",
+        "ghost_element.hover": "#1f2a3014",
+        "ghost_element.selected": "#1f2a3024",
+        "title_bar.background": "#efeae0",
+        "status_bar.background": "#efeae0",
+        "scrollbar.thumb.background": "#1f2a304d",
+        "link_text.hover": "#1d5a76",
+        "error": "#b4383f",
+        "warning": "#a86a12",
+        "success": "#3c7a3a",
+        "info": "#2a6f8f",
+        "editor.background": "#f4f1ea",
+        "terminal.background": "#f4f1ea",
+        "players": [{ "cursor": "#2a6f8fff", "background": "#2a6f8fff", "selection": "#2a6f8f3d" }],
+        "syntax": { "keyword": { "color": "#8a3f9e", "font_style": null, "font_weight": null } }
+      }
+    },
+    {
+      "name": "Tidewater Dark",
+      "appearance": "dark",
+      "style": {
+        "background": "#17232a",
+        "surface.background": "#1d2b33",
+        "elevated_surface.background": "#24353e",
+        "panel.background": "#1a272e",
+        "border": "#2c3d46",
+        "border.variant": "#233239",
+        "text": "#dce3e6",
+        "text.muted": "#a4b0b6",
+        "text.accent": "#6cb6d9",
+        "element.background": "#24353e",
+        "element.hover": "#ffffff14",
+        "element.selected": "#ffffff24",
+        "ghost_element.hover": "#ffffff10",
+        "ghost_element.selected": "#ffffff1c",
+        "title_bar.background": "#17232a",
+        "status_bar.background": "#17232a",
+        "scrollbar.thumb.background": "#dce3e64d",
+        "link_text.hover": "#8fcbe6",
+        "error": "#e0727a",
+        "warning": "#e2b866",
+        "success": "#93c48b",
+        "info": "#6cb6d9",
+        "editor.background": "#17232a",
+        "terminal.background": "#17232a",
+        "players": [{ "cursor": "#6cb6d9ff", "background": "#6cb6d9ff", "selection": "#6cb6d93d" }],
+        "syntax": { "keyword": { "color": "#c792ea", "font_style": null, "font_weight": null } }
+      }
+    }
+  ]
+}

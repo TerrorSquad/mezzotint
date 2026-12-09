@@ -1,0 +1,4 @@
+# seed 1009 (shrunk from 26 steps): the definition editor saved by its key (editor.save) wrote sites/my-site.toml
+# and recorded no undo. A file save by design (ADR 0018): UNDO_EXEMPT, and a key is exempt as its actions are.
+action sites.new
+key secondary-s

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata (ADR 0026), shared by the Linux packages (the AppImage, the AUR package). Its newest release
+     follows help::WHATS_NEW (metainfo_releases_match_whats_new): release-please bumps the version on the marked line,
+     the date is What's new's newest. -->
+<component type="desktop-application">
+  <id>io.github.TerrorSquad.Stillroom</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Stillroom</name>
+  <summary>Browse, view and download image galleries</summary>
+  <developer id="io.github.terrorsquad">
+    <name>TerrorSquad</name>
+  </developer>
+  <description>
+    <p>
+      Stillroom keeps a library of image galleries on your own disk, optionally encrypted, and lets you browse,
+      view, organise and download them politely from the sites you name.
+    </p>
+    <ul>
+      <li>A fast grid of galleries and pictures, a viewer with spreads, a strip and slideshows</li>
+      <li>Tags, ratings, collections, smart folders and saved searches</li>
+      <li>An encrypted library with a passphrase, auto-lock and backups</li>
+      <li>Downloads that respect each site's pace and robots.txt</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.TerrorSquad.Stillroom.desktop</launchable>
+  <provides>
+    <binary>stillroom</binary>
+    <binary>stillroom-cli</binary>
+  </provides>
+  <url type="homepage">https://github.com/TerrorSquad/stillroom</url>
+  <url type="bugtracker">https://github.com/TerrorSquad/stillroom/issues</url>
+  <url type="vcs-browser">https://github.com/TerrorSquad/stillroom</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Galleries</caption>
+      <image>https://raw.githubusercontent.com/TerrorSquad/stillroom/main/docs/screenshots/galleries.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The viewer</caption>
+      <image>https://raw.githubusercontent.com/TerrorSquad/stillroom/main/docs/screenshots/viewer.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Downloads</caption>
+      <image>https://raw.githubusercontent.com/TerrorSquad/stillroom/main/docs/screenshots/downloads.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-23"/> <!-- x-release-please-version -->
+  </releases>
+</component>

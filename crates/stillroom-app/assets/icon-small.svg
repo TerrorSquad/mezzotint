@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- icon.svg redrawn for 16-32 px: edge to edge and on the pixel grid, the doorway open to the floor and no glow, so it stays sharp. -->
+  <defs>
+    <linearGradient id="ink" x1="0" y1="1" x2="0" y2="15" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B2A4A"/>
+      <stop offset="1" stop-color="#14203A"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1="4" x2="0" y2="15" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F3E6C8"/>
+      <stop offset="1" stop-color="#E9C987"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="14" height="14" rx="3.5" fill="url(#ink)"/>
+  <path d="M5 15V7a3 3 0 0 1 6 0v8Z" fill="url(#light)"/>
+</svg>

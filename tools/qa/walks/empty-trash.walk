@@ -1,0 +1,11 @@
+# Empty the Trash now, without waiting 30 days (ADR 0029).
+open plain
+note I moved a gallery to the Trash and want it gone for good today, not in 30 days.
+right-click gallery-card-0
+click menu:Move to Trash
+click nav-trash
+shot trash
+click trash-empty
+shot asking
+click delete-now-confirm
+shot emptied

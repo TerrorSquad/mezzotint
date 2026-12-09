@@ -1,0 +1,36 @@
+# The Met's collection search, read through the museum's public collection API: no key, no login.
+# Source: The Met Collection API documentation, https://metmuseum.github.io/ (checked 2026-11-29).
+# - `/public/collection/v1.1/search` takes `q`, `hasImages`, `offset` (from 0) and `limit` (100 by default, at most
+#   500) and answers `{"total": N, "objectIDs": [436524, …]}`; past the last page `objectIDs` is null. Only the first
+#   10 000 results of a search can be reached. (The older `/v1/search`, every id in one answer, was retired on
+#   2026-10-01.)
+# - `/public/collection/v1/objects/<id>` answers one work: `primaryImage` is the full-size JPEG,
+#   `primaryImageSmall` a smaller copy, which is never read. `primaryImage` is empty for a work that isn't open
+#   access, so that picture fails with "The site doesn't show this picture's full size to guests".
+# The search page's address (www.metmuseum.org) and the API (collectionapi.metmuseum.org) are the same site, so
+# the API may be asked. The museum asks for at most 80 requests a second; Stillroom's own pace is far slower,
+# and `[pace]` keeps at least half a second between pages, as a courtesy to a public service.
+format = 1
+id = "met-open-access"
+name = "The Met collection search"
+kind = "site"
+hosts = ["www.metmuseum.org", "metmuseum.org"]
+# https://www.metmuseum.org/art/collection/search?q=sunflowers
+paths = ['^/art/collection/search\?(?:.*&)?q=(?<q>[^&]+)']
+
+[gallery]
+title = "{q}"
+
+# a list of bare ids: each one's own page is the object's JSON, read only for a picture still missing
+[list]
+url = "https://collectionapi.metmuseum.org/public/collection/v1.1/search?hasImages=true&q={q}&offset={offset}&limit=100"
+paging = "offset"
+per_page = 100
+json = ["objectIDs[*]"]
+page_url = "https://collectionapi.metmuseum.org/public/collection/v1/objects/{item}"
+
+[post]
+json = "primaryImage"
+
+[pace]
+page_delay_ms = 500

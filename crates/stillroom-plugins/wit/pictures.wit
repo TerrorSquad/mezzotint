@@ -1,0 +1,8 @@
+package stillroom:plugin@0.1.0;
+
+/// `pictures.read`: a picture's plain bytes (the host unseals them), at most 128 MiB each, 2 GiB per call.
+interface pictures {
+  use types.{picture, error};
+
+  read: func(handle: picture) -> result<list<u8>, error>;
+}

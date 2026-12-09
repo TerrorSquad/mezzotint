@@ -1,0 +1,9 @@
+# Zoom in from the ☰ menu (Linux; a Mac has its menu bar).
+open plain
+note I want to make everything bigger, and look for it in the menus.
+key F10
+shot menu
+click menu:View
+shot view
+click label:Zoom in
+shot zoomed

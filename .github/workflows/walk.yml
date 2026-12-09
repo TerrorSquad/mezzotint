@@ -1,0 +1,36 @@
+name: walk
+# The walkthroughs (M32 Task 13): the real release window under Xvfb, driven by tools/qa/walks/*.walk. Started by
+# hand only (Actions > walk > Run workflow): they show what a first-time user meets and are read, not gated on; the
+# click budgets are checked on every run of the suite by the harness instead (owner answer 4).
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: "Tasks to walk (space-separated), or all"
+        default: all
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev mesa-vulkan-drivers xvfb xdotool imagemagick
+      - uses: jdx/mise-action@v2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      # a walk that stops early still uploads its report: that is the finding
+      - run: tools/qa/walk.sh $TASKS
+        env:
+          TASKS: ${{ inputs.tasks }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walks
+          path: target/qa/

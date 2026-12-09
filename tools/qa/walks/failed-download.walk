@@ -1,0 +1,16 @@
+# Why a download didn't fully work (M31 T5): paste a gallery with a broken picture, wait, open Details, Esc.
+# The fake site's /g/broken-… gallery has a broken second picture, so the walk needs no fault set up.
+open plain
+note I downloaded a gallery and one picture is missing. Why?
+click nav-downloads
+click label:Paste gallery addresses, one per line
+type $SITE/g/broken-3-800-0
+click download-add
+wait label:Details
+note The row says how many failed and why, in words.
+shot failed-row
+click label:Details
+expect download-details
+shot details
+key Escape
+expect-not download-details

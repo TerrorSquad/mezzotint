@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The size budget (M29): the release window as dist builds it (profile `dist`: fat LTO, one codegen unit, stripped),
+# plugins and the look model's runtime included, at most BUDGET bytes. Measured 104 MB on x86_64 Linux (2026-12-21).
+# Usage: tools/size.sh   (a full fat-LTO build: about 10 minutes)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+budget=$((115 * 1000 * 1000))
+cargo build -q -p stillroom-app --profile dist --features cli
+for bin in stillroom stillroom-cli; do
+  echo "size: $bin $(($(stat -c %s "target/dist/$bin") / 1000 / 1000)) MB"
+done
+size=$(stat -c %s target/dist/stillroom)
+[ "$size" -le "$budget" ] || { echo "size: stillroom is $((size / 1000 / 1000)) MB, over the $((budget / 1000 / 1000)) MB budget" >&2; exit 1; }

@@ -1,0 +1,9 @@
+id = "crop"
+name = "Crop"
+version = "0.1.0"
+description = "Crop to square (from the centre) and Trim borders (cut away an even-coloured edge). Each adds a new picture to the same gallery; the original stays."
+permissions = ["library.read", "pictures.read", "library.write", "ui.menu"]
+actions = [
+  { id = "crop-square", label = "Crop to square", applies-to = "pictures" },
+  { id = "trim-borders", label = "Trim borders", applies-to = "pictures" },
+]

@@ -1,0 +1,19 @@
+package stillroom:plugin@0.1.0;
+
+/// A hook: read the picked source through `import` and describe the galleries to make.
+interface importer {
+  variant picture-from {
+    /// An entry of the source, by name.
+    entry(string),
+    /// Bytes the plugin produced.
+    bytes(list<u8>),
+  }
+
+  record new-gallery {
+    title: string,
+    tags: list<string>,
+    pictures: list<picture-from>,
+  }
+
+  run: func(importer: string) -> result<list<new-gallery>, string>;
+}

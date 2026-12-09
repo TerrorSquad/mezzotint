@@ -1,0 +1,122 @@
+[tools]
+# The one place the Rust version is set: mise installs it through rustup, here and in CI.
+# wasm32-unknown-unknown builds the plugin fixtures (plugins/, tools/plugin-fixture.sh).
+rust = { version = "1.100.1", components = "rustfmt,clippy", targets = "wasm32-unknown-unknown" }
+# Prebuilt binaries, pinned: no compiling, and no dependence on whichever rustc is active when mise installs them.
+"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.2"
+"github:bnjbvr/cargo-machete" = "0.10.1"
+# The third-party licence list (about.toml, tools/licences.sh -> crates/stillroom-app/assets/third-party.txt).
+"github:EmbarkStudios/cargo-about" = "0.9.3"
+# Spelling (_typos.toml) and TOML formatting (.taplo.toml).
+"aqua:crate-ci/typos" = "1.52.2"
+"aqua:tamasfe/taplo" = "0.10.0"
+# Secret scanning: the pre-commit hook, `check` and the history scan (tools/scrub/, ADR 0027).
+"aqua:gitleaks/gitleaks" = "8.30.1"
+# Caches compiled crates across build folders (worktrees, `cargo clean`), keyed by their inputs.
+"aqua:mozilla/sccache" = "0.20.1"
+# Makes the plugin fixtures components (`component new`) and checks the WIT (`component wit`).
+"aqua:bytecodealliance/wasm-tools" = "1.262.0"
+# The approved screenshots (crates/stillroom-app/tests/screens/) are in Git LFS: without it they are pointer files.
+"aqua:git-lfs/git-lfs" = "3.8.1"
+# Release builds (dist-workspace.toml); tools/check-dist.sh checks release.yml against it.
+cargo-dist = "0.34.0"
+
+[env]
+# sccache (above) wraps rustc; incremental builds of our own crates stay as they are. Not under CI (GitHub's
+# runners): no cache survives there to reuse. The smoke container sets STILLROOM_SCCACHE and a shared cache volume.
+RUSTC_WRAPPER = "{% if env.CI and not env.STILLROOM_SCCACHE %}{% else %}sccache{% endif %}"
+
+[tasks.dev]
+description = "Run the stillroom-cli: mise run dev -- ls"
+run = "cargo run -p stillroom-core --bin stillroom-cli --"
+
+[tasks.app]
+description = "Run the Stillroom window"
+run = "cargo run -p stillroom-app --release --bin stillroom"
+
+[tasks.profile]
+description = "The window with Tracy profiling (release, `profile` feature): open Tracy's GUI and connect"
+run = "cargo run -p stillroom-app --release --features profile --bin stillroom"
+
+[tasks.smoke]
+description = "The real window under Xvfb: screenshots in target/smoke/"
+run = "tools/smoke/xvfb.sh"
+
+[tasks.walk]
+description = "Walkthroughs on the real window under Xvfb (a Linux container on a Mac): target/qa/<task>-<stamp>/report.md"
+run = "tools/qa/walk.sh"
+
+[tasks.monkey]
+description = "Long seeded monkey walks on the test window (default 50 x 2000), or `-- --replay <file>`: shrunk failures in target/qa/"
+run = "tools/qa/monkey.sh"
+
+[tasks.soak]
+description = "An hour's monkey walk in release on a copy of the 50k bench library: memory, files and threads stay level (`-- --minutes 5 --seed 7`)"
+run = "tools/qa/soak.sh"
+
+[tasks.shots]
+description = "The showcase screenshots from the demo library: docs/screenshots/ and site/img/"
+run = "tools/shots.sh"
+
+[tasks.bench]
+description = "The performance budgets: the 50k benches in release on a synthetic library (M29)"
+run = "tools/bench.sh"
+
+[tasks.size]
+description = "The size budget: the dist build of the window, at most 115 MB (M29)"
+run = "tools/size.sh"
+
+[tasks.screens]
+description = "tests/smoke.rs in a Linux container, checked against tests/screens/linux/ (mise run screens -- update approves)"
+run = "tools/smoke/linux.sh"
+
+[tasks.install-smoke]
+description = "The desktop install under Xvfb: a stillroom:// link reaches the one window (install_smoke_arrival_confirms)"
+run = "tools/smoke/install.sh"
+
+[tasks.package]
+description = "Build and smoke the Linux packages in containers: mise run package -- appimage for one"
+run = "tools/package.sh"
+
+[tasks.plugin-fixture]
+description = "Rebuild the plugin fixtures (plugins/) into crates/stillroom-plugins/tests/fixtures/ with SHA256SUMS"
+run = "tools/plugin-fixture.sh"
+
+[tasks.plugin-examples]
+description = "Rebuild the first-party example plugins (plugins/examples/) into plugins/examples/dist/ with SHA256SUMS"
+run = "tools/plugin-examples.sh"
+
+[tasks.licences]
+description = "Regenerate the third-party licence list Settings › About shows (crates/stillroom-app/assets/third-party.txt)"
+run = "tools/licences.sh"
+
+[tasks.test]
+description = "Run the tests"
+run = "cargo nextest run --workspace --no-tests=pass"
+
+[tasks.fuzz]
+description = "One fuzz target on nightly (rustup's, never pinned here): mise run fuzz -- query_parse [seconds]"
+run = "tools/fuzz.sh"
+
+[tasks.check]
+description = "Format checks, spelling, clippy, unused deps, licences, tests (skipped when this tree already passed; mise run check -- --force reruns them)"
+run = [
+  "cargo fmt --check",
+  "taplo fmt --check",
+  "typos",
+  "tools/scrub/tree.sh",
+  "tools/check-dist.sh",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo machete",
+  "cargo deny check",
+  "tools/check-tests.sh",
+]
+
+[tasks.scrub]
+description = "Scan every commit of every ref for secrets, personal paths, big blobs and images: report in target/scrub/ (read only)"
+run = "tools/scrub/scan.sh"
+
+[tasks.quick]
+description = "While iterating: fmt, clippy and tests of the crates changed since HEAD (or: mise run quick -- -p stillroom-core)"
+run = "tools/quick.sh"

@@ -1,0 +1,6 @@
+id = "psd"
+name = "Photoshop files"
+version = "0.1.0"
+description = "Shows Photoshop (PSD) files by the flattened picture Photoshop saves inside them. Layers aren't read; the file is stored as it came."
+permissions = ["decode"]
+decoders = [{ id = "psd", name = "Photoshop (PSD)", extensions = ["psd"], magic = [{ offset = 0, hex = "38425053" }] }]

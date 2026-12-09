@@ -1,0 +1,102 @@
+[package]
+name = "stillroom-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Not a member of the repository's workspace (the root excludes it): it builds only on nightly, through cargo-fuzz.
+[workspace]
+
+[features]
+# the plugin manifest target pulls in the plugin host (wasmtime); the other targets don't need it
+plugins = ["dep:stillroom-plugins"]
+# the theme import target pulls in the window's crate (GPUI), without its plugin host
+app = ["dep:stillroom-app", "dep:serde_json"]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+jiff = { version = "1", default-features = false, features = ["std"] }
+tempfile = "3"
+stillroom-core = { path = "../crates/stillroom-core", features = ["test-hooks"] }
+stillroom-plugins = { path = "../crates/stillroom-plugins", optional = true }
+stillroom-app = { path = "../crates/stillroom-app", default-features = false, optional = true }
+serde_json = { version = "1", optional = true }
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "query_parse"
+path = "fuzz_targets/query_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "query_sql"
+path = "fuzz_targets/query_sql.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "site_def"
+path = "fuzz_targets/site_def.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rules"
+path = "fuzz_targets/rules.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "meta"
+path = "fuzz_targets/meta.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decoder_output"
+path = "fuzz_targets/decoder_output.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sealed_open"
+path = "fuzz_targets/sealed_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "send_parse"
+path = "fuzz_targets/send_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "plugin_manifest"
+path = "fuzz_targets/plugin_manifest.rs"
+required-features = ["plugins"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "theme_import"
+path = "fuzz_targets/theme_import.rs"
+required-features = ["app"]
+test = false
+doc = false
+bench = false

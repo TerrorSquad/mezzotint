@@ -1,0 +1,53 @@
+name: fuzz
+# The fuzz targets (fuzz/, M32 decision 10) for 60 s each, started by hand. Nightly comes from
+# rustup here, never from mise.toml (which pins the stable toolchain everything else builds with). A crash's input
+# is uploaded; minimise it (`cargo +nightly fuzz tmin`), add it to fuzz/seeds/<target>/ and fix it, so the stable
+# `fuzz_corpus_replays` keeps it.
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - query_parse
+          - query_sql
+          - site_def
+          - plugin_manifest
+          - rules
+          - meta
+          - decoder_output
+          - sealed_open
+          - send_parse
+          - theme_import
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo +nightly install cargo-fuzz --locked
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+          key: ${{ matrix.target }}
+      - name: Run ${{ matrix.target }} for 60 s
+        working-directory: fuzz
+        run: |
+          features=""
+          if [ "${{ matrix.target }}" = plugin_manifest ]; then features="--features plugins"; fi
+          if [ "${{ matrix.target }}" = theme_import ]; then
+            features="--features app"
+            # the window's crate (GPUI) links these on Linux
+            sudo apt-get update && sudo apt-get install -y libfontconfig-dev libxkbcommon-x11-dev libxcb1-dev
+          fi
+          mkdir -p corpus/${{ matrix.target }}
+          cargo +nightly fuzz run $features ${{ matrix.target }} corpus/${{ matrix.target }} seeds/${{ matrix.target }} -- -max_total_time=60
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/

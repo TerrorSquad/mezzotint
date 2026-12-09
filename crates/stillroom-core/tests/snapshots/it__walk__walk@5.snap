@@ -1,0 +1,57 @@
+---
+source: crates/stillroom-core/tests/walk.rs
+expression: /g/broken-4-800-0
+---
+{
+  "name": "site-g-broken-4-800-0",
+  "title": null,
+  "stated": null,
+  "items": [
+    {
+      "offset": 0,
+      "via": "http://site/s/broken-4-800-0/0#0",
+      "thumb": null,
+      "variants": [
+        "http://site/p/broken-0-800-0.jpeg"
+      ],
+      "page": "http://site/g/broken-4-800-0",
+      "onPage": 0,
+      "shownOn": "http://site/s/broken-4-800-0/0"
+    },
+    {
+      "offset": 1,
+      "via": "http://site/s/broken-4-800-0/0#1",
+      "thumb": null,
+      "variants": [
+        "http://site/p/broken-1-800-0.png"
+      ],
+      "page": "http://site/g/broken-4-800-0",
+      "onPage": 1,
+      "shownOn": "http://site/s/broken-4-800-0/0"
+    },
+    {
+      "offset": 2,
+      "via": "http://site/s/broken-4-800-0/0#2",
+      "thumb": null,
+      "variants": [
+        "http://site/p/broken-2-800-0.webp"
+      ],
+      "page": "http://site/g/broken-4-800-0",
+      "onPage": 2,
+      "shownOn": "http://site/s/broken-4-800-0/0"
+    },
+    {
+      "offset": 3,
+      "via": "http://site/s/broken-4-800-0/0#3",
+      "thumb": null,
+      "variants": [
+        "http://site/p/broken-3-800-0.jpeg"
+      ],
+      "page": "http://site/g/broken-4-800-0",
+      "onPage": 3,
+      "shownOn": "http://site/s/broken-4-800-0/0"
+    }
+  ],
+  "notes": [],
+  "warnings": []
+}

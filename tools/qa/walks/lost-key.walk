@@ -1,0 +1,12 @@
+# Lost the key of an encrypted library: delete it and start afresh.
+open keyless
+note This library is encrypted and I've lost its key: it isn't anywhere I look. I want it gone and to start again.
+shot key-needed
+click key-lost
+shot lost-key
+click key-lost-delete
+type delete everything
+shot delete-this-library
+click start-over-confirm
+wait choose-folder
+shot choose-folder

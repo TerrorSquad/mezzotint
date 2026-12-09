@@ -1,0 +1,10 @@
+# Add a gallery to a collection.
+open plain
+note I want this gallery in a collection called "Favourites".
+right-click gallery-card-0
+shot menu
+click menu:Add to collection…
+shot picker
+type Favourites
+key Return
+shot added

@@ -1,0 +1,8 @@
+---
+source: crates/stillroom-core/tests/cli.rs
+expression: pretty(&r.json())
+---
+{
+  "handedOff": 1,
+  "ignored": 1
+}

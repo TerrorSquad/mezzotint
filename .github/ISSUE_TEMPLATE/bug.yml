@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in Stillroom doesn't work as Help says it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. Stillroom keeps private libraries, so this form asks for nothing from yours:
+        no library, no key, no addresses, no gallery names, no pictures and no screenshots of them.
+        A security weakness goes through SECURITY.md instead, never here.
+  - type: textarea
+    id: details
+    attributes:
+      label: Version details
+      description: In Settings › About, press Copy details and paste what it copies. It carries the version, build and how Stillroom was installed, and no paths.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How Stillroom was installed
+      options:
+        - AppImage
+        - AUR (stillroom-bin)
+        - Homebrew
+        - Release archive
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: For example Fedora 41 (GNOME, Wayland) or macOS 15.2.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, one step a line. Describe galleries and sites in general terms (a gallery of 40 pictures, a WordPress site).
+      placeholder: |
+        1. Open Galleries
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed addresses, gallery names and anything private from this report.
+          required: true

@@ -1,0 +1,21 @@
+package stillroom:plugin@0.1.0;
+
+/// A hook (M25): turn a picture's bytes in a format Stillroom doesn't read into RGBA pixels. Behind the `decode`
+/// permission. The host hands over the bytes of the one picture it decodes, in memory; the plugin gets no handle.
+interface decoder {
+  /// Eight-bit RGBA, row by row, `width * height * 4` bytes. The host checks the size against its caps before
+  /// building anything from it.
+  record image {
+    width: u32,
+    height: u32,
+    rgba: list<u8>,
+  }
+
+  /// Whether this decoder (the manifest's id in `format`) reads the picture that starts with `head` (at most its
+  /// first 64 KiB): a plugin declines a variant it can't read.
+  probe: func(format: string, head: list<u8>) -> bool;
+
+  /// The picture's pixels. `max-side` asks for a smaller decode (an embedded preview, a composite) for a thumbnail;
+  /// the plugin may ignore it.
+  decode: func(format: string, bytes: list<u8>, max-side: option<u32>) -> result<image, string>;
+}

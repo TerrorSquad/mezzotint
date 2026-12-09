@@ -1,0 +1,25 @@
+# WordPress galleries read from the post's own page, for a site whose REST API is closed to guests (the fallback
+# of `wordpress`). Source: the gallery block's saved markup in WordPress's own code,
+# https://github.com/WordPress/gutenberg (packages/block-library/src/gallery/save.js and image/save.js:
+# `figure.wp-block-gallery` holding a `figure.wp-block-image` per picture, its `a` linking to the file, to the
+# attachment page or to nothing, as the owner chose). Only a link straight to a picture file is the full size; the
+# `img` is a resized copy and is never taken in its place, so a picture linked to its attachment page fails.
+# For a big upload the linked file is WordPress's own `-scaled` copy (at most 2560 px on the long side): the page
+# names no other, and guessing the original's name would ask for files that may not be there. The REST API path
+# (`wordpress`) takes `original_image` instead.
+format = 1
+id = "wordpress-html"
+name = "WordPress gallery (page)"
+kind = "family"
+paths = ['^/(?<path>.*)$']
+
+[gallery]
+title = [{ css = "h1" }, { css = 'meta[property="og:title"]', attr = "content" }]
+
+[list]
+url = "{origin}/{path}"
+paging = "none"
+css = ".wp-block-gallery figure a"
+full = ["href"]
+full_match = '(?i)\.(?:jpe?g|png|gif|webp|avif|bmp|tiff?)(?:[?#].*)?$'
+thumb = "img.src"

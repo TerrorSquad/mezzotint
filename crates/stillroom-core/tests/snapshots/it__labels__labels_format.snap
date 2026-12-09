@@ -1,0 +1,6 @@
+---
+source: crates/stillroom-core/tests/labels.rs
+assertion_line: 83
+expression: "String::from_utf8(own(&lib, \"labels.json\")).unwrap()"
+---
+{"galleries":{"alpha":{"rating":4,"colour":"red"}},"pictures":{"aaaaaaaaaaaa.png":{"rating":5}}}

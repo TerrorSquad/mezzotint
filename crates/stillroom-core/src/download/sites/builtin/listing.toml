@@ -1,0 +1,13 @@
+# The generic listing: any page's links that look like galleries by the owner's own "Gallery links look like"
+# pattern (`galleryPattern`, the bookmarklet's list-page rule), followed through `a[rel=next]` pages. Read only when
+# the owner asks for a page's galleries (Find its galleries, or watching a page as a listing): never picked by
+# itself. It reads plain links, so it needs no software's documentation.
+format = 1
+id = "listing"
+name = "Listing page of galleries"
+kind = "family"
+paths = ['^/']
+
+[listing]
+pattern = "gallery"
+next_css = "a[rel=next]"

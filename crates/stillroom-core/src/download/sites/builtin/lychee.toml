@@ -1,0 +1,25 @@
+# Lychee galleries: an album's photos, read through Lychee's guest JSON API (version 2, GET only).
+# Source: Lychee's own code, https://github.com/LycheeOrg/Lychee, as of version 7.13.1 (routes/web_v2.php:
+# `/gallery/{albumId}`; bootstrap/app.php and routes/api_v2.php: `GET /api/v2/Album::photos` and
+# `GET /api/v2/Album::head`, each with `album_id`; app/Http/Requests/Album/GetAlbumPhotosRequest.php: `page` from 1;
+# app/Http/Resources/Collections/PaginatedPhotosResource.php: `{photos, current_page, last_page, per_page, total}`;
+# app/Http/Resources/Models/SizeVariantsResouce.php and SizeVariantResource.php: `size_variants.original.url`, null
+# when guests may only see a smaller size; `medium`, `small` and `thumb` are never read; HeadAlbumResource.php:
+# `resource.title`). Older Lychee (before the v2 API) listed an album only by POST, which a definition can't do.
+# Assignment only: `/gallery/<id>` addresses are common.
+format = 1
+id = "lychee"
+name = "Lychee gallery"
+kind = "family"
+paths = ['^/gallery/(?<album>[A-Za-z0-9_-]+)/?$']
+
+[gallery]
+title = { json = "resource.title", url = "{origin}/api/v2/Album::head?album_id={album}" }
+
+# pages until an empty one (Lychee's own page size)
+[list]
+url = "{origin}/api/v2/Album::photos?album_id={album}&page={page}"
+json = ["photos[*]"]
+full = ["size_variants.original.url"]
+thumb = "size_variants.thumb.url"
+item_title = "title"

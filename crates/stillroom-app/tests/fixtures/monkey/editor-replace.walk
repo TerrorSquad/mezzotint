@@ -1,0 +1,10 @@
+# seed 2001 (shrunk from 997 steps): Save, then Save again and Replace over the same sites/<id>.toml, recorded
+# no undo. A file save after the owner confirmed it (ADR 0018): UNDO_EXEMPT as editor-replace.
+action sites.import
+click sites-new
+click editor-save
+click nav-duplicates
+action sites.new
+key enter
+click editor-save
+click editor-replace

@@ -1,0 +1,8 @@
+---
+source: crates/stillroom-core/tests/walk.rs
+expression: /b/a-3-800-0
+---
+{
+  "error": "BotCheckError",
+  "message": "The site showed a captcha or bot check"
+}

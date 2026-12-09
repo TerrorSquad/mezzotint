@@ -1,0 +1,138 @@
+# Click budgets (M32 decision 6, Task 14): the most clicks and keys each walk in tools/qa/walks/ may take,
+# counted by tests/qa/budgets.rs in the harness (a `type` is one key; `pick`, the desktop's folder picker, one
+# click). A longer task fails `click_budgets_hold`; a shorter one prints a note to lower its budget here. Changing a
+# budget is a reviewed diff with a reason.
+
+[add-to-collection]
+clicks = 2
+keys = 2
+
+[backup]
+clicks = 5
+keys = 0
+
+[close-dialogs]
+clicks = 3
+keys = 5
+
+[download-gallery]
+clicks = 4
+keys = 1
+
+# empty-trash (ADR 0029): a gallery to the Trash, then Empty the Trash… and its Delete.
+[empty-trash]
+clicks = 5
+keys = 0
+
+# failed-download (M31 T5): paste, Download, then the row's Details and Esc.
+[failed-download]
+clicks = 4
+keys = 2
+
+[find-by-tag]
+clicks = 2
+keys = 1
+
+[first-library]
+clicks = 3
+keys = 1
+
+# first-start (M31 T2, lowered by T8): Start a new library makes the suggested folder and opens it, so the failing
+# Use this folder, Choose another folder... and the picker (13 clicks) are gone.
+[first-start]
+clicks = 11
+keys = 7
+
+# fold-sidebar (M33 T5): the fold button at the sidebar's foot, then the unfold button at the toolbar's left end.
+[fold-sidebar]
+clicks = 2
+keys = 0
+
+[hide-reveal]
+clicks = 2
+keys = 1
+
+[install-plugin]
+clicks = 1
+keys = 3
+
+# linux-menu (M31 T7): F10 opens the ☰ menu, then View and Zoom in.
+[linux-menu]
+clicks = 2
+keys = 1
+
+[lock-unlock]
+clicks = 1
+keys = 4
+
+# Lock now from the palette (review 2026-12-02): the deliberate lock, beside lock-unlock's panic key, which stays
+# the fastest way (4 keys). Its one more key is the palette's search typed, the price of not covering, pausing and
+# minimising as the panic key does.
+[lock-now]
+clicks = 1
+keys = 5
+
+[make-rule]
+clicks = 1
+keys = 3
+
+[rate-picture]
+clicks = 2
+keys = 2
+
+[restore-trash]
+clicks = 5
+keys = 0
+
+[search-picture]
+clicks = 0
+keys = 3
+
+[slideshow]
+clicks = 2
+keys = 2
+
+[switch-library]
+clicks = 1
+keys = 3
+
+[tag-gallery]
+clicks = 2
+keys = 3
+
+# take-tour (M31 T9): the welcome's Take the tour, Next six times (the ☰ step is Linux's, which the walks are),
+# then Done.
+[take-tour]
+clicks = 8
+keys = 0
+
+# import-zed-theme (M31 T10): Settings, Import…, the file in the picker, Use.
+[import-zed-theme]
+clicks = 4
+keys = 0
+
+[undo-trash]
+clicks = 2
+keys = 1
+
+# trash-ticks (2026-12-22, the owner's "yes to ticking in trash"): two galleries to the Trash (a right-click and Move
+# to Trash each), the Trash, two tick boxes, then the picking bar's Restore.
+[trash-ticks]
+clicks = 8
+keys = 0
+
+# Start over (M31 T6): from the palette (Settings › About's button is the other way), then Cancel; the confirming
+# walk types the phrase, confirms and opens the same folder again from Choose folder.
+[start-over]
+clicks = 1
+keys = 3
+
+[start-over-confirm]
+clicks = 2
+keys = 4
+
+# The key lost (ADR 0028 amended 2026-12-22): Key needed's Lost the key?, Delete this library…, the phrase, confirm;
+# it ends on the first-start screen.
+[lost-key]
+clicks = 3
+keys = 1

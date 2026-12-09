@@ -1,0 +1,13 @@
+package stillroom:plugin@0.1.0;
+
+/// A hook: one of the manifest's actions run on the pictures or galleries it was invoked on.
+interface picture-action {
+  use types.{gallery, picture};
+
+  variant target {
+    pictures(list<picture>),
+    galleries(list<gallery>),
+  }
+
+  run: func(action: string, target: target) -> result<_, string>;
+}

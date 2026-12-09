@@ -1,0 +1,16 @@
+# Restore two things from the Trash together, ticking their rows.
+open plain
+note I moved two galleries to the Trash by mistake and want both back, not everything in the Trash.
+right-click gallery-card-0
+click menu:Move to Trash
+right-click gallery-card-0
+click menu:Move to Trash
+click nav-trash
+shot trash
+click trash-tick-0
+click trash-tick-1
+shot ticked
+click trash-restore-picked
+expect trash-restore-all
+expect-not trash-restore-picked
+shot restored

@@ -1,0 +1,8 @@
+# Find a picture by search.
+open plain
+note I remember a picture's tag but not its gallery.
+key ctrl+k
+type alpha
+shot palette
+key Return
+shot found
