@@ -2124,6 +2124,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
         lines: &[
             "Start over shows the words to type in bold, and the field's hint now reads delete everything when \
 the galleries are ticked too.",
+            "Move to Trash works on a selection that includes a gallery still downloading: the rest go, that one \
+stays, and the message says so.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",
             "Mezzotint is open source, under the GPL. Settings › About can check GitHub for a newer version once a \

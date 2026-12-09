@@ -389,19 +389,20 @@ fn gallery_in_download_not_set_aside(cx: &mut TestAppContext) {
     assert!(in_use.contains("alpha"), "{in_use:?}");
     let grid = galleries(&view, cx);
     let m = ctrl(cx);
+    click(cx, ("gallery-card", 0usize), m);
     click(cx, ("gallery-card", 1usize), m);
-    assert_eq!(gallery_picks(&grid, cx), ["alpha"]);
+    assert_eq!(gallery_picks(&grid, cx).len(), 2);
+    // the busy pick no longer greys the button for the whole selection
     let disabled = cx.update(|window, cx| {
         window.render_frame(cx);
         window.find("bulk-set-aside").disabled()
     });
-    assert_eq!(disabled, Some(true));
+    assert_ne!(disabled, Some(true));
     keys(cx, "delete");
-    right_click(cx, ("gallery-card", 1usize));
-    click_menu_row(cx, "Move to Trash");
-    assert!(data.join("images/alpha").exists(), "never moved");
-    assert!(!data.join("images/.trash").exists());
-    assert!(toast(&view, cx).is_none());
+    assert!(data.join("images/alpha").exists(), "the one downloading stays");
+    assert!(!data.join("images/beta").exists(), "the rest go");
+    let said = toast(&view, cx).unwrap_or_default();
+    assert!(said.contains("1 left alone"), "{said}");
 }
 
 #[gpui_kit::test]
