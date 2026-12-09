@@ -16,6 +16,7 @@ cd "$(dirname "$0")/.."
 root=$PWD
 work=$root/target/macos-release/$tag
 rm -rf "$work"
+git worktree prune
 mkdir -p "$work/out"
 git fetch -q origin "refs/tags/$tag:refs/tags/$tag"
 git worktree add -q --detach "$work/src" "$tag"
@@ -34,7 +35,7 @@ export MEZZOTINT_BUILD_COMMIT
 # instead of stopping the build.
 for arch in aarch64 x86_64; do
   target=$arch-apple-darwin
-  (cd "$work/src" && cargo build --release --target "$target" -p mezzotint-app --bin mezzotint --bin mezzotint-cli)
+  (cd "$work/src" && cargo build --release --target "$target" -p mezzotint-app --features cli --bin mezzotint --bin mezzotint-cli)
 done
 
 # Mezzotint.app per architecture: the bundle `mezzotint --install-app` writes (by this Mac's own build), each
@@ -67,12 +68,12 @@ if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
   gh release edit "$tag" --repo "$repo" --notes-file "$work/notes.md"
 fi
 
-# the cask
+# the cask, from this checkout's template (packaging, not the build: a fix to it reaches an existing tag)
 sha() { cut -d' ' -f1 "$work/out/Mezzotint-$version-macos-$1.zip.sha256"; }
 git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
 mkdir -p "$work/tap/Casks"
 sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" -e "s/@SHA256_X86_64@/$(sha x86_64)/" \
-  "$work/src/packaging/homebrew/mezzotint.rb.in" >"$work/tap/Casks/mezzotint.rb"
+  "$root/packaging/homebrew/mezzotint.rb.in" >"$work/tap/Casks/mezzotint.rb"
 if grep -n '@[A-Z0-9_]*@' "$work/tap/Casks/mezzotint.rb"; then echo "macos-release: an unfilled placeholder" >&2; exit 1; fi
 cd "$work/tap"
 git add Casks/mezzotint.rb
