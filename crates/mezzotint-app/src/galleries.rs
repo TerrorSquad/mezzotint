@@ -1340,7 +1340,8 @@ impl GalleriesView {
         }
     }
 
-    /// More (the … button): the menu of `GALLERIES_MORE`, each row greyed out while it can't run. New Galleries
+    /// More (the … button): the menu of `GALLERIES_MORE` (one of its two Import rows), each row greyed out while it
+    /// can't run. New Galleries
     /// actions go here, not on the full toolbar.
     fn more_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let (view, focus) = (cx.entity().downgrade(), self.focus.clone());
@@ -1355,9 +1356,21 @@ impl GalleriesView {
                 let Some(view) = view.upgrade() else { return menu };
                 let picked = crate::looks_view::colour_picked(view.read(cx).look_controls.as_ref(), cx);
                 let bar = customise::current(cx).bar(customise::Place::Galleries);
+                // one Import row: Import from… (A folder… beside the plugins' importers) when a plugin imports,
+                // else Import a folder
+                #[cfg(feature = "plugins")]
+                let importers = !crate::plugin_menus::importers(&crate::plugin_menus::offers(cx)).is_empty();
+                #[cfg(not(feature = "plugins"))]
+                let importers = false;
+                let other_import = if importers {
+                    "galleries.import"
+                } else {
+                    "library.import_from"
+                };
                 let ids: Vec<&str> = customise::more(customise::Place::Galleries, &bar)
                     .into_iter()
                     .filter(|id| picked.is_some() || !id.starts_with("looks."))
+                    .filter(|id| *id != other_import)
                     .collect();
                 actions::menu(
                     menu,

@@ -734,6 +734,43 @@ fn import_from_lists_builtin_and_plugins(cx: &mut TestAppContext) {
     assert!(!drawn(cx, ("import-from", 0usize)));
 }
 
+/// Galleries' More menu lists Import once: Import a folder, or Import from… once a plugin imports.
+#[gpui_kit::test]
+fn more_lists_one_import(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestQueryExt as _;
+    fn more_rows(cx: &mut VisualTestContext) -> Vec<String> {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.click("galleries-more", cx);
+        });
+        cx.run_until_parked();
+        let rows = cx.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .find_all_by_role(gpui_kit::Role::MenuItem)
+                .into_iter()
+                .filter_map(|e| e.label().map(str::to_string))
+                .collect::<Vec<_>>()
+        });
+        cx.simulate_keystrokes("escape");
+        frames(cx);
+        rows
+    }
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let rows = more_rows(cx);
+    assert!(rows.iter().any(|r| r == "Import a folder"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "Import from…"), "{rows:?}");
+    install(&view, cx, ALL);
+    offers_read(&view, cx, 1);
+    view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
+    frames(cx);
+    let rows = more_rows(cx);
+    assert!(rows.iter().any(|r| r == "Import from…"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "Import a folder"), "{rows:?}");
+}
+
 /// Export to's dialog for the sample's exporter, over `alpha`.
 fn export_dialog(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.dispatch_action(Box::new(mezzotint_app::actions::ExportTo), cx));

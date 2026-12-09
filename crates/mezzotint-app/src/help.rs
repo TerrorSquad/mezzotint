@@ -1261,8 +1261,8 @@ as an AVIF, is left out and the message says so. Videos come in as they are, wit
 they hold, and a JPEG's IPTC captions stay. Undo sets the new galleries aside; it doesn't put moved files \
 back.
 
-**Import from…**, in the same menu, offers this as \"A folder…\" beside any [plugin](help:plugins) that imports: \
-pick its row, then the folder or file to import from. A plugin sees only what you picked, and never moves or \
+When a [plugin](help:plugins) that imports is installed, that menu has **Import from…** in its place, which offers \
+this as \"A folder…\" beside the plugin's importers: pick its row, then the folder or file to import from. A plugin sees only what you picked, and never moves or \
 removes it.",
         place: Some(Place::Galleries),
         show_me: Some("galleries-more"),
@@ -1784,8 +1784,8 @@ read the same format, the one installed first reads it and the other says \"also
 
 A plugin's actions appear at the end of the right-click menus on pictures (in a gallery and in the viewer) or \
 galleries, and in the palette as its name and the action's; they need its Menus permission. One run over the \
-picked pictures undoes in one step. **Import from…** and **Export to…**, in the **More** menu on **Galleries** and \
-in the palette, list the plugins that import (with Changing the library) and export (with Exporting, Reading \
+picked pictures undoes in one step. **Import from…** (in place of Import a folder once a plugin imports) and \
+**Export to…**, in the **More** menu on **Galleries** and in the palette, list the plugins that import (with Changing the library) and export (with Exporting, Reading \
 galleries and Reading pictures).
 
 While a plugin runs, a bar says so with a Stop button, which ends it and keeps nothing it did. A plugin stops by itself, \
@@ -2145,6 +2145,8 @@ back. They also fade by themselves now when you stop moving the pointer: Setting
 if you liked them always there.",
             "Rename…, Merge into… and Move to new gallery… are greyed out while a download is writing to the \
 gallery, and the menu says why, instead of doing nothing.",
+            "Galleries' More menu lists Import once: Import a folder, or Import from… when a plugin that imports \
+is installed.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",
