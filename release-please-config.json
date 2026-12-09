@@ -15,7 +15,7 @@
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value === 'mezzotint-app' || @.name.value === 'mezzotint-core')].version"
+          "jsonpath": "$.package[?(@.name.value === 'mezzotint-app' || @.name.value === 'mezzotint-core' || @.name.value === 'mezzotint-sites' || @.name.value === 'mezzotint-plugins' || @.name.value === 'mezzotint-fake-site')].version"
         },
         {
           "type": "generic",
