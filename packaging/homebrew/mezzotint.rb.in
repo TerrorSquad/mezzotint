@@ -35,7 +35,7 @@ cask "mezzotint" do
         "~/Library/LaunchAgents/app.mezzotint.login.plist",
         "~/Library/Saved Application State/io.github.TerrorSquad.Mezzotint.savedState",
       ],
-      rmdir: "~/Library/Application Support/mezzotint"
+      rmdir: "~/Library/Application Support/stillroom"
 
   caveats <<~EOS
     Mezzotint isn't signed by Apple. The first time, open it from Applications with right-click (or Control-click)
