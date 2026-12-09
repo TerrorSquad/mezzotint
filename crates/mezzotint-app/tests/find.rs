@@ -316,6 +316,23 @@ fn download_queues_only_ticked(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn whole_row_ticks(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let p = find(&view, cx, &f, FOLDER);
+    finished(&view, cx, &p);
+    click(cx, "find-none");
+    // the row's middle is its title, not the box: it ticks, and again unticks
+    click(cx, ("find-row", 1usize));
+    assert_eq!(ticks(&p, cx), [false, true, false, false]);
+    click(cx, ("find-row", 1usize));
+    assert_eq!(ticks(&p, cx), [false; 4]);
+    // the box itself is still one toggle, not two
+    click(cx, ("find-tick", 1usize));
+    assert_eq!(ticks(&p, cx), [false, true, false, false]);
+}
+
+#[gpui_kit::test]
 fn stop_reading_and_download(cx: &mut TestAppContext) {
     let f = fixture(&json!({}));
     let (view, cx) = open(cx, &f);
