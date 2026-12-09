@@ -54,9 +54,9 @@ and snapshots in the tests pin it. Design decisions are recorded in [`docs/adr`]
 
 Every workflow starts only by hand. A release: run **Release Please** (Actions), merge the pull request it opens, then
 run it again; that run tags the version and starts `release.yml`, in which
-[dist](https://opensource.axo.dev/cargo-dist/) builds the archives for macOS and Linux with their sums, the SBOM and
-attestations. Once that release is out, `release-extras.yml` adds the AppImage and the macOS app zips and pushes the
-cask to the Homebrew tap. `release.yml` is generated from `dist-workspace.toml`: run `dist generate` after changing
+[dist](https://opensource.axo.dev/cargo-dist/) builds the Linux archive with its sums, the SBOM and attestations.
+Once that release is out, `release-extras.yml` adds the AppImage and the release notes. The macOS app is built on a
+Mac: `tools/macos-release.sh <tag>` uploads its zips and pushes the cask to the Homebrew tap. `release.yml` is generated from `dist-workspace.toml`: run `dist generate` after changing
 it (`mise run check` runs `tools/check-dist.sh`, which fails when they disagree).
 
 ## Rules a change keeps

@@ -1,6 +1,6 @@
 # The Homebrew cask in TerrorSquad/homebrew-tap (Casks/stillroom.rb), filled with the version and the two zips'
-# SHA-256 and pushed by .github/workflows/release-extras.yml on each release, without these top comment lines. The
-# zips are release-extras' Stillroom-<version>-macos-<arch>.zip (cask_names_release_files). Stillroom.app is signed
+# SHA-256 and pushed by tools/macos-release.sh (run on a Mac) on each release, without these top comment lines. The
+# zips are that script's Stillroom-<version>-macos-<arch>.zip (cask_names_release_files). Stillroom.app is signed
 # ad hoc only (ADR 0026): the caveat says how to open it the first time.
 cask "stillroom" do
   arch arm: "aarch64", intel: "x86_64"
