@@ -17,7 +17,7 @@ pats = {
 }
 # public lists that are full of other people's addresses by design: the public suffix list, the licence texts
 email_skip = re.compile(r"(?:psl\.dat|third-party\.txt|THIRD-PARTY-NOTICES\.md)$")
-email_ok = re.compile(r"(?:@example\.(?:org|com|net)|@users\.noreply\.github\.com|@anthropic\.com|^git@|@localhost)$")
+email_ok = re.compile(r"(?:@example\.(?:org|com|net)|@users\.noreply\.github\.com|@anthropic\.com|@localhost)$|^git@")
 reserved = re.compile(r"(?:^|\.)(?:example(?:\.(?:org|com|net|co\.uk))?|localhost|invalid|test)$")
 img = re.compile(r"\.(?:png|jpe?g|gif|webp|avif|jxl|bmp|tiff?|ico|icns|svg|heic)$", re.I)
 cat = subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
