@@ -56,12 +56,16 @@ brew install --cask terrorsquad/tap/mezzotint
 
 It isn't signed by an Apple Developer ID, so open it the first time with right-click › **Open**.
 
-**Linux** (x86_64): the AppImage from [the latest release][releases] (glibc 2.35 or newer: Ubuntu 22.04, Debian 12
-and later) or the plain archive.
+**Linux** (x86_64, glibc 2.35 or newer: Ubuntu 22.04, Debian 12 and later): the newest AppImage into
+`~/Applications`, then the app menu entry and `mezzotint://` links. Run it again to update.
 
 ```sh
-chmod +x Mezzotint-*-x86_64.AppImage && ./Mezzotint-*-x86_64.AppImage --install-desktop
+mkdir -p ~/Applications && cd ~/Applications
+curl -fLO https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-x86_64.AppImage
+chmod +x Mezzotint-x86_64.AppImage && ./Mezzotint-x86_64.AppImage --install-desktop
 ```
+
+Or [download the AppImage](https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-x86_64.AppImage), or the plain archive from [the latest release][releases].
 
 Every file has a `.sha256` and a build attestation beside it. Checking a download, the macOS zip, the desktop entry
 and building from source: [docs/install.md](docs/install.md).

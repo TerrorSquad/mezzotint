@@ -71,8 +71,15 @@ jobs:
       - uses: actions/attest@v4
         with:
           subject-path: target/appimage/Mezzotint-*-x86_64.AppImage
+      # Also as Mezzotint-x86_64.AppImage, a name with no version, so
+      # releases/latest/download/Mezzotint-x86_64.AppImage is always the newest (the website's button and curl line).
+      # The same bytes, so the attestation above covers it.
       - name: Add it to the release
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber target/appimage/Mezzotint-*-x86_64.AppImage*
+        run: |
+          cd target/appimage
+          cp Mezzotint-*-x86_64.AppImage Mezzotint-x86_64.AppImage
+          sha256sum Mezzotint-x86_64.AppImage > Mezzotint-x86_64.AppImage.sha256
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber Mezzotint-*x86_64.AppImage*
 
   # The release page: what to download first, each file linked, then GitHub's own notes (every pull request with its
   # author, first-time contributors, the compare link) in place of release-please's commit list, which CHANGELOG.md
