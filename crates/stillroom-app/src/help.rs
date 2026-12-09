@@ -2119,16 +2119,11 @@ pub struct WhatsNew {
 /// Newest first, one entry per date, in plain words. Keyed by date, not version: the version is picked at release.
 pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
-        date: "2026-12-23",
+        date: "2026-12-09",
         lines: &[
             "Stillroom is open source, under the GPL. Settings › About can check GitHub for a newer version once a \
 day: turn on Check for updates (it starts off).",
             "An empty library offers Add sample pictures: 92 public-domain artworks to try Stillroom on.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-22",
-        lines: &[
             "Stillroom comes as an AppImage for Linux and a Homebrew cask for macOS, and Settings › About knows a \
 cask install: update it with brew upgrade.",
             "The Trash can be emptied without waiting 30 days: Delete now… on a row, or Empty the Trash… for \
@@ -2138,22 +2133,12 @@ everything, deletes for good after asking.",
 the key might still be and, if it is gone for good, deletes the library so you can start afresh.",
             "Encrypting a library asks for a passphrase; the long key becomes a recovery key you can save or skip.",
             "Setting aside many pictures at once, such as everything on Starred, is much faster, and so is Undo.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-21",
-        lines: &[
             "The welcome has one main button, Take the tour. Import pictures… is on the empty Galleries screen \
 under it, and in the sidebar.",
             "The Export dialog lists many galleries in a scrolling list, so Close stays on screen, and Esc closes it \
 over Help too.",
             "Grids on a high-resolution screen keep smaller thumbnails where the larger ones wouldn't show, so they \
 use less memory.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-20",
-        lines: &[
             "Catppuccin, Gruvbox and One Dark Pro come with Stillroom: pick one from Settings, Appearance, Theme.",
             "Fold the sidebar away, with the button at its top, the View menu or the palette, and the screen takes \
 the whole window. It stays folded until the button at the left of the toolbar brings it back.",
@@ -2168,11 +2153,6 @@ little to convert. Encrypting a brand-new library works, and the key's confirmat
 as its last 6 characters. On Settings, Security, the Passphrase row's button is Encrypt with a passphrase….",
             "Settings' Theme and Text size choices show where the keyboard is, and a screen reader names the \
 command palette's search field.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-19",
-        lines: &[
             "Help's Encryption page says more plainly what encryption doesn't hide, and how files are sealed.",
             "A first start asks plainly whether to start a new library or open one you have, and Start a new library \
 makes the folder it suggests. Key needed leads with its field, the welcome is one sentence, and notes such as Undo \
@@ -2196,19 +2176,9 @@ organising, one control at a time.",
             "Key needed's button reads Open, a collection or smart folder opens whole whatever Galleries was \
 searching for, Duplicates' compare view shows both pictures at once, a tour dims the window around its card, and \
 Start over keeps to this library's own folders in a shared thumbnails folder.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-18",
-        lines: &[
             "Settings has an About page: the version, licences and a Copy details button for bug reports.",
             "The menu entry has a new name: run stillroom --install-desktop again and it replaces the old one. From \
 an AppImage the entry points at the AppImage.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-17",
-        lines: &[
             "A search field missing its value now shows an example in plain words: Width needs a number, for example w>=2000.",
             "Esc in the tag editor keeps the tags it shows as chips. The palette with nothing typed no longer \
 starts on Quit. Quick-hide's cover names the key that lifts it, the Locked card says why it locked, and Enter in its \
@@ -2234,11 +2204,6 @@ to's rows are reached with Tab.",
             "When the disk fills, a drive fails or a folder is read-only, the message says so in plain words, not \
 in the system's own codes, and a picture that won't open says it is damaged. An import that fails part-way no \
 longer leaves loose pictures in a gallery without its list.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-16",
-        lines: &[
             "Plugins can read sites for your downloads and picture formats Stillroom doesn't read. A plugin's sites \
 show under Sites on Downloads with an on/off switch, and the viewer's details say which plugin read a picture.",
             "A plugin that reads pages asks for each site on its own: tick the ones it may reach when you install it, \
@@ -2250,22 +2215,12 @@ already here.",
 is fetched only when you ask, and every plugin is checked against it before it installs.",
             "Zoom the whole window in and out from the keyboard, the View menu or the palette, from 50% to 200%; \
 Settings › Appearance shows the zoom and resets it.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-15",
-        lines: &[
             "Compare near-copies side by side, or one over the other with a split you drag or a fade.",
             "The details panel shows the camera, exposure and date a picture carries, the prompt and seed of an \
 AI-made picture, a histogram and the aspect ratio. Location shows only when you ask.",
             "With Search by look on, the tag editor and the details panel suggest tags from what's in the picture, \
 your own tags first. Nothing is added until you click one.",
             "JPEG XL pictures open, thumbnail, import and download.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-14",
-        lines: &[
             "Plugins: install one from a file on the new Plugins screen (Galleries › More, or the palette). It shows \
 what the plugin asks to do with nothing ticked, and warns that plugins aren't signed; grant or revoke each \
 permission, turn a plugin off, or remove it.",
@@ -2312,11 +2267,6 @@ was your skip word.",
 actions (Play or Star, Tag, Move to Trash); the rest are under More.",
             "Right-click menus are grouped, and show Hide or Unhide, Mark as safe or Unmark as safe, whichever applies.",
             "Set aside is now called Move to Trash, as the Trash it moves things to.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-13",
-        lines: &[
             "Pause everything, the switch at the foot of the sidebar, holds every download, Find read and watched \
 check until you resume, and remembers it.",
             "Closing the window can keep Stillroom running in the tray, so downloads go on; Settings › Desktop turns it \
@@ -2326,11 +2276,6 @@ Lock and Quit.",
             "The Dock or launcher icon shows the overall download progress as a percentage.",
             "stillroom-cli lists, searches, tags, exports and downloads from a terminal or a script, with JSON out.",
             "The panic key turns Pause everything on too, and closing the window hides revealed galleries again.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-12",
-        lines: &[
             "Import a theme, or export the look you have, from Settings. Pick any accent colour, not only the ten, and \
 a second typeface for titles and numbers.",
             "Change any key: Change keys… in Settings lists every action. A key already in use is shown, and each key \
@@ -2341,11 +2286,6 @@ and pick the screen Stillroom opens on.",
 picks one, and each gallery remembers its own size, layout and sort.",
             "Export gallery… moved into a gallery's More menu, to leave the bar room for View. With Downloads hidden \
 from the sidebar, a small Downloads button with a count shows at its foot while something downloads.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-11",
-        lines: &[
             "Hide a gallery from every screen with Hide in its right-click menu; {key:library.reveal_hidden} reveals \
 the hidden galleries until you hide them again.",
             "Safe mode, at the foot of the sidebar, shows only the galleries you marked safe.",
@@ -2356,11 +2296,6 @@ that say so.",
             "Copy picture ({key:viewer.copy} in the viewer) puts a picture on the clipboard; from an encrypted library \
 it leaves again after a minute.",
             "On a Mac, Hide from screen sharing, in Settings, keeps the window out of most screen shares and recordings.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-10",
-        lines: &[
             "GIFs, animated WebP and animated PNG play in the viewer: {key:viewer.anim_toggle} pauses them and \
 {key:viewer.anim_prev} and {key:viewer.anim_next} step a frame.",
             "Turn a picture with {key:viewer.rotate_cw} or {key:viewer.rotate_ccw} and mirror it with \
