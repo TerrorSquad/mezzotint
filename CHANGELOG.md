@@ -5,7 +5,6 @@
 
 ### Features
 
-* Stillroom is now Mezzotint ([6d90060](https://github.com/TerrorSquad/mezzotint/commit/6d90060d205501dd9eae8d19b0beb3a721bb612f))
 * Stillroom is now Mezzotint ([a75acbe](https://github.com/TerrorSquad/mezzotint/commit/a75acbe923ebdf6f54e4bdb78900d0796bcac8c1))
 
 ## [0.1.1](https://github.com/TerrorSquad/stillroom/compare/v0.1.0...v0.1.1) (2026-12-09)
