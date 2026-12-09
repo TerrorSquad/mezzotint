@@ -29,9 +29,12 @@ export RUSTUP_TOOLCHAIN=$rust
 MEZZOTINT_BUILD_COMMIT=$(git rev-parse "$tag^{commit}")
 export MEZZOTINT_BUILD_COMMIT
 
+# Not --locked, like dist's Linux build: every dependency stays as Cargo.lock pins it, but a lock whose workspace
+# crates lag the tag's version (v0.2.0's: release-please bumped only two of them then) is brought up to date in place
+# instead of stopping the build.
 for arch in aarch64 x86_64; do
   target=$arch-apple-darwin
-  (cd "$work/src" && cargo build --release --locked --target "$target" -p mezzotint-app --bin mezzotint --bin mezzotint-cli)
+  (cd "$work/src" && cargo build --release --target "$target" -p mezzotint-app --bin mezzotint --bin mezzotint-cli)
 done
 
 # Mezzotint.app per architecture: the bundle `mezzotint --install-app` writes (by this Mac's own build), each
