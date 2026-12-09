@@ -664,7 +664,7 @@ The viewer always shows the picture itself.",
         keywords: &["lock", "auto-lock", "idle", "sleep", "away", "timeout"],
         body: "\
 An encrypted library can lock itself: on the **Security** page of **Settings**, choose **Lock after** some idle minutes, \
-or turn on **Lock when the computer sleeps**. Both are off at first, and need an encrypted library (see \
+or turn on **Lock when the computer sleeps**. Both are off at first, and show only for an encrypted library (see \
 [encryption](help:encryption)).
 
 A lock closes the library completely and forgets the key, and downloads stop until it opens again, even ones \
@@ -2147,6 +2147,8 @@ if you liked them always there.",
 gallery, and the menu says why, instead of doing nothing.",
             "Galleries' More menu lists Import once: Import a folder, or Import from… when a plugin that imports \
 is installed.",
+            "Settings, Security no longer shows Lock after and Lock when the computer sleeps for a library that \
+isn't encrypted, where they did nothing.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",

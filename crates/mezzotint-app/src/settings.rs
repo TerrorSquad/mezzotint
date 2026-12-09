@@ -190,12 +190,12 @@ pub const ENTRIES: &[Entry] = &[
     entry("Recovery key", Category::Security, "security", Only::Encrypted),
     entry("Encryption", Category::Security, "security", Only::Plain),
     entry("Verify the library", Category::Security, "verify-run", Only::Always),
-    entry("Lock after", Category::Security, "Lock after", Only::Always),
+    entry("Lock after", Category::Security, "Lock after", Only::Encrypted),
     entry(
         "Lock when the computer sleeps",
         Category::Security,
         "Lock when the computer sleeps",
-        Only::Always,
+        Only::Encrypted,
     ),
     entry(
         "Lock when the screen locks",
@@ -245,7 +245,7 @@ pub fn category_of(target: &str) -> Category {
         return e.category;
     }
     match target {
-        "lock-help" => Category::Security,
+        "lock-help" | "locking" => Category::Security,
         "search-by-look" => Category::Looks,
         "desktop-section" => Category::Desktop,
         "updates-section" => Category::About,
@@ -1023,9 +1023,14 @@ fn privacy(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement
     rows
 }
 
-/// Settings › Security's locking rows: the idle time, sleep and, where the desktop tells, the screen lock.
+/// Settings › Security's locking rows: the idle time and sleep (an encrypted library's only: a plain one has no key
+/// to drop) and, where the desktop tells, the screen lock.
 fn locking(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement> {
-    let mut rows = Vec::from(auto_lock(app, cx));
+    let mut rows = if app.encrypted() {
+        Vec::from(auto_lock(app, cx))
+    } else {
+        Vec::new()
+    };
     // only where the desktop tells (Linux); a plain library is covered instead, so it is never disabled
     if crate::screen_watch::AVAILABLE {
         let screen = Switch::new("lock-screen-toggle")
@@ -1060,10 +1065,9 @@ fn locking(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement
     rows
 }
 
-/// Auto-lock's two rows: the idle time and the sleep switch, disabled for a plain library (it has no key to drop).
+/// Auto-lock's two rows: the idle time and the sleep switch.
 fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement; 2] {
     let a = app.prefs.auto_lock;
-    let encrypted = app.encrypted();
     let mut choices = vec![(None, option("lock-idle-off").label("Off"))];
     choices.extend(IDLE_CHOICES.map(|m| (Some(m), option(&format!("lock-idle-{m}")).label(format!("{m} min")))));
     let idle = segmented(
@@ -1080,11 +1084,9 @@ fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement;
             );
         },
         cx,
-    )
-    .disabled(!encrypted);
+    );
     let sleep = Switch::new("lock-sleep")
         .checked(a.on_sleep)
-        .disabled(!encrypted)
         .accessibility_label("Lock when the computer sleeps")
         .on_click(cx.listener(|app, on: &bool, _, cx| {
             app.set_auto_lock(
@@ -1100,47 +1102,17 @@ fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement;
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(label.test_text(label))
-                            // auto-lock is only for a keyed library, so its topic is linked only there
-                            .when(encrypted && label == "Lock after", |d| d.child(help_link("auto-lock"))),
-                    )
-                    .when(!encrypted, |d| {
-                        d.child(
-                            div()
-                                .id("lock-plain")
-                                .test_support()
-                                .child(crate::chrome::meta("Only for an encrypted library", cx)),
-                        )
-                    }),
+                    .items_center()
+                    .gap_1()
+                    .child(label.test_text(label))
+                    .when(label == "Lock after", |d| d.child(help_link("auto-lock"))),
             )
             .child(control);
         anchor(label, row).into_any_element()
     };
     [
-        // the chosen segment's accent fill would read as active: the whole control is dimmed instead
-        labelled(
-            "Lock after",
-            div()
-                .when(!encrypted, |d| d.opacity(0.5))
-                .child(idle)
-                .into_any_element(),
-            cx,
-        ),
-        // dimmed as the idle segments are, so the two disabled controls read alike
-        labelled(
-            "Lock when the computer sleeps",
-            div()
-                .when(!encrypted, |d| d.opacity(0.5))
-                .child(sleep)
-                .into_any_element(),
-            cx,
-        ),
+        labelled("Lock after", idle.into_any_element(), cx),
+        labelled("Lock when the computer sleeps", sleep.into_any_element(), cx),
     ]
 }
 
@@ -1600,8 +1572,11 @@ fn sections(
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(crate::chrome::section_title("Locking", cx))
-                    .child(boxed_list(None, locking(app, cx), cx))
+                    // the tours' step rings the title: a plain library has no Lock after row
+                    .child(anchor("locking", crate::chrome::section_title("Locking", cx)))
+                    .when_some(Some(locking(app, cx)).filter(|rows| !rows.is_empty()), |d, rows| {
+                        d.child(boxed_list(None, rows, cx))
+                    })
                     .child(div().id("lock-help").test_support().child(crate::chrome::meta(
                         if app.encrypted() { LOCK_NOTE } else { LOCK_NOTE_PLAIN },
                         cx,
