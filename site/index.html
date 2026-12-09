@@ -278,23 +278,31 @@
             <p>One command with Homebrew on macOS; an AppImage on Linux.</p>
           </div>
           <div class="install-main">
+            <div class="platform">
+              <h3>macOS</h3>
+            </div>
             <pre class="command"><code>brew install --cask terrorsquad/tap/mezzotint</code></pre>
             <p class="note">
               <strong>First launch on macOS:</strong> Mac builds are not signed with an Apple Developer ID yet, so macOS
               refuses Mezzotint the first time. Right-click (or Control-click) the app, choose <strong>Open</strong>,
               then <strong>Open</strong> again. After that it opens normally.
             </p>
+            <div class="platform">
+              <h3>Linux</h3>
+              <a class="button primary" href="https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-x86_64.AppImage">Download the AppImage</a>
+            </div>
+            <p class="lead-in">Or in a terminal: the newest AppImage into <code>~/Applications</code>, with its app menu
+              entry and <code>mezzotint://</code> links. The same lines update it.</p>
+            <pre class="command lines"><code>mkdir -p ~/Applications && cd ~/Applications
+curl -fLO https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-x86_64.AppImage
+chmod +x Mezzotint-x86_64.AppImage && ./Mezzotint-x86_64.AppImage --install-desktop</code></pre>
+            <p class="note">
+              <strong>Linux:</strong> x86_64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later) and a Vulkan
+              driver; Mesa's is fine. The plain archive and every file's <code>.sha256</code> are on
+              <a href="https://github.com/TerrorSquad/mezzotint/releases">the Releases page</a>.
+            </p>
           </div>
           <div class="install">
-            <div>
-              <h3>Linux</h3>
-              <p>
-                Download the AppImage (or the plain x86_64 archive) from
-                <a href="https://github.com/TerrorSquad/mezzotint/releases">the Releases page</a>, make it executable
-                and run it. You need a Vulkan driver; Mesa's is fine. Each file has a <code>.sha256</code> beside it to check with
-                <code>sha256sum -c</code>.
-              </p>
-            </div>
             <div>
               <h3>Build from source</h3>
               <p>With <a href="https://mise.jdx.dev">mise</a>, which installs the pinned Rust toolchain.</p>

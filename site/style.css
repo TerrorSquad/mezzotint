@@ -540,7 +540,7 @@ section {
   }
 
   .install {
-    grid-template-columns: 1fr 1.25fr 1fr;
+    grid-template-columns: 1fr 1fr;
   }
 }
 
@@ -563,7 +563,41 @@ section {
 /* --- install, the closing call to action --- */
 
 .install-main {
-  max-width: 44rem;
+  max-width: 57rem;
+}
+
+.platform {
+  margin-bottom: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 2.5rem;
+}
+
+.platform h3 {
+  margin: 0;
+}
+
+.platform:first-child {
+  margin-top: 0;
+}
+
+.lead-in {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+}
+
+/* the Linux lines: kept whole and scrolled sideways, so they paste as written */
+.command.lines {
+  font-size: 0.85rem;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.command.lines code::before {
+  content: none;
 }
 
 .command {

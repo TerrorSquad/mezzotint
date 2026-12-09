@@ -25,9 +25,16 @@ the release, unzip it, move Mezzotint.app to Applications and open it the same w
 The AppImage runs on x86_64 distributions with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later):
 
 ```sh
-chmod +x Mezzotint-<version>-x86_64.AppImage
-./Mezzotint-<version>-x86_64.AppImage --install-desktop   # optional: the app menu entry and mezzotint:// links
+mkdir -p ~/Applications && cd ~/Applications
+curl -fLO https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-x86_64.AppImage
+chmod +x Mezzotint-x86_64.AppImage && ./Mezzotint-x86_64.AppImage --install-desktop
 ```
+
+`--install-desktop` is optional: it adds the app menu entry and lets `mezzotint://` links open Mezzotint.
+
+`releases/latest/download/Mezzotint-x86_64.AppImage` is always the newest release's AppImage (each release carries it
+under that name too, beside `Mezzotint-<version>-x86_64.AppImage`), so running the same lines again updates it in
+place and the menu entry keeps working.
 
 Or the plain archive, `mezzotint-app-x86_64-unknown-linux-gnu.tar.xz`: `mezzotint` (the window) and `mezzotint-cli`
 (the command line), then `mezzotint --install-desktop` once.
