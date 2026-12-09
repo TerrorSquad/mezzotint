@@ -29,12 +29,6 @@ chmod +x Stillroom-<version>-x86_64.AppImage
 ./Stillroom-<version>-x86_64.AppImage --install-desktop   # optional: the app menu entry and stillroom:// links
 ```
 
-On Arch, from the AUR, the release's own x86_64 build:
-
-```sh
-yay -S stillroom-bin    # or any AUR helper; it adds the app menu entry and the stillroom:// handler
-```
-
 Or the plain archive, `stillroom-app-x86_64-unknown-linux-gnu.tar.xz`: `stillroom` (the window) and `stillroom-cli`
 (the command line), then `stillroom --install-desktop` once.
 
@@ -51,7 +45,7 @@ The attestation says the file was built by this repository's release workflow fr
 ## Installing as a desktop app
 
 From an archive or a source build, add Stillroom to your apps once, with its icon, so `stillroom://` links from the
-"Send to Stillroom" bookmarklet open it (the cask and the AUR package do this for you):
+"Send to Stillroom" bookmarklet open it (the cask does this for you):
 
 ```sh
 stillroom --install-desktop   # Linux: the app menu entry (~/.local/share); --uninstall-desktop removes it

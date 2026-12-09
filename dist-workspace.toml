@@ -8,7 +8,7 @@ cargo-dist-version = "0.34.0"
 ci = "github"
 # Linux only: macOS minutes are dear, so the macOS app and the Homebrew cask are built on a Mac by
 # tools/macos-release.sh. No dist installer. release-extras.yml, run once this workflow's release is out, adds the
-# AppImage to it; the AUR package is tools/aur.sh. Not dist's
+# AppImage to it. Not dist's
 # custom jobs (`global-artifacts-jobs`, `publish-jobs`): dist 0.34.0 writes them as `uses: $/.github/workflows/...`,
 # which GitHub refuses, and release.yml is never edited by hand.
 targets = ["x86_64-unknown-linux-gnu"]
@@ -31,7 +31,7 @@ create-release = false
 dispatch-releases = true
 # release.yml runs only when dispatched, never as a dry run on each pull request.
 pr-run-mode = "skip"
-# Nothing outside the repository (the cask, the AUR package) can download a private repo's release assets: they wait
+# Nothing outside the repository (the cask) can download a private repo's release assets: they wait
 # for the repository to go public (ADR 0026, decision 8).
 
 [dist.dependencies.apt]

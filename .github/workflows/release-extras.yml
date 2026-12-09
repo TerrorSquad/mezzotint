@@ -104,7 +104,7 @@ jobs:
 
           | System | |
           | --- | --- |
-          | Linux, x86_64 | $(link "Stillroom-$VERSION-x86_64.AppImage"), \`yay -S stillroom-bin\` from the AUR, or $(link stillroom-app-x86_64-unknown-linux-gnu.tar.xz) |
+          | Linux, x86_64 | $(link "Stillroom-$VERSION-x86_64.AppImage") or $(link stillroom-app-x86_64-unknown-linux-gnu.tar.xz) |
 
           Every file has a \`.sha256\`, and the Linux ones a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
 

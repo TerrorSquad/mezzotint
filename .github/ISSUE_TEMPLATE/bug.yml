@@ -22,7 +22,6 @@ body:
       label: How Stillroom was installed
       options:
         - AppImage
-        - AUR (stillroom-bin)
         - Homebrew
         - Release archive
         - Built from source

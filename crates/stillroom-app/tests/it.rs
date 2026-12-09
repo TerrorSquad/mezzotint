@@ -8,7 +8,6 @@ mod animation;
 mod app_menu;
 mod appearance;
 mod arrivals;
-mod aur;
 mod background;
 mod backup;
 mod bookmarklet;

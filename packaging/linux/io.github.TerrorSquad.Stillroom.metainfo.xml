@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- AppStream metadata (ADR 0026), shared by the Linux packages (the AppImage, the AUR package). Its newest release
+<!-- AppStream metadata (ADR 0026), for the AppImage. Its newest release
      follows help::WHATS_NEW (metainfo_releases_match_whats_new): release-please bumps the version on the marked line,
      the date is What's new's newest. -->
 <component type="desktop-application">

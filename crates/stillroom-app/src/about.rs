@@ -64,7 +64,6 @@ pub fn packaging(install: &Install) -> &'static str {
         Install::Native => "Installed by hand",
         Install::AppImage { .. } => "AppImage",
         Install::Homebrew => "Homebrew",
-        Install::Aur => "AUR (stillroom-bin)",
         Install::Dev => "Built from source",
     }
 }
@@ -75,7 +74,6 @@ pub fn update_path(install: &Install) -> &'static str {
     match install {
         Install::AppImage { .. } => "Download the new AppImage from the release page.",
         Install::Homebrew => "Update with brew upgrade stillroom.",
-        Install::Aur => "Update with your AUR helper.",
         Install::Native | Install::Dev => "Install the new release the way you installed this one.",
     }
 }

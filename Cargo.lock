@@ -8324,7 +8324,7 @@ dependencies = [
 
 [[package]]
 name = "stillroom-fake-site"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "tokio",
@@ -8333,7 +8333,7 @@ dependencies = [
 
 [[package]]
 name = "stillroom-plugins"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "jiff 1.0.3",
@@ -8351,7 +8351,7 @@ dependencies = [
 
 [[package]]
 name = "stillroom-sites"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ego-tree",
  "hex",

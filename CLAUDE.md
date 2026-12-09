@@ -798,12 +798,12 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   on first run.
 - Packaging (M26, ADR 0026, plan `drafting-table/stillroom/plans/2026-12-18-m26-install-anywhere.md`): `packaging.rs` (core, pure:
   which install this is), `about.rs` (Settings › About), `packaging/` (the shared metainfo and desktop file in
-  `linux/`, the AUR `stillroom-bin` PKGBUILD, the Homebrew cask template `homebrew/stillroom.rb.in`). Linux ships the
-  AppImage, dist's archive and the AUR package; macOS a cask in `TerrorSquad/homebrew-tap` (no Flatpak, no `.deb`:
+  `linux/`, the Homebrew cask template `homebrew/stillroom.rb.in`). Linux ships the
+  AppImage and dist's archive (no AUR package: ADR 0026's 2026-12-09 amendment); macOS a cask in `TerrorSquad/homebrew-tap` (no Flatpak, no `.deb`:
   ADR 0026's 2026-12-22 amendment). Built and checked locally in containers: the AppImage by `tools/appimage.sh`
   (compiled in Ubuntu 22.04 for the glibc floor; `appimagetool` and its runtime pinned by address and SHA-256, cached
   in `~/.cache/stillroom/appimage/`) + `tools/smoke/appimage.sh` (Ubuntu 22.04, Debian 12; `appstreamcli validate`
-  through `tools/appimage.sh metainfo`), the AUR package by `tools/aur.sh check`; `mise run package` runs them all.
+  through `tools/appimage.sh metainfo`); `mise run package` runs both.
   Checksums, SBOM, auditable binaries, attestations and `STILLROOM_BUILD_COMMIT` (`.github/build-setup.yml`) are dist
   settings; `release.yml` stays generated (`tools/check-dist.sh`, `release_yml_generated`). No dist installer and no
   dist custom jobs (0.34.0 writes their `uses:` as `$/…`). CI builds Linux only (dist's one target; macOS minutes
@@ -813,7 +813,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   from the tag with the pinned Rust, packs `Stillroom.app` zips per architecture (the bundle from `--install-app
   --to`, the CLI added, signed ad hoc), uploads them with their `.sha256`, adds the macOS rows to the notes and
   pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
-  the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the PKGBUILD and the metainfo's release (`extra-files`). macOS
+  the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the metainfo's release (`extra-files`). macOS
   stays unsigned: the cask's caveat and the README say right-click › Open.
 
 ## Workflow

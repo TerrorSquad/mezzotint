@@ -19,10 +19,6 @@
         },
         {
           "type": "generic",
-          "path": "packaging/aur/stillroom-bin/PKGBUILD"
-        },
-        {
-          "type": "generic",
           "path": "packaging/linux/io.github.TerrorSquad.Stillroom.metainfo.xml"
         }
       ]

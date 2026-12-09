@@ -2,7 +2,14 @@
 
 - Date: 2026-12-18
 - Status: Proposed (Accepted when M26 merges); amended 2026-12-22 (below): no Flatpak (its code removed too), a
-  Homebrew cask
+  Homebrew cask; amended 2026-12-09: no AUR package
+
+## Amended 2026-12-09
+
+- **No AUR package, for now.** The owner has no AUR account and registration is closed, so decision 3 is not carried
+  out: `packaging/aur/`, `tools/aur.sh`, the PKGBUILD's release-please bump, `Install::Aur` and its About and Help
+  lines are removed. Linux ships the AppImage and dist's plain archive. Bringing it back is a new package from the
+  release's archive, its own `packaging::detect` mark and an amendment here.
 
 ## Amended 2026-12-22
 

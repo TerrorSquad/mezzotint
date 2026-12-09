@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
-use stillroom_core::packaging::{AUR_MARK, CASK_MARKS, Install, detect};
+use stillroom_core::packaging::{CASK_MARKS, Install, detect};
 
 fn env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
     let vars: Vec<(String, String)> = vars.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect();
@@ -36,14 +36,7 @@ fn detect_appimage_homebrew_aur_dev() {
     assert_eq!(detect(&env(&[]), app, &cask), Install::Homebrew);
     assert_eq!(detect(&env(&[]), app, &absent), Install::Native);
     assert_eq!(detect(&env(&[]), usr, &cask), Install::Native, "only the app's program");
-    let aur = |p: &Path| p == Path::new(AUR_MARK);
-    assert_eq!(detect(&env(&[]), usr, &aur), Install::Aur);
     assert_eq!(detect(&env(&[]), usr, &absent), Install::Native);
-    assert_eq!(
-        detect(&env(&[]), Path::new("/opt/stillroom"), &aur),
-        Install::Native,
-        "the mark counts only for /usr/bin's program"
-    );
     let dev = Path::new("/home/u/src/stillroom/target/release/stillroom");
     assert_eq!(detect(&env(&[]), dev, &absent), Install::Dev);
     assert_eq!(
