@@ -1,0 +1,14 @@
+---
+source: crates/mezzotint-core/tests/library.rs
+expression: "format!(\"{ours:#?}\")"
+---
+[
+    (
+        "beta",
+        "ebd65cf2998e.jpg",
+    ),
+    (
+        "alpha",
+        "dbe99f156b45.png",
+    ),
+]

@@ -1,5 +1,0 @@
----
-source: crates/stillroom-app/tests/bookmarklet.rs
-expression: "a\"b\\c'd/{id}"
----
-javascript:(()%3D%3E%7Bconst%20re%3Dnew%20RegExp(%22%5Ea%5C%22b%5C%5C%5C%5Cc'd%2F%5C%5Cd%2B%2F%3F%24%22)%2Cat%3Du%3D%3Eu.pathname%2Bu.search%2Co%3Dlocation.origin%2Cq%3Dnew%20URLSearchParams(location.search)%3Blet%20l%3D%5B%5D%3Bif(!re.test(at(location))%26%26!%5B%5B%22%5E%5C%5C%2Fshowfavorites%5C%5C.php%24%22%2C%5B%22userid%22%2C%22folderid%22%5D%5D%2C%5B%22%5E%5C%5C%2Forganizer%5C%5C%2F(%5C%5Cd%2B)(%3F%3A%5C%5C%2F%5B%5E%2F%5D*)%3F%5C%5C%2F%3F%24%22%2C%5B%5D%5D%5D.some((%5Bp%2Cn%5D)%3D%3Enew%20RegExp(p%2C'i').test(location.pathname)%26%26n.every(k%3D%3Eq.get(k))))l%3D%5B...new%20Set(%5B...document.querySelectorAll('a%5Bhref%5D')%5D.map(a%3D%3E%7Btry%7Bconst%20u%3Dnew%20URL(a.href)%3Breturn%20u.origin%3D%3D%3Do%26%26re.test(at(u))%3Fu.origin%2Bat(u)%3A''%7Dcatch(e)%7Breturn''%7D%7D).filter(Boolean))%5D%3Blocation.href%3D%22stillroom%3A%2F%2Fsend%3Furls%3D%22%2BencodeURIComponent((l.length%3Fl%3A%5Blocation.href%5D).join('%20'))%7D)()

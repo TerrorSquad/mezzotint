@@ -1,3 +1,3 @@
 # Display names for commit identities (ADR 0027): the second address shows as the main one. The raw history keeps
-# it unless the owner's rewrite maps it too (drafting-table/stillroom/qa/scrub-2026-12-19.md).
+# it unless the owner's rewrite maps it too (drafting-table/mezzotint/qa/scrub-2026-12-19.md).
 Goran Ninkovic <goran@goranninkovic.com> Goran Ninković <warhawk@hotmail.rs>

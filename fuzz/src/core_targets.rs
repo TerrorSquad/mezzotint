@@ -1,21 +1,21 @@
-//! The fuzz targets' bodies over stillroom-core (M32, decision 10). Each takes the fuzzer's bytes and panics only on
+//! The fuzz targets' bodies over mezzotint-core (M32, decision 10). Each takes the fuzzer's bytes and panics only on
 //! a real bug: bad input must come back as an error or be ignored, never a panic, and each body asserts what its
 //! code promises on top of that. The same file is a module of `fuzz/` (nightly, `cargo fuzz`) and of core's `it`
 //! test binary (stable, `fuzz_corpus_replays`), so a found crash stays an ordinary test once its input is a seed.
 #![allow(clippy::missing_panics_doc, clippy::unwrap_used)]
 
+use mezzotint_core::library::OpenLibrary;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use stillroom_core::library::OpenLibrary;
 
 /// The search box's text: whatever parses prints back to text that parses to the same query (the saved searches
 /// and the filter bar keep only the text).
 pub fn query_parse(data: &[u8]) {
     let Ok(text) = std::str::from_utf8(data) else { return };
-    if let Ok(q) = stillroom_core::query::parse(text) {
+    if let Ok(q) = mezzotint_core::query::parse(text) {
         let again = q.to_string();
         assert_eq!(
-            stillroom_core::query::parse(&again).as_ref(),
+            mezzotint_core::query::parse(&again).as_ref(),
             Ok(&q),
             "{again:?} from {text:?}"
         );
@@ -25,11 +25,11 @@ pub fn query_parse(data: &[u8]) {
 /// Every `WHERE` a parsed query compiles to is fixed fragments with bound values (`sql_has_no_user_text`).
 pub fn query_sql(data: &[u8]) {
     let Ok(text) = std::str::from_utf8(data) else { return };
-    if let Ok(q) = stillroom_core::query::parse(text) {
+    if let Ok(q) = mezzotint_core::query::parse(text) {
         let now = jiff::Timestamp::from_second(1_800_000_000)
             .unwrap()
             .to_zoned_datetime(jiff::tz::TimeZone::UTC);
-        if let Err(sql) = stillroom_core::query_sql::fixed_fragments_only(&q, &now) {
+        if let Err(sql) = mezzotint_core::query_sql::fixed_fragments_only(&q, &now) {
             panic!("user text in the SQL of {text:?}: {sql}");
         }
     }
@@ -37,7 +37,7 @@ pub fn query_sql(data: &[u8]) {
 
 /// A site definition as the owner's `sites/*.toml`: read, then checked.
 pub fn site_def(data: &[u8]) {
-    use stillroom_core::download::sites::def;
+    use mezzotint_core::download::sites::def;
     let Ok(text) = std::str::from_utf8(data) else { return };
     if let Ok(d) = def::parse(text, def::Source::User(PathBuf::from("fuzz.toml"))) {
         let ids = std::collections::HashSet::from([d.id.clone()]);
@@ -51,20 +51,20 @@ pub fn rules(data: &[u8]) {
     let lib = library(&RULES_LIB);
     std::fs::write(lib.paths().own_dir.join("rules.json"), data).unwrap();
     let Ok(rules) = lib.rules() else { return };
-    assert!(rules.len() <= stillroom_core::rules::MAX_RULES);
+    assert!(rules.len() <= mezzotint_core::rules::MAX_RULES);
     let now = jiff::Timestamp::from_second(1_800_000_000)
         .unwrap()
         .to_zoned_datetime(jiff::tz::TimeZone::UTC);
     for rule in &rules {
-        assert!(rule.actions.len() <= stillroom_core::rules::MAX_ACTIONS);
-        let _ = stillroom_core::rules::plan::run_now(rule, lib, &now);
+        assert!(rule.actions.len() <= mezzotint_core::rules::MAX_ACTIONS);
+        let _ = mezzotint_core::rules::plan::run_now(rule, lib, &now);
     }
 }
 
 /// The metadata readers: a picture's EXIF, XMP and generation text, and `gallery.json` and `labels.json` through
 /// the library's readers.
 pub fn meta(data: &[u8]) {
-    use stillroom_core::meta_read;
+    use mezzotint_core::meta_read;
     let _ = meta_read::read(data);
     let _ = meta_read::read_exif_block(data);
     let text = String::from_utf8_lossy(data);
@@ -75,7 +75,7 @@ pub fn meta(data: &[u8]) {
     let lib = library(&META_LIB);
     let gallery = lib.paths().images_dir.join("alpha");
     std::fs::write(gallery.join("gallery.json"), data).unwrap();
-    let _ = stillroom_core::download::meta::read_meta(lib.paths(), None, "alpha");
+    let _ = mezzotint_core::download::meta::read_meta(lib.paths(), None, "alpha");
     std::fs::write(lib.paths().own_dir.join("labels.json"), data).unwrap();
     let _ = lib.gallery_labels();
     let _ = lib.picture_ratings();
@@ -86,7 +86,7 @@ pub fn meta(data: &[u8]) {
 /// A plugin decoder's answer (`decoders::check`): the first 8 bytes are its width and height, the rest its pixels.
 /// Whatever passes is exactly the size it says.
 pub fn decoder_output(data: &[u8]) {
-    use stillroom_core::decoders::{Decoded, check};
+    use mezzotint_core::decoders::{Decoded, check};
     if data.len() < 8 {
         return;
     }
@@ -103,7 +103,7 @@ pub fn decoder_output(data: &[u8]) {
 /// A sealed file opened with a fixed key (`tests/sealed.rs`'s): whole and by ranges. What opens whole is the size
 /// `plain_size` says, and a range is the same bytes as the whole.
 pub fn sealed_open(data: &[u8]) {
-    use stillroom_core::sealed::{open_range, plain_size, unseal};
+    use mezzotint_core::sealed::{open_range, plain_size, unseal};
     const KEY: [u8; 32] = [7; 32];
     let whole = unseal(data, &KEY);
     if let Ok(plain) = &whole {
@@ -130,9 +130,9 @@ pub fn sealed_open(data: &[u8]) {
     }
 }
 
-/// A paste, a `stillroom://send` link and arguments: only http(s) addresses, within the caps.
+/// A paste, a `mezzotint://send` link and arguments: only http(s) addresses, within the caps.
 pub fn send_parse(data: &[u8]) {
-    use stillroom_core::send::{MAX_ADDRESS, MAX_ADDRESSES, parse_args, parse_send, parse_text};
+    use mezzotint_core::send::{MAX_ADDRESS, MAX_ADDRESSES, parse_args, parse_send, parse_text};
     let text = String::from_utf8_lossy(data);
     let args: Vec<String> = text.split('\n').map(String::from).collect();
     for arrival in [parse_text(&text), parse_send(&text), parse_args(&args)] {
@@ -153,7 +153,7 @@ fn library(cell: &'static OnceLock<(tempfile::TempDir, OpenLibrary)>) -> &'stati
         .get_or_init(|| {
             let dir = tempfile::tempdir().unwrap();
             copy_dir(
-                &repo().join("crates/stillroom-core/tests/fixtures/library-plain"),
+                &repo().join("crates/mezzotint-core/tests/fixtures/library-plain"),
                 dir.path(),
             );
             let lib = OpenLibrary::open(dir.path().to_path_buf(), &|_| None, None).unwrap();
@@ -167,7 +167,7 @@ fn library(cell: &'static OnceLock<(tempfile::TempDir, OpenLibrary)>) -> &'stati
 /// The repository's root, from whichever crate includes this file.
 pub fn repo() -> PathBuf {
     let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    while !dir.join("crates/stillroom-core").is_dir() {
+    while !dir.join("crates/mezzotint-core").is_dir() {
         assert!(dir.pop(), "not inside the repository");
     }
     dir

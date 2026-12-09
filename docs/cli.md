@@ -1,22 +1,22 @@
-# The command line: `stillroom-cli`
+# The command line: `mezzotint-cli`
 
-`stillroom-cli` reads and changes your library from a terminal or a script, with plain lines or JSON out.
+`mezzotint-cli` reads and changes your library from a terminal or a script, with plain lines or JSON out.
 
 ```text
-stillroom-cli [--data DIR] [--json] [--key-stdin] <command>
+mezzotint-cli [--data DIR] [--json] [--key-stdin] <command>
 ```
 
-- **The library** is `--data DIR`, else `STILLROOM_DATA_DIR` (or `DATA_DIR`), else the folder the Stillroom window
+- **The library** is `--data DIR`, else `MEZZOTINT_DATA_DIR` (or `DATA_DIR`), else the folder the Mezzotint window
   opened last.
-- **The key** of an encrypted library (its recovery key, as the window calls it) comes from `STILLROOM_KEY`, the
-  file `STILLROOM_ENV_FILE` names, or a `.env` beside the library folder, as the window finds it. With
+- **The key** of an encrypted library (its recovery key, as the window calls it) comes from `MEZZOTINT_KEY`, the
+  file `MEZZOTINT_ENV_FILE` names, or a `.env` beside the library folder, as the window finds it. With
   `--key-stdin`, the first line of stdin is read instead: the recovery key itself, or the library's passphrase if it
   has one. Typed at a terminal it isn't shown. A line of 4 KiB or more is refused as too long. A key is never an
   argument (other users can read a program's arguments) and is never printed, logged or put in an error. A wrong
   key or none opens nothing and writes nothing.
 
   ```sh
-  secret-tool lookup stillroom key | stillroom-cli --key-stdin ls
+  secret-tool lookup mezzotint key | mezzotint-cli --key-stdin ls
   ```
 
 - **A gallery** is named by its folder name or its title.
@@ -24,8 +24,8 @@ stillroom-cli [--data DIR] [--json] [--key-stdin] <command>
   isn't listed or searched, and named, it answers "no gallery" as a missing one does; there is no way to reveal
   hidden galleries here. Safe mode is the window's display switch and doesn't apply. When the list of hidden
   galleries can't be read, no gallery shows (as in the window) and a note on stderr says so.
-- **Beside a running Stillroom:** `ls`, `show`, `search`, `tags` and `export` only read the library, so they work
-  while the window has it open. `tag` and a download run here change it, so they refuse (exit 4) while a Stillroom
+- **Beside a running Mezzotint:** `ls`, `show`, `search`, `tags` and `export` only read the library, so they work
+  while the window has it open. `tag` and a download run here change it, so they refuse (exit 4) while a Mezzotint
   holds the library.
 - Text output is tab-separated lines, one per gallery, picture or tag. Errors go to stderr.
 
@@ -48,7 +48,7 @@ when not known.
 
 ### `search <query>... [--pictures]`
 
-The galleries a search matches, in the search syntax of Stillroom's search box (Help › Searching lists the fields:
+The galleries a search matches, in the search syntax of Mezzotint's search box (Help › Searching lists the fields:
 `tag:beach`, `starred`, `-tag:sea`, `site:example.org`). The words join into one query, so quotes are needed only
 around a phrase. With `--pictures`, the pictures it matches across the library instead.
 
@@ -64,7 +64,7 @@ JSON: `{"gallery", "tags": ["..."]}`.
 ### `tag <gallery>... [--add a,b] [--remove c]`
 
 Adds and removes gallery tags, written the way the window's tag editor writes them (cleaned as it cleans them,
-sealed with the key, entries another tool wrote kept). Tags are separated by commas. Refused while Stillroom has
+sealed with the key, entries another tool wrote kept). Tags are separated by commas. Refused while Mezzotint has
 the library open (exit 4): change tags there instead.
 
 JSON: `{"tagged": [{"gallery", "tags"}]}`, each gallery's tags afterwards.
@@ -79,13 +79,13 @@ JSON: `{"exported": [{"gallery", "files"}]}`, `files` the number of pictures wri
 
 ### `download <address>...`
 
-- **With Stillroom running**, the addresses are handed to it and wait in its arrivals panel on the Downloads screen,
-  like addresses from the "Send to Stillroom" bookmarklet: nothing downloads until you click there. They go to the
-  running Stillroom whatever `--data` names, and download into the library it has open; no library folder or key is
+- **With Mezzotint running**, the addresses are handed to it and wait in its arrivals panel on the Downloads screen,
+  like addresses from the "Send to Mezzotint" bookmarklet: nothing downloads until you click there. They go to the
+  running Mezzotint whatever `--data` names, and download into the library it has open; no library folder or key is
   needed here. JSON: `{"handedOff", "ignored"}`, how many addresses were handed over and how many were dropped
   (one hand-off carries at most 1 MiB of addresses; the rest are counted as dropped).
-- **With none running**, `stillroom-cli` downloads them itself, with your Settings (speeds, download hours, sites),
-  holding the library so no window opens it meanwhile, and ends when they are done. It runs Stillroom's download
+- **With none running**, `mezzotint-cli` downloads them itself, with your Settings (speeds, download hours, sites),
+  holding the library so no window opens it meanwhile, and ends when they are done. It runs Mezzotint's download
   engine as the window does, so it also carries on downloads already queued in the library and checks
   subscriptions that fall due while it runs; only the addresses given are reported. If Pause everything is on, it
   downloads nothing (exit 3). A big download that asks for a yes in the window stops at the question here
@@ -116,10 +116,10 @@ Field names are stable; a later version may add fields, never rename or remove o
 | `tagged` | `tag` | Each gallery changed, with its tags afterwards. |
 | `exported` | `export` | Each gallery exported. |
 | `files` | `export` | The pictures written. |
-| `handedOff` | `download` | Addresses handed to the running Stillroom. |
+| `handedOff` | `download` | Addresses handed to the running Mezzotint. |
 | `ignored` | `download` | Arguments dropped: not an `http` or `https` address, or over the limit. |
 | `jobs` | `download` | One per address, when downloading here. |
-| `address` | `download` | The address, as Stillroom wrote it out. |
+| `address` | `download` | The address, as Mezzotint wrote it out. |
 | `status` | `download` | `done`, `failed`, `stopped`, `confirm` or `waiting`. |
 | `failed` | `download` | Pictures that failed. |
 | `reason` | `download` | Why the download isn't done, in words; `null` when it is. |
@@ -137,4 +137,4 @@ With `--json`, an error is printed on stdout as `{"error": {"kind", "message"}}`
 | 1 | `failed` | It didn't work: no such gallery, a wrong key, a download not done (its row says why). |
 | 2 | `usage` | The command line is wrong: an unknown command or option, a missing argument, a search that doesn't parse. |
 | 3 | `paused` | Pause everything is on, so nothing was downloaded. |
-| 4 | `busy` | Another Stillroom (the app, or `stillroom-cli` downloading) has this library open, and the command would change it. |
+| 4 | `busy` | Another Mezzotint (the app, or `mezzotint-cli` downloading) has this library open, and the command would change it. |

@@ -1,0 +1,642 @@
+//! The Settings screen: its controls apply at once, save through `prefs.json`, and are only offered with a library.
+#![allow(clippy::unwrap_used)]
+
+use crate::common;
+
+use common::{env, library, start};
+// not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
+use gpui_kit::component::{ActiveTheme as _, ThemeMode};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, point, px};
+use mezzotint_app::app::{MezzotintApp, Screen};
+use mezzotint_app::look::{self, Accent, TextSize, ThemePref};
+use mezzotint_app::prefs::{HideKey, Prefs};
+use mezzotint_core::library::OpenLibrary;
+use std::path::Path;
+
+const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+fn frames(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        cx.update(TestWindowExt::render_frame);
+        cx.run_until_parked();
+    }
+}
+
+fn click(cx: &mut VisualTestContext, id: &'static str) {
+    cx.update(|window, cx| window.click(id, cx));
+}
+
+fn saved(data: &Path) -> Prefs {
+    let lib = OpenLibrary::open(data.to_path_buf(), &|_: &str| None, None).unwrap();
+    Prefs::load(&lib)
+}
+
+/// Lets the background save finish: until `prefs.json` says `done`.
+fn wait_for_prefs(data: &Path, cx: &mut VisualTestContext, done: impl Fn(&Prefs) -> bool) {
+    for _ in 0..100 {
+        cx.run_until_parked();
+        if data.join("stillroom/prefs.json").exists() && done(&saved(data)) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    panic!("prefs.json never reached the state");
+}
+
+/// A plain library open on the Settings screen, reached through the sidebar.
+fn settings<'a>(
+    cx: &'a mut TestAppContext,
+    data: &Path,
+    home: &Path,
+) -> (Entity<MezzotintApp>, &'a mut VisualTestContext) {
+    let (view, cx) = start(cx, env(home, &[("DATA_DIR", data.to_str().unwrap())]));
+    frames(cx);
+    click(cx, "nav-settings");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |app, _| app.screen.clone()), Screen::Settings);
+    (view, cx)
+}
+
+#[gpui_kit::test]
+fn settings_apply_live(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    assert!(!cx.update(|_, cx| cx.theme().is_dark()));
+    click(cx, "settings-theme-dark");
+    // the click itself applies it: no frame, no save in between
+    assert!(cx.update(|_, cx| cx.theme().is_dark()));
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.appearance.theme), ThemePref::Dark);
+    frames(cx);
+    click(cx, "accent-teal");
+    let want = look::accent(Accent::Teal, ThemeMode::Dark).0;
+    cx.update(|_, cx| assert_eq!(cx.theme().primary, want));
+    // the chosen swatch is the one ringed, and the theme toggle shows Dark
+    frames(cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find("settings-theme-dark").checked(), Some(true));
+        assert_eq!(window.find("settings-theme-system").checked(), Some(false));
+    });
+}
+
+#[gpui_kit::test]
+fn settings_saved(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    click(cx, "settings-text-size-large");
+    click(cx, "accent-purple");
+    wait_for_prefs(&data, cx, |p| {
+        p.appearance.text_size == TextSize::Large && p.appearance.accent == Accent::Purple
+    });
+    frames(cx);
+    assert_eq!(
+        cx.update(|window, _| window.rem_size()),
+        px(15.),
+        "and drawn at the new size"
+    );
+    // the far right of the speed slider is the fastest step
+    click(cx, "settings-cat-viewer");
+    frames(cx);
+    common::settings_into_view(cx, "settings-speed");
+    let bounds = cx.update(|window, _| window.find("settings-speed").bounds());
+    cx.update(|window, cx| {
+        window.click_at(
+            "settings-speed",
+            point(bounds.size.width - px(1.), bounds.size.height / 2.),
+            cx,
+        );
+    });
+    wait_for_prefs(&data, cx, |p| p.viewer.interval == 10);
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.viewer.interval), 10);
+    assert_eq!(
+        saved(&data).appearance.text_size,
+        TextSize::Large,
+        "the earlier change is kept"
+    );
+}
+
+#[gpui_kit::test]
+fn blur_switch_matches_prefs(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    click(cx, "settings-cat-privacy");
+    frames(cx);
+    let checked = |cx: &mut VisualTestContext| cx.update(|window, _| window.find("blur-toggle").checked());
+    assert_eq!(checked(cx), Some(false));
+    for on in [true, false] {
+        click(cx, "blur-toggle");
+        frames(cx);
+        assert_eq!(view.read_with(cx, |app, _| app.prefs.blur), on);
+        assert_eq!(checked(cx), Some(on), "the switch shows the setting");
+        let grid = view.read_with(cx, |app, cx| app.galleries.as_ref().unwrap().read(cx).reveal.blur);
+        assert_eq!(grid, on, "the grid follows");
+        wait_for_prefs(&data, cx, |p| p.blur == on);
+    }
+}
+
+#[gpui_kit::test]
+fn hide_key_segmented(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    click(cx, "settings-cat-privacy");
+    click(cx, "hide-key-f9");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.hide_key), HideKey::F9);
+    // a click on the chosen key sets it again rather than cycling away from it
+    click(cx, "hide-key-f9");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.hide_key), HideKey::F9);
+    cx.update(|window, _| assert_eq!(window.find("hide-key-f9").checked(), Some(true)));
+    wait_for_prefs(&data, cx, |p| p.hide_key == HideKey::F9);
+    cx.simulate_keystrokes("f9");
+    assert!(view.read_with(cx, |app, _| app.hidden), "F9 hides");
+    cx.simulate_keystrokes("f9");
+    frames(cx);
+    // the backtick is only text now
+    view.update(cx, |app, cx| app.go(Screen::Galleries, cx));
+    frames(cx);
+    let search = view.read_with(cx, |app, cx| app.galleries.as_ref().unwrap().read(cx).search.clone());
+    cx.update(|window, cx| search.update(cx, |s, cx| s.focus(window, cx)));
+    cx.simulate_keystrokes("`");
+    frames(cx);
+    assert!(!view.read_with(cx, |app, _| app.hidden));
+    assert_eq!(search.read_with(cx, |s, _| s.value().to_string()), "`");
+}
+
+#[gpui_kit::test]
+fn settings_needs_library(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), Some(K1), &[("alpha", 1)]);
+    let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", data.to_str().unwrap())]));
+    frames(cx);
+    assert!(matches!(
+        view.read_with(cx, |app, _| app.screen.clone()),
+        Screen::KeyNeeded { .. }
+    ));
+    assert!(cx.update(|window, _| window.try_find("nav-settings").is_none()));
+    assert!(cx.update(|window, _| window.try_find("blur-toggle").is_none()));
+}
+
+/// Leaving Settings lets its controls go; coming back reads the prefs afresh (the viewer's keys may have changed
+/// them meanwhile).
+#[gpui_kit::test]
+fn settings_reopen_reads_prefs(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    assert!(view.read_with(cx, |app, _| app.settings.is_some()));
+    click(cx, "nav-galleries");
+    frames(cx);
+    assert!(view.read_with(cx, |app, _| app.settings.is_none()));
+    view.update(cx, |app, cx| {
+        let p = app.prefs.viewer;
+        app.set_slide_prefs(mezzotint_app::slideshow::SlidePrefs { interval: 250, ..p }, cx);
+    });
+    click(cx, "nav-settings");
+    frames(cx);
+    let step = view.read_with(cx, |app, cx| {
+        app.settings.as_ref().unwrap().speed.read(cx).value().start()
+    });
+    assert_eq!(step, mezzotint_app::settings::speed_step(250));
+}
+
+/// A short window scrolls Settings, so its last row (Loop) can always be reached rather than cut off.
+#[gpui_kit::test]
+fn settings_scroll_in_a_short_window(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (_, cx) = settings(cx, &data, d.path());
+    click(cx, "settings-cat-viewer");
+    cx.simulate_resize(gpui_kit::size(px(900.), px(420.)));
+    frames(cx);
+    let bottom = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            (
+                window.find("settings-loop").bounds().bottom(),
+                window.viewport_size().height,
+            )
+        })
+    };
+    let (loop_at, height) = bottom(cx);
+    assert!(loop_at > height, "below the fold at first: {loop_at:?} in {height:?}");
+    cx.update(|window, cx| {
+        // on the first row, which is in view
+        window.scroll(
+            "settings-wheel-zoom",
+            gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            cx,
+        );
+    });
+    frames(cx);
+    let (loop_at, height) = bottom(cx);
+    assert!(loop_at <= height, "scrolled into view: {loop_at:?} in {height:?}");
+}
+
+/// Tabs until `id` has the keyboard; panics if it is never reached.
+fn tab_to(cx: &mut VisualTestContext, id: &'static str) {
+    // Settings has some 150 tab stops (the Toolbars, Sidebar and Start screen buttons among them)
+    for _ in 0..400 {
+        cx.update(|window, cx| {
+            window.focus_next(cx);
+            window.render_frame(cx);
+        });
+        if cx.update(|window, _| window.find(id).focused()) == Some(true) {
+            return;
+        }
+    }
+    panic!("tabbing never reached {id}");
+}
+
+/// The sidebar's rows and the accent swatches are tab stops that Enter and Space press, and screen readers hear
+/// them as buttons named for what they are, the chosen one selected.
+#[gpui_kit::test]
+fn nav_rows_and_swatches_by_keyboard(cx: &mut TestAppContext) {
+    use gpui_kit::Role;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    cx.update(|window, _| {
+        let blue = window.find("accent-blue");
+        assert_eq!(
+            (blue.role(), blue.label(), blue.selected()),
+            (Some(Role::Button), Some("Blue"), Some(true))
+        );
+        assert_eq!(window.find("accent-teal").selected(), Some(false));
+        let starred = window.find("nav-starred");
+        assert_eq!((starred.role(), starred.label()), (Some(Role::Button), Some("Starred")));
+    });
+    tab_to(cx, "accent-teal");
+    cx.update(|window, cx| window.press("space", cx));
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.appearance.accent), Accent::Teal);
+    frames(cx);
+    assert_eq!(cx.update(|window, _| window.find("accent-teal").selected()), Some(true));
+    tab_to(cx, "nav-starred");
+    cx.update(|window, cx| window.press("enter", cx));
+    frames(cx);
+    assert_eq!(view.read_with(cx, |app, _| app.screen.clone()), Screen::Starred);
+}
+
+/// Only families that draw Latin text are offered, and a chosen family that is missing (or can't draw the letters)
+/// leaves the interface in the system font rather than panicking or turning to symbols.
+#[gpui_kit::test]
+fn font_list_is_latin_and_a_missing_family_is_safe(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    let system = cx.update(|_, cx| cx.theme().font_family.clone());
+    let fonts: Vec<String> = cx.update(|_, cx| {
+        let fonts = mezzotint_app::settings::font_choices(cx.text_system());
+        fonts.into_iter().map(|f| f.to_string()).collect()
+    });
+    assert_eq!(
+        fonts.first().map(String::as_str),
+        Some(mezzotint_app::settings::SYSTEM_FONT)
+    );
+    for f in &fonts[1..] {
+        let lower = f.to_lowercase();
+        assert!(!lower.contains("emoji") && !lower.contains("symbol"), "{f} offered");
+    }
+    view.update(cx, |app, cx| {
+        let look = mezzotint_app::look::Look {
+            font: Some("No Such Family 4711".into()),
+            ..app.prefs.appearance.clone()
+        };
+        app.set_look(look, cx);
+    });
+    frames(cx);
+    assert_eq!(
+        cx.update(|_, cx| cx.theme().font_family.clone()),
+        system,
+        "the missing family isn't applied"
+    );
+    assert!(cx.update(|_, cx| !mezzotint_app::look::draws_latin(cx.text_system(), "Noto Color Emoji")));
+}
+
+/// The quick-hide key segments are named "Backtick" and "F9" for screen readers.
+#[gpui_kit::test]
+fn hide_key_caps_are_named(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (_, cx) = settings(cx, &data, d.path());
+    click(cx, "settings-cat-privacy");
+    frames(cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find("hide-key-backquote").label(), Some("Backtick"));
+        assert_eq!(window.find("hide-key-f9").label(), Some("F9"));
+    });
+}
+
+/// The font list is made once per process, off the UI thread: Settings opens with System and fills the list in,
+/// and opening it again reuses the list.
+#[gpui_kit::test]
+fn font_list_made_once(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", data.to_str().unwrap())]));
+    view.update(cx, |app, cx| app.go(Screen::Settings, cx));
+    cx.update(TestWindowExt::render_frame);
+    cx.run_until_parked();
+    let listed = mezzotint_app::settings::listed_fonts().expect("the list was made");
+    assert_eq!(
+        listed.first().map(AsRef::as_ref),
+        Some(mezzotint_app::settings::SYSTEM_FONT)
+    );
+    let ptr = listed.as_ptr();
+    view.update(cx, |app, cx| app.go(Screen::Galleries, cx));
+    cx.update(TestWindowExt::render_frame);
+    view.update(cx, |app, cx| app.go(Screen::Settings, cx));
+    cx.update(TestWindowExt::render_frame);
+    cx.run_until_parked();
+    assert_eq!(
+        mezzotint_app::settings::listed_fonts().unwrap().as_ptr(),
+        ptr,
+        "made once"
+    );
+}
+
+/// The lock rows on an encrypted library: 15 minutes and the sleep switch are saved under `autoLock`, and the other
+/// keys in `prefs.json` stay.
+#[gpui_kit::test]
+fn settings_rows_saved(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), Some(K1), &[("alpha", 1)]);
+    let key = || Some(mezzotint_core::key::Key::parse(K1).unwrap());
+    let lib = OpenLibrary::open(data.clone(), &|_: &str| None, key()).unwrap();
+    lib.update_own_json("prefs.json", |v| {
+        *v = serde_json::json!({ "blur": true, "sites": { "example.com": { "slowUntil": 5 } } });
+    })
+    .unwrap();
+    drop(lib);
+    let vars = [("DATA_DIR", data.to_str().unwrap()), ("MEZZOTINT_KEY", K1)];
+    let (view, cx) = start(cx, env(d.path(), &vars));
+    frames(cx);
+    click(cx, "nav-settings");
+    click(cx, "settings-cat-security");
+    frames(cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find("lock-idle-off").checked(), Some(true), "off by default");
+        assert_ne!(window.find("lock-idle-15").disabled(), Some(true));
+        assert!(
+            window.try_find("lock-plain").is_none(),
+            "no note for an encrypted library"
+        );
+        assert!(window.try_find("lock-help").is_some(), "the help line");
+    });
+    click(cx, "lock-idle-15");
+    frames(cx);
+    click(cx, "lock-sleep");
+    frames(cx);
+    let a = view.read_with(cx, |app, _| app.prefs.auto_lock);
+    assert_eq!((a.idle_min, a.on_sleep), (Some(15), true));
+    cx.update(|window, _| assert_eq!(window.find("lock-idle-15").checked(), Some(true)));
+    let raw = || {
+        let lib = OpenLibrary::open(data.clone(), &|_: &str| None, key()).unwrap();
+        lib.read_own_json("prefs.json", serde_json::Value::Null).unwrap()
+    };
+    for _ in 0..100 {
+        cx.run_until_parked();
+        if raw()["autoLock"] == serde_json::json!({"idleMin": 15, "onSleep": true, "onScreenLock": false}) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let raw = raw();
+    assert_eq!(
+        raw["autoLock"],
+        serde_json::json!({"idleMin": 15, "onSleep": true, "onScreenLock": false})
+    );
+    assert_eq!(raw["blur"], serde_json::json!(true), "the other prefs stay");
+    assert_eq!(raw["sites"]["example.com"]["slowUntil"], 5, "and the engine's keys");
+}
+
+/// Settings › Downloads: the speed limit typed in whole KB/s (empty for none, anything else said and not saved),
+/// the hours switch on with the selects' hours, the engine given both at once, and a note when the hours never meet
+/// the night window retries use.
+#[gpui_kit::test]
+fn downloads_speed_and_hours(cx: &mut TestAppContext) {
+    use mezzotint_app::prefs::DownloadPrefs;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    // tall enough that the section is in the window without scrolling
+    cx.simulate_resize(gpui_kit::size(px(1280.), px(2400.)));
+    for _ in 0..50 {
+        frames(cx);
+        if view.read_with(cx, |app, _| app.downloads.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    click(cx, "settings-cat-downloads");
+    frames(cx);
+    for id in [
+        "settings-speed-limit",
+        "settings-download-hours",
+        "download-hours-switch",
+    ] {
+        assert!(cx.update(|w, _| w.try_find(id).is_some()), "{id}");
+    }
+    let field = view.read_with(cx, |app, _| app.settings.as_ref().unwrap().speed_limit.clone());
+    // as the keyboard does: select all and type over it (an empty text clears it)
+    let typed = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| field.update(cx, |s, cx| s.focus(window, cx)));
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-a backspace"
+        } else {
+            "ctrl-a backspace"
+        });
+        cx.simulate_input(text);
+        frames(cx);
+    };
+    typed("256", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.max_kbps == Some(256));
+    // typed on to "256x": said, and the last good value kept
+    cx.simulate_input("x");
+    frames(cx);
+    assert!(cx.update(|w, _| w.try_find("speed-limit-bad").is_some()), "said");
+    assert_eq!(
+        view.read_with(cx, |app, _| app.prefs.downloads.max_kbps),
+        Some(256),
+        "kept"
+    );
+    typed("", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.max_kbps.is_none());
+
+    click(cx, "download-hours-switch");
+    frames(cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.hours == Some([1, 7]));
+    // office hours never meet the night window (01:00-06:00): Settings says so
+    view.update(cx, |app, cx| {
+        app.set_download_prefs(
+            DownloadPrefs {
+                hours: Some([9, 17]),
+                ..app.prefs.downloads
+            },
+            cx,
+        );
+    });
+    frames(cx);
+    assert!(cx.update(|w, _| w.try_find("hours-apart").is_some()));
+    let engine = view.read_with(cx, |app, _| app.downloads.clone()).unwrap();
+    let h = u32::try_from(jiff::ZonedDateTime::now().hour()).unwrap();
+    assert_eq!(engine.outside_hours(), !(9..17).contains(&h), "the engine has them");
+    click(cx, "download-hours-switch");
+    frames(cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.hours.is_none());
+    assert!(!engine.outside_hours());
+    assert!(cx.update(|w, _| w.try_find("hours-apart").is_none()));
+}
+
+fn has(cx: &mut VisualTestContext, id: &'static str) -> bool {
+    cx.update(|w, _| w.try_find(id).is_some())
+}
+
+/// Settings shows one page at a time, picked in the list on its left (by click or by keyboard), and comes back on
+/// the page last opened for the rest of the session.
+#[gpui_kit::test]
+fn settings_pages_one_at_a_time_and_remembered(cx: &mut TestAppContext) {
+    use mezzotint_app::settings::Category;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    assert!(
+        has(cx, "settings-theme-dark") && !has(cx, "blur-toggle"),
+        "Appearance first"
+    );
+    cx.update(|window, _| {
+        let row = window.find("settings-cat-appearance");
+        assert_eq!((row.label(), row.selected()), (Some("Appearance"), Some(true)));
+    });
+    click(cx, "settings-cat-privacy");
+    frames(cx);
+    assert!(
+        has(cx, "blur-toggle") && !has(cx, "settings-theme-dark"),
+        "Privacy alone"
+    );
+    click(cx, "nav-galleries");
+    frames(cx);
+    click(cx, "nav-settings");
+    frames(cx);
+    assert!(has(cx, "blur-toggle"), "back where it was left");
+    assert_eq!(view.read_with(cx, |a, _| a.settings_category), Category::Privacy);
+    // by keyboard: a tab stop Enter opens
+    tab_to(cx, "settings-cat-customise");
+    cx.update(|window, cx| window.press("enter", cx));
+    frames(cx);
+    assert!(has(cx, "tb-galleries-reset"), "Customise opened from the keyboard");
+    // every page there is draws something of its own
+    for c in Category::ALL {
+        if !view.read_with(cx, |a, _| a.settings_category_shown(c)) {
+            continue;
+        }
+        view.update(cx, |a, cx| a.set_settings_category(c, cx));
+        frames(cx);
+        cx.update(|window, _| assert_eq!(window.find(c.id()).selected(), Some(true), "{c:?}"));
+    }
+}
+
+/// Search settings finds rows on every page by their labels, says which page each is on, and opens the page at the
+/// row (ringed); Enter opens the first.
+#[gpui_kit::test]
+fn search_settings_finds_across_pages(cx: &mut TestAppContext) {
+    use mezzotint_app::settings::Category;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    let field = view.read_with(cx, |app, _| app.settings.as_ref().unwrap().search.clone());
+    cx.update(|window, cx| field.update(cx, |s, cx| s.focus(window, cx)));
+    cx.simulate_input("blur");
+    frames(cx);
+    assert!(!has(cx, "settings-cat-appearance"), "the matches replace the pages");
+    let texts: Vec<String> = cx.update(|window, _| {
+        gpui_kit::base::test_support::texts(window)
+            .iter()
+            .map(|t| t.text().to_string())
+            .collect()
+    });
+    assert!(texts.contains(&"Privacy".to_string()), "the page it is on: {texts:?}");
+    assert_eq!(
+        cx.update(|w, _| w.find("settings-found-0").label().map(str::to_string)),
+        Some("Blur thumbnails".to_string())
+    );
+    click(cx, "settings-found-0");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.settings_category), Category::Privacy);
+    assert!(
+        has(cx, "blur-toggle") && has(cx, "settings-cat-privacy"),
+        "the page, the pages listed again"
+    );
+    assert!(
+        cx.update(|_, cx| cx.try_global::<mezzotint_app::showme::Anchors>().and_then(|a| a.ring))
+            .is_some(),
+        "the row ringed"
+    );
+    // Enter: the first match
+    cx.update(|window, cx| field.update(cx, |s, cx| s.focus(window, cx)));
+    cx.simulate_input("speed");
+    frames(cx);
+    cx.simulate_keystrokes("enter");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.settings_category), Category::Viewer);
+    // nothing found: said
+    cx.update(|window, cx| field.update(cx, |s, cx| s.focus(window, cx)));
+    cx.simulate_input("zzzz");
+    frames(cx);
+    assert!(has(cx, "settings-none"));
+}
+
+/// Every row Search settings can offer is drawn on its page, under the name it rings, so a match never opens a page
+/// without its row.
+#[gpui_kit::test]
+fn entries_drawn_on_their_page(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    for _ in 0..50 {
+        frames(cx);
+        if view.read_with(cx, |app, _| app.downloads.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let mut checked = 0;
+    for e in mezzotint_app::settings::ENTRIES {
+        if !view.read_with(cx, |a, _| a.settings_row_shown(e.only)) {
+            continue;
+        }
+        view.update(cx, |a, cx| a.set_settings_category(e.category, cx));
+        frames(cx);
+        let placed = cx.update(|_, cx| {
+            cx.try_global::<mezzotint_app::showme::Anchors>()
+                .and_then(|a| a.placed.get(e.target).copied())
+        });
+        assert!(
+            placed.is_some(),
+            "{} ({}) isn't drawn on {:?}",
+            e.label,
+            e.target,
+            e.category
+        );
+        checked += 1;
+    }
+    assert!(checked >= 30, "{checked}");
+}
+
+/// Search settings finds the Viewer page's Filmstrip and bars and At the last picture (M33), and their Show me names
+/// open the Viewer page.
+#[test]
+fn viewer_rows_found() {
+    use mezzotint_app::settings::{Category, category_of, matching};
+    for (query, label, target) in [
+        ("filmstrip", "Filmstrip and bars", "viewer-bars"),
+        ("last picture", "At the last picture", "viewer-wrap"),
+    ] {
+        let found: Vec<_> = matching(query, |_| true).iter().map(|e| (e.label, e.target)).collect();
+        assert_eq!(found, [(label, target)], "{query}");
+        assert_eq!(category_of(target), Category::Viewer, "{target}");
+    }
+}

@@ -5,7 +5,7 @@
 
 ## Context
 
-Milestone 23 puts Stillroom on the desktop: one switch that pauses everything and is remembered, command-line
+Milestone 23 puts Mezzotint on the desktop: one switch that pauses everything and is remembered, command-line
 actions, a tray icon, running with the window closed, dock progress and the plain tray glyph. Each lets work go on
 (or stop) away from the window, so each needs a clear rule for what runs, what waits and what is written. This ADR
 covers each in turn: Pause everything, the tray, running in the background and the Dock.
@@ -37,27 +37,27 @@ covers each in turn: Pause everything, the tray, running in the background and t
   tick after Resume when that tick is still inside the retry window, else in the next one (a night-only retry
   resumed in the morning waits for the night). Resuming starts nothing that wasn't already due.
 - **Saved per library** in `prefs.json` `downloads.pauseAll` (`download/own_prefs.rs`, the engine's part of the file,
-  read leniently, field by field, alike by the window and `stillroom-cli`). The engine reads it as it starts, before
+  read leniently, field by field, alike by the window and `mezzotint-cli`). The engine reads it as it starts, before
   its first request, so a restart or an unlock never lets a paused library's queue run for a moment. A `prefs.json`
   that won't open (sealed with another key) stops the engine's start, as its other sealed files do, with an error
   that names `prefs.json`: failing closed keeps a saved pause from being lost to a default.
 - **Not held:** a site Test, the definition editor's Test and the look-search model download. Each is a click the
   owner makes and watches finish, and none is background work.
-- **One call for every caller:** `StillroomApp::set_pause_everything(on, cx)` saves it and gives it to the running
+- **One call for every caller:** `MezzotintApp::set_pause_everything(on, cx)` saves it and gives it to the running
   engine (`Downloads::set_paused_all`); the sidebar's switch, the palette's `app.pause_everything`, the tray and the
   panic key (milestone 19) all use it.
 
 ### The tray and menu-bar icon
 
 - **A pure menu over counts and flags** (`tray.rs`): `TrayState` holds booleans and two counts, so no gallery title,
-  address, site or file name can reach the panel. Rows: **Open Stillroom**, a greyed status line ("Downloading 3 ·
+  address, site or file name can reach the panel. Rows: **Open Mezzotint**, a greyed status line ("Downloading 3 ·
   5 waiting", "2 waiting", "Nothing downloading", "Paused"), **Pause everything** (a check: the menu shows the
   state, so the label stays), **Quick-hide** (with the window open), **Lock** (an open encrypted library), **Quit**.
   Under quick-hide's cover only Open, Lock and Quit; with no library open, locked or not, only Open and Quit, so
   Pause everything (it needs a library) and every count are gone. The title and tooltip are `privacy::TITLE`.
 - **Two small backends, each on its own platform:** Linux, `ksni` (a `StatusNotifierItem` and its
   `com.canonical.dbusmenu` menu over the session bus, pure Rust on `zbus`: no GTK, no libappindicator). The ksni
-  handle lives on a thread of its own (`stillroom-tray`), which makes the item and then shows the newest state it is
+  handle lives on a thread of its own (`mezzotint-tray`), which makes the item and then shows the newest state it is
   sent: the window sends without waiting, so a panel that is slow or hung never holds up a frame (quick-hide's cover
   paints whatever the bus does). macOS, `tray-icon` with default features off (an `NSStatusItem` and its menu through `muda`,
   made and changed on the main thread). Both only send a `tray::Command` down a channel; `app::follow_tray` applies
@@ -70,13 +70,13 @@ covers each in turn: Pause everything, the tray, running in the background and t
   cover goes up or down, the library locks, or the pause changes, so no count lingers under the cover. A state whose
   menu and icon are unchanged (new counts under the cover) sends nothing. With the window closed the counts come
   from the engine's own snapshot.
-- **Icons:** the panel gets the icon name `stillroom-tray-symbolic` (or `stillroom-tray-plain-symbolic`, the plain
+- **Icons:** the panel gets the icon name `mezzotint-tray-symbolic` (or `mezzotint-tray-plain-symbolic`, the plain
   dot in a ring when Plain tray icon is on), which `--install-desktop` writes into hicolor's symbolic apps so the
   panel recolours it, and a pixmap in mid grey for a panel without the installed icon (black would vanish on a dark
   panel). macOS draws the 44 px glyph as a template image.
 - **No tray, nothing shown:** a tray is there while a panel's `StatusNotifierWatcher` has the item (`Tray::shown`,
   from ksni's watcher online and offline calls). The item is made ready even with no watcher on the bus, and
-  registers when one comes, so a Stillroom started at login before the panel still gets its icon. Stock GNOME
+  registers when one comes, so a Mezzotint started at login before the panel still gets its icon. Stock GNOME
   without the AppIndicator extension, or a bare X session, has none; then closing the window quits, as before.
 - **New dependencies** (`cargo tree -e normal --target all`: 2566 lines before, 2605 after): `ksni` 0.3.8
   (Unlicense, allowed in `deny.toml` for `ksni` alone; the FSF lists the Unlicense as GPL-compatible) with
@@ -88,7 +88,7 @@ covers each in turn: Pause everything, the tray, running in the background and t
 ### Running in the background
 
 - **Closing really closes the window.** GPUI can't hide a window on Linux, so the window goes and the app's state
-  lives on in the root entity `main` keeps (`MainApp`, with `QuitMode::Explicit`). `StillroomApp::new` needs no
+  lives on in the root entity `main` keeps (`MainApp`, with `QuitMode::Explicit`). `MezzotintApp::new` needs no
   window; `attach` gives it one (its observers, its appearance, the key field on the first frame that needs it) and
   `detach` lets go of what the window drew.
 - **When closing keeps it running:** `background::keep_running(tray, setting, library_open)`: a panel shows the tray,
@@ -105,25 +105,25 @@ covers each in turn: Pause everything, the tray, running in the background and t
   the idle minutes run out and the library locks; lock at sleep and the tray's Lock work too. A lock is the same
   full close as always (the engine goes, so background downloads stop at a lock); whatever a closed window kept is
   let go by it. After it only a typed key or the presence-checked item opens the library.
-- **Coming back:** the tray's Open, a later `stillroom` launch, any socket message and macOS's Dock click open the
+- **Coming back:** the tray's Open, a later `mezzotint` launch, any socket message and macOS's Dock click open the
   window around the same state (`app::show_window`). A message with addresses opens it on the arrivals panel, where
   nothing starts without a click. Under quick-hide's cover a message opens nothing (as it brings nothing forward
   with the window open); the tray's Open does.
 - **`--background`** (what start at login runs): with a tray, no window; a library that opens without asking
   (plain, or its key from the environment, `.env` or the keychain by startup's rules) opens and its engine starts,
   one that needs a typed key waits for Open. If no panel shows the tray within `PANEL_WAIT` (10 s: at login the
-  panel may come up after Stillroom) the window opens, since there would be no way to it. Beside a running
-  Stillroom it exits quietly: it asks the socket by connecting without a message (`instance::running`), so the
+  panel may come up after Mezzotint) the window opens, since there would be no way to it. Beside a running
+  Mezzotint it exits quietly: it asks the socket by connecting without a message (`instance::running`), so the
   running window doesn't come forward.
 - **`desktop.json`:** `<config>/stillroom/desktop.json`, beside the remembered `data-dir` file, per user and plain,
   because the tray shows before any library opens. It holds `keepRunning` and `plainTrayIcon` and nothing else: no
   library's name, path, count or anything it contains (the remembered-folder file already says which folder was
   used last; this file adds nothing about it). Read field by field; a bad file or field is its default; written
   atomically.
-- **Start at login,** off by default, Settings › Desktop: Linux writes `$XDG_CONFIG_HOME/autostart/stillroom.desktop`
-  (else `~/.config/autostart/`) with `Exec=<program> --background` and `X-Stillroom-Installed=true`; macOS writes
-  `~/Library/LaunchAgents/app.stillroom.login.plist` (`RunAtLoad`, `ProgramArguments` [program, `--background`],
-  a `StillroomInstalled` key). No login-item API that needs a signed app. Written atomically, the same bytes again
+- **Start at login,** off by default, Settings › Desktop: Linux writes `$XDG_CONFIG_HOME/autostart/mezzotint.desktop`
+  (else `~/.config/autostart/`) with `Exec=<program> --background` and `X-Mezzotint-Installed=true`; macOS writes
+  `~/Library/LaunchAgents/app.mezzotint.login.plist` (`RunAtLoad`, `ProgramArguments` [program, `--background`],
+  a `MezzotintInstalled` key). No login-item API that needs a signed app. Written atomically, the same bytes again
   when on, removed when off, and a file at that path without our mark is never changed or removed (turning it on
   is refused and says why). `--uninstall-desktop` removes it too, when ours.
 - **Settings › Desktop** shows Keep running and Plain tray icon only where a panel shows the tray, and Start at login
@@ -140,7 +140,7 @@ covers each in turn: Pause everything, the tray, running in the background and t
   the signal to go; everything else sends a plain clear that never waits.
 - **Throttled:** `Throttle` sends only a changed whole percent, and no more than once a second; clearing is never
   held back, and the next offer catches up with a held one. Quit clears it and waits briefly for the signal to go.
-- **Linux:** the `com.canonical.Unity.LauncherEntry` `Update` signal for `application://stillroom.desktop`, carrying
+- **Linux:** the `com.canonical.Unity.LauncherEntry` `Update` signal for `application://mezzotint.desktop`, carrying
   `progress` and `progress-visible` only, emitted from a thread of its own (a slow session bus never holds a frame)
   with `zbus` already in the tree. KDE Plasma, Dash to Dock and Plank read it; stock GNOME ignores it and then nothing
   shows (Help says so). **macOS:** the Dock badge "42%" through `NSDockTile::setBadgeLabel` (`objc2-app-kit` features

@@ -1,0 +1,15 @@
+[package]
+name = "mezzotint-fake-site"
+description = "Test-only fake gallery site: hand-written HTTP/1.1, so tests can cut a body, stall and see every request"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio.workspace = true
+image.workspace = true
+url.workspace = true

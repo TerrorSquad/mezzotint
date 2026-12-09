@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mezzotint
+Comment=Browse, view and download image galleries
+Exec=mezzotint %u
+Icon=io.github.TerrorSquad.Mezzotint
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=x-scheme-handler/mezzotint;

@@ -1,11 +1,11 @@
 name: Site family
-description: Ask for a family of gallery software Stillroom should read, never one named site.
+description: Ask for a family of gallery software Mezzotint should read, never one named site.
 labels: ["site-family"]
 body:
   - type: markdown
     attributes:
       value: |
-        Stillroom reads sites by the software they run (a family: a kind of image board, a gallery program), never by
+        Mezzotint reads sites by the software they run (a family: a kind of image board, a gallery program), never by
         site. A request to support one named site is closed. See docs/sites.md: you can often write a definition
         yourself.
   - type: input

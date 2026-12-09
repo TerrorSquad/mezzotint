@@ -1,5 +1,0 @@
----
-source: crates/stillroom-core/tests/smart.rs
-expression: "String::from_utf8(own(&lib, FILE)).unwrap()"
----
-{"folders":[{"id":"best0001","name":"Best","matches":"all","query":"rating>=4 -unseen"},{"id":"red00001","name":"Red or noted","matches":"any","query":"label:red has:note"}]}

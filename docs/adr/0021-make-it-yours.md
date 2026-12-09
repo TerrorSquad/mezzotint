@@ -5,7 +5,7 @@
 
 ## Context
 
-ADR 0006 gave Stillroom two themes of its own (`assets/theme.json`), ten accents set over them and a choice of font.
+ADR 0006 gave Mezzotint two themes of its own (`assets/theme.json`), ten accents set over them and a choice of font.
 Milestone 22 lets the owner bring a theme file, share theirs, pick any accent colour and set a second font for
 titles and numbers. A theme file comes from anywhere, so it is untrusted input; an encrypted library keeps nothing
 plain on disk; and the viewer is a darkroom whatever the theme.
@@ -27,14 +27,14 @@ plain on disk; and the viewer is a darkroom whatever the theme.
 - **Kept in a sealed own file.** Imports live in `<data>/stillroom/themes.json` (`{"themes": [{"id", "name",
   "set"}]}`), written through `update_own_json` (sealed with a key, other keys kept), an `OWN_FILES` row so an
   Encrypt seals it and Verify reports a plain one. Each entry is checked again by the same checker when read; one
-  that doesn't pass is left out (and left in the file). At most 20; a name Stillroom's own or another import has gets
+  that doesn't pass is left out (and left in the file). At most 20; a name Mezzotint's own or another import has gets
   " 2". It goes into backups with the other own files. The choice is `appearance.themeId` in `prefs.json`; an id
-  that's gone is Stillroom's own.
-- **Export is a plain file where the owner says.** **Export…** writes the look (Stillroom's pair or the imported
+  that's gone is Mezzotint's own.
+- **Export is a plain file where the owner says.** **Export…** writes the look (Mezzotint's pair or the imported
   one, with the accent, the font and the text size in) to the one path picked, atomically and plain: colours and
   fonts are not library data. It is the third write outside the data folder, beside backup and export.
 - **One accent over any theme.** The accent (preset or custom) goes over whichever theme is drawn, as it goes over
-  Stillroom's own; export writes it into the file, so a round trip draws the same colours. A custom accent is one
+  Mezzotint's own; export writes it into the file, so a round trip draws the same colours. A custom accent is one
   colour (`appearance.accentCustom`, "#rrggbb", cleared by picking a preset): the fill as picked, the text on it
   white or ink, whichever contrasts more, or black when neither holds 4.5:1. A fill under 3:1 on the window's
   background is allowed with a note ("This colour may be hard to see"). In dark mode (the viewer's stage too) a fill

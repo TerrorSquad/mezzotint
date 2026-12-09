@@ -1,5 +1,0 @@
----
-source: crates/stillroom-core/tests/organise.rs
-expression: "text(&lib, None, &g, file)"
----
-{"ebd65cf2998e.jpg":["b","a"],"f27c1c4aeb48.webp":["sky"]}

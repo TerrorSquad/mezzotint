@@ -1,6 +1,6 @@
 # Crop
 
-A first-party example Stillroom plugin with two picture actions:
+A first-party example Mezzotint plugin with two picture actions:
 
 - **Crop to square**: the largest square from the centre of the picture.
 - **Trim borders**: cuts away rows and columns of the top-left pixel's colour from each edge (a scanner's white
@@ -25,5 +25,5 @@ From the repository root, with the toolchain from `mise.toml` (`mise install`):
 mise run plugin-examples   # tools/plugin-examples.sh: every example into plugins/examples/dist/, with SHA256SUMS
 ```
 
-The build is reproducible: `examples_fresh` in `crates/stillroom-plugins/tests/examples.rs` rebuilds and compares.
+The build is reproducible: `examples_fresh` in `crates/mezzotint-plugins/tests/examples.rs` rebuilds and compares.
 The pure logic has native tests: `cargo test` in this folder.

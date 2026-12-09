@@ -9,17 +9,17 @@ Milestone 24 lets the owner install a plugin (one `.wasm` file), see what it ask
 permission, and get its picture actions in the menus and palette and its importers and exporters under **Import
 from** / **Export to**. A plugin is code the owner didn't write running beside an encrypted library, so the host has
 to bound what it can reach (no filesystem, no network, no key, no hidden gallery, nothing while locked or covered),
-how long it runs and how much memory it takes. Plan: `drafting-table/stillroom/plans/2026-12-14-m24-plugin-host.md`.
+how long it runs and how much memory it takes. Plan: `drafting-table/mezzotint/plans/2026-12-14-m24-plugin-host.md`.
 
 ## Decision
 
 ### 1. Runtime: wasmtime with the component model, WIT versioned per hook
 
 - `wasmtime` directly (default features off; runtime, cranelift, component-model, parallel-compilation, std), one
-  WIT package `stillroom:plugin@0.1.0` (`crates/stillroom-plugins/wit/`). The hooks `picture-action`, `importer`
+  WIT package `stillroom:plugin@0.1.0` (`crates/mezzotint-plugins/wit/`). The hooks `picture-action`, `importer`
   and `exporter` are separate interfaces, so each can move to a new version alone; the host links the past versions
   it still supports, and a plugin asking for a version it doesn't know is refused at install: "made for a newer
-  Stillroom".
+  Mezzotint".
 - Not Extism: it runs on wasmtime anyway, with an untyped byte ABI and WASI on by default, and stands between us and
   the controls below. Typed WIT gives per-hook versions and lets the install check read exactly what a plugin
   imports.
@@ -34,8 +34,8 @@ how long it runs and how much memory it takes. Plan: `drafting-table/stillroom/p
   library. Calls run off the UI thread, one at a time per library.
 - Licence: wasmtime and cranelift are Apache-2.0 WITH LLVM-exception, which is GPL-3 compatible (Apache-2.0 is, and
   the exception only adds permissions). `deny.toml` allows the expression for the whole tree (owner answer).
-- Cargo feature `plugins` on `stillroom-app`, **on by default** (owner answer; M29's size budget counts it). The
-  estimate was 9-14 MB; measured (M24 Task 2, macOS arm64, `cargo build --release -p stillroom-app --bin stillroom`
+- Cargo feature `plugins` on `mezzotint-app`, **on by default** (owner answer; M29's size budget counts it). The
+  estimate was 9-14 MB; measured (M24 Task 2, macOS arm64, `cargo build --release -p mezzotint-app --bin mezzotint`
   with and without the feature, a small `main` hook so the runtime was actually linked, then `strip`):
   **69 093 752 bytes without, 79 435 656 with: +10.3 MB (+15 %)** (unstripped 92.5 MB and 106.9 MB). Under the
   15 MB line, so cranelift stays and `pulley` remains only the noted fallback for M29. Build cost: with every other
@@ -96,7 +96,7 @@ manifest to the entry. Unsigned installs from a file stay allowed beside it, wit
 ### 4. New pictures, importers and exporters
 
 - A call's writes are collected and, only when it returns ok, applied as one `Edit::Batch` through
-  `StillroomApp::apply_edit`, so one Undo takes back the whole call. A new picture (`add-picture`) is checked (128
+  `MezzotintApp::apply_edit`, so one Undo takes back the whole call. A new picture (`add-picture`) is checked (128
   MiB, a kind the library accepts, its dimensions) and written as an import writes one, as `Edit::AddPictures`,
   undone by setting it aside. A trap or error applies nothing.
 - Importers see the owner's pick only through `import` (relative names, symlinks skipped, at most 10 000 entries,
@@ -123,7 +123,7 @@ plugins' actions. Plugin actions aren't keybindable in M24 (owner answer).
 
 ## Consequences
 
-- stillroom-core and the CLI stay wasmtime-free: only `stillroom-plugins` (and the app behind `plugins`) depend on it.
+- mezzotint-core and the CLI stay wasmtime-free: only `mezzotint-plugins` (and the app behind `plugins`) depend on it.
 - The release grows by the measured size (Task 2); a clean build pays cranelift's compile once.
 - A plugin can do only what a WIT interface offers and the owner granted; a new capability is a new interface, a
   `permission::IMPORTS` row and a permission in the grant dialog.

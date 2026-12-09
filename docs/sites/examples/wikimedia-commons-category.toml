@@ -5,7 +5,7 @@
 # thumbnails are kept beside each picture, never asked for.
 # Why not the MediaWiki API (https://www.mediawiki.org/wiki/API:Categorymembers, paged by
 # `continue.gcmcontinue`)? Commons' robots.txt asks every robot to stay out of `/w/`, which holds `api.php`, and
-# Stillroom keeps robots.txt for every page it reads. The category's "next page" links are under `/w/` too, so
+# Mezzotint keeps robots.txt for every page it reads. The category's "next page" links are under `/w/` too, so
 # only a category's first 200 files are read: pick a smaller category, or a subcategory.
 format = 1
 id = "commons-category"

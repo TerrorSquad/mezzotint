@@ -5,7 +5,7 @@ ignore = []
 
 [licenses]
 version = 2
-# Every licence here is compatible with Stillroom's GPL-3.0-or-later (Apache-2.0 and MPL-2.0 included); no
+# Every licence here is compatible with Mezzotint's GPL-3.0-or-later (Apache-2.0 and MPL-2.0 included); no
 # GPL-2.0-only or other copyleft that conflicts with GPLv3 is allowed.
 allow = [
   "GPL-3.0-or-later",
@@ -29,7 +29,7 @@ allow = [
 exceptions = [
   { crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] },
   { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
-  # ksni (the Linux tray, stillroom-app/src/tray.rs) is released under the Unlicense, which the FSF lists as a
+  # ksni (the Linux tray, mezzotint-app/src/tray.rs) is released under the Unlicense, which the FSF lists as a
   # GPL-compatible free licence; allowed for ksni alone (the owner's ruling, milestone 23)
   { crate = "ksni", allow = ["Unlicense"] },
   # xxhash-rust (gpui-kit 0.13's file watcher, notify) is under the Boost Software License 1.0, permissive and listed

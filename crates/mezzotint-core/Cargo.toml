@@ -1,0 +1,105 @@
+[package]
+autotests = false
+name = "mezzotint-core"
+description = "Headless core of Mezzotint: reads and writes the gallery library, plain or encrypted"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+hkdf.workspace = true
+rand.workspace = true
+sha2.workspace = true
+semver.workspace = true
+ed25519-dalek.workspace = true
+hmac.workspace = true
+sha1.workspace = true
+zeroize.workspace = true
+thiserror.workspace = true
+# Spans for a profiler (mezzotint-app's `profile` feature); with no subscriber they cost a check of a static.
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+tokio.workspace = true
+image.workspace = true
+webp.workspace = true
+rusqlite.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+bytes.workspace = true
+url.workspace = true
+percent-encoding.workspace = true
+regex.workspace = true
+toml.workspace = true
+scraper.workspace = true
+rustix.workspace = true
+mezzotint-sites.workspace = true
+tract-onnx.workspace = true
+argon2.workspace = true
+zip.workspace = true
+# the sample pictures' temporary folder, outside the library (demo.rs)
+tempfile.workspace = true
+unicode-normalization.workspace = true
+unicode-properties.workspace = true
+fast_image_resize.workspace = true
+kamadak-exif.workspace = true
+png.workspace = true
+jxl-oxide.workspace = true
+
+[features]
+# Lets tests scale every request gap down (net::PACE_PER_MILLE). Only dev-dependencies turn it on (resolver 2 keeps it
+# out of normal and release builds), so a shipped engine can never be made less polite.
+test-pace = []
+# Lets tests fetch a model file over plain http from a loopback address (their fake server has no TLS). Only
+# dev-dependencies turn it on, so a shipped engine fetches models over https only.
+test-http = []
+# Counts Argon2 runs (passphrase::argon_runs) so tests can see a bad file is refused before it runs; tests only.
+test-argon = []
+# Test seams in long runs (a conversion stopping as a crash would, a read-back seeing a bad drive, a file vanishing
+# during a backup); only dev-dependencies (and mezzotint-app's test-support) turn it on.
+test-hooks = []
+# Lets tests point the plugin directory (directory.rs) at a local index signed with a test key. Only dev-dependencies
+# turn it on, so a shipped build reads only the pinned index with the pinned key.
+test-directory = []
+# Lets tests point the sample pictures (demo.rs) at a local zip. Only dev-dependencies turn it on, so a shipped build
+# fetches only the pinned file.
+test-demo = []
+
+[dev-dependencies]
+mezzotint-core = { path = ".", features = [
+  "test-pace",
+  "test-http",
+  "test-argon",
+  "test-hooks",
+  "test-directory",
+  "test-demo",
+] }
+proptest.workspace = true
+insta.workspace = true
+mezzotint-fake-site.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+# a terminal for mezzotint-cli's --key-stdin test (tests/cli.rs): rustix is a dependency already, this is its pty part
+rustix = { workspace = true, features = ["pty", "termios"] }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[[test]]
+name = "families_real_pace"
+path = "tests/families_real_pace.rs"
+
+[[test]]
+name = "query_bench"
+path = "tests/query_bench.rs"
+
+# kamadak-exif's library is named `exif` (meta_read.rs uses it by that name), which machete doesn't match
+[package.metadata.cargo-machete]
+ignored = ["kamadak-exif"]

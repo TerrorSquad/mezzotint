@@ -7809,7 +7809,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
-name = "stillroom-app"
+name = "mezzotint-app"
 version = "0.1.0"
 dependencies = [
  "async-channel",
@@ -7827,7 +7827,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
- "stillroom-core",
+ "mezzotint-core",
  "tray-icon",
  "url",
  "zbus 5.19.0",
@@ -7835,7 +7835,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "stillroom-core"
+name = "mezzotint-core"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
@@ -7864,7 +7864,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2 0.11.3",
- "stillroom-sites",
+ "mezzotint-sites",
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
@@ -7879,27 +7879,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "stillroom-fuzz"
+name = "mezzotint-fuzz"
 version = "0.0.0"
 dependencies = [
  "jiff 1.0.3",
  "libfuzzer-sys",
  "serde_json",
- "stillroom-app",
- "stillroom-core",
- "stillroom-plugins",
+ "mezzotint-app",
+ "mezzotint-core",
+ "mezzotint-plugins",
  "tempfile",
 ]
 
 [[package]]
-name = "stillroom-plugins"
+name = "mezzotint-plugins"
 version = "0.1.0"
 dependencies = [
  "jiff 1.0.3",
  "serde",
  "serde_json",
  "sha2 0.11.3",
- "stillroom-core",
+ "mezzotint-core",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
  "wasmparser",
@@ -7907,7 +7907,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "stillroom-sites"
+name = "mezzotint-sites"
 version = "0.1.0"
 dependencies = [
  "ego-tree",

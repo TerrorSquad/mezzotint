@@ -12,9 +12,9 @@ cache=${1:-target/demo-images}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-cargo build -q -p stillroom-app --release
+cargo build -q -p mezzotint-app --release
 tools/demo-library.sh "$work/data" "$cache"
-mkdir -p "$work/data/stillroom" docs/clips
+mkdir -p "$work/data/mezzotint" docs/clips
 # light, the welcome put away, a Ken Burns slideshow at 3 s a picture
 cat >"$work/data/stillroom/prefs.json" <<'JSON'
 {"welcomed":true,"appearance":{"theme":"light"},"viewer":{"interval":3000,"transition":"kenburns","loop":true}}
@@ -30,11 +30,11 @@ set -euo pipefail
 app=$1 data=$2 home=$3 out=$4
 mkdir -p -m 700 "$home/runtime"
 : >"$home/empty.env"
-env STILLROOM_RUNTIME_DIR="$home/runtime" HOME="$home" XDG_CONFIG_HOME="$home/config" STILLROOM_DATA_DIR="$data" \
-  STILLROOM_ENV_FILE="$home/empty.env" "$app" >"$out/app.log" 2>&1 &
+env MEZZOTINT_RUNTIME_DIR="$home/runtime" HOME="$home" XDG_CONFIG_HOME="$home/config" MEZZOTINT_DATA_DIR="$data" \
+  MEZZOTINT_ENV_FILE="$home/empty.env" "$app" >"$out/app.log" 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null || true' EXIT
-wid=$(timeout 60 xdotool search --sync --name '^Stillroom$' | head -1) || { echo "clips: the window never appeared" >&2; exit 1; }
+wid=$(timeout 60 xdotool search --sync --name '^Mezzotint$' | head -1) || { echo "clips: the window never appeared" >&2; exit 1; }
 xdotool windowmove "$wid" 0 0 windowsize "$wid" 1280 800
 # rec <name> <seconds>: records the screen in the background while the steps after it run
 rec() { ffmpeg -loglevel error -y -f x11grab -framerate 12 -video_size 1280x800 -i "$DISPLAY" -t "$2" "$out/$1.mkv" & rec_pid=$!; sleep 0.3; }
@@ -59,7 +59,7 @@ done_rec
 INNER
 chmod +x "$work/run.sh"
 env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" xvfb-run -a -s "-screen 0 1280x800x24" \
-  "$work/run.sh" "$PWD/target/release/stillroom" "$work/data" "$work/home" "$work"
+  "$work/run.sh" "$PWD/target/release/mezzotint" "$work/data" "$work/home" "$work"
 
 for clip in browse slideshow quick-hide; do
   # lossy animated WebP: a Ken Burns slideshow changes every pixel every frame, which a GIF palette can't hold under

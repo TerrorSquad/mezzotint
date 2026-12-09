@@ -17,11 +17,11 @@ while [ $# -gt 0 ]; do
 done
 cd "$(dirname "$0")/../.."
 if [ -n "$replay" ]; then
-  export STILLROOM_MONKEY_REPLAY="$replay"
+  export MEZZOTINT_MONKEY_REPLAY="$replay"
   test='qa::monkey::monkey_replay'
 else
-  export STILLROOM_MONKEY_SEEDS="$seeds" STILLROOM_MONKEY_STEPS="$steps"
-  [ -n "$seed" ] && export STILLROOM_MONKEY_SEED="$seed"
+  export MEZZOTINT_MONKEY_SEEDS="$seeds" MEZZOTINT_MONKEY_STEPS="$steps"
+  [ -n "$seed" ] && export MEZZOTINT_MONKEY_SEED="$seed"
   test='qa::monkey::monkey_ci_seeds'
 fi
-exec cargo nextest run -p stillroom-app --test it --no-capture -E "test(=$test)" --profile monkey
+exec cargo nextest run -p mezzotint-app --test it --no-capture -E "test(=$test)" --profile monkey

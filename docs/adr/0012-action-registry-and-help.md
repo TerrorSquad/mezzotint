@@ -12,7 +12,7 @@ name, a sentence, its keys and a way to run it. Several lists would drift.
 
 ## Decision
 
-- **A static table.** `crates/stillroom-app/src/actions.rs` holds `ACTIONS`, one `ActionDef` per user action: `id`,
+- **A static table.** `crates/mezzotint-app/src/actions.rs` holds `ACTIONS`, one `ActionDef` per user action: `id`,
   `label`, one-sentence `description`, default `keys` (GPUI syntax, `secondary-` for Cmd on macOS and Ctrl
   elsewhere), the key `context` they are bound in, a cheat-sheet `group`, an optional `icon`, and `make`, which
   builds the GPUI action. Plain structs over GPUI's own actions: no trait, no dynamic registry. Key bindings

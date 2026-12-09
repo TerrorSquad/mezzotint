@@ -1,0 +1,10 @@
+---
+source: crates/mezzotint-core/tests/cli.rs
+expression: pretty(&r.json())
+---
+{
+  "error": {
+    "kind": "failed",
+    "message": "no gallery nope"
+  }
+}

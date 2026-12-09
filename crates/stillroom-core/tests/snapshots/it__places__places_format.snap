@@ -1,5 +1,0 @@
----
-source: crates/stillroom-core/tests/places.rs
-expression: "std::fs::read_to_string(data.join(\"stillroom/places.json\")).unwrap()"
----
-{"galleries":{"beta":{"file":"bbbbbbbbbbbb.jpg","mode":"single"},"alpha":{"file":"aaaaaaaaaaaa.png","mode":"strip"},"gamma":{"file":"cccccccccccc.webp","mode":"spread"}}}

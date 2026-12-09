@@ -1,4 +1,4 @@
-# The Stillroom website
+# The Mezzotint website
 
 Plain HTML, one stylesheet (`style.css`), no scripts, no build step. Everything the pages load is in this folder.
 
@@ -24,12 +24,12 @@ Then open http://localhost:8000.
 ## The site's address
 
 Link previews and search engines need absolute URLs, so `canonical`, `og:url`, `og:image` and `twitter:image` in
-the `<head>` of `index.html`, `privacy.html` and `faq.html` use the base `https://terrorsquad.github.io/stillroom/`.
+the `<head>` of `index.html`, `privacy.html` and `faq.html` use the base `https://terrorsquad.github.io/mezzotint/`.
 Those head tags are the only place it appears (static HTML has no variables). To move the site, replace the base in
 all three files at once:
 
 ```sh
-sed -i 's#https://terrorsquad.github.io/stillroom/#https://example.org/#g' site/*.html
+sed -i 's#https://terrorsquad.github.io/mezzotint/#https://example.org/#g' site/*.html
 ```
 
 ## Files

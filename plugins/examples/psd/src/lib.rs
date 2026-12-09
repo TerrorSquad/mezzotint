@@ -40,7 +40,7 @@ mod plugin {
     use stillroom::plugin::types::Gallery;
 
     wit_bindgen::generate!({
-        path: "../../../crates/stillroom-plugins/wit",
+        path: "../../../crates/mezzotint-plugins/wit",
         world: "plugin-decoder",
     });
 

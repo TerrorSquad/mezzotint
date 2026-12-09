@@ -8,7 +8,7 @@ useDefault = true
 description = "Throwaway fixture keys: sequential or repeated bytes, made for the tests, opening nothing real"
 regexTarget = "match"
 regexes = [
-  # K1, bytes 0..31: crates/stillroom-core/tests/fixtures/library-keyed, key-check-k1, the smoke and walk scripts
+  # K1, bytes 0..31: crates/mezzotint-core/tests/fixtures/library-keyed, key-check-k1, the smoke and walk scripts
   '''AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
   # K1 with its first byte changed (the wrong-key tests)
   '''AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
@@ -25,7 +25,7 @@ regexes = [
 description = "Fuzz seeds and sealed fixtures: random or crafted bytes for the parsers, no secret in them"
 paths = [
   '''(?:^|/)fuzz/seeds/''',
-  '''(?:^|/)crates/stillroom-core/tests/fixtures/(?:sealed-\d+\.bin|key-check-k1|library-keyed/)''',
+  '''(?:^|/)crates/mezzotint-core/tests/fixtures/(?:sealed-\d+\.bin|key-check-k1|library-keyed/)''',
   # the fixture key K1 wrapped under the 10-character "1234567890" (`old_short_passphrase_still_opens`)
-  '''(?:^|/)crates/stillroom-core/tests/fixtures/passphrase-short\.json$''',
+  '''(?:^|/)crates/mezzotint-core/tests/fixtures/passphrase-short\.json$''',
 ]

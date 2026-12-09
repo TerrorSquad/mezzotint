@@ -1,0 +1,6 @@
+---
+source: crates/mezzotint-core/tests/shown.rs
+assertion_line: 498
+expression: "String::from_utf8(own(&lib, \"labels.json\")).unwrap()"
+---
+{"galleries":{"alpha":{"rating":4,"hide":true},"beta":{"safe":true}}}

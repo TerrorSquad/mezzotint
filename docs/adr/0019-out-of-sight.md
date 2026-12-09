@@ -63,7 +63,7 @@ hidden gallery, and the dedupe against what it holds, work as before.
   keeps its old copy until its next run replaces it (backups never delete). A library rebuilt by hand from a backup
   reads as a copy (a new id, the old one in `was`), which it is, and finds its key through `was`.
 
-- **The clipboard only loses what Stillroom put there.** Copy picture writes a PNG made in memory (never a file) and
+- **The clipboard only loses what Mezzotint put there.** Copy picture writes a PNG made in memory (never a file) and
   keeps the SHA-256 of its bytes. From an encrypted library it is cleared after a minute (on the executor's clock),
   at a lock and at quit; the panic key clears it in any library. Each clear first reads the clipboard back and
   clears only when an image with that digest is still there: X11, Wayland and macOS all read an image back through

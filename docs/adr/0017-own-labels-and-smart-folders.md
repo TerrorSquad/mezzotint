@@ -1,4 +1,4 @@
-# 0017. Ratings, colour labels, tag groups, seen and smart folders live in Stillroom's own folder
+# 0017. Ratings, colour labels, tag groups, seen and smart folders live in Mezzotint's own folder
 
 - Date: 2026-12-07
 - Status: Accepted
@@ -7,25 +7,25 @@
 
 Milestone 16 lets the owner rate galleries and pictures 1 to 5, give a gallery a colour label, put tags in
 coloured groups, see what they haven't opened yet, keep smart folders that fill themselves, and see the library's
-numbers. None of this is in the library format's organising files (ADR 0014): it is Stillroom's own data, so it
-belongs in `<data>/stillroom/` with the rest of Stillroom's files, sealed with a key like them.
+numbers. None of this is in the library format's organising files (ADR 0014): it is Mezzotint's own data, so it
+belongs in `<data>/stillroom/` with the rest of Mezzotint's files, sealed with a key like them.
 
 ## Decision
 
 - **What lives where.** Four own files in `<data>/stillroom/`, each changed under the own files' one lock,
-  read-modify-write, atomic, sealed with a key, keys Stillroom doesn't know kept in place with `preserve_order`; a
+  read-modify-write, atomic, sealed with a key, keys Mezzotint doesn't know kept in place with `preserve_order`; a
   sealed file that won't open is an error, never an empty default. `labels.json`, `tag-groups.json` and
   `smart-folders.json`, whose edits undo, go through `update_own_json_strict`: a file that isn't JSON or isn't in
   shape is an error and is never written over, and a change that changes nothing writes nothing. `seen.json`, which
   is history, goes through the lenient `update_own_json` (a damaged plain one starts again empty):
   - `labels.json` `{"galleries":{"<folder>":{"rating":4,"colour":"red"}},"pictures":{"<file>":{"rating":5}}}`
     (`labels.rs`): a cleared rating or colour drops its key, an entry left empty drops itself (unless it holds
-    keys Stillroom doesn't know). Ratings 1 to 5 (0 clears; above 5 is refused as `BadValue`); seven colours.
+    keys Mezzotint doesn't know). Ratings 1 to 5 (0 clears; above 5 is refused as `BadValue`); seven colours.
   - `tag-groups.json` `{"groups":[{"id","name","colour","tags":[…]}]}`: tags cleaned with `clean_tag`, a tag in one
     group only (a later group loses it), at most 50 groups, names up to 40 characters.
   - `seen.json` `{"galleries":[…],"pictures":[…]}`, sorted (`seen.rs`).
   - `smart-folders.json` (`smart.rs`): each smart folder is a query text plus Match all / Match any.
-  Each pinned by an insta snapshot (plain) and a keyed round trip (`crates/stillroom-core/tests/labels.rs`).
+  Each pinned by an insta snapshot (plain) and a keyed round trip (`crates/mezzotint-core/tests/labels.rs`).
 - **The keys.** A gallery's labels and seen mark are keyed by its folder name, which a rename never changes (ADR
   0014). A picture's rating and seen mark are keyed by its file name, its content id: the same picture carries them
   wherever it is, so a merge or split carries them with no code. Entries for names no longer in the library stay on
@@ -49,7 +49,7 @@ belongs in `<data>/stillroom/` with the rest of Stillroom's files, sealed with a
   would keep the history in memory, so Clear what I've seen asks first and is final. A backup leaves `seen.json`
   out, beside `passphrase.json`: a backup drive holds the owner's work, not a record of what they looked at.
 - **Smart folders have their own file**, not `collections.json`: rule entries there are kept untouched by
-  `collections.rs` (their shape isn't Stillroom's), and smart folders use Stillroom-only data
+  `collections.rs` (their shape isn't Mezzotint's), and smart folders use Mezzotint-only data
   (ratings, labels, seen). Their queries never name a folder, so the file has no `FOLDER_REFS` row.
 - **The query terms.** `rating:` (with `>=`, `<=`, `>`, `<`, `=`), `label:<colour>`, `unseen` and `has:note`, in
   the one query syntax (`query.rs`, `query_sql.rs`); the values are bound, never put into SQL text. A smart folder's
@@ -61,7 +61,7 @@ belongs in `<data>/stillroom/` with the rest of Stillroom's files, sealed with a
 
 ## Consequences
 
-- Labels are Stillroom's: another program reading the library folder sees none of them.
+- Labels are Mezzotint's: another program reading the library folder sees none of them.
 - A plain `labels.json`, `tag-groups.json` or `smart-folders.json` that is damaged (not JSON, or not in shape)
   reads as empty, and every edit of it is refused with an error until the owner repairs or removes it: it is never
   written over. A sealed one can't be damaged unnoticed.

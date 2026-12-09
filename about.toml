@@ -1,5 +1,5 @@
 # cargo-about (tools/licences.sh, `mise run licences`): the third-party licence list Settings › About shows,
-# crates/stillroom-app/assets/third-party.txt. Only what ships: stillroom-app's normal and build dependencies (with
+# crates/mezzotint-app/assets/third-party.txt. Only what ships: mezzotint-app's normal and build dependencies (with
 # the `cli` feature dist builds) on the release targets, no dev ones. Build ones count: some, like sqlcipher-src,
 # compile code into the binary.
 # `accepted` is cargo-deny's allow list (deny.toml) plus the licences its exceptions allow for one crate each;

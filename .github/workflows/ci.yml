@@ -40,26 +40,26 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo machete
       - run: cargo deny check
-      # The bundle as --install-app writes it. Opening stillroom:// links isn't tried here: hosted macOS runners can't
+      # The bundle as --install-app writes it. Opening mezzotint:// links isn't tried here: hosted macOS runners can't
       # be relied on to deliver Apple Events to a GUI app, so that is checked by hand on a Mac.
       - if: runner.os == 'macOS'
         run: |
-          cargo build --release -p stillroom-app
-          target/release/stillroom --install-app --to "$RUNNER_TEMP"
-          app="$RUNNER_TEMP/Stillroom.app"
+          cargo build --release -p mezzotint-app
+          target/release/mezzotint --install-app --to "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/Mezzotint.app"
           plutil -lint "$app/Contents/Info.plist"
           codesign --verify --verbose "$app"
           scheme=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" "$app/Contents/Info.plist")
-          test "$scheme" = stillroom
-      # The desktop entry routes a stillroom:// link to the one running window (screenshots in target/smoke/).
+          test "$scheme" = mezzotint
+      # The desktop entry routes a mezzotint:// link to the one running window (screenshots in target/smoke/).
       - if: runner.os == 'Linux'
         run: tools/smoke/install.sh
-      # node (preinstalled on the runners) runs the bookmarklet on fake pages (stillroom-app tests/bookmarklet.rs).
-      # The wasm32-unknown-unknown target and wasm-tools come from mise.toml, so fixtures_fresh (stillroom-plugins
+      # node (preinstalled on the runners) runs the bookmarklet on fake pages (mezzotint-app tests/bookmarklet.rs).
+      # The wasm32-unknown-unknown target and wasm-tools come from mise.toml, so fixtures_fresh (mezzotint-plugins
       # tests/fixtures.rs) must rebuild the plugin fixtures here and find them unchanged, never skip.
       - run: cargo nextest run --workspace --no-tests=pass
         env:
-          STILLROOM_REQUIRE_WASM: 1
+          MEZZOTINT_REQUIRE_WASM: 1
       # A screen that no longer matches tests/screens/linux/: its shot and <name>.diff.png (changes in red).
       - if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v7

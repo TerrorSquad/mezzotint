@@ -15,11 +15,11 @@
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value === 'stillroom-app' || @.name.value === 'stillroom-core')].version"
+          "jsonpath": "$.package[?(@.name.value === 'mezzotint-app' || @.name.value === 'mezzotint-core')].version"
         },
         {
           "type": "generic",
-          "path": "packaging/linux/io.github.TerrorSquad.Stillroom.metainfo.xml"
+          "path": "packaging/linux/io.github.TerrorSquad.Mezzotint.metainfo.xml"
         }
       ]
     }

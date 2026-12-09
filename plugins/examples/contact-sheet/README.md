@@ -1,6 +1,6 @@
 # Contact sheet
 
-A first-party example Stillroom exporter: each chosen gallery becomes contact sheets, A4 pages at 150 dpi of
+A first-party example Mezzotint exporter: each chosen gallery becomes contact sheets, A4 pages at 150 dpi of
 small pictures, four across, each with its number underneath and the gallery's title at the top. Pages are named
 `<gallery number>-<title>-p<page>.png`; at most 200 pages a gallery. A picture that won't decode leaves its cell
 empty and keeps its number.
@@ -22,5 +22,5 @@ From the repository root, with the toolchain from `mise.toml` (`mise install`):
 mise run plugin-examples   # tools/plugin-examples.sh: every example into plugins/examples/dist/, with SHA256SUMS
 ```
 
-The build is reproducible: `examples_fresh` in `crates/stillroom-plugins/tests/examples.rs` rebuilds and compares.
+The build is reproducible: `examples_fresh` in `crates/mezzotint-plugins/tests/examples.rs` rebuilds and compares.
 The pure logic has native tests: `cargo test` in this folder.

@@ -10,7 +10,7 @@ type = "system"
 restage = true
 group = "format"
 
-# Secrets in what is about to be committed (ADR 0027): gitleaks with Stillroom's rules, values redacted.
+# Secrets in what is about to be committed (ADR 0027): gitleaks with Mezzotint's rules, values redacted.
 [hooks.pre-commit.tools.gitleaks]
 command = "mise"
 args = [

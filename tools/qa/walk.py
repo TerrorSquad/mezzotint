@@ -4,7 +4,7 @@
 Started by tools/qa/walk.sh inside xvfb-run. Each control is found by asking the window (`where <id>` over its
 single-instance socket, `qa::socket`, test-support builds only): the scripts never hold coordinates. Each task writes
 target/qa/<task>-<UTC stamp>/report.md, a PNG per click, key and type, app.log and counts.json (the clicks and keys
-Task 14's budgets read). The language is defined by crates/stillroom-app/src/qa/steps.rs; `walk_dsl_parses` holds
+Task 14's budgets read). The language is defined by crates/mezzotint-app/src/qa/steps.rs; `walk_dsl_parses` holds
 every script to it, and this file follows it.
 """
 import json
@@ -21,7 +21,7 @@ FIXTURES = ("plain", "fresh", "keyed", "keyless", "none")
 ONE_ID = ("click", "right-click", "wait", "expect", "expect-not", "shot")
 WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick")
 PICKS = ("empty", "library", "zed-theme")
-# the keyed fixture's key (crates/stillroom-core/tests/fixtures/library-keyed, K1 in its tests): a throwaway
+# the keyed fixture's key (crates/mezzotint-core/tests/fixtures/library-keyed, K1 in its tests): a throwaway
 KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 SETTLE = 0.8
 
@@ -58,11 +58,11 @@ def cost(word, rest):
 
 def ask(runtime, *lines):
     """One question over the socket: the window's answer, or '' when it isn't listening yet."""
-    msg = ("stillroom 1\n" + "".join(l + "\n" for l in lines)).encode()
+    msg = ("mezzotint 1\n" + "".join(l + "\n" for l in lines)).encode()
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.settimeout(3)
-            s.connect(os.path.join(runtime, "stillroom.sock"))
+            s.connect(os.path.join(runtime, "mezzotint.sock"))
             s.sendall(msg)
             s.shutdown(socket.SHUT_WR)
             out = b""
@@ -119,18 +119,18 @@ class Walk:
             # keyless: the keyed library with its key nowhere (Key needed at start)
             src = "keyed" if name in ("keyed", "keyless") else "plain"
             shutil.copytree(
-                os.path.join(self.repo, f"crates/stillroom-core/tests/fixtures/library-{src}"), self.data
+                os.path.join(self.repo, f"crates/mezzotint-core/tests/fixtures/library-{src}"), self.data
             )
             # tiny gaps for the fake site (the reference's defaults are seconds a request)
             with open(os.path.join(self.data, "settings.json"), "w") as f:
                 json.dump({"pageDelayMs": 50, "imageDelayMs": 10}, f)
-            env["STILLROOM_DATA_DIR"] = self.data
+            env["MEZZOTINT_DATA_DIR"] = self.data
         if name == "plain":
-            os.makedirs(os.path.join(self.data, "stillroom"), exist_ok=True)
-            with open(os.path.join(self.data, "stillroom", "prefs.json"), "w") as f:
+            os.makedirs(os.path.join(self.data, "mezzotint"), exist_ok=True)
+            with open(os.path.join(self.data, "mezzotint", "prefs.json"), "w") as f:
                 json.dump({"welcomed": True}, f)
         if name == "keyed":
-            env["STILLROOM_KEY"] = KEY
+            env["MEZZOTINT_KEY"] = KEY
         return env
 
     def start(self, name):
@@ -140,17 +140,17 @@ class Walk:
             XDG_CONFIG_HOME=os.path.join(self.home, "config"),
             XDG_DATA_HOME=os.path.join(self.home, "share"),
             XDG_STATE_HOME=os.path.join(self.home, "state"),
-            STILLROOM_RUNTIME_DIR=self.runtime,
-            STILLROOM_ALLOW_PRIVATE_NETWORK="1",
-            STILLROOM_ENV_FILE=os.path.join(self.home, "empty.env"),
-            STILLROOM_QA_SOCKET="1",
+            MEZZOTINT_RUNTIME_DIR=self.runtime,
+            MEZZOTINT_ALLOW_PRIVATE_NETWORK="1",
+            MEZZOTINT_ENV_FILE=os.path.join(self.home, "empty.env"),
+            MEZZOTINT_QA_SOCKET="1",
             RUST_LOG=env.get("RUST_LOG", "warn"),
         )
         env.update(self.fixture(name))
         log = open(self.log, "ab")
         self.proc = subprocess.Popen([self.app], env=env, stdout=log, stderr=log, start_new_session=True)
         wid = subprocess.run(
-            ["timeout", "60", "xdotool", "search", "--sync", "--name", "^Stillroom$"],
+            ["timeout", "60", "xdotool", "search", "--sync", "--name", "^Mezzotint$"],
             capture_output=True,
             text=True,
         ).stdout.split()

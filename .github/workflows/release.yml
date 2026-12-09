@@ -135,7 +135,7 @@ jobs:
             echo "$HOME/.cargo/bin" >> $GITHUB_PATH
           fi
       - name: "Name the build's commit"
-        run: "echo \"STILLROOM_BUILD_COMMIT=$GITHUB_SHA\" >> \"$GITHUB_ENV\""
+        run: "echo \"MEZZOTINT_BUILD_COMMIT=$GITHUB_SHA\" >> \"$GITHUB_ENV\""
         shell: "bash"
       - name: "Use the pinned Rust"
         run: |

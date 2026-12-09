@@ -1,0 +1,5 @@
+---
+source: crates/mezzotint-core/tests/organise.rs
+expression: "text(&lib, None, &g, file)"
+---
+["40a397f48f6b.png","f27c1c4aeb48.webp","ebd65cf2998e.jpg","6f9ca6296f94.png","ca20dcc48187.jpg","dbe99f156b45.png"]

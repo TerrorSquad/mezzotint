@@ -1,0 +1,145 @@
+---
+source: crates/mezzotint-core/tests/walk.rs
+expression: /g/a-12-800-0?title=My%20Gallery
+---
+{
+  "name": "site-g-a-12-800-0-title-my-20gallery",
+  "title": "My Gallery",
+  "stated": null,
+  "items": [
+    {
+      "offset": 0,
+      "via": "http://site/s/a-12-800-0/0#0",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-0-800-0.jpeg"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 0,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 1,
+      "via": "http://site/s/a-12-800-0/0#1",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-1-800-0.png"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 1,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 2,
+      "via": "http://site/s/a-12-800-0/0#2",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-2-800-0.webp"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 2,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 3,
+      "via": "http://site/s/a-12-800-0/0#3",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-3-800-0.jpeg"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 3,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 4,
+      "via": "http://site/s/a-12-800-0/0#4",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-4-800-0.png"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 4,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 5,
+      "via": "http://site/s/a-12-800-0/0#5",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-5-800-0.webp"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 5,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 6,
+      "via": "http://site/s/a-12-800-0/0#6",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-6-800-0.jpeg"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 6,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 7,
+      "via": "http://site/s/a-12-800-0/0#7",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-7-800-0.png"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 7,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 8,
+      "via": "http://site/s/a-12-800-0/0#8",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-8-800-0.webp"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 8,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 9,
+      "via": "http://site/s/a-12-800-0/0#9",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-9-800-0.jpeg"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 9,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 10,
+      "via": "http://site/s/a-12-800-0/0#10",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-10-800-0.png"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 10,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    },
+    {
+      "offset": 11,
+      "via": "http://site/s/a-12-800-0/0#11",
+      "thumb": null,
+      "variants": [
+        "http://site/p/a-11-800-0.webp"
+      ],
+      "page": "http://site/g/a-12-800-0?title=My%20Gallery",
+      "onPage": 11,
+      "shownOn": "http://site/s/a-12-800-0/0"
+    }
+  ],
+  "notes": [],
+  "warnings": []
+}

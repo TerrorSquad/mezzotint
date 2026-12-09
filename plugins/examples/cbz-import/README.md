@@ -1,6 +1,6 @@
 # Comic archive import
 
-A first-party example Stillroom importer: every `.cbz` or `.zip` archive in the picked source becomes one gallery,
+A first-party example Mezzotint importer: every `.cbz` or `.zip` archive in the picked source becomes one gallery,
 titled by the archive's name and tagged `comic`, its pictures in reading order: names compare with numbers as
 numbers, so `page2` comes before `page10`. Other entries (`ComicInfo.xml`, `__MACOSX/`, hidden files) are left
 out.
@@ -24,5 +24,5 @@ From the repository root, with the toolchain from `mise.toml` (`mise install`):
 mise run plugin-examples   # tools/plugin-examples.sh: every example into plugins/examples/dist/, with SHA256SUMS
 ```
 
-The build is reproducible: `examples_fresh` in `crates/stillroom-plugins/tests/examples.rs` rebuilds and compares.
+The build is reproducible: `examples_fresh` in `crates/mezzotint-plugins/tests/examples.rs` rebuilds and compares.
 The pure logic has native tests: `cargo test` in this folder.

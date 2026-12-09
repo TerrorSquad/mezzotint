@@ -1,0 +1,46 @@
+---
+source: crates/mezzotint-core/tests/walk.rs
+expression: /v/c
+---
+{
+  "name": "site-v-c",
+  "title": null,
+  "stated": null,
+  "items": [
+    {
+      "offset": 0,
+      "via": "http://site/vs/c/0#0",
+      "thumb": null,
+      "variants": [
+        "http://site/p/c-0-800-0.jpeg"
+      ],
+      "page": "http://site/v/c",
+      "onPage": 0,
+      "shownOn": "http://site/vs/c/0"
+    },
+    {
+      "offset": 1,
+      "via": "http://site/vs/c/0#1",
+      "thumb": null,
+      "variants": [
+        "http://site/p/c-1-800-0.png"
+      ],
+      "page": "http://site/v/c",
+      "onPage": 1,
+      "shownOn": "http://site/vs/c/0"
+    },
+    {
+      "offset": 2,
+      "via": "http://site/vs/c/0#2",
+      "thumb": null,
+      "variants": [
+        "http://site/m/clip.webm"
+      ],
+      "page": "http://site/v/c",
+      "onPage": 2,
+      "shownOn": "http://site/vs/c/0"
+    }
+  ],
+  "notes": [],
+  "warnings": []
+}

@@ -1,7 +1,7 @@
-# Stillroom's threat model
+# Mezzotint's threat model
 
 This is the long form of Help's **Encryption explained** page (the `encryption` topic in
-`crates/stillroom-app/src/help.rs`). Help is the short, in-app version; this page says the same things in more
+`crates/mezzotint-app/src/help.rs`). Help is the short, in-app version; this page says the same things in more
 detail, for people reading the repository. Where the two disagree, one of them is wrong: `threat_model_matches_help`
 checks the facts they share.
 
@@ -10,29 +10,29 @@ Every defence below names the tests that hold it ("Held by"), so you can check t
 
 To report a weakness, see [SECURITY.md](../../SECURITY.md). Never in a public issue.
 
-## What Stillroom keeps
+## What Mezzotint keeps
 
-In the library's data folder (the format is Stillroom's own, [ADR 0010](../adr/0010-stillroom-owns-its-library-format.md)):
+In the library's data folder (the format is Mezzotint's own, [ADR 0010](../adr/0010-mezzotint-owns-its-library-format.md)):
 
 - pictures and their thumbnails;
 - the files beside them in each gallery: stars, the order, notes, tags, covers, set-aside pictures;
 - the index (an SQLite database) and what Search by look notes of each picture;
-- Stillroom's own files: settings, downloads and their jobs, cookies and site sign-ins, subscriptions, the
+- Mezzotint's own files: settings, downloads and their jobs, cookies and site sign-ins, subscriptions, the
   download archive, saved searches, labels, smart folders, rules, imported themes and installed plugins.
 
-Outside it: the key, wherever you keep it (the system keychain, a `.env` file, the `STILLROOM_KEY` setting, or
+Outside it: the key, wherever you keep it (the system keychain, a `.env` file, the `MEZZOTINT_KEY` setting, or
 your head), and, when you set one, a passphrase file that opens the key.
 
 ## How a library is sealed
 
 An encrypted library is sealed with a key: a long random string only you hold.
 
-- Every file Stillroom seals is AES-256-GCM, in chunks, each file starting `STILLRM1`. A changed, cut or reordered
+- Every file Mezzotint seals is AES-256-GCM, in chunks, each file starting `STILLRM1`. A changed, cut or reordered
   chunk fails to open; a wrong key opens nothing. The index is an SQLCipher database under a key derived from
   yours. Gallery folder names become random ids.
   Held by: `flipped_byte_fails`, `truncated_fails`, `swapped_chunks_fail`, `wrong_key_fails`,
   `sub_keys_are_fixed`, `existing_seals_open`, `own_json_is_sealed_and_named_safely`.
-- No key, or a wrong one: Stillroom opens nothing and writes nothing.
+- No key, or a wrong one: Mezzotint opens nothing and writes nothing.
   Held by: `wrong_key_writes_nothing`, `open_locked_writes_nothing`, `wrong_key_opens_nothing_writes_nothing`.
 - Encrypting a plain library, or changing the key, seals every file again, gallery by gallery, and can stop and
   carry on; no readable file of the library is left in its folder when it ends
@@ -80,7 +80,7 @@ isn't yours; nothing listens on the network.
 Held by: `runtime_dir_modes`, `foreign_fallback_dir_refused`, `open_runtime_dir_refused`, `no_web_server`,
 `oversized_and_slow_messages_dropped`.
 
-### A web page that opens a `stillroom://` link
+### A web page that opens a `mezzotint://` link
 
 Any page can open one, so an arriving address never acts alone: nothing is downloaded or requested until you click
 in the arrivals panel, and arrivals wait behind quick-hide's cover
@@ -112,10 +112,10 @@ Held by: `wasi_import_refused`, `memory_is_capped`, `spin_is_interrupted`, `no_s
 
 ### Someone looking over your shoulder, or a screen share
 
-Quick-hide covers the window; the title is always "Stillroom"; hidden galleries show nowhere until revealed, and a
+Quick-hide covers the window; the title is always "Mezzotint"; hidden galleries show nowhere until revealed, and a
 reveal ends at a lock, the cover, the panic key or closing the window
 ([ADR 0019](../adr/0019-out-of-sight.md)). The tray and the dock carry counts only, never a name.
-Held by: `quick_hide_covers_window`, `title_is_always_stillroom`, `no_recent_documents`, `every_listing_classified`,
+Held by: `quick_hide_covers_window`, `title_is_always_mezzotint`, `no_recent_documents`, `every_listing_classified`,
 `hidden_nowhere_on_screen`, `detach_drops_the_reveal`, `cover_drops_reveal`, `panic_order`,
 `tray_menu_has_no_names`, `launcher_entry_signal`.
 
@@ -132,7 +132,7 @@ Held by: `no_outside_links`.
 
 ## What it does not protect against
 
-- **Malware running as you while the library is open.** It can read what Stillroom can read.
+- **Malware running as you while the library is open.** It can read what Mezzotint can read.
 - **A keylogger,** which sees the key or passphrase as you type it.
 - **Copies your computer makes outside the library:** swap, the system's own caches, and anything you export or
   another program saves.

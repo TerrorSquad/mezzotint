@@ -3,28 +3,28 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FAQ · Stillroom</title>
-    <meta name="description" content="Short answers about Stillroom: platforms, cost, encryption, downloads and what is coming." />
+    <title>FAQ · Mezzotint</title>
+    <meta name="description" content="Short answers about Mezzotint: platforms, cost, encryption, downloads and what is coming." />
     <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
-    <link rel="canonical" href="https://terrorsquad.github.io/stillroom/faq.html" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/faq.html" />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Stillroom" />
-    <meta property="og:title" content="FAQ · Stillroom" />
-    <meta property="og:description" content="Short answers about Stillroom: platforms, cost, encryption, downloads and what is coming." />
-    <meta property="og:image" content="https://terrorsquad.github.io/stillroom/og.png" />
-    <meta property="og:url" content="https://terrorsquad.github.io/stillroom/faq.html" />
-    <meta property="og:image:alt" content="Stillroom: a fast, private gallery app for Linux and macOS" />
+    <meta property="og:site_name" content="Mezzotint" />
+    <meta property="og:title" content="FAQ · Mezzotint" />
+    <meta property="og:description" content="Short answers about Mezzotint: platforms, cost, encryption, downloads and what is coming." />
+    <meta property="og:image" content="https://terrorsquad.github.io/mezzotint/og.png" />
+    <meta property="og:url" content="https://terrorsquad.github.io/mezzotint/faq.html" />
+    <meta property="og:image:alt" content="Mezzotint: a fast, private gallery app for Linux and macOS" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://terrorsquad.github.io/stillroom/og.png" />
+    <meta name="twitter:image" content="https://terrorsquad.github.io/mezzotint/og.png" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28" /><span>Stillroom</span></a>
+        <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
         <nav aria-label="Main">
           <ul>
             <li><a href="./#features">Features</a></li>
@@ -42,7 +42,7 @@
         <p class="lede">Short answers. If yours isn't here, the README on GitHub goes into more detail.</p>
 
         <details open>
-          <summary>What is Stillroom?</summary>
+          <summary>What is Mezzotint?</summary>
           <div>
             <p>
               A desktop app for image galleries. It downloads them at full size, keeps them as a library in a folder
@@ -67,7 +67,7 @@
           <summary>What does it cost?</summary>
           <div>
             <p>
-              Nothing. Stillroom is free software under the GPL-3.0-or-later: you can use it, read the source, change
+              Nothing. Mezzotint is free software under the GPL-3.0-or-later: you can use it, read the source, change
               it and share it under that licence.
             </p>
           </div>
@@ -100,7 +100,7 @@
           <div>
             <p>
               An encrypted library is sealed with a key: pictures, thumbnails, names and the index all stay encrypted
-              on disk, and Stillroom reads the key from the environment, a <code>.env</code> file or your system
+              on disk, and Mezzotint reads the key from the environment, a <code>.env</code> file or your system
               keychain. To encrypt a library you already have, use <strong>Encrypt this library…</strong> in
               Settings, Security: it converts it in place, gallery by gallery, and can carry on after a crash. A
               passphrase can unlock it in place of the key. Details are on the
@@ -123,7 +123,7 @@
           <summary>Which sites can it download from?</summary>
           <div>
             <p>
-              Stillroom reads gallery pages over plain HTTP, using what it knows about common gallery layouts plus
+              Mezzotint reads gallery pages over plain HTTP, using what it knows about common gallery layouts plus
               per-site settings you can add. It does not get past logins, paywalls or bot checks for you: if a site
               needs you signed in, you can give it that site's cookies in a <code>cookies.txt</code> file. It knows
               the gallery software many sites run (WordPress, Lychee and Piwigo), and you can teach it a new site with a small site definition file you
@@ -144,12 +144,12 @@
         </details>
 
         <details>
-          <summary>Does Stillroom lock my pictures into its own format?</summary>
+          <summary>Does Mezzotint lock my pictures into its own format?</summary>
           <div>
             <p>
-              No. A gallery is a normal folder of picture files with a few small JSON files next to them. Stillroom's
+              No. A gallery is a normal folder of picture files with a few small JSON files next to them. Mezzotint's
               index is only a cache, rebuilt from those files whenever it needs to be. In an encrypted library the
-              files are sealed, so you need Stillroom (and the key) to read them.
+              files are sealed, so you need Mezzotint (and the key) to read them.
             </p>
           </div>
         </details>
@@ -170,7 +170,7 @@
           <div>
             <p>
               Whatever people ask for most. Ideas and bug reports are welcome as
-              <a href="https://github.com/TerrorSquad/stillroom/issues">issues</a>; releases say what changed.
+              <a href="https://github.com/TerrorSquad/mezzotint/issues">issues</a>; releases say what changed.
               There are no promises with dates.
             </p>
           </div>
@@ -180,12 +180,12 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>Stillroom is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
         <ul>
           <li><a href="privacy.html">Privacy</a></li>
           <li><a href="faq.html">FAQ</a></li>
-          <li><a href="https://github.com/TerrorSquad/stillroom">GitHub</a></li>
-          <li><a href="https://github.com/TerrorSquad/stillroom/releases/latest">Releases</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
           <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
         </ul>
       </div>

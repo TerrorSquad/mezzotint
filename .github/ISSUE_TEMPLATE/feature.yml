@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Stillroom could do, or do better.
+description: Something Mezzotint could do, or do better.
 labels: ["enhancement"]
 body:
   - type: markdown

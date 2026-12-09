@@ -217,7 +217,7 @@ mod plugin {
     use super::{COLUMNS, Grid, MAX_PAGES, PAGE_HEIGHT, PAGE_WIDTH, blank_page, page_name, place, png};
 
     wit_bindgen::generate!({
-        path: "../../../crates/stillroom-plugins/wit",
+        path: "../../../crates/mezzotint-plugins/wit",
         world: "plugin",
     });
 

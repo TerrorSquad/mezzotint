@@ -1,9 +1,9 @@
 //! The plugin manifest's fuzz body (M32, decision 10): a module of `fuzz/` (with its `plugins` feature) and of
-//! stillroom-plugins' `it` test binary, like `core_targets.rs`.
+//! mezzotint-plugins' `it` test binary, like `core_targets.rs`.
 
 /// A component's manifest section: read and checked, an error and never a panic.
 pub fn plugin_manifest(data: &[u8]) {
-    let _ = stillroom_plugins::manifest::Manifest::parse(data);
+    let _ = mezzotint_plugins::manifest::Manifest::parse(data);
 }
 
 /// A target's name and its body.

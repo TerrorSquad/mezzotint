@@ -1,0 +1,6 @@
+---
+source: crates/mezzotint-core/tests/labels.rs
+assertion_line: 98
+expression: "String::from_utf8(own(&lib, \"tag-groups.json\")).unwrap()"
+---
+{"groups":[{"id":"people01","name":"People","colour":"blue","tags":["anna","bob"]},{"id":"places01","name":"Places","colour":"green","tags":["paris"]}]}

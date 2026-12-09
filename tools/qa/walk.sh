@@ -14,8 +14,8 @@ fi
 [ $# -gt 0 ] || set -- all
 target=${CARGO_TARGET_DIR:-$PWD/target}
 case $target in /*) ;; *) target=$PWD/$target ;; esac
-cargo build -q -p stillroom-app --release --features test-support --bin stillroom
-cargo build -q -p stillroom-fake-site --example serve
+cargo build -q -p mezzotint-app --release --features test-support --bin mezzotint
+cargo build -q -p mezzotint-fake-site --example serve
 mkdir -p target/qa
 work=$(mktemp -d)
 "$target/debug/examples/serve" >"$work/site.txt" &
@@ -29,4 +29,4 @@ lvp=${LVP_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}
 [ -n "$lvp" ] || { echo "walk: lavapipe not found (install mesa-vulkan-drivers)" >&2; exit 1; }
 env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" \
   xvfb-run -a -s '-screen 0 1280x800x24' python3 -I tools/qa/walk.py \
-  "$target/release/stillroom" "$PWD" "$site" "$PWD/target/qa" "$@"
+  "$target/release/mezzotint" "$PWD" "$site" "$PWD/target/qa" "$@"

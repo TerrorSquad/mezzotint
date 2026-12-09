@@ -1,0 +1,5 @@
+---
+source: crates/mezzotint-core/tests/collections.rs
+expression: "std::fs::read_to_string(path(&lib)).unwrap()"
+---
+[{"id":"aaaaaaaa","name":"Summer","galleries":["alpha","beta"]},{"id":"bbbbbbbb","name":"Empty","galleries":[]}]

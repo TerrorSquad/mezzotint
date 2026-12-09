@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/stillroom-*"]
+members = ["crates/mezzotint-*"]
 # The plugin fixtures build for wasm32-unknown-unknown only (tools/plugin-fixture.sh), and fuzz/ on nightly only
 # (cargo-fuzz): ordinary builds skip them.
 exclude = ["plugins", "fuzz"]
@@ -10,13 +10,13 @@ edition = "2024"
 version = "0.1.1"
 license = "GPL-3.0-or-later"
 publish = false
-repository = "https://github.com/TerrorSquad/stillroom"
+repository = "https://github.com/TerrorSquad/mezzotint"
 
 [workspace.dependencies]
 aes-gcm = { version = "0.11.1", features = ["zeroize"] }
 hkdf = "0.13.0"
 rand = "0.10.4"
-# the monkey's seeded walks (stillroom-app tests): a stream fixed by its algorithm, not by rand's StdRng choice
+# the monkey's seeded walks (mezzotint-app tests): a stream fixed by its algorithm, not by rand's StdRng choice
 rand_chacha = "0.9.0"
 sha2 = "0.11.2"
 # the update check's version comparison (update.rs)
@@ -27,7 +27,7 @@ hmac = "0.13.0"
 sha1 = "0.11.0"
 zeroize = { version = "1.9.2", features = ["derive"] }
 tempfile = "3"
-# the icon generator (stillroom-app/examples/make_icon.rs): the version GPUI already brings in, without text or images
+# the icon generator (mezzotint-app/examples/make_icon.rs): the version GPUI already brings in, without text or images
 resvg = { version = "=0.46.0", default-features = false }
 thiserror = "2.0.21"
 tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
@@ -47,27 +47,27 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 bytes = "1.12.2"
 url = "2.5.9"
-# decodeURIComponent for stillroom:// links; already in the lock through url
+# decodeURIComponent for mezzotint:// links; already in the lock through url
 percent-encoding = "2.3.2"
 regex = "1.13.2"
 # site definitions (download/sites): TOML files the owner writes; already in the lock at this version
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
-# CSS selectors in site definitions; the version stillroom-sites already uses
+# CSS selectors in site definitions; the version mezzotint-sites already uses
 scraper = { version = "0.29.0", features = ["deterministic"], default-features = false }
 # statvfs for the free space on the library's disk (download/store.rs), and errno names for hard-link fallbacks;
-# getuid and the socket peer's uid for the single-instance socket (stillroom-app/src/instance.rs); stdin read raw and
-# its terminal's echo turned off for stillroom-cli's --key-stdin.
+# getuid and the socket peer's uid for the single-instance socket (mezzotint-app/src/instance.rs); stdin read raw and
+# its terminal's echo turned off for mezzotint-cli's --key-stdin.
 rustix = { version = "1.1.6", default-features = false, features = ["std", "fs", "process", "net", "termios"] }
 # the single-instance socket's messages into the app; already in the lock through GPUI
 async-channel = "2.5.0"
-stillroom-fake-site = { path = "crates/stillroom-fake-site" }
+mezzotint-fake-site = { path = "crates/mezzotint-fake-site" }
 webp = { version = "0.3", default-features = false }
 gpui-kit = "0.13.0"
-stillroom-sites = { path = "crates/stillroom-sites" }
-# the presence-checked keychain item (stillroom-app/src/unlock.rs, macOS only); already in the lock through rustls'
+mezzotint-sites = { path = "crates/mezzotint-sites" }
+# the presence-checked keychain item (mezzotint-app/src/unlock.rs, macOS only); already in the lock through rustls'
 # platform verifier
 security-framework = "3.7.0"
-# Hide from screen sharing (stillroom-app/src/sharing.rs) and the Dock badge (stillroom-app/src/dock.rs), macOS only:
+# Hide from screen sharing (mezzotint-app/src/sharing.rs) and the Dock badge (mezzotint-app/src/dock.rs), macOS only:
 # the window's sharing type and the badge through safe calls; already in the lock through GPUI's macOS backend, at
 # these versions
 objc2 = "0.6.5"
@@ -79,10 +79,10 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSWindow",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString"] }
-# the tray (stillroom-app/src/tray.rs): Linux's StatusNotifierItem over the session bus, pure Rust, no GTK (Unlicense,
+# the tray (mezzotint-app/src/tray.rs): Linux's StatusNotifierItem over the session bus, pure Rust, no GTK (Unlicense,
 # allowed in deny.toml for it); macOS's menu-bar item (NSStatusItem through muda), default features off so no GTK.
 # zbus is the version GPUI's Linux backend already brings, with its async-io executor: it asks whether a tray host is
-# there, and reads the screen-lock signals on the session and system buses (stillroom-app/src/screen_watch.rs).
+# there, and reads the screen-lock signals on the session and system buses (mezzotint-app/src/screen_watch.rs).
 ksni = { version = "0.3.8", default-features = false, features = ["blocking", "async-io"] }
 tray-icon = { version = "0.27.0", default-features = false }
 zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }

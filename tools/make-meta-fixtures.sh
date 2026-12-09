@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the metadata and JPEG XL test pictures in crates/stillroom-core/tests/fixtures/pictures/ (ADR 0024). Run
+# Makes the metadata and JPEG XL test pictures in crates/mezzotint-core/tests/fixtures/pictures/ (ADR 0024). Run
 # once by hand; the files are checked in, so tests never need these tools. Needs exiftool, cjxl and djxl (libjxl) and
 # python3 (standard library only). Every text in them is written here by hand: no generator's real output.
 #
@@ -12,12 +12,12 @@
 #   container.jxl   the same in the ISO BMFF container
 #   oriented.jxl    a JPEG transcoded to JPEG XL with EXIF orientation 6 in its header
 #   exif.jxl        exif.jpg transcoded, its EXIF in a plain `Exif` box
-#   details.jpg     (crates/stillroom-app/tests/fixtures/) exif.jpg's camera data, the A1111 UserComment and GPS
+#   details.jpg     (crates/mezzotint-app/tests/fixtures/) exif.jpg's camera data, the A1111 UserComment and GPS
 #                   together, for the window's details panel and its smoke screen
 #   huge-header.jxl a hand-built codestream header claiming 100000 x 100000 pixels, no picture after it
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
-out="$root/crates/stillroom-core/tests/fixtures/pictures"
+out="$root/crates/mezzotint-core/tests/fixtures/pictures"
 mkdir -p "$out"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -55,7 +55,7 @@ Steps: 20, Sampler: DPM++ 2M Karras, CFG scale: 7, Seed: 1234567890, Size: 512x5
 cp "$work/base.jpg" "$out/a1111.jpg"
 et -all= -UserComment="$params" "$out/a1111.jpg"
 
-app="$root/crates/stillroom-app/tests/fixtures"
+app="$root/crates/mezzotint-app/tests/fixtures"
 cp "$out/exif.jpg" "$app/details.jpg"
 et -Orientation#=1 -UserComment="$params" -GPSLatitude=48.858222 -GPSLatitudeRef=N -GPSLongitude=2.2945 \
   -GPSLongitudeRef=W -GPSAltitude=35.5 -GPSAltitudeRef=0 "$app/details.jpg"

@@ -101,7 +101,7 @@ mod plugin {
     use super::{Rect, centre_square, encode, output_for, trim_rect};
 
     wit_bindgen::generate!({
-        path: "../../../crates/stillroom-plugins/wit",
+        path: "../../../crates/mezzotint-plugins/wit",
         world: "plugin",
     });
 
