@@ -491,6 +491,63 @@ fn downloads_speed_and_hours(cx: &mut TestAppContext) {
     assert!(cx.update(|w, _| w.try_find("hours-apart").is_none()));
 }
 
+/// Settings › Downloads' Pages a minute and Pictures a minute: a whole number within bounds saved and given to the
+/// running engine at once as the shortest gap per server, one out of bounds said and not saved, empty for none.
+#[gpui_kit::test]
+fn downloads_requests_a_minute(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    cx.simulate_resize(gpui_kit::size(px(1280.), px(2400.)));
+    for _ in 0..50 {
+        frames(cx);
+        if view.read_with(cx, |app, _| app.downloads.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    click(cx, "settings-cat-downloads");
+    frames(cx);
+    assert!(has(cx, "settings-pages-per-minute") && has(cx, "settings-pictures-per-minute"));
+    let engine = view.read_with(cx, |app, _| app.downloads.clone()).unwrap();
+    assert_eq!(engine.request_gaps(), (0, 0), "no limit by default");
+    let (pages, pictures) = view.read_with(cx, |app, _| {
+        let s = app.settings.as_ref().unwrap();
+        (s.pages_per_minute.clone(), s.pictures_per_minute.clone())
+    });
+    let typed =
+        |field: &gpui_kit::Entity<gpui_kit::component::input::InputState>, text: &str, cx: &mut VisualTestContext| {
+            cx.update(|window, cx| field.update(cx, |s, cx| s.focus(window, cx)));
+            cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+                "cmd-a backspace"
+            } else {
+                "ctrl-a backspace"
+            });
+            cx.simulate_input(text);
+            frames(cx);
+        };
+    typed(&pages, "30", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.pages_per_minute == Some(30));
+    assert_eq!(engine.request_gaps(), (2000, 0), "the engine has it at once");
+    // typed on to 30x: said, and the last good value kept
+    cx.simulate_input("x");
+    frames(cx);
+    assert!(has(cx, "pages-per-minute-bad"));
+    assert_eq!(
+        view.read_with(cx, |app, _| app.prefs.downloads.pages_per_minute),
+        Some(30)
+    );
+    typed(&pictures, "6001", cx);
+    assert!(has(cx, "pictures-per-minute-bad"), "over the bound");
+    typed(&pictures, "120", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.pictures_per_minute == Some(120));
+    assert!(!has(cx, "pictures-per-minute-bad"));
+    assert_eq!(engine.request_gaps(), (2000, 500));
+    typed(&pages, "", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.pages_per_minute.is_none());
+    assert_eq!(engine.request_gaps(), (0, 500));
+}
+
 fn has(cx: &mut VisualTestContext, id: &'static str) -> bool {
     cx.update(|w, _| w.try_find(id).is_some())
 }
