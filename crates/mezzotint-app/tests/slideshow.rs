@@ -414,7 +414,7 @@ fn slideshow_prefs_come_back(cx: &mut TestAppContext) {
         loop_on: false,
         order: Order::Pixels,
         wrap: false,
-        bars: mezzotint_app::slideshow::Bars::Stay,
+        bars: mezzotint_app::slideshow::Bars::Fade,
     };
     {
         let (view, cx) = open(cx, &data, d.path(), &[]);
