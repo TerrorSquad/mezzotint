@@ -38,7 +38,8 @@ cask "mezzotint" do
       rmdir: "~/Library/Application Support/stillroom"
 
   caveats <<~EOS
-    Mezzotint isn't signed by Apple. The first time, open it from Applications with right-click (or Control-click)
-    and Open, then Open again in the dialog.
+    Mezzotint isn't signed by Apple, so macOS blocks it the first time. Open it once, then in
+    System Settings > Privacy & Security click Open Anyway. Or run:
+      xattr -dr com.apple.quarantine /Applications/Mezzotint.app
   EOS
 end

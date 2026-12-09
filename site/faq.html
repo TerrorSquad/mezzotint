@@ -77,10 +77,11 @@
           <summary>Why does macOS refuse to open it the first time?</summary>
           <div>
             <p>
-              Mac builds are not signed with an Apple Developer ID yet. Right-click (or Control-click) the app, choose
-              <strong>Open</strong>, then <strong>Open</strong> again. macOS remembers your choice, and after that it
-              opens normally.
+              Mac builds are not signed with an Apple Developer ID yet. Open the app once and dismiss the warning, then
+              in <strong>System Settings › Privacy &amp; Security</strong> click <strong>Open Anyway</strong>. macOS
+              remembers your choice, and after that it opens normally. Or run this in Terminal:
             </p>
+            <pre><code>xattr -dr com.apple.quarantine /Applications/Mezzotint.app</code></pre>
           </div>
         </details>
 

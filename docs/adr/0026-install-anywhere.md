@@ -30,7 +30,8 @@ it was written, for the reasoning.
   decision 7's formula and "no cask". Official `homebrew/cask` refuses unsigned apps; an own tap doesn't. The cask
   installs `Mezzotint.app` (the bundle `--install-app` writes, plus `mezzotint-cli`, signed ad hoc) from a zip per
   architecture on the release, and links `mezzotint` and `mezzotint-cli` onto the path. Still unsigned: its caveat
-  and the README say right-click › Open the first time. Homebrew's `--no-quarantine` is being phased out, so nothing
+  and the README say right-click › Open the first time (amended 2026-12-09: macOS 15 dropped that; they say
+  Open Anyway in System Settings › Privacy & Security, or `xattr -dr com.apple.quarantine`). Homebrew's `--no-quarantine` is being phased out, so nothing
   relies on it. dist's Homebrew installer is off: one Homebrew package, not two.
 - **How the extras ship.** Decision 2 and 4's "dist custom job" (`global-artifacts-jobs`) can't be used: dist 0.34.0
   writes a custom job's `uses:` as `$/.github/workflows/…`, which GitHub refuses, and `release.yml` is never edited
