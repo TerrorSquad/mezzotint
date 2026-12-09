@@ -668,15 +668,15 @@ fn slideshow_chip_popover_sets_speed(cx: &mut TestAppContext) {
         );
     });
     frames(cx);
-    assert_eq!(v.read_with(cx, |v, _| v.prefs.interval), 10);
+    assert_eq!(v.read_with(cx, |v, _| v.prefs.interval), 250);
     assert_eq!(
         view.read_with(cx, |app, _| app.prefs.viewer.interval),
-        10,
+        250,
         "the app saves it"
     );
     // the keys move the popover's controls along
     keys("[", cx);
-    assert_eq!(v.read_with(cx, |v, _| v.prefs.interval), 25);
+    assert_eq!(v.read_with(cx, |v, _| v.prefs.interval), 500);
     keys("escape", cx);
     assert!(
         cx.update(|window, _| window.try_find("viewer-slideshow-menu"))

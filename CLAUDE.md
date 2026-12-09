@@ -23,7 +23,7 @@ a test that opens the old shape.
   `tools/lfs-push.sh`: forge's hook stands in for git-lfs's own, and git-lfs is pinned in `mise.toml`) and
   (`tools/pre-push.sh`) skips the tests when HEAD's tree is the one
   `check` stamped; otherwise it runs nextest with the `prepush` profile (`.config/nextest.toml`), which leaves out the
-  slow set (> 20 s alone: `fast_memory_is_flat`, `strip_memory_bounded`, `download_e2e::*`, the reachability walks
+  slow set (> 20 s alone: `strip_memory_bounded`, `download_e2e::*`, the reachability walks
   `qa::reach::nothing_buried_*` at 4-6 minutes each alone, killed at 20; `check` and CI run it).
 - Long loops are one test per case so nextest runs them side by side: `convert::crash_matrix_<owner>::<kind>_<crash>`
   (app; `crash_matrix_is_whole` holds the list), `convert::{resume_at_every_step_encrypt,resume_at_every_step_rotate,

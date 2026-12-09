@@ -108,8 +108,8 @@ fn settings_saved(cx: &mut TestAppContext) {
             cx,
         );
     });
-    wait_for_prefs(&data, cx, |p| p.viewer.interval == 10);
-    assert_eq!(view.read_with(cx, |app, _| app.prefs.viewer.interval), 10);
+    wait_for_prefs(&data, cx, |p| p.viewer.interval == 250);
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.viewer.interval), 250);
     assert_eq!(
         saved(&data).appearance.text_size,
         TextSize::Large,

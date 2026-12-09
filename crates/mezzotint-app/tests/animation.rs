@@ -496,35 +496,6 @@ fn settle_soft(v: &Entity<Viewer>, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn fast_show_first_frame(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = library(
-        d.path(),
-        &[(fixture("anim.gif"), "gif"), (still(ImageFormat::Png), "png")],
-    );
-    let (_, v, cx) = open_at(cx, &data, d.path(), 0);
-    settle(&v, cx);
-    v.update(cx, |v, cx| {
-        v.prefs.interval = 100;
-        v.set_playing(true, cx);
-    });
-    frames(cx);
-    v.read_with(cx, |v, _| {
-        assert!(v.frames().is_none(), "a fast show doesn't animate");
-        assert!(v.shown_kind().is_some());
-    });
-    let [r, g, b] = shown_pixel(&v, cx);
-    assert!(r > 200 && g < 60 && b < 60, "the first frame, red: {r} {g} {b}");
-    // slow again: it plays
-    v.update(cx, |v, cx| {
-        v.prefs.interval = 5000;
-        v.set_playing(true, cx);
-    });
-    settle(&v, cx);
-    assert_eq!(frame(&v, cx), Some(0));
-}
-
-#[gpui_kit::test]
 fn anim_actions_need_an_animation(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(

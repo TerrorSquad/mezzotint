@@ -186,6 +186,6 @@ Every screen rendered offscreen, light and dark, compared with `tests/screens/<o
 
 ## The slow set
 
-Tests over 20 s alone (`qa::reach::nothing_buried_*`, `fast_memory_is_flat`, `strip_memory_bounded`,
+Tests over 20 s alone (`qa::reach::nothing_buried_*`, `strip_memory_bounded`,
 `download_e2e::*`) are left out of `mise run quick` and pre-push, and run in `check` and CI. A new QA test that
 takes more than 20 s joins that list in `.config/nextest.toml` and `tools/quick.sh`.

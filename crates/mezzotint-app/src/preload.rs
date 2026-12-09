@@ -13,7 +13,7 @@ pub const MAX_PIXELS: u64 = 150_000_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Full,
-    /// The 960 px thumbnail, used by fast shows.
+    /// The 960 px thumbnail, standing in until the full size comes.
     Thumb,
     /// The full size at most the strip's width: a picture in the vertical strip.
     Strip,

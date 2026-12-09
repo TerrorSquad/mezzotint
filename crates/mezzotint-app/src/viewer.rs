@@ -24,8 +24,7 @@ use crate::schedule::near_to_far;
 use crate::settings::{Labels, ORDERS, TRANSITIONS, speed_step, step_interval};
 use crate::showme;
 use crate::slideshow::{
-    Bars, Clock, Order, Sequence, SlidePrefs, Tick, Transition, fade_alpha, fade_ms, fast, ken_burns, look_ahead,
-    speed_label,
+    Bars, Clock, Order, Sequence, SlidePrefs, Tick, Transition, fade_alpha, fade_ms, ken_burns, look_ahead, speed_label,
 };
 use crate::strip_view::{PAGE, Strip};
 use crate::suggest_view::Offers;
@@ -717,18 +716,9 @@ impl Viewer {
         out
     }
 
-    /// Fast shows race on thumbnails, unless the full size is here already.
-    fn kind_for(&self, i: usize) -> Kind {
-        if self.playing && fast(self.prefs.interval) && !self.cache.contains(&(i, Kind::Full)) {
-            Kind::Thumb
-        } else {
-            Kind::Full
-        }
-    }
-
-    /// The slideshow may move to `i`: a video (never decoded), or held at the kind it would be shown at.
+    /// The slideshow may move to `i`: a video (never decoded), or held at full size.
     fn ready(&self, i: usize) -> bool {
-        is_video(&self.items[i].1.file) || self.cache.contains(&(i, self.kind_for(i)))
+        is_video(&self.items[i].1.file) || self.cache.contains(&(i, Kind::Full))
     }
 
     /// What should be decoded, nearest first. Paused: the current picture and its neighbours. Playing: the current
@@ -793,11 +783,10 @@ impl Viewer {
             if is_video(&self.items[j].1.file) {
                 continue;
             }
-            let kind = self.kind_for(j);
-            if j == i && kind == Kind::Full && !self.cache.contains(&(i, Kind::Full)) {
+            if j == i && !self.cache.contains(&(i, Kind::Full)) {
                 out.push((i, Kind::Thumb));
             }
-            out.push((j, kind));
+            out.push((j, Kind::Full));
         }
         out
     }
@@ -1467,7 +1456,6 @@ impl Viewer {
             self.start_ticker(cx);
         }
         self.arm_idle(cx);
-        // a fast show shows first frames only
         self.sync_anim(cx);
         self.load(cx);
         cx.notify();
@@ -1501,15 +1489,13 @@ impl Viewer {
         Some(format!("{} / {}", a.frames.index()? + 1, a.frames.total()))
     }
 
-    /// Animates the picture on screen when its bytes are an animation, unless a fast show plays (it shows first
-    /// frames only); any other animation stops. Starting reads the bytes again and starts the decoder thread, off
+    /// Animates the picture on screen when its bytes are an animation; any other animation stops. Starting reads the bytes again and starts the decoder thread, off
     /// the UI thread.
     fn sync_anim(&mut self, cx: &mut Context<Self>) {
         let index = self.index;
         let want = self.animated.get(&index).copied().filter(|_| {
             // spreads and the strip show stills
-            self.mode == Mode::Single
-                && !(self.anim_failed.contains(&index) || self.playing && fast(self.prefs.interval))
+            self.mode == Mode::Single && !self.anim_failed.contains(&index)
         });
         let here = self.anim.as_ref().is_some_and(|a| a.index == index)
             || self.anim_start.as_ref().is_some_and(|s| s.0 == index);
@@ -2081,7 +2067,7 @@ impl Viewer {
     }
 
     /// Ken Burns' scale over fit and offset (fractions of the picture) now, while it applies: playing (or paused
-    /// in a show, held where it was) in a single view at fit, not zoomed by hand, not a fast show, and the system
+    /// in a show, held where it was) in a single view at fit, not zoomed by hand, and the system
     /// not asking for less motion. The picture's own index is the seed, so each picture moves its own way and the
     /// same way each time.
     #[must_use]
@@ -2091,7 +2077,6 @@ impl Viewer {
             && self.mode == Mode::Single
             && self.fit == Fit::Fit
             && !self.zoomed
-            && !fast(self.prefs.interval)
             && !cx.reduce_motion())
         .then(|| ken_burns(self.kb_progress(), self.index as u64))
     }
@@ -2174,8 +2159,6 @@ impl Viewer {
         if let Some(menu) = &mut self.slide_menu {
             menu.stale = true;
         }
-        // into a fast show or out of one
-        self.sync_anim(cx);
         cx.emit(ViewerEvent::Prefs(prefs));
         cx.notify();
     }

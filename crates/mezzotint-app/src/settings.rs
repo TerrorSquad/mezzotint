@@ -1777,8 +1777,8 @@ mod tests {
             assert_eq!(step_interval(speed_step(s)), s);
         }
         assert_eq!(step_interval(0.), 10_000, "slowest on the left");
-        assert_eq!(step_interval(10.), 10, "fastest on the right");
-        assert_eq!(step_interval(99.), 10, "clamped");
+        assert_eq!(step_interval(6.), 250, "fastest on the right");
+        assert_eq!(step_interval(99.), 250, "clamped");
         assert_eq!(
             speed_step(4000),
             speed_step(5000),

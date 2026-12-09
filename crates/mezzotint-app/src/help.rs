@@ -282,7 +282,7 @@ another screen (Help with {key:app.help} too) ends the slideshow.
 
 The transition is a crossfade, Ken Burns or none. Ken Burns crossfades between pictures and also moves each picture \
 slowly, zooming in or out a little toward one of its corners, over the whole time it is shown. It applies to a \
-picture at its fitted size that you haven't zoomed yourself, and not in a fast show, a spread or a strip. Pausing \
+picture at its fitted size that you haven't zoomed yourself, and not in a spread or a strip. Pausing \
 holds the picture where it is, and playing again carries on from there. When the system asks for less motion, a \
 Ken Burns show crossfades and doesn't move.
 
@@ -304,8 +304,8 @@ Pictures next to it, grids and the filmstrip show its first frame.
 - {key:viewer.anim_prev} and {key:viewer.anim_next} step one frame back or on (a step pauses it first). The top bar \
 shows which frame you are on while it is paused.
 
-Quick-hide pauses an animation, and coming back doesn't play it again. A fast slideshow shows first frames only; a \
-slower one plays the animation while it is shown. When the system asks for less motion, animations start paused. \
+Quick-hide pauses an animation, and coming back doesn't play it again. A slideshow plays the animation while it is \
+shown. When the system asks for less motion, animations start paused. \
 A very large animation is shown as a still picture.
 
 See [Looking at pictures](help:viewer) and [all the keys](help:keys).",
@@ -2150,6 +2150,8 @@ is installed.",
 isn't encrypted, where they did nothing.",
             "The slideshow's orders are gallery order and Shuffle: Largest file first and Highest resolution first \
 are gone, and O with them (S still shuffles). A show saved in one of them plays in gallery order.",
+            "The slideshow's fastest speed is 250 ms a picture: the faster ones flashed by too quickly to see. A \
+show saved faster plays at 250 ms.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",
