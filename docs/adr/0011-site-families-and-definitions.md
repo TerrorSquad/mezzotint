@@ -1,7 +1,7 @@
 # 0011. Site families are built-in TOML definitions, read by the one interpreter that reads the owner's own
 
 - Date: 2026-11-29
-- Status: Accepted (amended 2026-12-23: the image-board families were removed; Stillroom ships only the gallery
+- Status: Accepted (amended 2026-12-09: the image-board families were removed; Stillroom ships only the gallery
   families below)
 
 ## Context

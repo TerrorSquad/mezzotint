@@ -806,11 +806,14 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   through `tools/appimage.sh metainfo`), the AUR package by `tools/aur.sh check`; `mise run package` runs them all.
   Checksums, SBOM, auditable binaries, attestations and `STILLROOM_BUILD_COMMIT` (`.github/build-setup.yml`) are dist
   settings; `release.yml` stays generated (`tools/check-dist.sh`, `release_yml_generated`). No dist installer and no
-  dist custom jobs (0.34.0 writes their `uses:` as `$/…`): `release-extras.yml` runs on the Release workflow's
-  completion (or by hand with a tag), packs that release's own binaries into the AppImage and `Stillroom.app` zips
-  per architecture (the bundle from `--install-app --to`, the CLI added, signed ad hoc), uploads them with their
-  `.sha256` and attestations, then fills the cask and pushes it with `HOMEBREW_TAP_SSH_KEY` (a write deploy key on the tap only)
-  (`cask_names_release_files`). release-please bumps the PKGBUILD and the metainfo's release (`extra-files`). macOS
+  dist custom jobs (0.34.0 writes their `uses:` as `$/…`). CI builds Linux only (dist's one target; macOS minutes
+  are dear): `release-extras.yml` runs on the Release workflow's completion (or by hand with a tag), packs that
+  release's Linux binaries into the AppImage, uploads it with its `.sha256` and attestation, and writes the release
+  notes. The macOS half is `tools/macos-release.sh <tag>`, run by the owner on a Mac: it builds both architectures
+  from the tag with the pinned Rust, packs `Stillroom.app` zips per architecture (the bundle from `--install-app
+  --to`, the CLI added, signed ad hoc), uploads them with their `.sha256`, adds the macOS rows to the notes and
+  pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
+  the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the PKGBUILD and the metainfo's release (`extra-files`). macOS
   stays unsigned: the cask's caveat and the README say right-click › Open.
 
 ## Workflow

@@ -1,5 +1,5 @@
 //! The release's own files (ADR 0026): release.yml stays dist's output, and the Homebrew cask names exactly the zips
-//! release-extras.yml uploads.
+//! tools/macos-release.sh uploads.
 
 use std::path::Path;
 
@@ -21,16 +21,16 @@ fn release_yml_generated() {
     assert!(check.contains("dist generate --check"));
 }
 
-/// The cask's address, per architecture, is a zip release-extras.yml makes and uploads, and the binaries it links are
-/// the two the workflow puts in the bundle.
+/// The cask's address, per architecture, is a zip tools/macos-release.sh makes and uploads, and the binaries it links
+/// are the two the script puts in the bundle. CI builds no macOS: release.yml and release-extras.yml name none.
 #[test]
 fn cask_names_release_files() {
     let cask = repo_file("packaging/homebrew/stillroom.rb.in");
-    let extras = repo_file(".github/workflows/release-extras.yml");
+    let extras = repo_file("tools/macos-release.sh");
     assert!(cask.contains(r#"arch arm: "aarch64", intel: "x86_64""#));
     assert!(cask.contains("/releases/download/v#{version}/Stillroom-#{version}-macos-#{arch}.zip\""));
     assert!(extras.contains("for arch in aarch64 x86_64; do"));
-    assert!(extras.contains("zip=Stillroom-$VERSION-macos-$arch.zip"));
+    assert!(extras.contains("zip=Stillroom-$version-macos-$arch.zip"));
     for placeholder in ["@VERSION@", "@SHA256_AARCH64@", "@SHA256_X86_64@"] {
         assert!(
             cask.contains(placeholder) && extras.contains(placeholder),
@@ -39,6 +39,9 @@ fn cask_names_release_files() {
     }
     for bin in ["stillroom", "stillroom-cli"] {
         assert!(cask.contains(&format!(r##"binary "#{{appdir}}/Stillroom.app/Contents/MacOS/{bin}""##)));
-        assert!(extras.contains(&format!("\"bins/stillroom-app-$arch-apple-darwin/{bin}\"")));
+        assert!(extras.contains(&format!("\"$bins/{bin}\"")));
+    }
+    for ci in [".github/workflows/release.yml", ".github/workflows/release-extras.yml"] {
+        assert!(!repo_file(ci).contains("apple-darwin"), "{ci} builds macOS");
     }
 }

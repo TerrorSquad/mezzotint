@@ -28,9 +28,11 @@ it was written, for the reasoning.
 - **How the extras ship.** Decision 2 and 4's "dist custom job" (`global-artifacts-jobs`) can't be used: dist 0.34.0
   writes a custom job's `uses:` as `$/.github/workflows/…`, which GitHub refuses, and `release.yml` is never edited
   by hand. `release-extras.yml` runs instead when the Release workflow completes (or by hand with a tag): it packs
-  that release's own binaries into the AppImage and the macOS zips, uploads each with its `.sha256` and a build
-  attestation, then fills `packaging/homebrew/stillroom.rb.in` and pushes the cask with the `HOMEBREW_TAP_SSH_KEY`
-  secret (the private half of a write deploy key on the tap: it pushes there and nowhere else; set 2026-12-22). dist's combined `sha256.sum` therefore lists only dist's own files. The build commit reaches About through
+  that release's own binaries into the AppImage and uploads it with its `.sha256` and a build attestation.
+  Amended 2026-12-09: CI builds Linux only, since macOS runner minutes are dear; `tools/macos-release.sh`, run by the
+  owner on a Mac, builds both macOS architectures from the tag, uploads the zips with their `.sha256` (no
+  attestation: only CI can make one) and pushes the filled `packaging/homebrew/stillroom.rb.in` with the owner's own
+  git access. The tap's CI deploy key and `HOMEBREW_TAP_SSH_KEY` are gone. dist's combined `sha256.sum` therefore lists only dist's own files. The build commit reaches About through
   dist's `github-build-setup` (`.github/build-setup.yml`).
 
 ## Context

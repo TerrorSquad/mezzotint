@@ -24,7 +24,7 @@ use stillroom_app::help::{self, TOPICS, WHATS_NEW};
 /// One text the window shows, and where it was read: messages name the place, and `ALLOWED` matches on it.
 #[derive(Debug, Clone)]
 struct Text {
-    /// "action:viewer.next", "control:galleries:Button:…", "help:archive", "whats-new:2026-12-17".
+    /// "action:viewer.next", "control:galleries:Button:…", "help:archive", "whats-new:2026-12-09".
     place: String,
     words: String,
     /// A label or title (sentence case applies) rather than prose.
@@ -251,7 +251,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "a picture deleted for good from the Trash, which Repair never fetches again",
     ),
     (
-        "whats-new:2026-12-22",
+        "whats-new:2026-12-09",
         "delete",
         "the line that announced Delete now…, which deletes for good",
     ),
@@ -268,7 +268,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "files at a backup's destination, which backup never removes",
     ),
     (
-        "whats-new:2026-12-14",
+        "whats-new:2026-12-09",
         "set aside",
         "the line that announced the rename to Move to Trash",
     ),
@@ -282,7 +282,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("control:plugins:", "directory", "the Plugins screen's Directory tab"),
     ("help:plugin", "directory", "the plugin directory"),
     (
-        "whats-new:2026-12-16",
+        "whats-new:2026-12-09",
         "directory",
         "the Plugins screen's Directory tab",
     ),

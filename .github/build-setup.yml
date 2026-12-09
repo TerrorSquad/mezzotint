@@ -3,3 +3,13 @@
 - name: Name the build's commit
   shell: bash
   run: echo "STILLROOM_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+# The Rust mise.toml pins, not the runner image's (an older one there can't build GPUI). Read from mise.toml, so the
+# version stays set in one place.
+- name: Use the pinned Rust
+  shell: bash
+  run: |
+    v=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)
+    [ -n "$v" ] || { echo "no Rust version in mise.toml" >&2; exit 1; }
+    rustup toolchain install "$v" --profile minimal --no-self-update
+    rustup default "$v"
+    echo "RUSTUP_TOOLCHAIN=$v" >> "$GITHUB_ENV"
