@@ -233,7 +233,7 @@ fn helper(env: &impl Fn(&str) -> Option<String>, program: &str, args: &[&OsStr])
     }
 }
 
-/// Which install this is, by `env` and the real Homebrew and AUR marks.
+/// Which install this is, by `env` and the real Homebrew marks.
 fn install_kind(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> Install {
     stillroom_core::packaging::detect(env, exe, &|p: &Path| p.exists())
 }

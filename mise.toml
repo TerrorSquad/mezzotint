@@ -76,8 +76,8 @@ description = "The desktop install under Xvfb: a stillroom:// link reaches the o
 run = "tools/smoke/install.sh"
 
 [tasks.package]
-description = "Build and smoke the Linux packages in containers: mise run package -- appimage for one"
-run = "tools/package.sh"
+description = "Build the AppImage and smoke it in containers (Ubuntu 22.04, Debian 12)"
+run = "tools/appimage.sh && tools/smoke/appimage.sh"
 
 [tasks.plugin-fixture]
 description = "Rebuild the plugin fixtures (plugins/) into crates/stillroom-plugins/tests/fixtures/ with SHA256SUMS"

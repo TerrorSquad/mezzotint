@@ -57,7 +57,7 @@ brew install --cask terrorsquad/tap/stillroom
 It isn't signed by an Apple Developer ID, so open it the first time with right-click › **Open**.
 
 **Linux** (x86_64): the AppImage from [the latest release][releases] (glibc 2.35 or newer: Ubuntu 22.04, Debian 12
-and later), `yay -S stillroom-bin` from the AUR, or the plain archive.
+and later) or the plain archive.
 
 ```sh
 chmod +x Stillroom-*-x86_64.AppImage && ./Stillroom-*-x86_64.AppImage --install-desktop

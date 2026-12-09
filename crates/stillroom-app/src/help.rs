@@ -945,7 +945,7 @@ start Stillroom with `STILLROOM_DATA_DIR` set to it. Back up the whole folder to
         id: "installing",
         title: "Installing Stillroom",
         keywords: &[
-            "install", "uninstall", "appimage", "homebrew", "cask", "aur", "menu", "desktop", "entry", "link",
+            "install", "uninstall", "appimage", "homebrew", "cask", "menu", "desktop", "entry", "link",
             "handler", "app", "checksum", "sha256",
         ],
         body: "\
@@ -955,7 +955,7 @@ named `io.github.TerrorSquad.Stillroom.desktop`: if you installed it before, run
 replaces the old `stillroom.desktop` entry.
 
 From an AppImage, `--install-desktop` points the entry at the AppImage itself. Nothing is installed on its first \
-run. If you move the AppImage, run `--install-desktop` again. The AUR package adds the entry for you.
+run. If you move the AppImage, run `--install-desktop` again.
 
 On macOS, `brew install --cask terrorsquad/tap/stillroom` puts Stillroom.app in your Applications folder and \
 `stillroom` and `stillroom-cli` on your path. From a zip or a source build, `stillroom --install-app` writes the app \
@@ -963,8 +963,8 @@ there instead. Stillroom isn't signed by Apple, so the first time open it with r
 
 Every file of a release has a `.sha256` beside it: `sha256sum -c` on the file checks your download.
 
-Stillroom never installs a newer version by itself: update it the way you installed it (`brew upgrade`, your AUR \
-helper, or the new AppImage). See [About Stillroom](help:about).",
+Stillroom never installs a newer version by itself: update it the way you installed it (`brew upgrade` or the new \
+AppImage). See [About Stillroom](help:about).",
         place: None,
         show_me: None,
         tour: None,
