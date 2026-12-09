@@ -304,7 +304,7 @@ impl Render for RegroupDialog {
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
                     .shadow_lg()
-                    .child(crate::chrome::section_title(heading, cx))
+                    .child(crate::chrome::section_title(heading))
                     .child(div().id(field).child(Input::new(&self.input)).test_support())
                     .when(merging, |d| {
                         d.child(

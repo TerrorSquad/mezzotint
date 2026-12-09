@@ -354,7 +354,7 @@ impl Render for ArrivalsView {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(section_title(title, cx).debug_selector(|| "arrived-header".into()))
+                            .child(section_title(title).debug_selector(|| "arrived-header".into()))
                             .children(hints),
                     )
                     .children(self.listing.clone().map(|(url, _)| {

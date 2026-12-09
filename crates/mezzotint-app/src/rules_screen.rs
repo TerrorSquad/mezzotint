@@ -459,12 +459,12 @@ impl RulesView {
         if on { b.primary() } else { b.outline() }
     }
 
-    fn field(label: &'static str, control: impl IntoElement, cx: &App) -> AnyElement {
+    fn field(label: &'static str, control: impl IntoElement) -> AnyElement {
         div()
             .flex()
             .flex_col()
             .gap_2()
-            .child(chrome::section_title(label, cx))
+            .child(chrome::section_title(label))
             .child(control)
             .into_any_element()
     }
@@ -662,13 +662,9 @@ impl RulesView {
             .flex_col()
             .gap_4()
             .child(div().id("rule-name").child(Input::new(&e.name)).test_support())
-            .child(Self::field(
-                "When",
-                div().flex().flex_wrap().gap_1().children(whens),
-                cx,
-            ))
-            .child(Self::field("Match", matching, cx))
-            .child(Self::field("Then", div().flex().flex_col().gap_2().children(then), cx))
+            .child(Self::field("When", div().flex().flex_wrap().gap_1().children(whens)))
+            .child(Self::field("Match", matching))
+            .child(Self::field("Then", div().flex().flex_col().gap_2().children(then)))
             .children(problem)
             .child(
                 div()

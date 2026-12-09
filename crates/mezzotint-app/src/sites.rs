@@ -919,7 +919,7 @@ impl SitesSection {
             .flex()
             .items_center()
             .gap_1()
-            .child(section_title(HEALTH_TITLE, cx))
+            .child(section_title(HEALTH_TITLE))
             .child(chrome::help_link("site-health"));
         // the heading stays before the first download, so Help's Show me has somewhere to point
         let body = if self.health.is_empty() {
@@ -1148,7 +1148,7 @@ impl Render for SitesSection {
                                 })
                                 .small(),
                             )
-                            .child(section_title("Sites", cx))
+                            .child(section_title("Sites"))
                             .when_some(count.filter(|_| self.open), |d, n| {
                                 d.child(chrome::meta(plural(n, "definition", "definitions"), cx))
                             })

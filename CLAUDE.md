@@ -224,7 +224,8 @@ a test that opens the old shape.
     radius, shadow or unknown key reaches `look::apply`, and a file is refused, never half used, when a colour is
     bad (gradients included). The owner's accent (preset or `accentCustom`), text size and Font go over any theme;
     the viewer, stage and slideshow popover ignore the theme (`look.rs` constants), the stage only gets the lifted
-    accent. The titles font (`appearance.titleFont`) is read once per `apply` and reaches only `chrome::title_font`.
+    accent. Titles use the interface's Font (the titles font, `appearance.titleFont`, went on 2026-12-10; an old
+    `prefs.json` holding it still opens).
   - Built-in themes (M33): `themes::BUILTIN`, three files in `assets/themes/` (Catppuccin, Gruvbox, One Dark Pro) embedded
     with `include_str!`, checked once like an import (a failing one is left out and named, never a panic), ids
     `builtin:<name>`, listed after Mezzotint's own in the Theme select. Not in `themes.json`, not counted in

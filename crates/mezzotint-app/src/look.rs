@@ -115,9 +115,6 @@ pub struct Look {
     pub font: Option<String>,
     /// Any accent colour, as "#rrggbb", over the preset `accent` while set (and it parses).
     pub accent_custom: Option<String>,
-    /// An installed font family for titles and numbers (toolbar and section titles, counts); none is the
-    /// interface's own.
-    pub title_font: Option<String>,
     /// An imported theme (`themes.json`); none, or one that's gone, is Mezzotint's own.
     pub theme_id: Option<String>,
     /// The picture grids' layout, where a gallery has none of its own (`views.json`).
@@ -682,13 +679,6 @@ fn install(theme_id: Option<&str>, cx: &mut App) {
     theme.dark_theme = mine_dark.map_or(dark, Rc::new);
 }
 
-/// The family titles and numbers are drawn in, when the look names one that may be applied; set by `apply`, so a
-/// frame never asks the text system.
-#[derive(Default)]
-pub struct TitleFont(pub Option<SharedString>);
-
-impl gpui_kit::Global for TitleFont {}
-
 /// Words in a family's name that mark it as symbols, not letters: such a family may still map the Latin letters
 /// (Symbol draws Greek for them), so its name is the only tell.
 const SYMBOL_WORDS: [&str; 7] = ["symbol", "emoji", "dingbat", "wingding", "webding", "icons", "awesome"];
@@ -776,8 +766,6 @@ pub fn apply(look: Look, system: WindowAppearance, cx: &mut App) {
         // installed family the system font lands on)
         t.font_family = font;
     });
-    let title = look.title_font.as_deref().filter(usable).map(SharedString::from);
-    cx.set_global(TitleFont(title));
     cx.set_global(look);
 }
 

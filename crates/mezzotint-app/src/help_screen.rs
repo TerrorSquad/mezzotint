@@ -209,7 +209,7 @@ pub fn render(
         .flex_col()
         .gap_3()
         .max_w(rems(44.))
-        .child(chrome::section_title(topic.title, cx))
+        .child(chrome::section_title(topic.title))
         .child(
             TextView::markdown("help-body", body(topic, window))
                 .style(TextViewStyle::default())
@@ -386,7 +386,7 @@ pub fn cheat_sheet(sheet: Sheet, window: &mut Window, cx: &App) -> AnyElement {
                 .bg(theme.popover)
                 .text_color(theme.popover_foreground)
                 .shadow_lg()
-                .child(chrome::section_title("Keyboard shortcuts", cx))
+                .child(chrome::section_title("Keyboard shortcuts"))
                 .child(
                     Input::new(&search.input)
                         .id("cheat-search")

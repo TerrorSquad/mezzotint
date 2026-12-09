@@ -531,7 +531,7 @@ impl Render for WatchingView {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .child(section_title(format!("Watching ({})", self.subs.len()), cx))
+                    .child(section_title(format!("Watching ({})", self.subs.len())))
                     .child(crate::chrome::help_link("watching")),
             )
             .when(!rows.is_empty(), |d| {

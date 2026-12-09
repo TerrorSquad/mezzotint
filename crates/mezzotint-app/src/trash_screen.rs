@@ -369,7 +369,7 @@ impl TrashView {
                     .flex()
                     .items_end()
                     .pb_1()
-                    .child(chrome::section_title(text, cx))
+                    .child(chrome::section_title(text))
                     .into_any_element();
             }
             Row::Gallery(i) => {
@@ -562,7 +562,7 @@ pub fn delete_now_dialog<V: 'static>(
                 .bg(theme.popover)
                 .text_color(theme.popover_foreground)
                 .shadow_lg()
-                .child(chrome::section_title(delete_now_title(pick), cx))
+                .child(chrome::section_title(delete_now_title(pick)))
                 .child(chrome::text(body))
                 .child(
                     div()

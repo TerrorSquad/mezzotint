@@ -152,12 +152,6 @@ pub const ENTRIES: &[Entry] = &[
     entry("Accent", Category::Appearance, "Accent", Only::Always),
     entry("Text size", Category::Appearance, "Text size", Only::Always),
     entry("Font", Category::Appearance, "Font", Only::Always),
-    entry(
-        "Titles and numbers",
-        Category::Appearance,
-        "Titles and numbers",
-        Only::Always,
-    ),
     entry("Density", Category::Browsing, "Density", Only::Always),
     entry("Thumbnail size", Category::Browsing, "Thumbnail size", Only::Always),
     entry("Layout", Category::Browsing, "Layout", Only::Always),
@@ -277,8 +271,6 @@ pub const NO_SETTING: &str = "No setting has that name";
 
 /// The font list's first entry: the system's own UI font.
 pub const SYSTEM_FONT: &str = "System";
-/// The titles font list's first entry: titles and numbers in the interface's font.
-pub const SAME_FONT: &str = "Same as the interface";
 /// Under the accent when a custom colour reads poorly on the window's background (under 3:1).
 pub const HARD_TO_SEE: &str = "This colour may be hard to see";
 pub const ORDERS: [Order; 2] = [Order::Gallery, Order::Shuffle];
@@ -293,8 +285,6 @@ pub struct SettingsState {
     pub order: Entity<Labels>,
     pub transition: Entity<Labels>,
     pub font: Entity<Fonts>,
-    /// **Titles and numbers**: the second font.
-    pub title_font: Entity<Fonts>,
     /// **Custom**: any accent colour.
     pub accent_picker: Entity<ColorPickerState>,
     /// Settings › Downloads: the speed limit's field and the download hours' two selects.
@@ -426,15 +416,12 @@ impl SettingsState {
         let transition =
             cx.new(|cx| SelectState::new(TRANSITIONS.map(Transition::label).to_vec(), transition_at, window, cx));
         let chosen = app.prefs.appearance.font.clone();
-        let title_chosen = app.prefs.appearance.title_font.clone();
-        let fonts_select = |chosen: Option<&str>, first, window: &mut Window, cx: &mut Context<MezzotintApp>| {
-            let (fonts, at) = with_chosen(FONTS.get().cloned().unwrap_or_default(), chosen, first);
+        let font = {
+            let (fonts, at) = with_chosen(FONTS.get().cloned().unwrap_or_default(), chosen.as_deref(), SYSTEM_FONT);
             cx.new(|cx| {
                 SelectState::new(SearchableVec::new(fonts), Some(IndexPath::new(at)), window, cx).searchable(true)
             })
         };
-        let font = fonts_select(chosen.as_deref(), SYSTEM_FONT, window, cx);
-        let title_font = fonts_select(title_chosen.as_deref(), SAME_FONT, window, cx);
         let accent_picker = cx.new(|cx| {
             let state = ColorPickerState::new(window, cx);
             match app.prefs.appearance.accent_custom.as_deref().and_then(look::parse_hex) {
@@ -447,15 +434,11 @@ impl SettingsState {
             // many fonts), so it runs off the UI thread once per process; the select says System until it is done
             let text = cx.text_system().clone();
             let listed = cx.background_spawn(async move { FONTS.get_or_init(|| font_choices(&text)).clone() });
-            let (state, title_state) = (font.downgrade(), title_font.downgrade());
+            let state = font.downgrade();
             cx.spawn_in(window, async move |_, cx| {
                 let listed = listed.await;
                 let _ = state.update_in(cx, |s, window, cx| {
-                    let (fonts, _) = with_chosen(listed.clone(), chosen.as_deref(), SYSTEM_FONT);
-                    s.set_items(SearchableVec::new(fonts), window, cx);
-                });
-                let _ = title_state.update_in(cx, |s, window, cx| {
-                    let (fonts, _) = with_chosen(listed, title_chosen.as_deref(), SAME_FONT);
+                    let (fonts, _) = with_chosen(listed, chosen.as_deref(), SYSTEM_FONT);
                     s.set_items(SearchableVec::new(fonts), window, cx);
                 });
             })
@@ -547,15 +530,6 @@ impl SettingsState {
                     );
                 }
             }),
-            cx.subscribe(
-                &title_font,
-                |app, _, event: &SelectEvent<SearchableVec<SharedString>>, cx| {
-                    if let SelectEvent::Confirm(Some(name)) = event {
-                        let title_font = (name != SAME_FONT).then(|| name.to_string());
-                        app.set_look(with_look(app, |l| l.title_font = title_font), cx);
-                    }
-                },
-            ),
             cx.subscribe(&accent_picker, |app, _, event: &ColorPickerEvent, cx| {
                 if let ColorPickerEvent::Change(Some(c)) = event {
                     let hex = look::to_hex(gpui_kit::Hsla { a: 1., ..*c });
@@ -573,7 +547,6 @@ impl SettingsState {
             order,
             transition,
             font,
-            title_font,
             accent_picker,
             search,
             scroll: ScrollHandle::new(),
@@ -901,19 +874,6 @@ fn appearance(
             select(
                 "settings-font",
                 crate::chrome::select("settings-font-select", "Font", Select::new(&state.font)).into_any_element(),
-            ),
-            cx,
-        ),
-        row(
-            "Titles and numbers",
-            select(
-                "settings-title-font",
-                crate::chrome::select(
-                    "settings-title-font-select",
-                    "Titles and numbers",
-                    Select::new(&state.title_font),
-                )
-                .into_any_element(),
             ),
             cx,
         ),
@@ -1281,7 +1241,7 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help("Downloads", "speed-and-hours", cx))
+        .child(section_title_help("Downloads", "speed-and-hours"))
         .child(boxed_list(None, rows, cx))
         .children(notes)
         .child(crate::chrome::meta(
@@ -1462,7 +1422,7 @@ fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElem
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(section_title_help("Desktop", "run-in-background", cx))
+                .child(section_title_help("Desktop", "run-in-background"))
                 .child(boxed_list(None, rows, cx)),
         )
         .into_any_element(),
@@ -1533,7 +1493,7 @@ fn titled(title: &'static str, topic: &'static str, rows: Vec<AnyElement>, cx: &
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help(title, topic, cx))
+        .child(section_title_help(title, topic))
         .child(boxed_list(None, rows, cx))
         .into_any_element()
 }
@@ -1573,7 +1533,7 @@ fn sections(
                     .flex_col()
                     .gap_2()
                     // the tours' step rings the title: a plain library has no Lock after row
-                    .child(anchor("locking", crate::chrome::section_title("Locking", cx)))
+                    .child(anchor("locking", crate::chrome::section_title("Locking")))
                     .when_some(Some(locking(app, cx)).filter(|rows| !rows.is_empty()), |d, rows| {
                         d.child(boxed_list(None, rows, cx))
                     })

@@ -867,7 +867,6 @@ On the **Appearance** page of **Settings**:
 [the accent colour](help:accent-colour).
 - **Text size**: bigger or smaller text. Beside it, the window's zoom, which makes everything bigger or smaller: {key:app.zoom_in} zooms in, {key:app.zoom_out} zooms out and {key:app.zoom_reset} goes back to 100%, from anywhere (also in the View menu and the palette). **Reset zoom** does the same as the last.
 - **Font**: the typeface.
-- **Titles and numbers**: a second typeface for titles, counts and figures. \"Same as the interface\" uses the one above.
 
 On the **Browsing** page, **Density** and **Thumbnail size** give the grids more or less room and bigger or smaller \
 thumbnails, and **Layout** sets how pictures sit in a grid; see [grid layouts](help:grid-layouts).
@@ -2152,6 +2151,7 @@ isn't encrypted, where they did nothing.",
 are gone, and O with them (S still shuffles). A show saved in one of them plays in gallery order.",
             "The slideshow's fastest speed is 250 ms a picture: the faster ones flashed by too quickly to see. A \
 show saved faster plays at 250 ms.",
+            "Settings, Appearance no longer has Titles and numbers: titles and counts use the Font you chose.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",

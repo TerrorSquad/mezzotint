@@ -494,7 +494,7 @@ impl FindView {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(section_title(format!("Galleries in this {what}"), cx))
+                    .child(section_title(format!("Galleries in this {what}")))
                     .child(div().truncate().child(chrome::meta(self.url.clone(), cx))),
             )
             .child(icon_button("find-close", IconName::Close, "Close").on_click(cx.listener(|v, _, _, cx| v.close(cx))))

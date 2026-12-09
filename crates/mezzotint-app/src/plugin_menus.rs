@@ -249,7 +249,7 @@ pub fn chooser(
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.background)
-                .child(chrome::section_title(title, cx))
+                .child(chrome::section_title(title))
                 .child(list)
                 .child(chrome::button_row([cancel])),
         )

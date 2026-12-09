@@ -242,7 +242,7 @@ pub fn section(app: &MezzotintApp, _window: &mut Window, cx: &mut Context<Mezzot
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help("Tag groups", "tag-groups", cx))
+        .child(section_title_help("Tag groups", "tag-groups"))
         .child(boxed_list(None, rows, cx))
         .child(div().flex().child(add));
     Some(anchor("tag-groups", section).into_any_element())

@@ -579,7 +579,7 @@ impl Render for TagEditor {
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
                     .shadow_lg()
-                    .child(crate::chrome::section_title(heading, cx))
+                    .child(crate::chrome::section_title(heading))
                     .child(chips)
                     .child(div().id("tag-input").child(Input::new(&self.input)).test_support())
                     .children(suggested)

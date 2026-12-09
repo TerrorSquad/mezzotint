@@ -341,7 +341,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_string(&Prefs::default()).unwrap(),
-            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"titleFont":null,"themeId":null,"layout":"square","zoom":1.0},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"whatsNewSeen":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null}}"#
+            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"whatsNewSeen":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null}}"#
         );
     }
 
@@ -467,7 +467,6 @@ mod tests {
                     thumb_size: ThumbSize::Large,
                     font: Some("DejaVu Sans".into()),
                     accent_custom: Some("#c0ffee".into()),
-                    title_font: Some("DejaVu Serif".into()),
                     theme_id: Some("0a1b2c3d".into()),
                     layout: crate::grid_layout::Layout::Justified,
                     zoom: crate::look::Zoom::percent(120),
@@ -481,10 +480,26 @@ mod tests {
                     serde_json::from_slice(&std::fs::read(d.path().join("stillroom/prefs.json")).unwrap()).unwrap();
                 assert_eq!(
                     raw["appearance"],
-                    serde_json::json!({"theme":"dark","accent":"teal","textSize":"large","density":"compact","thumbSize":"large","font":"DejaVu Sans","accentCustom":"#c0ffee","titleFont":"DejaVu Serif","themeId":"0a1b2c3d","layout":"justified","zoom":1.2})
+                    serde_json::json!({"theme":"dark","accent":"teal","textSize":"large","density":"compact","thumbSize":"large","font":"DejaVu Sans","accentCustom":"#c0ffee","themeId":"0a1b2c3d","layout":"justified","zoom":1.2})
                 );
             }
         }
+    }
+
+    /// A prefs.json from before the titles font went still opens: its `titleFont` is passed over, the rest read.
+    #[test]
+    fn old_title_font_ignored() {
+        let d = tempfile::tempdir().unwrap();
+        let lib = open(d.path(), None);
+        std::fs::write(
+            d.path().join("stillroom/prefs.json"),
+            r#"{"blur":true,"appearance":{"theme":"dark","font":"DejaVu Sans","titleFont":"DejaVu Serif"}}"#,
+        )
+        .unwrap();
+        let p = Prefs::load(&lib);
+        assert!(p.blur);
+        assert_eq!(p.appearance.theme, ThemePref::Dark);
+        assert_eq!(p.appearance.font.as_deref(), Some("DejaVu Sans"));
     }
 
     /// The zoom reads leniently: missing, not a number or out of range is 100 %, and the rest of the look stays.

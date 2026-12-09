@@ -143,7 +143,7 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
             .flex()
             .flex_col()
             .gap_2()
-            .child(section_title_help("Search by look", "search-by-look", cx))
+            .child(section_title_help("Search by look", "search-by-look"))
             .child(boxed_list(None, rows, cx))
             .child(meta(
                 "Finds pictures by their colours and by pictures like them, on this computer only. Plain-words \
