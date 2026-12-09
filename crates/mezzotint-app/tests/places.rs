@@ -376,7 +376,7 @@ fn surprise_mix_keeps_owner_order(cx: &mut TestAppContext) {
         let p = a.prefs.viewer;
         a.set_slide_prefs(
             mezzotint_app::slideshow::SlidePrefs {
-                order: Order::Bytes,
+                order: Order::Gallery,
                 ..p
             },
             cx,
@@ -393,15 +393,15 @@ fn surprise_mix_keeps_owner_order(cx: &mut TestAppContext) {
         Order::Shuffle,
         "the mix stops shuffling"
     );
-    assert_eq!(owner(cx).order, Order::Bytes, "Shuffle off in a mix isn't saved");
+    assert_eq!(owner(cx).order, Order::Gallery, "Shuffle off in a mix isn't saved");
     v.update(cx, Viewer::toggle_shuffle);
     frames(cx);
-    assert_eq!(owner(cx).order, Order::Bytes, "nor on again");
+    assert_eq!(owner(cx).order, Order::Gallery, "nor on again");
     let before = owner(cx).interval;
     v.update(cx, |v, cx| v.change_speed(1, cx));
     frames(cx);
     assert_ne!(owner(cx).interval, before, "the speed is the owner's");
-    assert_eq!(owner(cx).order, Order::Bytes);
+    assert_eq!(owner(cx).order, Order::Gallery);
 }
 
 #[gpui_kit::test]

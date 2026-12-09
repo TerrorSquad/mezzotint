@@ -10,10 +10,8 @@
     clippy::cast_sign_loss
 )]
 
-use crate::order::{PictureSort, sort_pictures};
 use crate::pictures::Item;
 use crate::zoom::Fit;
-use mezzotint_core::gallery::Picture;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use serde::{Deserialize, Serialize};
@@ -46,48 +44,28 @@ pub fn speed_label(ms: u32) -> String {
     }
 }
 
-/// The reference's `ViewerOrder`. An unknown value reads as Gallery.
+/// The slideshow's order. An unknown value reads as Gallery, and so do the reference's "bytes" and "pixels" (Largest
+/// file first and Highest resolution first, no longer offered).
 #[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase", from = "String")]
 pub enum Order {
     #[default]
     Gallery,
-    Bytes,
-    Pixels,
     Shuffle,
 }
 
 impl From<String> for Order {
     fn from(s: String) -> Self {
-        match s.as_str() {
-            "bytes" => Order::Bytes,
-            "pixels" => Order::Pixels,
-            "shuffle" => Order::Shuffle,
-            _ => Order::Gallery,
-        }
+        if s == "shuffle" { Order::Shuffle } else { Order::Gallery }
     }
 }
 
 impl Order {
-    /// The reference's `ORDERS` labels.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Order::Gallery => "Gallery order",
-            Order::Bytes => "Largest file first",
-            Order::Pixels => "Highest resolution first",
             Order::Shuffle => "Shuffle",
-        }
-    }
-
-    /// The reference's `cycleOrder` (O).
-    #[must_use]
-    pub fn next(self) -> Self {
-        match self {
-            Order::Gallery => Order::Bytes,
-            Order::Bytes => Order::Pixels,
-            Order::Pixels => Order::Shuffle,
-            Order::Shuffle => Order::Gallery,
         }
     }
 
@@ -259,11 +237,8 @@ impl Sequence {
     /// Shuffle is a seeded Fisher-Yates permutation with `current` moved first.
     #[must_use]
     pub fn new(items: &[Item], order: Order, current: usize, seed: u64) -> Sequence {
-        let pics: Vec<&Picture> = items.iter().map(|i| &i.1).collect();
         let order = match order {
             Order::Gallery => (0..items.len()).collect(),
-            Order::Bytes => sort_pictures(&pics, PictureSort::Bytes, false),
-            Order::Pixels => sort_pictures(&pics, PictureSort::Pixels, false),
             Order::Shuffle => {
                 let mut v: Vec<usize> = (0..items.len()).collect();
                 let mut rng = StdRng::seed_from_u64(seed);
@@ -427,6 +402,7 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mezzotint_core::gallery::Picture;
     use proptest::prelude::*;
 
     #[test]
@@ -460,19 +436,18 @@ mod tests {
     }
 
     #[test]
-    fn orders_cycle_and_shuffle_toggles() {
-        let mut o = Order::Gallery;
-        let seen: Vec<_> = (0..4)
-            .map(|_| {
-                o = o.next();
-                o
-            })
-            .collect();
-        assert_eq!(seen, [Order::Bytes, Order::Pixels, Order::Shuffle, Order::Gallery]);
+    fn shuffle_toggles_and_old_orders_read_as_gallery() {
         assert_eq!(Order::Gallery.toggle_shuffle(), Order::Shuffle);
         assert_eq!(Order::Shuffle.toggle_shuffle(), Order::Gallery);
-        assert_eq!(Order::Bytes.toggle_shuffle(), Order::Shuffle);
-        assert_eq!(Order::Pixels.label(), "Highest resolution first");
+        // prefs.json saved before Largest file first and Highest resolution first went
+        for (saved, want) in [
+            ("bytes", Order::Gallery),
+            ("pixels", Order::Gallery),
+            ("shuffle", Order::Shuffle),
+        ] {
+            let p: SlidePrefs = serde_json::from_value(serde_json::json!({ "order": saved })).unwrap();
+            assert_eq!(p.order, want, "{saved}");
+        }
         assert_eq!(Transition::Fade.next().next().next(), Transition::Fade);
         assert_eq!(Transition::Fade.next(), Transition::KenBurns);
         assert_eq!(
@@ -549,16 +524,11 @@ mod tests {
             .enumerate()
             .map(|(i, &(b, wh))| item(i, b, wh))
             .collect();
-        let pics: Vec<&Picture> = items.iter().map(|i| &i.1).collect();
         let seq = |o| Sequence::new(&items, o, 0, 1);
         let ids = |s: &Sequence| (0..s.len()).map(|p| s.at(p)).collect::<Vec<_>>();
         assert_eq!(ids(&seq(Order::Gallery)), [0, 1, 2, 3]);
-        assert_eq!(ids(&seq(Order::Bytes)), sort_pictures(&pics, PictureSort::Bytes, false));
-        assert_eq!(
-            ids(&seq(Order::Pixels)),
-            sort_pictures(&pics, PictureSort::Pixels, false)
-        );
-        let s = seq(Order::Bytes);
+        let s = seq(Order::Shuffle);
+        assert_eq!(s.at(0), 0, "the current picture first");
         assert!((0..4).all(|i| s.at(s.pos(i)) == i));
     }
 

@@ -274,8 +274,7 @@ the **More** menu on **Galleries** to play every gallery. Playing goes full scre
 
 - {key:viewer.faster} make it faster and {key:viewer.slower} slower, {key:viewer.next_transition} changes the \
 transition, {key:viewer.toggle_loop} turns looping on or off.
-- {key:viewer.toggle_shuffle} shuffles, and {key:viewer.next_order} goes through the orders: gallery order, largest file first, highest resolution first, \
-shuffle.
+- {key:viewer.toggle_shuffle} shuffles, or puts the pictures back in gallery order.
 
 The starting speed, transition, loop and order are under **Slideshow**, on the **Viewer & Slideshow** page of \
 **Settings**. Leaving the viewer for \
@@ -2149,6 +2148,8 @@ gallery, and the menu says why, instead of doing nothing.",
 is installed.",
             "Settings, Security no longer shows Lock after and Lock when the computer sleeps for a library that \
 isn't encrypted, where they did nothing.",
+            "The slideshow's orders are gallery order and Shuffle: Largest file first and Highest resolution first \
+are gone, and O with them (S still shuffles). A show saved in one of them plays in gallery order.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",

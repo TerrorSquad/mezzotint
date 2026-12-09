@@ -207,8 +207,7 @@ actions!(
         Slower,
         NextTransition,
         ToggleLoop,
-        ToggleShuffle,
-        NextOrder
+        ToggleShuffle
     ]
 );
 
@@ -638,9 +637,6 @@ table! {
         "Loop", "Turns looping on or off.";
     "viewer.toggle_shuffle" => ToggleShuffle, Viewer, V, ["s"], Some(IconName::Shuffle),
         "Shuffle", "Shuffles the pictures, or puts them back in gallery order.";
-    "viewer.next_order" => NextOrder, Viewer, V, ["o"], None,
-        "Next order",
-        "Goes to the next order: gallery order, largest file first, highest resolution first, shuffle.";
 
     "about.open" => OpenAbout, Everywhere, None, [], Some(IconName::Info),
         "Show version and licences", "Shows the version, the build and the licences, in Settings.";

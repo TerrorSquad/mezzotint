@@ -3,10 +3,10 @@
 use crate::actions::{AcceptSuggestion, DismissSuggestion};
 use crate::actions::{
     AnimNext, AnimPrev, AnimToggle, CopyShown, CycleFit, Details, Escape, Faster, First, FlipView, Fullscreen, Group,
-    HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextOrder, NextTransition, OpenMenu,
-    OpenSourceShown, PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown,
-    ShowKeys, ShowLocation, Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar,
-    VIEWER, VIEWER_MENU, VIEWER_STRIP, cheat_rows,
+    HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextTransition, OpenMenu, OpenSourceShown,
+    PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown, ShowKeys, ShowLocation,
+    Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar, VIEWER, VIEWER_MENU,
+    VIEWER_STRIP, cheat_rows,
 };
 use crate::animation::{Format, Frames, animated};
 use crate::chrome;
@@ -2210,10 +2210,6 @@ impl Viewer {
         self.set_order(self.prefs.order.toggle_shuffle(), cx);
     }
 
-    pub fn next_order(&mut self, cx: &mut Context<Self>) {
-        self.set_order(self.prefs.order.next(), cx);
-    }
-
     /// A note in the top bar for `NOTE_FOR`, in place of any earlier one.
     fn say(&mut self, text: String, cx: &mut Context<Self>) {
         let clear = cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -3896,7 +3892,6 @@ impl Render for Viewer {
             .on_action(cx.listener(|v, _: &NextTransition, _, cx| v.next_transition(cx)))
             .on_action(cx.listener(|v, _: &ToggleLoop, _, cx| v.toggle_loop(cx)))
             .on_action(cx.listener(|v, _: &ToggleShuffle, _, cx| v.toggle_shuffle(cx)))
-            .on_action(cx.listener(|v, _: &NextOrder, _, cx| v.next_order(cx)))
             .on_action(cx.listener(|v, _: &HideControls, window, cx| v.toggle_controls(window, cx)))
             .on_action(cx.listener(|_, _: &ToggleSidebar, _, cx| cx.emit(ViewerEvent::Sidebar)))
             .on_action(cx.listener(|v, _: &ShowKeys, _, cx| {

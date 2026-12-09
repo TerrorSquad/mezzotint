@@ -1,6 +1,5 @@
 ---
 source: crates/mezzotint-app/src/actions.rs
-assertion_line: 2087
 expression: text
 ---
 Galleries
@@ -28,7 +27,6 @@ Space            Play or pause: Plays or pauses the slideshow.
 T                Next transition: Switches to the slideshow's next transition.
 L                Loop: Turns looping on or off.
 S                Shuffle: Shuffles the pictures, or puts them back in gallery order.
-O                Next order: Goes to the next order: gallery order, largest file first, highest resolution first, shuffle.
 Delete Backspace Move to Trash: Moves the picture to the Trash, where it waits 30 days.
 Shift+F10        Picture menu: Opens the picture's menu, to choose from it with the arrow keys and Enter.
 M                More like this: Shows the pictures that look most like this one.

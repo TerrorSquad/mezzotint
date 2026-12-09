@@ -9,12 +9,11 @@ use common::{env, start};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::order::{PictureSort, sort_pictures};
 use mezzotint_app::pictures::{PicturesView, PlaySource};
 use mezzotint_app::prefs::Prefs;
 use mezzotint_app::preload::Kind;
 use mezzotint_app::slideshow::{Order, Sequence, SlidePrefs, Transition};
-use mezzotint_app::viewer::{NOTE_FOR, Opening, TICK, Viewer};
+use mezzotint_app::viewer::{Opening, TICK, Viewer};
 use mezzotint_core::key::Key;
 use mezzotint_core::library::OpenLibrary;
 use std::path::{Path, PathBuf};
@@ -334,41 +333,6 @@ fn s_shuffles_and_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn o_cycles_orders(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = library(d.path(), None);
-    let (view, cx) = open(cx, &data, d.path(), &[]);
-    let v = viewer_at(&view, 0, cx);
-    keys("o", cx);
-    assert_eq!(v.read_with(cx, |v, _| v.prefs.order), Order::Bytes);
-    let items = v.read_with(cx, |v, _| v.items.clone());
-    let pics: Vec<_> = items.iter().map(|i| &i.1).collect();
-    let bytes = sort_pictures(&pics, PictureSort::Bytes, false);
-    assert_ne!(bytes, (0..6).collect::<Vec<_>>(), "the fixture's sizes differ");
-    let at = bytes.iter().position(|&i| i == 0).unwrap();
-    if let Some(&next) = bytes.get(at + 1) {
-        keys("right", cx);
-        assert_eq!(index(&v, cx), next, "→ follows Largest file first");
-    }
-    assert_eq!(
-        v.read_with(cx, |v, _| v.note().map(str::to_owned)).as_deref(),
-        Some("Order: Largest file first")
-    );
-    assert!(cx.debug_bounds("viewer-note").is_some());
-    cx.executor().advance_clock(NOTE_FOR);
-    frames(cx);
-    assert_eq!(
-        v.read_with(cx, |v, _| v.note().map(str::to_owned)),
-        None,
-        "gone after 2 s"
-    );
-    for want in [Order::Pixels, Order::Shuffle, Order::Gallery] {
-        keys("o", cx);
-        assert_eq!(v.read_with(cx, |v, _| v.prefs.order), want);
-    }
-}
-
-#[gpui_kit::test]
 fn l_and_t_toggle(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None);
@@ -412,14 +376,14 @@ fn slideshow_prefs_come_back(cx: &mut TestAppContext) {
         interval: 500,
         transition: Transition::KenBurns,
         loop_on: false,
-        order: Order::Pixels,
+        order: Order::Shuffle,
         wrap: false,
         bars: mezzotint_app::slideshow::Bars::Fade,
     };
     {
         let (view, cx) = open(cx, &data, d.path(), &[]);
         viewer_at(&view, 0, cx);
-        keys("] ] ] t l o o", cx);
+        keys("] ] ] t l s", cx);
         wait_for_prefs(&data, None, cx, |p| p.viewer == want);
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
@@ -433,12 +397,10 @@ fn slideshow_prefs_come_back(cx: &mut TestAppContext) {
     frames(cx);
     let v = viewer_at(&view, 0, cx);
     assert_eq!(v.read_with(cx, |v, _| v.prefs), want);
-    let items = v.read_with(cx, |v, _| v.items.clone());
-    let pics: Vec<_> = items.iter().map(|i| &i.1).collect();
-    assert_eq!(
-        v.read_with(cx, |v, _| v.sequence()),
-        sort_pictures(&pics, PictureSort::Pixels, false)
-    );
+    let mut seq = v.read_with(cx, |v, _| v.sequence());
+    assert_eq!(seq.first(), Some(&0), "shuffled, the picture opened first");
+    seq.sort_unstable();
+    assert_eq!(seq, (0..6).collect::<Vec<_>>());
 }
 
 /// Runs the fake clock on from `t` to `until` ms, a `TICK` at a time (whole ticks only), rendering a frame after

@@ -281,7 +281,7 @@ pub const SYSTEM_FONT: &str = "System";
 pub const SAME_FONT: &str = "Same as the interface";
 /// Under the accent when a custom colour reads poorly on the window's background (under 3:1).
 pub const HARD_TO_SEE: &str = "This colour may be hard to see";
-pub const ORDERS: [Order; 4] = [Order::Gallery, Order::Bytes, Order::Pixels, Order::Shuffle];
+pub const ORDERS: [Order; 2] = [Order::Gallery, Order::Shuffle];
 pub const TRANSITIONS: [Transition; 3] = [Transition::Fade, Transition::KenBurns, Transition::None];
 
 pub type Labels = SelectState<Vec<&'static str>>;

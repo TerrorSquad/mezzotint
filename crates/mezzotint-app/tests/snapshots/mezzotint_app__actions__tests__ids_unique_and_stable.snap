@@ -46,7 +46,6 @@ viewer.slower
 viewer.next_transition
 viewer.toggle_loop
 viewer.toggle_shuffle
-viewer.next_order
 about.open
 about.copy_details
 about.check_updates
