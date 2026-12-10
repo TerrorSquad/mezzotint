@@ -57,7 +57,7 @@ fn places_format() {
     w.set("alpha", &place("aaaaaaaaaaaa.png", ViewMode::Strip));
     w.set("gamma", &place("cccccccccccc.webp", ViewMode::Spread));
     w.flush(&lib).unwrap();
-    insta::assert_snapshot!(std::fs::read_to_string(data.join("stillroom/places.json")).unwrap());
+    insta::assert_snapshot!(std::fs::read_to_string(data.join("mezzotint/places.json")).unwrap());
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn places_keyed_roundtrip() {
     let w = PlaceWriter::default();
     w.set("alpha", &place("aaaaaaaaaaaa.png", ViewMode::Strip));
     w.flush(&lib).unwrap();
-    let raw = std::fs::read(data.join("stillroom/places.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/places.json")).unwrap();
     assert!(is_sealed(&raw));
     for plain in [&b"alpha"[..], b"aaaaaaaaaaaa", b"strip", b"galleries"] {
         assert!(!raw.windows(plain.len()).any(|w| w == plain), "never plain on disk");
@@ -86,9 +86,9 @@ fn bad_names_ignored() {
     w.set("Not A Name", &place("aaaaaaaaaaaa.png", ViewMode::Single));
     w.set("alpha", &place("../x.png", ViewMode::Single));
     assert!(w.is_empty());
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom/places.json"),
+        data.join("mezzotint/places.json"),
         r#"{"galleries":{"alpha":{"file":"../x.png"},"beta":{"file":"bbbbbbbbbbbb.jpg","mode":"wavy"},"Bad":{"file":"cccccccccccc.png"}}}"#,
     )
     .unwrap();
@@ -103,23 +103,23 @@ fn bad_names_ignored() {
 #[test]
 fn unknown_keys_kept() {
     let (_d, data, lib) = library(false);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom/places.json"),
+        data.join("mezzotint/places.json"),
         r#"{"later":1,"galleries":{"beta":{"file":"bbbbbbbbbbbb.jpg","mode":"spread"}}}"#,
     )
     .unwrap();
     let w = PlaceWriter::default();
     w.set("alpha", &place("aaaaaaaaaaaa.png", ViewMode::Strip));
     w.flush(&lib).unwrap();
-    let v: Value = serde_json::from_slice(&std::fs::read(data.join("stillroom/places.json")).unwrap()).unwrap();
+    let v: Value = serde_json::from_slice(&std::fs::read(data.join("mezzotint/places.json")).unwrap()).unwrap();
     assert_eq!(v["later"], json!(1));
     assert_eq!(
         v["galleries"]["beta"],
         json!({"file": "bbbbbbbbbbbb.jpg", "mode": "spread"})
     );
     lib.clear_places().unwrap();
-    let v: Value = serde_json::from_slice(&std::fs::read(data.join("stillroom/places.json")).unwrap()).unwrap();
+    let v: Value = serde_json::from_slice(&std::fs::read(data.join("mezzotint/places.json")).unwrap()).unwrap();
     assert_eq!(v, json!({"later": 1, "galleries": {}}));
 }
 
@@ -127,7 +127,7 @@ fn unknown_keys_kept() {
 #[test]
 fn sealed_unreadable_is_error() {
     let (_d, data, lib) = library(true);
-    let path = data.join("stillroom/places.json");
+    let path = data.join("mezzotint/places.json");
     write_stored(&path, b"{\"galleries\":{}}", Some(&Key::parse(K2).unwrap())).unwrap();
     let before = std::fs::read(&path).unwrap();
     let w = PlaceWriter::default();
@@ -144,7 +144,7 @@ fn sealed_unreadable_is_error() {
 fn places_batched() {
     for keyed in [false, true] {
         let (_d, data, lib) = library(keyed);
-        let path = data.join("stillroom/places.json");
+        let path = data.join("mezzotint/places.json");
         let w = PlaceWriter::default();
         let start = writes();
         set_100(&w);
@@ -184,7 +184,7 @@ fn lock_drops_pending_places() {
     w.flush(&lib).unwrap();
     assert_eq!(writes(), start);
     assert_eq!(lib.places().unwrap().len(), 1);
-    assert!(data.join("stillroom/places.json").exists());
+    assert!(data.join("mezzotint/places.json").exists());
 }
 
 /// What was read at open fills the writer without hiding a place set since.
@@ -237,9 +237,9 @@ fn places_not_in_backup() {
     let dest = d.path().join("backup");
     std::fs::create_dir(&dest).unwrap();
     lib.backup(&dest, &Progress::default()).unwrap().unwrap();
-    assert!(dest.join("stillroom/smart-folders.json").exists());
-    assert!(data.join("stillroom/places.json").exists());
-    assert!(!dest.join("stillroom/places.json").exists(), "places stay home");
+    assert!(dest.join("mezzotint/smart-folders.json").exists());
+    assert!(data.join("mezzotint/places.json").exists());
+    assert!(!dest.join("mezzotint/places.json").exists(), "places stay home");
 }
 
 fn encrypt(data: &Path, new: &Key) {
@@ -264,7 +264,7 @@ fn folder_refs_rename_places() {
     drop(lib);
     let new = Key::parse(K2).unwrap();
     encrypt(&data, &new);
-    let raw = std::fs::read(data.join("stillroom/places.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/places.json")).unwrap();
     assert!(raw.starts_with(SEALED_MAGIC), "nothing plain left");
     let lib = OpenLibrary::open(data.clone(), &no_env, Some(Key::parse(K2).unwrap())).unwrap();
     lib.sync().unwrap();
@@ -280,7 +280,7 @@ fn folder_refs_rename_places() {
     assert_eq!(p.mode, ViewMode::Strip);
     assert_ne!(p.file, picture, "the new content id");
     assert!(lib.pictures(&alpha).unwrap().iter().any(|x| x.file == p.file));
-    let text = String::from_utf8(read_stored(&data.join("stillroom/places.json"), Some(&new)).unwrap()).unwrap();
+    let text = String::from_utf8(read_stored(&data.join("mezzotint/places.json"), Some(&new)).unwrap()).unwrap();
     assert!(!text.contains("\"alpha\""), "{text}");
 }
 

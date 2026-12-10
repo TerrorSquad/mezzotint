@@ -41,7 +41,7 @@ impl Fixture {
 
     /// `cookies.json` holding these sites' cookies.
     fn jar_file(&self, sites: &[(&str, &[Value])]) {
-        std::fs::create_dir_all(self.data.join("stillroom")).unwrap();
+        std::fs::create_dir_all(self.data.join("mezzotint")).unwrap();
         let doc: serde_json::Map<String, Value> = sites
             .iter()
             .map(|(site, c)| ((*site).to_string(), json!({ "cookies": c })))
@@ -63,7 +63,7 @@ impl Fixture {
     }
 
     fn own_file(&self) -> PathBuf {
-        self.data.join("stillroom/cookies.json")
+        self.data.join("mezzotint/cookies.json")
     }
 }
 
@@ -169,7 +169,7 @@ fn cookies_json_sealed_0600() {
                 .unwrap()
                 .contains("n=v")
         );
-        let mut temps = std::fs::read_dir(f.data.join("stillroom")).unwrap().flatten();
+        let mut temps = std::fs::read_dir(f.data.join("mezzotint")).unwrap().flatten();
         assert!(temps.all(|e| !e.file_name().to_string_lossy().ends_with(".tmp")));
     }
 }
@@ -198,7 +198,7 @@ fn bad_cookie_skipped_wrong_key_errors() {
     // a sealed jar that won't open is an error, never an empty jar
     let k = Fixture::new(true);
     let lib = k.open();
-    std::fs::create_dir_all(k.data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(k.data.join("mezzotint")).unwrap();
     std::fs::write(k.own_file(), seal(b"{}", Key::parse(K2).unwrap().content())).unwrap();
     assert!(load(&lib).is_err());
 }

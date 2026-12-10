@@ -682,8 +682,8 @@ impl Render for StartOverDialog {
 
 // ---- the steps outside the data folder ----
 
-/// This library's keychain entries, by the id the plan read before anything went: `stillroom://library-key/<id>`
-/// and `…-next/<id>`. Never the shared entry or another library's (ADR 0016).
+/// This library's keychain entries, by the id the plan read before anything went: `mezzotint://library-key/<id>`
+/// and `…-next/<id>`. Never another library's (ADR 0016).
 #[must_use]
 pub fn keychain_urls(library_id: Option<&str>) -> Vec<String> {
     library_id.map_or_else(Vec::new, |id| {
@@ -718,7 +718,7 @@ mod tests {
         assert_eq!(keychain_urls(None), Vec::<String>::new());
         assert_eq!(
             keychain_urls(Some("abc")),
-            ["stillroom://library-key/abc", "stillroom://library-key-next/abc"]
+            ["mezzotint://library-key/abc", "mezzotint://library-key-next/abc"]
         );
     }
 

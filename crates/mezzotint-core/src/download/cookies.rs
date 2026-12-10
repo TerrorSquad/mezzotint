@@ -1,4 +1,4 @@
-//! The cookie jar: what a request to a site is sent with, kept in Mezzotint's own `<data>/stillroom/cookies.json`
+//! The cookie jar: what a request to a site is sent with, kept in Mezzotint's own `<data>/mezzotint/cookies.json`
 //! (0600, sealed with a key). Only a site already in the jar is sent cookies, and only its answers' Set-Cookie
 //! updates are kept: a site we hold nothing for never starts one. A cookie value never leaves the jar except as a
 //! request header: `Debug` and errors show names and counts only.

@@ -148,7 +148,7 @@ impl Env {
     }
 
     fn pieces(&self) -> Vec<PathBuf> {
-        std::fs::read_dir(self.data.join("stillroom/partial"))
+        std::fs::read_dir(self.data.join("mezzotint/partial"))
             .map_or_default(|d| d.filter_map(|e| Some(e.ok()?.path())).collect())
     }
 
@@ -426,7 +426,7 @@ async fn link_to_page_reads_page() {
 // --- the site's pace -------------------------------------------------------------------------------
 
 fn prefs(e: &Env) -> Value {
-    std::fs::read(e.data.join("stillroom/prefs.json")).map_or(Value::Null, |b| serde_json::from_slice(&b).unwrap())
+    std::fs::read(e.data.join("mezzotint/prefs.json")).map_or(Value::Null, |b| serde_json::from_slice(&b).unwrap())
 }
 
 #[tokio::test]
@@ -660,7 +660,7 @@ async fn unasked_206_never_spliced() {
                 let _ = write!(s, "{b:02x}");
                 s
             });
-        e.data.join("stillroom/partial").join(&hex[..16])
+        e.data.join("mezzotint/partial").join(&hex[..16])
     };
     std::fs::create_dir_all(piece.parent().unwrap()).unwrap();
     std::fs::write(&piece, b"STALE BYTES").unwrap();
@@ -748,7 +748,7 @@ async fn changed_address_read_again_once() {
 #[tokio::test]
 async fn old_pieces_purged() {
     let e = env().await;
-    let dir = e.data.join("stillroom/partial");
+    let dir = e.data.join("mezzotint/partial");
     std::fs::create_dir_all(&dir).unwrap();
     for (name, days) in [("old", 8), ("old.json", 8), ("fresh", 1)] {
         let f = std::fs::File::create(dir.join(name)).unwrap();

@@ -893,8 +893,7 @@ pub(crate) async fn read_keychain(data_dir: &Path, cx: &mut AsyncApp) -> Option<
 }
 
 /// This library's entry under `base`. When it has none (no id yet, or a copied or moved folder whose id was made
-/// for another folder), the entries it may have had elsewhere are tried: its earlier ids', then the one shared entry
-/// `base` itself (where Mezzotint kept every library's key before entries were per library). A key from there is
+/// for another folder), the entries it may have had elsewhere are tried: its earlier ids'. A key from there is
 /// used only when it opens this library (`key-check`, or `key-check-next` for a next key), and is then copied into
 /// this library's own entry; the entry it came from is never changed or removed (another library may need it).
 pub(crate) async fn read_keychain_for(
@@ -2247,7 +2246,7 @@ impl MezzotintApp {
         let slot = Arc::new(std::sync::Mutex::new(None));
         let put = Arc::clone(&slot);
         let spawned = std::thread::Builder::new()
-            .name("stillroom-plugin".into())
+            .name("mezzotint-plugin".into())
             .spawn(move || {
                 let got = host.call(&plugin, run);
                 *put.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(got);

@@ -113,10 +113,10 @@ echo "install: install_smoke_arrival_confirms ok"
 # right (x-arrivals.png), at this position in a 1280x800 window.
 xdotool mousemove "${ARRIVED_DOWNLOAD_X:-1177}" "${ARRIVED_DOWNLOAD_Y:-201}" click 1
 for _ in $(seq 120); do
-  grep -qsE '"status": ?"done"' "$data"/stillroom/jobs/*.json && break
+  grep -qsE '"status": ?"done"' "$data"/mezzotint/jobs/*.json && break
   sleep 0.5
 done
-grep -qsE '"status": ?"done"' "$data"/stillroom/jobs/*.json || fail "the download never got to Done"
+grep -qsE '"status": ?"done"' "$data"/mezzotint/jobs/*.json || fail "the download never got to Done"
 sleep 2
 import -window root "$out/x-arrived-done.png"
 stray=$(tail -n +2 "$work/site.txt" |

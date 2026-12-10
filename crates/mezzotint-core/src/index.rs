@@ -1,4 +1,4 @@
-//! Mezzotint's own index of the library (ADR 0002): `<data>/stillroom/index.db`, `SQLCipher` with the db sub-key when a
+//! Mezzotint's own index of the library (ADR 0002): `<data>/mezzotint/index.db`, `SQLCipher` with the db sub-key when a
 //! key is loaded. A gallery's rows are read again
 //! from its files whenever its stamp changes. It is only a cache: the files stay the truth.
 

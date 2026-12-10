@@ -311,7 +311,7 @@ fn lock_writes_no_seen(cx: &mut TestAppContext) {
     let grid = gallery(&view, cx, &name);
     grid.update(cx, |_, cx| cx.emit(OpenViewer { index: 0, play: false }));
     frames(cx);
-    let seen_file = data.join("stillroom/seen.json");
+    let seen_file = data.join("mezzotint/seen.json");
     assert!(!seen_file.exists());
     view.update_in(cx, |app, _, cx| {
         // a write asked for, then the lock before it runs

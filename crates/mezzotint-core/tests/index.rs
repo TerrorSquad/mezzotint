@@ -278,7 +278,7 @@ fn damaged_plain_index_is_rebuilt_and_a_key_encrypts_it() {
 }
 
 /// `MEZZOTINT_BENCH_DATA=<big library> cargo nextest run --run-ignored only bench_50k`: on a library of about 300
-/// galleries and 50k pictures, a sync (cold when `<data>/stillroom/index.db` is missing) and a warm listing, timed.
+/// galleries and 50k pictures, a sync (cold when `<data>/mezzotint/index.db` is missing) and a warm listing, timed.
 /// Only the index, in Mezzotint's own folder, is written.
 #[test]
 #[ignore = "needs a 50k-picture library (MEZZOTINT_BENCH_DATA)"]

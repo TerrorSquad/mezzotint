@@ -8,10 +8,10 @@ use zeroize::Zeroizing;
 
 /// The keychain entry: this URL then `/<library id>`, username `MEZZOTINT_KEY`, the base64 key as the secret. Each
 /// library has its own entries (`keychain_url`), so nothing done for one library touches another's key.
-pub const KEYCHAIN_URL: &str = "stillroom://library-key";
-pub const KEYCHAIN_USER: &str = "STILLROOM_KEY";
+pub const KEYCHAIN_URL: &str = "mezzotint://library-key";
+pub const KEYCHAIN_USER: &str = "MEZZOTINT_KEY";
 /// A conversion's new key, until its commit: then the main entry takes it and this one goes (`/<library id>` too).
-pub const KEYCHAIN_NEXT_URL: &str = "stillroom://library-key-next";
+pub const KEYCHAIN_NEXT_URL: &str = "mezzotint://library-key-next";
 
 /// This library's keychain entry under `base` (`KEYCHAIN_URL` or `KEYCHAIN_NEXT_URL`): `<base>/<library id>`. None
 /// while the library has no id (nothing was ever saved for it) or its id file is damaged; with `make`, an id is made
@@ -27,15 +27,13 @@ pub fn keychain_url(base: &str, data_dir: &Path, make: bool) -> Option<String> {
 }
 
 /// Where this library's key under `base` may be when its own entry is empty: its earlier ids' entries (a copied or
-/// moved folder), then `base` itself (the one entry every library shared before entries were per library).
+/// moved folder, ADR 0019).
 #[must_use]
 pub fn keychain_fallbacks(base: &str, data_dir: &Path) -> Vec<String> {
-    let mut out: Vec<String> = mezzotint_core::backup::earlier_library_ids(data_dir)
+    mezzotint_core::backup::earlier_library_ids(data_dir)
         .into_iter()
         .map(|id| format!("{base}/{id}"))
-        .collect();
-    out.push(base.to_string());
-    out
+        .collect()
 }
 
 /// Whether `text` is a key that opens this library as the entry `base` means: `key-check` for the main entry, the
@@ -314,7 +312,7 @@ mod tests {
             "a wrong key says the same"
         );
         assert!(matches!(typed_key(d.path(), "short"), Typed::Wrong));
-        std::fs::write(d.path().join("stillroom/passphrase.json"), "{}").unwrap();
+        std::fs::write(d.path().join("mezzotint/passphrase.json"), "{}").unwrap();
         assert!(matches!(typed_key(d.path(), "a long passphrase"), Typed::Damaged));
         assert!(
             matches!(typed_key(d.path(), K2), Typed::Wrong),
@@ -388,9 +386,9 @@ mod tests {
                 s
             });
         let id = "00112233445566778899aabbccddeeff";
-        std::fs::create_dir(d.path().join("stillroom")).unwrap();
+        std::fs::create_dir(d.path().join("mezzotint")).unwrap();
         std::fs::write(
-            d.path().join("stillroom/library-id.json"),
+            d.path().join("mezzotint/library-id.json"),
             format!("{{\"id\":\"{id}\",\"folder\":\"{folder}\",\"was\":[]}}"),
         )
         .unwrap();
@@ -401,8 +399,8 @@ mod tests {
             keychain_url(KEYCHAIN_NEXT_URL, d.path(), false),
             Some(format!("{KEYCHAIN_NEXT_URL}/{id}"))
         );
-        assert_eq!(keychain_fallbacks(KEYCHAIN_URL, d.path()), [KEYCHAIN_URL]);
-        let now = std::fs::read_to_string(d.path().join("stillroom/library-id.json")).unwrap();
+        assert_eq!(keychain_fallbacks(KEYCHAIN_URL, d.path()), Vec::<String>::new());
+        let now = std::fs::read_to_string(d.path().join("mezzotint/library-id.json")).unwrap();
         assert!(!now.contains(&folder), "upgraded in place: {now}");
     }
 }

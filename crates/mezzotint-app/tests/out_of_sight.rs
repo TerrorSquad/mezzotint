@@ -633,7 +633,7 @@ fn restore_list_keeps_the_backups_marks(cx: &mut TestAppContext) {
     assert!(all.iter().any(|t| t == "open"), "the list is up: {all:?}");
     nowhere(cx, "secret", "the Restore list");
     // the backup's marks that don't read: nothing is listed, and it says why
-    let marks = dest.join("stillroom/labels.json");
+    let marks = dest.join("mezzotint/labels.json");
     std::fs::write(&marks, "not json").unwrap();
     let all = restore_list(cx);
     assert!(

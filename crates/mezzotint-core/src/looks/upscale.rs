@@ -24,7 +24,7 @@ pub static FILES: &[ModelFile] = &[ModelFile {
     sha256: "fc094329b24a00c936ebc1cc4c51bc59633e7dc36f4a553344342171cbd3c7cf",
 }];
 
-/// The model's folder under `<data>/stillroom/`.
+/// The model's folder under `<data>/mezzotint/`.
 pub const DIR: &str = "models/real-esrgan";
 const WHAT: &str = "upscale model";
 /// The graph and its weights inside the zip (under its one folder).

@@ -1,5 +1,5 @@
 //! The passphrase (ADR 0016): Argon2id turns it into a key that wraps the library key's text with AES-256-GCM, in
-//! `<data>/stillroom/passphrase.json`. The library key stays the one secret; the passphrase only opens it, so
+//! `<data>/mezzotint/passphrase.json`. The library key stays the one secret; the passphrase only opens it, so
 //! changing the passphrase rewrites one small file and the key still opens the library when it is forgotten.
 //!
 //! The file is read as untrusted: its Argon2 parameters are bounded before anything runs, so a planted file can't

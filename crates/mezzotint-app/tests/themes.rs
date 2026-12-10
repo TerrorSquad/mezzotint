@@ -161,11 +161,11 @@ fn check_rejects() {
     for _ in 0..MAX_THEMES {
         themes::store(&lib, &harbour()).unwrap();
     }
-    let before = std::fs::read(data.join("stillroom/themes.json")).unwrap();
+    let before = std::fs::read(data.join("mezzotint/themes.json")).unwrap();
     let full = themes::store(&lib, &harbour()).unwrap_err();
     assert!(themes::is_full(&full));
     assert_eq!(
-        std::fs::read(data.join("stillroom/themes.json")).unwrap(),
+        std::fs::read(data.join("mezzotint/themes.json")).unwrap(),
         before,
         "nothing written"
     );
@@ -187,7 +187,7 @@ fn bad_file_changes_nothing(cx: &mut TestAppContext) {
     import(cx, &fixture("harbour.json"));
     assert!(shows(cx, "theme-preview"));
     click(cx, "theme-use");
-    let kept = std::fs::read(data.join("stillroom/themes.json")).unwrap();
+    let kept = std::fs::read(data.join("mezzotint/themes.json")).unwrap();
     let drawn = background(cx);
     assert!(near(drawn, rgb(0xf6f3ea).into()), "Harbour is drawn");
     let big = d.path().join("big.json");
@@ -210,7 +210,7 @@ fn bad_file_changes_nothing(cx: &mut TestAppContext) {
         assert!(shows(cx, "theme-message"), "{file:?} says why");
         assert!(!shows(cx, "theme-preview"), "{file:?} isn't offered");
         assert_eq!(
-            std::fs::read(data.join("stillroom/themes.json")).unwrap(),
+            std::fs::read(data.join("mezzotint/themes.json")).unwrap(),
             kept,
             "{file:?}"
         );
@@ -305,7 +305,7 @@ fn themes_store_keyed() {
     let data = library(d.path(), Some(K1), &[("alpha", 1)]);
     let lib = open_lib(&data, Some(K1));
     let id = themes::store(&lib, &harbour()).unwrap();
-    let raw = std::fs::read(data.join("stillroom/themes.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/themes.json")).unwrap();
     assert!(raw.starts_with(SEALED_MAGIC));
     let back = themes::stored(&lib).unwrap();
     assert_eq!((back[0].id.as_str(), back[0].name.as_str()), (id.as_str(), "Harbour"));
@@ -322,7 +322,7 @@ fn themes_store_keyed() {
         Done::Finished
     );
     finish_commit(&data, &new).unwrap();
-    let raw = std::fs::read(data.join("stillroom/themes.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/themes.json")).unwrap();
     assert!(raw.starts_with(SEALED_MAGIC), "sealed by the Encrypt");
     let lib = open_lib(&data, Some(K2));
     assert_eq!(themes::stored(&lib).unwrap()[0].name, "Harbour");
@@ -552,8 +552,8 @@ fn export_refused_inside_library(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1)]);
     let (_view, cx) = settings(cx, &data, d.path());
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    let themes_json = data.join("stillroom/themes.json");
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    let themes_json = data.join("mezzotint/themes.json");
     std::fs::write(&themes_json, b"{\"themes\":[]}").unwrap();
     let before = {
         let mut all: Vec<_> = walkdir(&data)
@@ -566,7 +566,7 @@ fn export_refused_inside_library(cx: &mut TestAppContext) {
     for to in [
         themes_json.clone(),
         data.join("images/x.json"),
-        data.join("stillroom/mine.json"),
+        data.join("mezzotint/mine.json"),
     ] {
         cx.update(|window, cx| window.click("theme-export", cx));
         cx.run_until_parked();
@@ -587,8 +587,8 @@ fn export_refused_inside_library(cx: &mut TestAppContext) {
 fn damaged_themes_file_never_replaced() {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    let file = data.join("stillroom/themes.json");
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    let file = data.join("mezzotint/themes.json");
     for damaged in [&b"{"[..], b"[1,2]", b"{\"themes\": 5}"] {
         std::fs::write(&file, damaged).unwrap();
         let lib = open_lib(&data, None);
@@ -678,7 +678,7 @@ fn first_frame_in_the_chosen_theme(cx: &mut TestAppContext) {
     let lib = open_lib(&data, None);
     let id = themes::store(&lib, &harbour()).unwrap();
     std::fs::write(
-        data.join("stillroom/prefs.json"),
+        data.join("mezzotint/prefs.json"),
         serde_json::json!({"appearance": {"theme": "light", "themeId": id}}).to_string(),
     )
     .unwrap();
@@ -851,7 +851,7 @@ fn zed_unknown_keys_counted() {
     let data = library(d.path(), None, &[("alpha", 1)]);
     let lib = open_lib(&data, None);
     themes::store(&lib, &t).unwrap();
-    let file = std::fs::read_to_string(data.join("stillroom/themes.json")).unwrap();
+    let file = std::fs::read_to_string(data.join("mezzotint/themes.json")).unwrap();
     for word in ["players", "syntax", "terminal", "editor", "appearance", "style"] {
         assert!(!file.contains(word), "{word} kept");
     }
@@ -891,7 +891,7 @@ fn zed_bad_colour_refused_whole(cx: &mut TestAppContext) {
     import(cx, &file);
     assert!(shows(cx, "theme-message"));
     assert!(!shows(cx, "theme-preview"));
-    assert!(!data.join("stillroom/themes.json").exists());
+    assert!(!data.join("mezzotint/themes.json").exists());
     assert_eq!(background(cx), drawn);
     assert!(view.read_with(cx, |app, _| app.prefs.appearance.theme_id.is_none()));
 }
@@ -1021,7 +1021,7 @@ fn import_named_like_a_builtin_picks_itself(cx: &mut TestAppContext) {
     let id = themes::store(&lib, &themes::check(&dark_only.to_string()).unwrap()).unwrap();
     drop(lib);
     // as an earlier version stored it, when no built-in had the name
-    let file = data.join("stillroom/themes.json");
+    let file = data.join("mezzotint/themes.json");
     let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     v["themes"][0]["name"] = "Gruvbox".into();
     std::fs::write(&file, v.to_string()).unwrap();
@@ -1068,9 +1068,9 @@ fn import_cant_take_builtin_name() {
 fn builtin_chosen_survives_restart(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom/prefs.json"),
+        data.join("mezzotint/prefs.json"),
         serde_json::json!({"appearance": {"theme": "dark", "themeId": "builtin:one-dark-pro"}}).to_string(),
     )
     .unwrap();

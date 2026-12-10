@@ -1,4 +1,4 @@
-//! What the owner has opened: `<data>/stillroom/seen.json` `{"galleries":[…],"pictures":[…]}`, sorted, sealed with a
+//! What the owner has opened: `<data>/mezzotint/seen.json` `{"galleries":[…],"pictures":[…]}`, sorted, sealed with a
 //! key (ADR 0017). History, not an owner's change: not an `Edit`, never undone, left out of backups. Marks are held
 //! in memory and written in one go by `flush`; a lock, quick-hide or close drops them unwritten.
 

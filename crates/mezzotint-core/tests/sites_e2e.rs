@@ -122,7 +122,7 @@ fn engine_with(defs: &[(&str, &str)], settings: &Value) -> E {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), None).unwrap();
     put("test-downloads.json", settings);
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in defs {
         std::fs::write(dir.join(name), text).unwrap();
@@ -657,7 +657,7 @@ fn listing_watched_through_a_definition_fails_when_it_is_off() {
     // the generic listing's pattern would take every album link the definition's selector never read
     let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], 0);
     std::fs::write(
-        e.data.join("stillroom/prefs.json"),
+        e.data.join("mezzotint/prefs.json"),
         json!({ "galleryPattern": "/album/{id}" }).to_string(),
     )
     .unwrap();

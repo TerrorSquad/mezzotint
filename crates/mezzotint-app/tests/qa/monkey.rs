@@ -896,5 +896,5 @@ fn walks_never_fetch_the_model(cx: &mut TestAppContext) {
         "{:?}",
         files.iter().map(|f| f.url).collect::<Vec<_>>()
     );
-    assert!(walk::DIGEST_SKIP.contains(&"stillroom/models/"));
+    assert!(walk::DIGEST_SKIP.contains(&"mezzotint/models/"));
 }

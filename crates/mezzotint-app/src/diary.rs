@@ -42,8 +42,8 @@ pub fn wanted(value: Option<&str>) -> bool {
     value == Some("1")
 }
 
-/// The diary's folder: `~/Library/Logs/Mezzotint/diary` on macOS, else `$XDG_STATE_HOME/stillroom/diary` (or
-/// `~/.local/state/stillroom/diary`). `None` without a home to put it in.
+/// The diary's folder: `~/Library/Logs/Mezzotint/diary` on macOS, else `$XDG_STATE_HOME/mezzotint/diary` (or
+/// `~/.local/state/mezzotint/diary`). `None` without a home to put it in.
 #[must_use]
 pub fn dir_for(macos: bool, home: Option<&Path>, xdg_state: Option<&Path>) -> Option<PathBuf> {
     if macos {
@@ -53,7 +53,7 @@ pub fn dir_for(macos: bool, home: Option<&Path>, xdg_state: Option<&Path>) -> Op
         Some(s) => s.to_path_buf(),
         None => home?.join(".local/state"),
     };
-    Some(state.join("stillroom/diary"))
+    Some(state.join("mezzotint/diary"))
 }
 
 /// Starts the diary when the build has it and `MEZZOTINT_DIARY=1`; otherwise nothing.

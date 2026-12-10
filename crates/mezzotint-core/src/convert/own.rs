@@ -1,4 +1,4 @@
-//! Mezzotint's own files in a conversion: every file under `<data>/stillroom/` sealed again with the new key, one at
+//! Mezzotint's own files in a conversion: every file under `<data>/mezzotint/` sealed again with the new key, one at
 //! a time and each atomically, so a stop anywhere leaves each file whole under one key or the other (a file the new
 //! key opens is skipped on the next run). Job, subscription and favourites names made with the old key are made
 //! again with the new one. The download archive keeps its digests: its own digest key is sealed again (or written,
@@ -27,18 +27,18 @@ pub const FOLDER_REFS: &[(&str, &[&str])] = &[
     // `[{"id","name","galleries":[…]}]`
     ("collections.json", &["*", "galleries", "*"]),
     // a download's gallery folder
-    ("stillroom/jobs/*.json", &["name"]),
+    ("mezzotint/jobs/*.json", &["name"]),
     // `{"galleries":["<folder>", …],"pictures":[…]}`
-    ("stillroom/seen.json", &["galleries", "*"]),
+    ("mezzotint/seen.json", &["galleries", "*"]),
     // `{"galleries":{"<folder>":{…}},"pictures":{…}}`: the folder is the key (`*key`)
-    ("stillroom/labels.json", &["galleries", "*key"]),
+    ("mezzotint/labels.json", &["galleries", "*key"]),
     // `{"galleries":{"<folder>":{"file","mode"}}}`: the folder is the key; the file follows by its picture rename
-    ("stillroom/places.json", &["galleries", "*key"]),
+    ("mezzotint/places.json", &["galleries", "*key"]),
     // `{"galleries":{"<folder>":{"sort","size","layout"}}}`: each gallery's own view
-    ("stillroom/views.json", &["galleries", "*key"]),
+    ("mezzotint/views.json", &["galleries", "*key"]),
 ];
 
-/// Files under `<data>/stillroom/` left as they are: the index (dropped), the models, partial downloads (emptied),
+/// Files under `<data>/mezzotint/` left as they are: the index (dropped), the models, partial downloads (emptied),
 /// the passphrase file (it wraps the key text, not sealed with it), the library's plain id, the journal, the
 /// owner's plain site definitions, the archive (done apart), the conversion's own rename lists, and the window's
 /// empty `lock` file (held while the conversion runs: sealing it again would swap its inode and let a second
@@ -55,7 +55,7 @@ fn exempt(rel: &str) -> bool {
 }
 
 /// The own files Mezzotint makes, which a conversion seals again (`*` one name). Anything else under
-/// `<data>/stillroom/` is converted only when it is sealed (it was written sealed, so it must stay readable); a plain
+/// `<data>/mezzotint/` is converted only when it is sealed (it was written sealed, so it must stay readable); a plain
 /// file not listed here is left exactly as it is, so a file that is plain by design (a lock, a marker) is never
 /// rewritten. Add a row when Mezzotint writes a new own file.
 const OWN_FILES: &[&str] = &[
@@ -102,7 +102,7 @@ fn converted(own: &Path, rel: &str) -> bool {
     }
 }
 
-/// Every folder under `<data>/stillroom/` (the own files' folders) and the data folder synced, so the files the own
+/// Every folder under `<data>/mezzotint/` (the own files' folders) and the data folder synced, so the files the own
 /// pass renamed into place survive a power cut before the journal records the pass.
 pub(super) fn sync_written(lib: &crate::paths::Library) -> Result<(), ConvertError> {
     fn walk(dir: &Path) -> Result<(), ConvertError> {
@@ -303,7 +303,7 @@ pub(super) fn convert(c: &Ctx<'_>, galleries: &BTreeMap<String, String>) -> Resu
             Ok(None) => continue,
             // unreadable before too: left where it is, as it is, and listed for the owner
             Err(e) if unreadable(&e) => {
-                c.progress.carried(format!("stillroom/{rel}"));
+                c.progress.carried(format!("mezzotint/{rel}"));
                 continue;
             }
             Err(e) => return Err(e),
@@ -321,7 +321,7 @@ pub(super) fn convert(c: &Ctx<'_>, galleries: &BTreeMap<String, String>) -> Resu
             None => write_checked(c, &path, &bytes, false)?,
             Some(mut v) => {
                 map_json(&mut v, &names);
-                map_folders(&format!("stillroom/{rel}"), &mut v, &folders);
+                map_folders(&format!("mezzotint/{rel}"), &mut v, &folders);
                 let to = if rel.starts_with("jobs/") {
                     job(c, &mut v, &subs, &path)
                 } else if rel == crate::download::watch::FILE {
@@ -530,8 +530,8 @@ mod tests {
 
     #[test]
     fn globs_and_exempt() {
-        assert!(glob("stillroom/jobs/*.json", "stillroom/jobs/abc.json"));
-        assert!(!glob("stillroom/jobs/*.json", "stillroom/jobs/x/abc.json"));
+        assert!(glob("mezzotint/jobs/*.json", "mezzotint/jobs/abc.json"));
+        assert!(!glob("mezzotint/jobs/*.json", "mezzotint/jobs/x/abc.json"));
         assert!(glob("collections.json", "collections.json"));
         for e in [
             "index.db",
@@ -562,24 +562,24 @@ mod tests {
             json!([{"id": "1", "name": "alpha", "galleries": ["abcdefghij", "beta"]}])
         );
         let mut job = json!({"name": "alpha", "title": "alpha"});
-        map_folders("stillroom/jobs/0123456789ab.json", &mut job, &f);
+        map_folders("mezzotint/jobs/0123456789ab.json", &mut job, &f);
         assert_eq!(job, json!({"name": "abcdefghij", "title": "alpha"}));
         let mut labels =
             json!({"galleries": {"beta": {"rating": 2}, "alpha": {"rating": 4}}, "pictures": {"alpha": 1}});
-        map_folders("stillroom/labels.json", &mut labels, &f);
+        map_folders("mezzotint/labels.json", &mut labels, &f);
         assert_eq!(
             labels.to_string(),
             r#"{"galleries":{"beta":{"rating":2},"abcdefghij":{"rating":4}},"pictures":{"alpha":1}}"#,
             "keys renamed in place, values and other sections untouched"
         );
         let mut seen = json!({"galleries": ["alpha", "beta"], "pictures": ["alpha"]});
-        map_folders("stillroom/seen.json", &mut seen, &f);
+        map_folders("mezzotint/seen.json", &mut seen, &f);
         assert_eq!(
             seen,
             json!({"galleries": ["abcdefghij", "beta"], "pictures": ["alpha"]})
         );
         let mut other = json!({"name": "alpha"});
-        map_folders("stillroom/prefs.json", &mut other, &f);
+        map_folders("mezzotint/prefs.json", &mut other, &f);
         assert_eq!(other, json!({"name": "alpha"}));
     }
 

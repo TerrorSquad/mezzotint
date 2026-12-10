@@ -235,7 +235,7 @@ fn repair_respects_set_aside_without_job() {
         .set_aside(&name, std::slice::from_ref(&aside), 1_800_000_000_000)
         .unwrap();
     e.dl.shutdown();
-    std::fs::remove_dir_all(e.data.join("stillroom/jobs")).unwrap();
+    std::fs::remove_dir_all(e.data.join("mezzotint/jobs")).unwrap();
     let meta_path = dir.join("gallery.json");
     let mut meta: Value = serde_json::from_slice(&std::fs::read(&meta_path).unwrap()).unwrap();
     meta["files"]

@@ -28,11 +28,11 @@ pub enum LibraryError {
     /// A video (or anything the image decoder can't read): no thumbnail is made, the caller shows a stand-in.
     #[error("no preview for {0}")]
     NoPreview(String),
-    /// The download archive (`<data>/stillroom/archive/`) has a segment that won't open or is cut off: the engine
+    /// The download archive (`<data>/mezzotint/archive/`) has a segment that won't open or is cut off: the engine
     /// doesn't start, since a default would let deleted pictures come back.
     #[error("the download archive: {0}")]
     Archive(String),
-    /// A conversion (encrypting the library or changing its key) is unfinished (`<data>/stillroom/convert.json`):
+    /// A conversion (encrypting the library or changing its key) is unfinished (`<data>/mezzotint/convert.json`):
     /// nothing opens a half-converted library; only the conversion goes on.
     #[error("the library is being converted")]
     Converting,
@@ -88,7 +88,7 @@ pub struct Library {
 }
 
 /// Mezzotint's own folder in the data folder.
-pub const OWN_DIR: &str = "stillroom";
+pub const OWN_DIR: &str = "mezzotint";
 
 /// `MEZZOTINT_DATA_DIR`, else `DATA_DIR`. Empty counts as unset.
 pub fn data_dir_from_env(env: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
@@ -190,7 +190,7 @@ fn remembered_file(env: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     Some(config_dir(env)?.join(OWN_DIR).join("data-dir"))
 }
 
-/// The OS's per-user settings folder (Mezzotint's own per-user files go in its `stillroom/`).
+/// The OS's per-user settings folder (Mezzotint's own per-user files go in its `mezzotint/`).
 pub fn config_dir(env: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     let home = var(env, "HOME");
     if cfg!(target_os = "macos") {
@@ -216,7 +216,7 @@ pub fn remember_data_dir(env: &impl Fn(&str) -> Option<String>, data_dir: &Path)
     let text = data_dir
         .to_str()
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "the data folder's path isn't UTF-8"))?;
-    std::fs::create_dir_all(file.parent().expect("the file is inside stillroom/"))?;
+    std::fs::create_dir_all(file.parent().expect("the file is inside mezzotint/"))?;
     crate::stored::write_stored(&file, format!("{text}\n").as_bytes(), None).map_err(|e| match e {
         StoredError::Io(e) => e,
         e => std::io::Error::other(e),
@@ -240,7 +240,7 @@ pub fn forget_data_dir(env: &impl Fn(&str) -> Option<String>, data_dir: &Path) -
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         r => r?,
     }
-    let folder = file.parent().expect("the file is inside stillroom/");
+    let folder = file.parent().expect("the file is inside mezzotint/");
     match crate::fsio::remove_dir(folder) {
         Err(e)
             if matches!(

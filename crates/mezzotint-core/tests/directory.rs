@@ -470,7 +470,7 @@ fn directory_with_fake_index() {
     let server = rt.block_on(signed_server("/sample.wasm", WASM));
     let e = engine();
     // the engine's one-time archive import writes its mark at start: wait for it, so only our reads come after
-    let mark = e.data.join("stillroom/archive/imported");
+    let mark = e.data.join("mezzotint/archive/imported");
     for _ in 0..500 {
         if mark.exists() {
             break;

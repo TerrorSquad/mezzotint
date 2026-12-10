@@ -26,7 +26,7 @@ fn library() -> (tempfile::TempDir, PathBuf, OpenLibrary) {
 }
 
 fn user_dir(data: &Path) -> PathBuf {
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

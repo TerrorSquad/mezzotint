@@ -19,7 +19,7 @@ pub static FILES: &[ModelFile] = &[ModelFile {
     sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
 }];
 
-/// The model's folder under `<data>/stillroom/`.
+/// The model's folder under `<data>/mezzotint/`.
 pub const DIR: &str = "models/yunet";
 const WHAT: &str = "face model";
 /// The side the model reads: the picture fitted inside it at the top left, the rest black.

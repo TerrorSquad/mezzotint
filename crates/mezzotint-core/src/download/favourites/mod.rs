@@ -1,5 +1,5 @@
 //! Reading a favourites folder or an organizer for the galleries its photos belong to (the reference's
-//! `server/utils/favourites.ts`). What was read is kept per folder in `<data>/stillroom/favourites/`, in the
+//! `server/utils/favourites.ts`). What was read is kept per folder in `<data>/mezzotint/favourites/`, in the
 //! reference's `FolderState` shape, so a stopped read carries on from where it stopped, also after a restart.
 
 pub mod read;

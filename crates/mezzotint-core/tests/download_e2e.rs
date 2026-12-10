@@ -329,7 +329,7 @@ fn e2e_reads_back() {
 /// Every file M5 writes starts with the seal's magic; gallery folders are 10-character ids; no address or title in a
 /// name.
 fn check_sealed(r: &Run) {
-    let own = r.data.join("stillroom");
+    let own = r.data.join("mezzotint");
     let mut files = Run::files(&r.data.join("images"));
     for dir in ["jobs", "partial", "archive"] {
         files.extend(Run::files(&own.join(dir)));
@@ -412,11 +412,11 @@ fn cookie_run() {
 
     let secrets = [SESSION_VALUE, SET_COOKIE_VALUE];
     let mut texts: Vec<(String, String)> = Vec::new();
-    for f in Run::files(&r.data.join("stillroom/jobs")) {
+    for f in Run::files(&r.data.join("mezzotint/jobs")) {
         let plain = read_stored(&f, r.key.as_ref()).unwrap();
         texts.push((format!("{f:?}"), String::from_utf8_lossy(&plain).into_owned()));
     }
-    let prefs = r.data.join("stillroom/prefs.json");
+    let prefs = r.data.join("mezzotint/prefs.json");
     if prefs.exists() {
         let plain = read_stored(&prefs, r.key.as_ref()).unwrap();
         texts.push(("prefs.json".into(), String::from_utf8_lossy(&plain).into_owned()));
@@ -577,7 +577,7 @@ fn archived_address_not_fetched(keyed: bool) {
         images.join(".trash").join(format!("1700000000000-{gallery}")),
     )
     .unwrap();
-    std::fs::remove_dir_all(r.data.join("stillroom").join("archive")).unwrap();
+    std::fs::remove_dir_all(r.data.join("mezzotint").join("archive")).unwrap();
     r.lib.sync().unwrap();
     r.dl = Some(Downloads::start(r.lib.clone(), &env()).unwrap());
     let before: Vec<usize> = (0..3).map(|i| r.site.hits_to(&arc_picture(i)).len()).collect();
@@ -587,7 +587,7 @@ fn archived_address_not_fetched(keyed: bool) {
     assert!((0..3).all(|i| r.status(ARC, i) == ItemStatus::Removed));
     let notes = r.notes(ARC);
     assert!(notes.contains(&format!("3 pictures were {ARCHIVE_NOTE}")), "{notes:?}");
-    assert!(r.data.join("stillroom").join("archive").join("imported").exists());
+    assert!(r.data.join("mezzotint").join("archive").join("imported").exists());
 }
 
 #[test]
@@ -707,7 +707,7 @@ fn import_skips_are_said() {
     std::fs::write(bad.join("gallery.json"), b"{ not json").unwrap();
     r.dl().shutdown();
     // no marker: the next start imports again
-    let _ = std::fs::remove_dir_all(r.data.join("stillroom").join("archive"));
+    let _ = std::fs::remove_dir_all(r.data.join("mezzotint").join("archive"));
     let dl = Downloads::start(r.lib.clone(), &env()).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while dl.start_notes().is_empty() {

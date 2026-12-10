@@ -29,13 +29,13 @@ cask "mezzotint" do
   # Mezzotint's own files outside the library only: the remembered data folder, desktop.json, the start-at-login
   # agent and the socket folder. Never the library (wherever it is), its key or the keychain.
   zap trash: [
-        "~/Library/Application Support/stillroom/data-dir",
-        "~/Library/Application Support/stillroom/desktop.json",
+        "~/Library/Application Support/mezzotint/data-dir",
+        "~/Library/Application Support/mezzotint/desktop.json",
         "~/Library/Caches/mezzotint",
         "~/Library/LaunchAgents/app.mezzotint.login.plist",
         "~/Library/Saved Application State/io.github.TerrorSquad.Mezzotint.savedState",
       ],
-      rmdir: "~/Library/Application Support/stillroom"
+      rmdir: "~/Library/Application Support/mezzotint"
 
   caveats <<~EOS
     Mezzotint isn't signed by Apple, so macOS blocks it the first time. Open it once, then in

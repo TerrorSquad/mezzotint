@@ -18,7 +18,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The manifest, at the top of the backup folder; sealed with the key.
-pub const MANIFEST: &str = "stillroom-backup.json";
+pub const MANIFEST: &str = "mezzotint-backup.json";
 /// Where restored galleries are built inside the galleries folder before they take their names.
 pub const RESTORING: &str = ".restoring";
 
@@ -48,7 +48,7 @@ pub enum BackupError {
     ReadBack,
     #[error("a file in the backup is damaged")]
     Damaged,
-    #[error("the library's own id file is damaged; move stillroom/library-id.json aside to make a new one")]
+    #[error("the library's own id file is damaged; move mezzotint/library-id.json aside to make a new one")]
     IdDamaged,
     #[error("the library holds a symbolic link; move it out and try again")]
     Symlink,

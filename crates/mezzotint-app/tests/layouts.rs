@@ -256,7 +256,7 @@ fn tile_widths(grid: &Entity<PicturesView>, cx: &mut VisualTestContext) -> Vec<f
 }
 
 fn views(data: &Path) -> Value {
-    std::fs::read(data.join("stillroom/views.json"))
+    std::fs::read(data.join("mezzotint/views.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or(Value::Null)
@@ -379,7 +379,7 @@ fn starred_changes_default(cx: &mut TestAppContext) {
     let look = view.read_with(cx, |a, _| a.prefs.appearance.clone());
     assert_eq!((look.thumb_size, look.layout), (ThumbSize::Small, Layout::Justified));
     wait_for(&data, cx, "the defaults", |d| {
-        let p: Value = serde_json::from_slice(&std::fs::read(d.join("stillroom/prefs.json")).unwrap_or_default())
+        let p: Value = serde_json::from_slice(&std::fs::read(d.join("mezzotint/prefs.json")).unwrap_or_default())
             .unwrap_or(Value::Null);
         p["appearance"]["layout"] == json!("justified") && p["appearance"]["thumbSize"] == json!("small")
     });
@@ -445,7 +445,7 @@ fn view_write_dropped_on_lock(cx: &mut TestAppContext) {
     std::thread::sleep(std::time::Duration::from_millis(100));
     frames(cx);
     assert!(
-        !data.join("stillroom/views.json").exists(),
+        !data.join("mezzotint/views.json").exists(),
         "nothing written after the lock"
     );
 }
@@ -460,9 +460,9 @@ fn justified_opens_at_its_place(cx: &mut TestAppContext) {
     let data = library_painted(d.path(), None, &[("alpha", 300)], &|_, rgb| {
         image::RgbImage::from_pixel(40, 10, image::Rgb(rgb))
     });
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom/prefs.json"),
+        data.join("mezzotint/prefs.json"),
         json!({"appearance": {"layout": "justified"}}).to_string(),
     )
     .unwrap();

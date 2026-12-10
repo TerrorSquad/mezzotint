@@ -1,5 +1,5 @@
 //! Encrypting a plain library and changing an encrypted library's key: one engine, gallery by gallery, with a
-//! journal (`<data>/stillroom/convert.json`) that makes every step resumable after a crash or a stop (ADR 0016).
+//! journal (`<data>/mezzotint/convert.json`) that makes every step resumable after a crash or a stop (ADR 0016).
 //!
 //! `begin` checks, writes `key-check-next` (sealed with the new key) and the journal, and drops the index: from then
 //! on `OpenLibrary::open` refuses (`LibraryError::Converting`). `resume` converts each gallery into
@@ -50,7 +50,7 @@ pub struct Progress {
     pub galleries_done: AtomicUsize,
     pub galleries: AtomicUsize,
     /// Files that were unreadable before the conversion (sealed, and neither key opens them): carried over byte for
-    /// byte under their old names, never a reason to stop. Paths under the galleries folder or `<data>/stillroom/`.
+    /// byte under their old names, never a reason to stop. Paths under the galleries folder or `<data>/mezzotint/`.
     pub unreadable: std::sync::Mutex<Vec<String>>,
     pub stop: AtomicBool,
     /// Tests: stop (as a crash would, leaving everything as it is) right after this many steps; 0 never.
@@ -149,7 +149,7 @@ impl From<SealedError> for ConvertError {
     }
 }
 
-/// `<data>/stillroom/convert.json`.
+/// `<data>/mezzotint/convert.json`.
 #[must_use]
 pub fn journal_path(data_dir: &Path) -> PathBuf {
     data_dir.join(OWN_DIR).join(journal::FILE)

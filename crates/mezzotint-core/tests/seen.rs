@@ -39,7 +39,7 @@ fn mark_100(seen: &SeenWriter) {
 fn seen_batched() {
     for keyed in [false, true] {
         let (_d, data, lib) = library(keyed);
-        let path = data.join("stillroom/seen.json");
+        let path = data.join("mezzotint/seen.json");
         let seen = SeenWriter::default();
         let start = writes();
         mark_100(&seen);
@@ -83,14 +83,14 @@ fn lock_drops_pending() {
     seen.drop_pending();
     seen.flush(&lib).unwrap();
     assert_eq!(writes(), start, "locking writes nothing new");
-    assert!(!data.join("stillroom/seen.json").exists());
+    assert!(!data.join("mezzotint/seen.json").exists());
 }
 
 /// A lock while a flush is writing: if the write then fails, the marks it took are not put back.
 #[test]
 fn failed_flush_after_lock_keeps_nothing() {
     let (_d, data, lib) = library(true);
-    let path = data.join("stillroom/seen.json");
+    let path = data.join("mezzotint/seen.json");
     write_stored(&path, b"{}", Some(&Key::parse(K2).unwrap())).unwrap();
     let seen = SeenWriter::default();
     mark_100(&seen);
@@ -126,7 +126,7 @@ fn failed_flush_after_lock_keeps_nothing() {
 #[test]
 fn sealed_unreadable_seen_untouched() {
     let (_d, data, lib) = library(true);
-    let path = data.join("stillroom/seen.json");
+    let path = data.join("mezzotint/seen.json");
     write_stored(&path, b"{\"galleries\":[\"alpha\"]}", Some(&Key::parse(K2).unwrap())).unwrap();
     let before = std::fs::read(&path).unwrap();
     let seen = SeenWriter::default();
@@ -146,7 +146,7 @@ fn clear_seen_empties() {
     lib.clear_seen().unwrap();
     let (g, p) = lib.seen().unwrap();
     assert!(g.is_empty() && p.is_empty());
-    assert!(is_sealed(&std::fs::read(data.join("stillroom/seen.json")).unwrap()));
+    assert!(is_sealed(&std::fs::read(data.join("mezzotint/seen.json")).unwrap()));
 }
 
 /// A backup copies every own file but `seen.json`.
@@ -166,8 +166,8 @@ fn seen_not_in_backup() {
     std::fs::create_dir(&dest).unwrap();
     lib.backup(&dest, &Progress::default()).unwrap().unwrap();
     for f in ["labels.json", "tag-groups.json", "smart-folders.json"] {
-        assert!(dest.join("stillroom").join(f).exists(), "{f} backed up");
+        assert!(dest.join("mezzotint").join(f).exists(), "{f} backed up");
     }
-    assert!(data.join("stillroom/seen.json").exists());
-    assert!(!dest.join("stillroom/seen.json").exists(), "seen stays home");
+    assert!(data.join("mezzotint/seen.json").exists());
+    assert!(!dest.join("mezzotint/seen.json").exists(), "seen stays home");
 }

@@ -34,7 +34,7 @@ fn file(env: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     Some(config_dir(env)?.join(OWN_DIR).join("desktop.json"))
 }
 
-/// `<config>/stillroom/desktop.json`, field by field: a missing or bad file or field is its default.
+/// `<config>/mezzotint/desktop.json`, field by field: a missing or bad file or field is its default.
 pub fn load(env: &impl Fn(&str) -> Option<String>) -> DesktopPrefs {
     let d = DesktopPrefs::default();
     let Some(v) = file(env)

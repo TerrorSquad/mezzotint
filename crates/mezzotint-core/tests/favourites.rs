@@ -148,7 +148,7 @@ fn folder_file_sealed_and_keyed() {
     assert!(load_folder(&lib, F1, kind(F1)).is_err());
     assert!(list_folders(&lib).is_err());
     assert_eq!(std::fs::read(&file).unwrap(), other);
-    let names: Vec<_> = std::fs::read_dir(d.path().join("stillroom/favourites"))
+    let names: Vec<_> = std::fs::read_dir(d.path().join("mezzotint/favourites"))
         .unwrap()
         .collect();
     assert_eq!(names.len(), 1, "nothing set aside");

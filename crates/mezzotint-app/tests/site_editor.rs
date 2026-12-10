@@ -70,7 +70,7 @@ fn fixture() -> Fixture {
 }
 
 fn sites_dir(f: &Fixture) -> PathBuf {
-    f.data.join("stillroom").join("sites")
+    f.data.join("mezzotint").join("sites")
 }
 
 fn open<'a>(cx: &'a mut TestAppContext, f: &Fixture) -> (Entity<MezzotintApp>, &'a mut VisualTestContext) {

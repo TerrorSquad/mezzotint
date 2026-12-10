@@ -122,7 +122,7 @@ fn saved(data: &Path, key: Option<&str>) -> Prefs {
 fn wait_for_prefs(data: &Path, key: Option<&str>, cx: &mut VisualTestContext, done: impl Fn(&Prefs) -> bool) {
     for _ in 0..100 {
         cx.run_until_parked();
-        if data.join("stillroom/prefs.json").exists() && done(&saved(data, key)) {
+        if data.join("mezzotint/prefs.json").exists() && done(&saved(data, key)) {
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -295,7 +295,7 @@ fn speed_keys_step_and_save(cx: &mut TestAppContext) {
         v.status().starts_with("2 s · Gallery order · Loop on · Crossfade")
     }));
     wait_for_prefs(&data, Some(K1), cx, |p| p.viewer.interval == 2000);
-    let raw = std::fs::read(data.join("stillroom/prefs.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/prefs.json")).unwrap();
     assert!(mezzotint_core::sealed::is_sealed(&raw), "sealed with the key");
 }
 

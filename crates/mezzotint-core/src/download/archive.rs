@@ -2,7 +2,7 @@
 //! never fetched again. It holds 16-byte digests, never addresses (keyed with the library's key), so a stolen disk
 //! doesn't list every address ever saved.
 //!
-//! On disk it is append-only: `<data>/stillroom/archive/*.seg`, each a whole sealed file of 16-byte records, written
+//! On disk it is append-only: `<data>/mezzotint/archive/*.seg`, each a whole sealed file of 16-byte records, written
 //! once under a name that says nothing about its content. Every so often all segments are merged into one, written
 //! before the old ones go, so a crash in between only leaves records twice (read into one set). A segment that won't
 //! open is an error, never an empty archive: a default would let deleted pictures come back.

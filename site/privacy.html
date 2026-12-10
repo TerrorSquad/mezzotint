@@ -56,7 +56,7 @@
           <li>Your galleries: plain folders of pictures, each with a small <code>gallery.json</code> (title, where it came from) and files such as your stars.</li>
           <li>Thumbnails, made on your computer the first time a picture is shown.</li>
           <li>
-            Mezzotint's own files in <code>stillroom/</code> inside the library: the index (a cache it can rebuild),
+            Mezzotint's own files in <code>mezzotint/</code> inside the library: the index (a cache it can rebuild),
             your preferences, download jobs, the download archive, the galleries you watch, and cookies sites set
             (saved with owner-only permissions).
           </li>
@@ -92,7 +92,7 @@
           <li>A key kept in an environment variable or a <code>.env</code> file stays readable there, locked or not.</li>
           <li>Anything copied out of the app while it was unlocked is no longer Mezzotint's to protect.</li>
           <li>
-            Site definitions you write yourself (<code>.toml</code> files in the library's <code>stillroom/sites/</code>
+            Site definitions you write yourself (<code>.toml</code> files in the library's <code>mezzotint/sites/</code>
             folder) are plain text, since you edit them by hand. They name the sites you wrote them for, not your
             pictures. Which site uses which family is kept in the sealed preferences.
           </li>

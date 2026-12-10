@@ -61,11 +61,11 @@ pub fn png_sized(mut png: Vec<u8>, w: u32, h: u32) -> Vec<u8> {
     png
 }
 
-/// The library's cookie jar (`<data>/stillroom/cookies.json`, sealed with `key`) holding one cookie for `site`.
+/// The library's cookie jar (`<data>/mezzotint/cookies.json`, sealed with `key`) holding one cookie for `site`.
 pub fn jar_cookie(data: &Path, key: Option<&mezzotint_core::key::Key>, site: &str, name: &str, value: &str) {
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     let doc = serde_json::json!({ site: { "cookies": [{ "name": name, "value": value, "domain": site, "path": "/",
         "expires": -1, "httpOnly": false, "secure": false, "sameSite": "Lax" }] } });
-    mezzotint_core::stored::write_stored(&data.join("stillroom/cookies.json"), doc.to_string().as_bytes(), key)
+    mezzotint_core::stored::write_stored(&data.join("mezzotint/cookies.json"), doc.to_string().as_bytes(), key)
         .unwrap();
 }

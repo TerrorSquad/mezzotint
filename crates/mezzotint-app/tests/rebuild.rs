@@ -181,7 +181,7 @@ fn settings_sets_folder_and_passphrase_and_writes(cx: &mut TestAppContext) {
     let s = rebuild::settings(&lib(&view, cx)).unwrap();
     assert!(s.ready(), "{s:?}");
     // the passphrase itself is kept nowhere in the library
-    let own = std::fs::read(data.join("stillroom").join(rebuild::FILE)).unwrap();
+    let own = std::fs::read(data.join("mezzotint").join(rebuild::FILE)).unwrap();
     assert!(!String::from_utf8_lossy(&own).contains(PASS));
     assert!(painted(cx).contains("Not written yet"));
 

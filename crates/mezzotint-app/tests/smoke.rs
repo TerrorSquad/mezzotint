@@ -1196,7 +1196,7 @@ fn sites_screenshot() {
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
     mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
-    let sites = data.join("stillroom/sites");
+    let sites = data.join("mezzotint/sites");
     std::fs::create_dir_all(&sites).unwrap();
     std::fs::write(sites.join("broken.toml"), "format = 1\nid = \"broken\"\nname = \n").unwrap();
     std::fs::write(
@@ -1207,7 +1207,7 @@ fn sites_screenshot() {
     )
     .unwrap();
     std::fs::write(
-        data.join("stillroom/prefs.json"),
+        data.join("mezzotint/prefs.json"),
         r#"{"sites":{"example.net":{"definition":"wordpress"}}}"#,
     )
     .unwrap();

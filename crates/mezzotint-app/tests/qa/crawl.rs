@@ -1603,7 +1603,7 @@ fn crawl_closed(cx: &mut TestAppContext) {
         // the crawled library so its digest is untouched (no `images/` in it, so opening it stops on the problem card)
         route("choose folder, a library there", |w| {
             let there = w.data.with_file_name("there");
-            std::fs::create_dir_all(there.join("stillroom")).unwrap();
+            std::fs::create_dir_all(there.join("mezzotint")).unwrap();
             w.view.update(w.cx, |a, cx| {
                 a.go(Screen::ChooseFolder { suggestion: there }, cx);
             });
@@ -1690,7 +1690,7 @@ fn undo_restores_files(cx: &mut TestAppContext) {
     assert!(
         !before
             .iter()
-            .any(|e| e.0.starts_with("thumbs/") || e.0.starts_with("stillroom/index")),
+            .any(|e| e.0.starts_with("thumbs/") || e.0.starts_with("mezzotint/index")),
         "caches left out: {before:?}"
     );
     let g = first(&mut w);

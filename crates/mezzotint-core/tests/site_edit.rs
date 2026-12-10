@@ -94,7 +94,7 @@ fn engine() -> E {
     E {
         dl,
         site,
-        dir: data.join("stillroom").join(USER_DIR),
+        dir: data.join("mezzotint").join(USER_DIR),
         _rt: rt,
         d,
     }

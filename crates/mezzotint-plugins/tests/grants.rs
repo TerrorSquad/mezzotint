@@ -65,7 +65,7 @@ fn install(rt: &Runtime, lib: &OpenLibrary, bytes: Vec<u8>, granted: &[Permissio
 }
 
 fn own(data: &Path) -> PathBuf {
-    data.join("stillroom")
+    data.join("mezzotint")
 }
 
 #[test]

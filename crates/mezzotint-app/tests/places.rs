@@ -256,7 +256,7 @@ fn places_dropped_on_lock(cx: &mut TestAppContext) {
     cx.executor().advance_clock(SEEN_EVERY);
     frames(cx);
     assert!(view.read_with(cx, |a, _| a.library.is_none()), "locked");
-    assert!(!data.join("stillroom/places.json").exists(), "no place written");
+    assert!(!data.join("mezzotint/places.json").exists(), "no place written");
     assert!(view.read_with(cx, |a, _| a.places.is_empty() && a.places.get(&name).is_none()));
 }
 
@@ -451,7 +451,7 @@ fn clear_without_places_writes_nothing(cx: &mut TestAppContext) {
     view.update(cx, |a, cx| a.answer_clear_seen(true, cx));
     frames(cx);
     drop(view.read_with(cx, |a, _| a.retiring()).settle());
-    assert!(!data.join("stillroom/places.json").exists());
+    assert!(!data.join("mezzotint/places.json").exists());
 }
 
 /// Enter typed in a field doesn't open the picture the keyboard was on.

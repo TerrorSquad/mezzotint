@@ -136,16 +136,16 @@ a test that opens the old shape.
   `net.rs` (the only file naming reqwest: lanes, robots, Retry-After, the private-network guard), `walk.rs` (the page
   walk), `fetch.rs` (one picture), `prepare.rs`/`store.rs`/`meta.rs` (what lands on disk), `similar.rs`
   (skipSimilar), `job.rs`/`merge.rs` (jobs). `archive.rs` (the download archive: digests of every picture address
-  saved, sealed segment files in `<data>/stillroom/archive/`, the one-time import from `gallery.json`, compaction),
-  `watch.rs` (subscriptions: `<data>/stillroom/subscriptions.json`, the pure scheduling maths, what a check does).
+  saved, sealed segment files in `<data>/mezzotint/archive/`, the one-time import from `gallery.json`, compaction),
+  `watch.rs` (subscriptions: `<data>/mezzotint/subscriptions.json`, the pure scheduling maths, what a check does).
   `tests/download_e2e.rs` runs the whole engine on the fake site; `tests/watch_e2e.rs` the subscriptions.
 - `crates/mezzotint-core/src/download/favourites/`: Find its galleries (a favourites folder or organizer), inside the
   same `Downloads` engine (`find`, `find_view`, `find_stop`, `folders`, `forget_folder`, `restore_folder`).
-  `state.rs` (the per-folder file in `<data>/stillroom/favourites/`, `FolderState`, and the view),
+  `state.rs` (the per-folder file in `<data>/mezzotint/favourites/`, `FolderState`, and the view),
   `read.rs` (the walk and photo reads). `tests/find_e2e.rs` finds and downloads on the fake site, plain and keyed.
 - `crates/mezzotint-core/src/download/sites/`: site definitions (ADR 0011, docs/sites.md). `def.rs` (the TOML format,
   `deny_unknown_fields`, `validate`, the credential and same-site rules, `redact`), `jpath.rs` (the JSON path subset),
-  `mod.rs` (the registry: built-ins, the owner's `<data>/stillroom/sites/*.toml`;
+  `mod.rs` (the registry: built-ins, the owner's `<data>/mezzotint/sites/*.toml`;
   on/off in `prefs.json` `siteDefinitions`, a site's assigned or detected definition in `sites.<site>.definition`,
   each probed family's answer in `sites.<site>.families`;
   `resolve`), `walk.rs` (the one interpreter: list pages, `[post]`, `[listing]`, probes, the Test) and `builtin/*.toml`
@@ -157,7 +157,7 @@ a test that opens the old shape.
   them and under `fsio`'s disk faults: a clear error, nothing lost, no half-written file.
   `start_as(host, Family)` answers as one family's software does for guests: WordPress, Lychee, Piwigo and a listing page in `galleries.rs` (`tests/families_galleries.rs`). Family tests run every request gap at a tenth (`net::PACE_PER_MILLE`, `tests/families_common`): it exists only with mezzotint-core's `test-pace` feature, which only dev-dependencies turn on (`pace_knob_test_only`); `tests/families_real_pace.rs`, its own binary since the scale is process-wide, keeps the real pace.
 - `crates/mezzotint-app`: the `mezzotint` window (GPUI via `gpui-kit`, ADR 0003): `startup.rs` (data folder and key,
-  pure), `app.rs` (root view, screens, sidebar), `screens.rs`, `prefs.rs` (`<data>/stillroom/prefs.json`),
+  pure), `app.rs` (root view, screens, sidebar), `screens.rs`, `prefs.rs` (`<data>/mezzotint/prefs.json`),
   `slideshow.rs` (speeds, orders, the clock and fade maths, pure) and `preload.rs` (the decoded-picture budget, pure).
   `send.rs` (the window's use of core's `send.rs`: `mezzotint://send?urls=`, command-line addresses and
   `parse_text`, caps and the ignored count, pure; it lives in mezzotint-core so the CLI hands off with it),
@@ -257,7 +257,7 @@ a test that opens the old shape.
   playing animation, the bounded frame ring, pure delay and ring maths), `gestures.rs` (swipe, pinch, wheel and
   double-click maths and `GesturePrefs`, pure), `reading.rs` (the viewer's modes, spread pairing and the strip's
   `strip_offsets`, pure) and `strip_view.rs` (the strip's drawn list), `zoom::Orient` (turn and mirror); core
-  `places.rs` (`ViewMode`, `PlaceWriter`, `<data>/stillroom/places.json`) and `surprise.rs` (the weighted pick,
+  `places.rs` (`ViewMode`, `PlaceWriter`, `<data>/mezzotint/places.json`) and `surprise.rs` (the weighted pick,
   pure). Rules:
   - The viewer's motion runs on the executor's clock: an animation's frame timer, a swipe's pause and Ken Burns
     (`slideshow::ken_burns` over `Clock::fraction`) never read `Instant::now`. Every animation, pan and zoom
@@ -544,7 +544,7 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
     of the 50k bench library (made under `~/.cache/mezzotint-soak/`, removed after), sampling RSS, fds and threads;
     fails when they end higher than after warm-up by more than `monkey.rs`'s `SOAK_*` bounds, or at a dead end.
   - Usage diary (`src/diary.rs`, dev builds only): `cargo run -p mezzotint-app --features diary` with
-    `MEZZOTINT_DIARY=1` writes a 0600 JSON Lines file a day to `$XDG_STATE_HOME/stillroom/diary/`
+    `MEZZOTINT_DIARY=1` writes a 0600 JSON Lines file a day to `$XDG_STATE_HOME/mezzotint/diary/`
     (`~/Library/Logs/Mezzotint/diary/` on macOS): action ids, screen and dialog kinds, undos, Esc, gaps; nothing of
     the library (every field a `&'static str`), paused under the cover and while locked. A release build refuses
     the feature, dist never names it (`diary_never_in_release`). `tools/qa/diary.sh` summarises it (needs `jq`).
@@ -566,7 +566,7 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 
 - The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`, `hidden.json`,
   `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `hashes.json`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
-  encrypted, and Mezzotint's own `<data>/stillroom/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
+  encrypted, and Mezzotint's own `<data>/mezzotint/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
   `favourites/`, `subscriptions.json`, `archive/`, `searches.json` (read only to fold its saved searches into
   `smart-folders.json` at open, then left an empty list, never removed), `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
   `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `plugins.json` and
@@ -577,15 +577,15 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   up: ADR 0031, `rebuild.rs`).
 - Format identifiers (ADR 0010): sealed files start `STILLRM1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
   labels `stillroom/content|names|db`, a file's key from `stillroom/file`; `key-check` holds
-  `stillroom-key-check-v1`. Changing any of them makes every encrypted library unreadable. They keep the Stillroom name, like `<data>/stillroom/`, the keychain entries, `stillroom-backup.json` and the plugin ABI (ADR 0030). Environment variables are
+  `stillroom-key-check-v1`. Changing any of them makes every encrypted library unreadable. They keep the Stillroom name, like `<data>/mezzotint/`, the keychain entries, `mezzotint-backup.json` and the plugin ABI (ADR 0030). Environment variables are
   `MEZZOTINT_*` (ADR 0007); `DATA_DIR`, `IMAGES_DIR` and `THUMBS_DIR` are read after their `MEZZOTINT_` names.
 - It writes only new thumbnails (in the format's names), `starred.json`, the organising files (`tags.json`,
   `picture-tags.json`, `note.txt`, `cover.json`, `order.json`, `gallery.json` `title`: `organise.rs`, ADR 0014;
   read-modify-write under the index lock, unknown keys kept, one write per gallery file per edit, nothing deleted:
-  an empty note is an empty file, a cleared cover `{}`), `<data>/stillroom/themes.json` (imported themes, `themes.rs`, at most 20, changed only while whole) and
-  `<data>/stillroom/views.json` (each gallery's sort, size and layout, `views.rs`), both own files in `OWN_FILES`
+  an empty note is an empty file, a cleared cover `{}`), `<data>/mezzotint/themes.json` (imported themes, `themes.rs`, at most 20, changed only while whole) and
+  `<data>/mezzotint/views.json` (each gallery's sort, size and layout, `views.rs`), both own files in `OWN_FILES`
   (sealed with a key; `views.json` also in `FOLDER_REFS`), `<data>/collections.json` (`collections.rs`, entries it
-  doesn't own kept in place), `<data>/stillroom/rules.json` (`rules/mod.rs`,
+  doesn't own kept in place), `<data>/mezzotint/rules.json` (`rules/mod.rs`,
   only through `Edit::Rules`: sealed, unknown keys kept, at most 100 rules of 16 actions; one that won't open runs
   no rule), merge and split (`regroup.rs`: pictures hard-linked, or their stored bytes copied,
   through `images/.staging/` (removed after each; Backup, Verify and conversions skip it like `.restoring`),
@@ -595,7 +595,7 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   from the engine or the window, and restoring it), gallery moves to and from `images/.trash/<ms>-<name>/` and its
   own files (`trash.rs`, ADR 0013), installed plugins (`mezzotint-plugins` `grants.rs`, ADR 0023: `plugins/<id>.wasm`
 byte for byte and its `plugins.json` entry, sealed with a key, atomic; another plugin under the id replaced only on
-the owner's confirmed update; remove takes only that file and entry), and `<data>/stillroom/sites/<id>.toml` from the definition editor and import
+the owner's confirmed update; remove takes only that file and entry), and `<data>/mezzotint/sites/<id>.toml` from the definition editor and import
   (`sites/edit.rs` `save`, ADR 0018: plain like the owner's own, atomic, never through a symlink, over an existing
   file only when it is the one edited or the owner confirmed, at most `MAX_USER_DEFS`). Every move is a rename after `assert_available`. The 30-day purge is its one
   deletion by itself (Delete now, ADR 0029, removes chosen Trash entries at once after a confirmation, through the
@@ -610,7 +610,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - A conversion (`convert/`, ADR 0016: encrypting a plain library, or a new key) is the one other writer and the
   second deletion after the 30-day purge: gallery by gallery into `images/.converting/`, every file read back, then
   swapped in; the original (`.converting/<n>.old`) and `thumbs/<g>`'s thumbnails go only after the journal
-  (`<data>/stillroom/convert.json`) records the gallery. While the journal exists `OpenLibrary::open` and
+  (`<data>/mezzotint/convert.json`) records the gallery. While the journal exists `OpenLibrary::open` and
   `Library::locate` return `Converting`. It never follows a symlink (refused), refuses loose files and unknown dot-folders at the top of the galleries
   folder (listed), uses the custom folders exactly as opening does, and before the commit removes from the
   thumbnails folder only files shaped as its thumbnails (anything else there is refused up front and listed: a custom
@@ -629,13 +629,13 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - Start over (`start_over.rs`, ADR 0028) is the third deletion, after a typed confirmation (`start over`, or
   `delete everything` with the galleries; with the key lost, Key needed's `plan_key_lost` is that with the galleries,
   the key's places and no key, `sites/` still kept, a gallery told by its `gallery.json`'s `STILLRM1` magic). It removes only what
-  Mezzotint made: `<data>/stillroom/` whole, except
+  Mezzotint made: `<data>/mezzotint/` whole, except
   `sites/` (the owner's definitions, unless **Also remove my site definitions**) and, for an encrypted library whose
   galleries stay and whose key isn't forgotten, `passphrase.json` and `library-id.json`; the thumbnails folder's
   thumbnail-shaped files, then the folder if empty (anything else listed and left; in a custom `THUMBS_DIR` only the
   folders named after this library's galleries, in `images/` or its Trash); with **Forget the key too** (it
   needs the key text) or the galleries, this library's keychain entries (`library-key/<id>`, `…-next/<id>`, never
-  the shared one or another library's) and the presence-checked item; `desktop.json`, the start-at-login file only
+  another library's) and the presence-checked item; `desktop.json`, the start-at-login file only
   when marked ours, the remembered `data-dir` only when it names this library, and the config folder only when then
   empty. It keeps the galleries folder and everything in it (`.deleted` pictures and `images/.trash` too),
   `collections.json`, `key-check`, the `.env`,
@@ -644,8 +644,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   `key-check`, and the galleries folder only when then empty; everything else is listed and left. A symlink anywhere
   it would remove refuses it whole, before anything changes. Order: refused while converting, while another process
   holds the `lock`, while covered or a plugin call runs; the library closes as a lock closes it; the keychain,
-  `desktop.json` and start at login first; then one rename of `<data>/stillroom/` to
-  `<data>/.mezzotint-start-over-<ms>/`, what stays renamed into a fresh `<data>/stillroom/`, the renamed tree removed
+  `desktop.json` and start at login first; then one rename of `<data>/mezzotint/` to
+  `<data>/.mezzotint-start-over-<ms>/`, what stays renamed into a fresh `<data>/mezzotint/`, the renamed tree removed
   file by file; thumbnails; the galleries if chosen; the remembered `data-dir` last. `finish_interrupted`
   (`OpenLibrary::open`, `Library::locate`, the next Start over) removes leftover folders of exactly that shape.
 - Restore and import only add galleries under free names (never over one); an import whose `gallery.json` write
@@ -732,7 +732,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 
 - A key, a passphrase and every derived secret live in `Zeroizing` buffers, never in `Debug`, a log, an error, a
   notice or the title; their text fields are made anew after use.
-- `<data>/stillroom/passphrase.json`: the key text wrapped with AES-256-GCM under Argon2id (m 64 MiB, t 3, p 4, a
+- `<data>/mezzotint/passphrase.json`: the key text wrapped with AES-256-GCM under Argon2id (m 64 MiB, t 3, p 4, a
   16-byte salt, associated data `stillroom-passphrase-v1`), mode 0600, atomic; `next` beside it during a rotation.
   Read bounds: `m` <= 1 GiB, `t` <= 20, `p` <= 16, a 16-byte salt, else "damaged". Set or changed only when
   `strong_enough` (at least 12 characters, trimmed); an older, shorter one still opens.
@@ -743,15 +743,15 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   else for the recovery key; Settings › Security shows the key only after the passphrase. A copied key
   (`converting::copy_key`) leaves the clipboard after `CLIPBOARD_FOR`, at a lock and at quit, only while still
   ours. People read "recovery key", never "library key" (the copy lint's `SYNONYMS`); the code keeps `Key`.
-- Keychain entries are per library: `startup::keychain_url` gives `stillroom://library-key/<id>` (and
-  `…-next/<id>`), the id from the plain `<data>/stillroom/library-id.json` (`backup::library_id_made`). Nothing done
+- Keychain entries are per library: `startup::keychain_url` gives `mezzotint://library-key/<id>` (and
+  `…-next/<id>`), the id from the plain `<data>/mezzotint/library-id.json` (`backup::library_id_made`). Nothing done
   for one library reads, replaces or deletes another's entry. The id is tied to its folder (a copy or move makes
   its own and remembers the earlier) by `folder`, a digest of the real path salted with the id (ADR 0019); a file
   with the old unsalted digest of this folder is rewritten in place with the same id on its first read, even before
   a key is known (the one write made then: the file is plain, the same id and path), and a backup's copy has no
   `folder`.
-  A missing own entry falls back to the earlier ids' and the old shared
-  `stillroom://library-key`, used only when the key opens this `key-check`, copied in, never removed there.
+  A missing own entry falls back to the earlier ids' (a copied or moved folder), used only when the key opens this
+  `key-check`, copied in, never removed there.
 - At start a key from the environment or a `.env` that doesn't open the library doesn't hide the keychain's, which
   does (a rotated library whose old key is still in the shell); one that opens it always wins.
 - While `convert.json` exists, `OpenLibrary::open` returns `Converting` and the window shows only the Converting
@@ -805,7 +805,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   AppImage and dist's archive (no AUR package: ADR 0026's 2026-12-09 amendment); macOS a cask in `TerrorSquad/homebrew-tap` (no Flatpak, no `.deb`:
   ADR 0026's 2026-12-22 amendment). Built and checked locally in containers: the AppImage by `tools/appimage.sh`
   (compiled in Ubuntu 22.04 for the glibc floor; `appimagetool` and its runtime pinned by address and SHA-256, cached
-  in `~/.cache/stillroom/appimage/`) + `tools/smoke/appimage.sh` (Ubuntu 22.04, Debian 12; `appstreamcli validate`
+  in `~/.cache/mezzotint/appimage/`) + `tools/smoke/appimage.sh` (Ubuntu 22.04, Debian 12; `appstreamcli validate`
   through `tools/appimage.sh metainfo`); `mise run package` runs both.
   Checksums, SBOM, auditable binaries, attestations and `MEZZOTINT_BUILD_COMMIT` (`.github/build-setup.yml`) are dist
   settings; `release.yml` stays generated (`tools/check-dist.sh`, `release_yml_generated`). No dist installer and no
@@ -841,7 +841,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   `target/scrub/`, never committed) and report.
 - Record significant decisions as ADRs in `docs/adr/`. Comments say why, in plain English. Every behaviour gets a test.
 - Working notes live outside this repository, in the private `TerrorSquad/drafting-table` (cloned beside this one,
-  `../drafting-table`) under `stillroom/`: milestone plans (`plans/`), the roadmap, the backlog, the go-public
+  `../drafting-table`) under `mezzotint/`: milestone plans (`plans/`), the roadmap, the backlog, the go-public
   checklist (`launch.md`), QA reviews and scan reports (`qa/`) and design notes (`design/`). A path
   `drafting-table/mezzotint/…` here names a file there. New plans, reviews and roadmap lines go there, never into
   this repository; ADRs and the user-facing docs (`docs/cli.md`, `docs/sites.md`, `docs/plugins.md`,

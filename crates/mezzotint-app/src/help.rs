@@ -801,7 +801,7 @@ Where Mezzotint looks for the key, in this order: the `MEZZOTINT_KEY` setting, t
 asks for the passphrase, or the recovery key with Use the recovery key under the field, and can save the key in \
 the keychain; **Where Mezzotint looked** under the field lists those places, and **Open another folder…** opens a \
 different library instead. The keychain keeps each library's key under the library's id \
-(`stillroom/library-id.json`): a copied or moved library finds its key there again by itself, but if that file is \
+(`mezzotint/library-id.json`): a copied or moved library finds its key there again by itself, but if that file is \
 lost, type the passphrase or recovery key once and save it again. A library encrypted before Mezzotint asked for a \
 [passphrase](help:passphrase), with none set since, asks for its recovery key.
 
@@ -982,7 +982,7 @@ window is covered or the library locked, and a failed one only says so on About.
 and itself, then opens as on a first start, with this folder suggested. Before anything goes, it lists what it \
 removes, with sizes, and what stays.
 
-What goes: Mezzotint's own folder in the library (`stillroom/`: the index, your settings, waiting downloads, saved \
+What goes: Mezzotint's own folder in the library (`mezzotint/`: the index, your settings, waiting downloads, saved \
 searches, smart folders, rules, plugins and what you've seen), the thumbnails it made, the keychain entries it saved \
 for this library when the key is forgotten, and its own files for this computer (the desktop settings, start at \
 login and the library it remembers).
@@ -1446,7 +1446,7 @@ The results are rankings by likeness, best first, and they can be wrong: a pictu
 what you asked for.
 
 What it notes of each picture stays in the library's index, sealed with the key in an encrypted library. The model \
-files are not sealed (they are public), so their presence in the library's stillroom/models folder shows that \
+files are not sealed (they are public), so their presence in the library's mezzotint/models folder shows that \
 Search by look was turned on. Turning it off keeps both, so turning it on again goes on where it left off; to \
 remove the model, remove that models folder.",
         place: Some(Place::Settings),

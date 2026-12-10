@@ -384,9 +384,9 @@ fn socket_path_too_long_refused() {
 fn library_lock_one_holder() {
     let d = tempfile::tempdir().unwrap();
     assert!(!library_busy(d.path()));
-    assert!(!d.path().join("stillroom").exists(), "looking writes nothing");
+    assert!(!d.path().join("mezzotint").exists(), "looking writes nothing");
     let held = lock_library(d.path()).unwrap().expect("this folder takes locks");
-    assert!(d.path().join("stillroom/lock").is_file());
+    assert!(d.path().join("mezzotint/lock").is_file());
     // flock is per open file, so a second open here stands in for a second process
     assert_eq!(lock_library(d.path()).unwrap_err(), LibraryBusy);
     assert!(library_busy(d.path()));

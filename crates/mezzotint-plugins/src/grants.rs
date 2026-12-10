@@ -1,5 +1,5 @@
-//! Installed plugins and their grants, per library (ADR 0023): each component in `<data>/stillroom/plugins/<id>.wasm`
-//! byte for byte as picked, and their list in `<data>/stillroom/plugins.json`, both sealed with the library's key and
+//! Installed plugins and their grants, per library (ADR 0023): each component in `<data>/mezzotint/plugins/<id>.wasm`
+//! byte for byte as picked, and their list in `<data>/mezzotint/plugins.json`, both sealed with the library's key and
 //! written atomically. Unknown keys in `plugins.json` (the file's and each entry's) are kept. Nothing is granted by
 //! default; an update keeps only the grants the new version still asks for. `net` comes with hosts (ADR 0025): the
 //! entry's `askedHosts` is the manifest's `net-hosts`, its `netHosts` the subset the owner granted.
@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
-/// The list of installed plugins under `<data>/stillroom/`.
+/// The list of installed plugins under `<data>/mezzotint/`.
 pub const FILE: &str = "plugins.json";
 /// The largest component Mezzotint installs.
 pub const MAX_WASM: usize = 32 << 20;

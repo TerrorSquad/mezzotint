@@ -58,9 +58,9 @@ fn library() -> (tempfile::TempDir, PathBuf) {
     let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
     lib.sync().unwrap();
     drop(lib);
-    write(&data.join("stillroom/prefs.json"), b"{}");
-    write(&data.join("stillroom/jobs/abc.json"), b"{}");
-    write(&data.join("stillroom/sites/mine.toml"), b"# the owner's");
+    write(&data.join("mezzotint/prefs.json"), b"{}");
+    write(&data.join("mezzotint/jobs/abc.json"), b"{}");
+    write(&data.join("mezzotint/sites/mine.toml"), b"# the owner's");
     mezzotint_core::backup::library_id_made(&data).unwrap();
     (d, data)
 }
@@ -119,7 +119,7 @@ fn no_cut_left(data: &Path) -> bool {
 fn plan_lists_only_ours() {
     let (_d, data) = library();
     let p = planned(&data, None, Options::default());
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     let gone = removed(&p);
     for f in ["index.db", "prefs.json", "jobs", "library-id.json"] {
         assert!(gone.contains(&own.join(f)), "{f}: {gone:?}");
@@ -147,7 +147,7 @@ fn plan_lists_only_ours() {
     let lost: Vec<_> = before.difference(&after).collect();
     assert!(
         lost.iter()
-            .all(|f| f.starts_with("stillroom") || f.starts_with("thumbs")),
+            .all(|f| f.starts_with("mezzotint") || f.starts_with("thumbs")),
         "{lost:?}"
     );
     assert!(no_cut_left(&data));
@@ -168,7 +168,7 @@ fn galleries_kept_by_default() {
     assert!(data.join("collections.json").is_file());
     // Mezzotint's folder is gone (only the owner's site definitions are back in a fresh one)
     assert_eq!(
-        files(&data.join("stillroom")),
+        files(&data.join("mezzotint")),
         BTreeSet::from([PathBuf::from("sites/mine.toml")])
     );
     assert!(!data.join("thumbs").exists());
@@ -253,10 +253,10 @@ fn site_definitions_kept_unless_ticked() {
     let p = start_over(&data, None, Options::default());
     assert_eq!(
         kept(&p, Why::SiteDefinitions),
-        BTreeSet::from([data.join("stillroom/sites")])
+        BTreeSet::from([data.join("mezzotint/sites")])
     );
     assert_eq!(
-        std::fs::read(data.join("stillroom/sites/mine.toml")).unwrap(),
+        std::fs::read(data.join("mezzotint/sites/mine.toml")).unwrap(),
         b"# the owner's"
     );
 
@@ -269,8 +269,8 @@ fn site_definitions_kept_unless_ticked() {
             ..Options::default()
         },
     );
-    assert!(removed(&p).contains(&data.join("stillroom/sites")));
-    assert!(!data.join("stillroom").exists(), "nothing kept: no fresh folder");
+    assert!(removed(&p).contains(&data.join("mezzotint/sites")));
+    assert!(!data.join("mezzotint").exists(), "nothing kept: no fresh folder");
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn symlink_refuses_all() {
     let outside = tempfile::tempdir().unwrap();
     write(&outside.path().join("precious.txt"), b"keep me");
     for (at, options) in [
-        ("stillroom/jobs/link", Options::default()),
+        ("mezzotint/jobs/link", Options::default()),
         ("thumbs/cats/0123456789ff.webp", Options::default()),
         (
             "images/cats/link",
@@ -415,15 +415,15 @@ fn symlink_refuses_all() {
     }
     // the own folder a link, too
     let (_d, data) = library();
-    std::fs::rename(data.join("stillroom"), outside.path().join("own")).unwrap();
-    std::os::unix::fs::symlink(outside.path().join("own"), data.join("stillroom")).unwrap();
+    std::fs::rename(data.join("mezzotint"), outside.path().join("own")).unwrap();
+    std::os::unix::fs::symlink(outside.path().join("own"), data.join("mezzotint")).unwrap();
     let p = plan(
         &Library::locate(data.clone(), &no_env, None).unwrap(),
         None,
         Options::default(),
     )
     .unwrap();
-    assert_eq!(p.refused, vec![data.join("stillroom")]);
+    assert_eq!(p.refused, vec![data.join("mezzotint")]);
     assert!(matches!(carry_out(&p, NOW), Err(StartOverError::Links(_))));
     assert!(outside.path().join("own/prefs.json").is_file());
 }
@@ -439,7 +439,7 @@ fn refused_while_converting() {
         Err(StartOverError::Converting)
     ));
     assert!(matches!(carry_out(&p, NOW), Err(StartOverError::Converting)));
-    assert!(data.join("stillroom/prefs.json").is_file());
+    assert!(data.join("mezzotint/prefs.json").is_file());
 }
 
 #[test]
@@ -452,7 +452,7 @@ fn refused_while_locked_elsewhere() {
     assert!(matches!(busy, StartOverError::Busy));
     assert_eq!(busy.to_string(), mezzotint_core::instance::LIBRARY_BUSY);
     assert!(matches!(carry_out(&p, NOW), Err(StartOverError::Busy)));
-    assert!(data.join("stillroom/prefs.json").is_file());
+    assert!(data.join("mezzotint/prefs.json").is_file());
     drop(held);
     carry_out(&p, NOW).unwrap();
 }
@@ -471,9 +471,9 @@ fn plan_while_open_reads_past_its_own_lock() {
     assert!(matches!(carry_out(&p, NOW), Err(StartOverError::Busy)));
     drop(held);
     carry_out(&p, NOW).unwrap();
-    assert!(!data.join("stillroom/prefs.json").exists());
+    assert!(!data.join("mezzotint/prefs.json").exists());
     assert!(
-        data.join("stillroom/sites/mine.toml").exists(),
+        data.join("mezzotint/sites/mine.toml").exists(),
         "the owner's definitions stay"
     );
 }
@@ -506,17 +506,17 @@ mod crash_after_rename_finishes_on_open {
     fn rename() {
         // the cut made, the run stopped before the owner's definitions were moved back: the open moves them back
         let (_d, data) = crash(Options::default(), &[Op::Rename], 1);
-        assert!(!data.join("stillroom/sites").exists());
+        assert!(!data.join("mezzotint/sites").exists());
         opens_clean(&data);
-        assert!(data.join("stillroom/sites/mine.toml").is_file());
-        assert!(!data.join("stillroom/prefs.json").exists());
+        assert!(data.join("mezzotint/sites/mine.toml").is_file());
+        assert!(!data.join("mezzotint/prefs.json").exists());
         // moved back, but the mark not written yet: the same
         let (_d, data) = crash(Options::default(), &[Op::Open], 0);
         opens_clean(&data);
-        assert!(data.join("stillroom/sites/mine.toml").is_file());
+        assert!(data.join("mezzotint/sites/mine.toml").is_file());
         // the cut never made: nothing changed
         let (_d, data) = crash(Options::default(), &[Op::Rename], 0);
-        assert!(data.join("stillroom/prefs.json").is_file() && no_cut_left(&data));
+        assert!(data.join("mezzotint/prefs.json").is_file() && no_cut_left(&data));
     }
 
     #[test]
@@ -524,8 +524,8 @@ mod crash_after_rename_finishes_on_open {
         let (_d, data) = crash(Options::default(), &[Op::Remove], 3);
         assert!(!no_cut_left(&data), "the cut folder is still there");
         opens_clean(&data);
-        assert!(!data.join("stillroom/prefs.json").exists());
-        assert!(data.join("stillroom/sites/mine.toml").is_file());
+        assert!(!data.join("mezzotint/prefs.json").exists());
+        assert!(data.join("mezzotint/sites/mine.toml").is_file());
     }
 
     #[test]
@@ -597,7 +597,7 @@ fn finish_takes_only_its_shape() {
     for other in [CUT_PREFIX.to_string(), format!("{CUT_PREFIX}12x")] {
         assert!(data.join(other).join("mine.txt").is_file());
     }
-    assert!(data.join("stillroom/prefs.json").is_file(), "the live folder untouched");
+    assert!(data.join("mezzotint/prefs.json").is_file(), "the live folder untouched");
 }
 
 /// The keyed fixture plus a passphrase file and the library's id.
@@ -608,7 +608,7 @@ fn keyed() -> (tempfile::TempDir, PathBuf) {
     let lib = OpenLibrary::open(data.clone(), &no_env, key(Some(K1))).unwrap();
     lib.sync().unwrap();
     drop(lib);
-    write(&data.join("stillroom/passphrase.json"), b"{\"wrap\":1}");
+    write(&data.join("mezzotint/passphrase.json"), b"{\"wrap\":1}");
     mezzotint_core::backup::library_id_made(&data).unwrap();
     (d, data)
 }
@@ -622,13 +622,13 @@ fn encrypted_keeps_passphrase_and_key_check() {
     assert_eq!(
         kept(&p, Why::Key),
         BTreeSet::from([
-            data.join("stillroom/library-id.json"),
-            data.join("stillroom/passphrase.json")
+            data.join("mezzotint/library-id.json"),
+            data.join("mezzotint/passphrase.json")
         ])
     );
     assert!(data.join("key-check").is_file());
     assert_eq!(
-        files(&data.join("stillroom")),
+        files(&data.join("mezzotint")),
         BTreeSet::from([PathBuf::from("library-id.json"), PathBuf::from("passphrase.json")])
     );
     // the same id names the keychain entries, and the key still opens the galleries
@@ -653,7 +653,7 @@ fn forget_key_removes_passphrase() {
     );
     assert!(p.forgets_key());
     assert_eq!(p.library_id, id, "read before it goes, for the keychain step");
-    assert!(!data.join("stillroom").exists());
+    assert!(!data.join("mezzotint").exists());
     assert!(data.join("key-check").is_file(), "the galleries stay sealed");
 
     // with the galleries, everything goes, the key's places too
@@ -668,7 +668,7 @@ fn forget_key_removes_passphrase() {
     );
     assert!(p.forgets_key());
     assert!(p.galleries > 0);
-    assert!(!data.join("key-check").exists() && !data.join("stillroom").exists());
+    assert!(!data.join("key-check").exists() && !data.join("mezzotint").exists());
     // the fixture's stray folder stays, so the galleries folder does; no gallery.json is left
     let left = files(&data.join("images"));
     assert!(left.contains(Path::new("Not_A_Gallery/47fefc7aae7b.png")), "{left:?}");
@@ -719,7 +719,7 @@ fn faults_leave_a_finishable_state() {
             for f in before.difference(&files(&data)) {
                 if !inside(f) {
                     // moved, not removed: a definition moved back into the fresh folder
-                    assert!(f.starts_with("stillroom/sites"), "{fault:?} at {skip}: {f:?}");
+                    assert!(f.starts_with("mezzotint/sites"), "{fault:?} at {skip}: {f:?}");
                     assert!(data.join(f).is_file());
                 }
             }
@@ -740,7 +740,7 @@ fn faults_leave_a_finishable_state() {
                 "{fault:?} at {skip}"
             );
             assert_eq!(
-                files(&data.join("stillroom")),
+                files(&data.join("mezzotint")),
                 BTreeSet::from([PathBuf::from("sites/mine.toml")])
             );
             assert!(!data.join("thumbs").exists());
@@ -777,7 +777,7 @@ fn remembered_only_when_ours() {
     assert_eq!(remembered_data_dir(&env), Some(other.clone()));
 
     remember_data_dir(&env, &data).unwrap();
-    let config = mezzotint_core::paths::config_dir(&env).unwrap().join("stillroom");
+    let config = mezzotint_core::paths::config_dir(&env).unwrap().join("mezzotint");
     write(&config.join("desktop.json"), b"{}");
     assert!(forget_data_dir(&env, &data).unwrap());
     assert_eq!(remembered_data_dir(&env), None);
@@ -811,7 +811,7 @@ fn fixture_starts_over_and_reopens() {
         assert!(!before.is_empty(), "{before:?}");
         drop(lib);
         start_over(&data, k, Options::default());
-        assert!(!data.join("stillroom/index.db").exists());
+        assert!(!data.join("mezzotint/index.db").exists());
         assert!(!data.join("thumbs").exists());
         let lib = OpenLibrary::open(data.clone(), &no_env, key(k)).unwrap();
         lib.sync().unwrap();
@@ -832,17 +832,17 @@ fn fixture_starts_over_and_reopens() {
 fn locate_and_a_locked_open_finish() {
     let (_d, data) = keyed();
     let cut = data.join(format!("{CUT_PREFIX}1"));
-    std::fs::rename(data.join("stillroom"), &cut).unwrap();
+    std::fs::rename(data.join("mezzotint"), &cut).unwrap();
     assert!(matches!(
         OpenLibrary::open(data.clone(), &no_env, None),
         Err(LibraryError::Locked(_))
     ));
     assert!(!cut.exists());
-    assert!(data.join("stillroom/passphrase.json").is_file() && data.join("stillroom/library-id.json").is_file());
+    assert!(data.join("mezzotint/passphrase.json").is_file() && data.join("mezzotint/library-id.json").is_file());
 
     let (_d, data) = library();
     let cut = data.join(format!("{CUT_PREFIX}2"));
-    std::fs::rename(data.join("stillroom"), &cut).unwrap();
+    std::fs::rename(data.join("mezzotint"), &cut).unwrap();
     locate(&data, None);
     assert!(!cut.exists());
 }
@@ -853,7 +853,7 @@ fn locate_and_a_locked_open_finish() {
 /// `gallery.json` is neither sealed nor JSON, one with none.
 fn lost() -> (tempfile::TempDir, PathBuf) {
     let (d, data) = keyed();
-    write(&data.join("stillroom/sites/mine.toml"), b"# the owner's");
+    write(&data.join("mezzotint/sites/mine.toml"), b"# the owner's");
     write(&data.join("images/broken/gallery.json"), b"not json");
     write(&data.join("images/readme.txt"), b"mine");
     (d, data)
@@ -866,7 +866,7 @@ fn plan_lost(data: &Path) -> Plan {
 #[test]
 fn key_lost_takes_sealed_galleries_without_a_key() {
     let (_d, data) = lost();
-    write(&data.join("stillroom/sites/mine.toml"), b"# the owner's");
+    write(&data.join("mezzotint/sites/mine.toml"), b"# the owner's");
     let id = mezzotint_core::backup::read_library_id(&data).unwrap();
     let with_key = planned(
         &data,
@@ -891,11 +891,11 @@ fn key_lost_takes_sealed_galleries_without_a_key() {
     assert!(kept(&p, Why::Key).is_empty());
     carry_out(&p, NOW).unwrap();
     assert_eq!(
-        std::fs::read(data.join("stillroom/sites/mine.toml")).unwrap(),
+        std::fs::read(data.join("mezzotint/sites/mine.toml")).unwrap(),
         b"# the owner's",
         "the site definitions stay"
     );
-    let own: Vec<_> = std::fs::read_dir(data.join("stillroom"))
+    let own: Vec<_> = std::fs::read_dir(data.join("mezzotint"))
         .map_or_else(|_| Vec::new(), |d| d.map(|e| e.unwrap().file_name()).collect());
     assert!(
         own.iter().all(|n| n == "sites"),
@@ -921,7 +921,7 @@ fn key_lost_takes_sealed_galleries_without_a_key() {
 fn key_lost_symlink_refuses_all() {
     let outside = tempfile::tempdir().unwrap();
     write(&outside.path().join("precious.txt"), b"keep me");
-    for at in ["stillroom/link", "images/.trash/link", "images/eod6s3b9y2/link"] {
+    for at in ["mezzotint/link", "images/.trash/link", "images/eod6s3b9y2/link"] {
         let (_d, data) = lost();
         std::os::unix::fs::symlink(outside.path(), data.join(at)).unwrap();
         let before = files(&data);
@@ -944,7 +944,7 @@ fn key_lost_refused_while_converting_or_held() {
     let held = mezzotint_core::instance::lock_library(&data).unwrap().unwrap();
     assert!(matches!(plan_key_lost(&data, &no_env), Err(StartOverError::Busy)));
     assert!(matches!(carry_out(&p, NOW), Err(StartOverError::Busy)));
-    assert!(data.join("key-check").is_file() && data.join("stillroom/passphrase.json").is_file());
+    assert!(data.join("key-check").is_file() && data.join("mezzotint/passphrase.json").is_file());
     drop(held);
     carry_out(&p, NOW).unwrap();
     assert!(!data.join("key-check").exists());
@@ -966,13 +966,13 @@ fn key_lost_interrupted_is_finished() {
         finish_interrupted(&data).unwrap();
         assert!(no_cut_left(&data), "{skip}");
         assert!(
-            !data.join("stillroom/passphrase.json").exists(),
+            !data.join("mezzotint/passphrase.json").exists(),
             "{skip}: nothing kept to move back"
         );
         carry_out(&plan_lost(&data), NOW + 1).unwrap();
         assert!(!data.join("key-check").exists(), "{skip}");
         // only the owner's site definitions may be left in Mezzotint's folder
-        let own: Vec<_> = std::fs::read_dir(data.join("stillroom"))
+        let own: Vec<_> = std::fs::read_dir(data.join("mezzotint"))
             .map_or_else(|_| Vec::new(), |d| d.map(|e| e.unwrap().file_name()).collect());
         assert!(own.iter().all(|n| n == "sites"), "{skip}: {own:?}");
         assert!(data.join("images/Not_A_Gallery/47fefc7aae7b.png").is_file(), "{skip}");

@@ -54,8 +54,8 @@ fn engine_with(settings: &serde_json::Value, prefs: Option<&serde_json::Value>) 
     }
     write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     if let Some(p) = prefs {
-        std::fs::create_dir_all(data.join("stillroom")).unwrap();
-        std::fs::write(data.join("stillroom/prefs.json"), p.to_string()).unwrap();
+        std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+        std::fs::write(data.join("mezzotint/prefs.json"), p.to_string()).unwrap();
     }
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
@@ -278,7 +278,7 @@ fn pause_read_at_start() {
     std::thread::sleep(Duration::from_millis(300));
     assert!(e.site.hits().is_empty());
     assert_eq!(own_prefs::read(&e.lib).unwrap().max_kbps, Some(64));
-    assert!(e.data.join("stillroom/prefs.json").exists());
+    assert!(e.data.join("mezzotint/prefs.json").exists());
 }
 
 /// `downloads.pagesPerMinute` and `picturesPerMinute` reach the engine at its start (one out of bounds counts as no
@@ -318,9 +318,9 @@ fn smallest_read_at_start() {
 fn own_prefs_lenient() {
     let d = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(d.path().join("images")).unwrap();
-    std::fs::create_dir_all(d.path().join("stillroom")).unwrap();
+    std::fs::create_dir_all(d.path().join("mezzotint")).unwrap();
     let lib = OpenLibrary::open(d.path().to_path_buf(), &no_env, None).unwrap();
-    let file = d.path().join("stillroom/prefs.json");
+    let file = d.path().join("mezzotint/prefs.json");
     assert_eq!(own_prefs::read(&lib).unwrap(), DownloadPrefs::default(), "missing");
     let table = [
         // milestone 20's file: no pauseAll

@@ -231,7 +231,7 @@ fn engine(keyed: bool, defs: &[(&str, &str)], hooked: bool) -> E {
         "test-downloads.json",
         &json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0 }),
     );
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in defs {
         std::fs::write(dir.join(name), text).unwrap();
@@ -320,7 +320,7 @@ fn library(defs: &[(&str, &str)]) -> (tempfile::TempDir, OpenLibrary) {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in defs {
         std::fs::write(dir.join(name), text).unwrap();

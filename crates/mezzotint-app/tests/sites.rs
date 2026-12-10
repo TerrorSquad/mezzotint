@@ -64,7 +64,7 @@ fn fixture(f: Family) -> Fixture {
 }
 
 fn own(f: &Fixture) -> PathBuf {
-    f.data.join("stillroom")
+    f.data.join("mezzotint")
 }
 
 fn put_definition(f: &Fixture, name: &str, text: &str) {

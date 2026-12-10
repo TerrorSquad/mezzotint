@@ -324,7 +324,7 @@ fn off_damaged_and_unknown_refused() {
         matches!(l.host.call("sample", action("tag-landscape", land.clone())), Err(HostError::Refused(r)) if r == "Locked")
     );
     l.host.refuse(None);
-    std::fs::write(l.data.join("stillroom/plugins/sample.wasm"), b"changed").unwrap();
+    std::fs::write(l.data.join("mezzotint/plugins/sample.wasm"), b"changed").unwrap();
     assert!(matches!(
         l.host.call("sample", action("tag-landscape", land)),
         Err(HostError::Damaged)

@@ -1,4 +1,4 @@
-//! Saved searches (M14) became smart folders on 2026-12-10 (ADR 0017's amendment): `<data>/stillroom/searches.json`
+//! Saved searches (M14) became smart folders on 2026-12-10 (ADR 0017's amendment): `<data>/mezzotint/searches.json`
 //! `searches` (sealed with a key) is now only read, once, at open (`fold_searches`), and emptied after its entries are
 //! smart folders. Nothing else reads or writes it.
 
@@ -110,7 +110,7 @@ mod tests {
             &data,
         );
         let key = keyed.then(|| Key::parse(K1).unwrap());
-        let own = data.join("stillroom");
+        let own = data.join("mezzotint");
         std::fs::create_dir_all(&own).unwrap();
         for (file, v) in [(FILE, searches), (crate::smart::FILE, folders)] {
             let bytes = serde_json::to_vec(v).unwrap();

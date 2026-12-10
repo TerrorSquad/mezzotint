@@ -32,7 +32,7 @@ fn defaults_create_nothing() {
     let lib = Library::locate(d.path().to_path_buf(), &env(&[]), None).unwrap();
     assert_eq!(lib.images_dir, d.path().join("images"));
     assert_eq!(lib.thumbs_dir, d.path().join("thumbs"));
-    assert_eq!(lib.own_dir, d.path().join("stillroom"));
+    assert_eq!(lib.own_dir, d.path().join("mezzotint"));
     assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0);
 }
 

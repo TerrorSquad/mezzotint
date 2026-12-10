@@ -1,5 +1,5 @@
 //! Themes from a file (ADR 0021): gpui-kit's own theme schema (`ThemeSet`), checked whole before anything is kept or
-//! drawn, the imported ones in `<data>/stillroom/themes.json` (sealed with a key), and the look written out as a theme
+//! drawn, the imported ones in `<data>/mezzotint/themes.json` (sealed with a key), and the look written out as a theme
 //! file. An import carries names, modes, colours and fonts only; whatever else the file holds is counted and left.
 //! A Zed theme family is read too (ADR 0028): `from_zed` maps it onto gpui-kit's schema, then the same `check_value`.
 

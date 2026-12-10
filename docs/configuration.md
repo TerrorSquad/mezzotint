@@ -4,7 +4,7 @@
 
 
 Open **Settings** with the gear at the bottom of the sidebar. Changes apply at once and are saved with the library
-(in `<data>/stillroom/prefs.json`, sealed in an encrypted library); there is no OK button.
+(in `<data>/mezzotint/prefs.json`, sealed in an encrypted library); there is no OK button.
 
 - **Appearance:** Theme (System, Light, Dark, Catppuccin, Gruvbox, One Dark Pro or one you import; System follows
   the desktop's light or dark mode as it changes), Accent (presets or any colour), Text size, Density, Thumbnail
@@ -38,12 +38,12 @@ Open **Settings** with the gear at the bottom of the sidebar. Changes apply at o
 
 **Encrypt this library…** (Settings › Security) asks for a passphrase twice, then shows the library's key once as
 the **recovery key**: save it somewhere safe, since it opens the library if the passphrase is forgotten. The
-passphrase wraps the key (Argon2id and AES-256-GCM, in `<data>/stillroom/passphrase.json`).
+passphrase wraps the key (Argon2id and AES-256-GCM, in `<data>/mezzotint/passphrase.json`).
 
 On start Mezzotint also looks for the key in `MEZZOTINT_KEY`, then `MEZZOTINT_ENV_FILE` or a `.env` file, then the
 system keychain (Secret Service on Linux, such as GNOME Keyring or KWallet; Keychain on macOS). Without one it shows
 **Key needed**, which asks for the passphrase (or, with **Use the recovery key**, the key); **Save in keychain**
-means you're asked no more. Each library has its own keychain entry, `stillroom://library-key/<id>`.
+means you're asked no more. Each library has its own keychain entry, `mezzotint://library-key/<id>`.
 
 **Rotate the key…** gives the library a new key: it is saved where you choose (the keychain, the `.env` it came
 from, a passphrase) before any file changes, then every file is sealed again gallery by gallery; it can stop and
@@ -51,5 +51,5 @@ carry on, and the old key works until the end. A key in the shell can't be rewri
 passphrase too. After a rotation, back up into a new, empty folder. **Encrypt this library…** does the same for a
 plain library.
 
-Mezzotint keeps its own files (index, preferences) in `<data>/stillroom/`. It never recreates a missing custom
+Mezzotint keeps its own files (index, preferences) in `<data>/mezzotint/`. It never recreates a missing custom
 folder, such as one on an unplugged drive, on your system disk.

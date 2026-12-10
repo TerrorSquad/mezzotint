@@ -214,7 +214,7 @@ fn rules_unreadable_fails_closed() {
             }
             other => panic!("opened: {:?}", other.err()),
         }
-        assert_eq!(std::fs::read(data.join("stillroom").join(FILE)).unwrap(), before);
+        assert_eq!(std::fs::read(data.join("mezzotint").join(FILE)).unwrap(), before);
     }
 }
 
@@ -234,7 +234,7 @@ fn rules_in_own_files() {
         Done::Finished
     );
     finish_commit(&data, &new).unwrap();
-    assert!(is_sealed(&std::fs::read(data.join("stillroom").join(FILE)).unwrap()));
+    assert!(is_sealed(&std::fs::read(data.join("mezzotint").join(FILE)).unwrap()));
     let lib = OpenLibrary::open(data, &no_env, Some(new)).unwrap();
     assert_eq!(lib.rules().unwrap(), list);
 }
@@ -254,7 +254,7 @@ fn rules_not_restored_or_imported() {
     let dest = d.path().join("backup");
     std::fs::create_dir(&dest).unwrap();
     lib.backup(&dest, &Progress::default()).unwrap().unwrap();
-    assert!(dest.join("stillroom").join(FILE).exists(), "in the backup");
+    assert!(dest.join("mezzotint").join(FILE).exists(), "in the backup");
     lib.apply(&Edit::Rules(ours.clone()), 0).unwrap();
     let before = own(&lib);
     let g = sorted(&lib).remove(0);
@@ -270,7 +270,7 @@ fn rules_not_restored_or_imported() {
     let src = d.path().join("Holiday");
     std::fs::create_dir(&src).unwrap();
     std::fs::write(src.join("a.png"), png(10)).unwrap();
-    std::fs::copy(dest.join("stillroom").join(FILE), src.join(FILE)).unwrap();
+    std::fs::copy(dest.join("mezzotint").join(FILE), src.join(FILE)).unwrap();
     let plan = mezzotint_core::import::plan_import(&src).unwrap();
     lib.import(
         &plan,

@@ -100,8 +100,8 @@ fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
         );
     }
     if name == "plain" || name == "copies" {
-        std::fs::create_dir_all(data.join("stillroom")).unwrap();
-        std::fs::write(data.join("stillroom/prefs.json"), r#"{"welcomed":true}"#).unwrap();
+        std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+        std::fs::write(data.join("mezzotint/prefs.json"), r#"{"welcomed":true}"#).unwrap();
     }
     if name == "keyed" {
         vars.push(("MEZZOTINT_KEY".into(), super::crawl::K1.into()));

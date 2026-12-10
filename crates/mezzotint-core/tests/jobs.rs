@@ -125,7 +125,7 @@ impl T {
     }
 
     fn job_file(&self, id: &str) -> PathBuf {
-        self.data.join("stillroom/jobs").join(format!("{id}.json"))
+        self.data.join("mezzotint/jobs").join(format!("{id}.json"))
     }
 }
 
@@ -242,7 +242,7 @@ fn jobs_resume_after_restart() {
     let id = t.add("/g/r-6-800-0");
     // the picture on its way when the app closes has its first half kept in a piece
     let piece = || {
-        std::fs::read_dir(t.data.join("stillroom/partial"))
+        std::fs::read_dir(t.data.join("mezzotint/partial"))
             .into_iter()
             .flatten()
             .flatten()
@@ -467,14 +467,14 @@ fn jobs_sealed_with_key() {
         job_id(&url, "#gallery", "#slideshow", None),
         "keyed, not the address's sha1"
     );
-    let jobs: Vec<PathBuf> = std::fs::read_dir(t.data.join("stillroom/jobs"))
+    let jobs: Vec<PathBuf> = std::fs::read_dir(t.data.join("mezzotint/jobs"))
         .unwrap()
         .map(|e| e.unwrap().path())
         .collect();
     assert_eq!(jobs, [t.job_file(&id)]);
     assert!(std::fs::read(&jobs[0]).unwrap().starts_with(b"STILLRM1"));
     // nothing Mezzotint keeps says what was downloaded
-    let mut stack = vec![t.data.join("stillroom")];
+    let mut stack = vec![t.data.join("mezzotint")];
     while let Some(dir) = stack.pop() {
         for e in std::fs::read_dir(dir).unwrap() {
             let p = e.unwrap().path();
@@ -561,7 +561,7 @@ fn odd_files_in_jobs_skipped() {
     let id = t.add("/g/o-1-800-0");
     t.idle();
     t.dl.take().unwrap().shutdown();
-    let jobs = t.data.join("stillroom/jobs");
+    let jobs = t.data.join("mezzotint/jobs");
     std::fs::create_dir(jobs.join("folder.json")).unwrap();
     std::fs::write(jobs.join("broken.json"), "{ half").unwrap();
     t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
@@ -628,14 +628,14 @@ fn closed_engine_refuses_add_and_act() {
     t.idle();
     let dl = t.dl.as_ref().unwrap();
     dl.shutdown();
-    let before: Vec<_> = std::fs::read_dir(t.data.join("stillroom/jobs"))
+    let before: Vec<_> = std::fs::read_dir(t.data.join("mezzotint/jobs"))
         .unwrap()
         .flatten()
         .map(|e| e.file_name())
         .collect();
     assert!(dl.add(&[t.url("/g/x-1-800-0")])[0].is_err(), "no job after shutdown");
     assert!(!dl.act(&id, Action::Remove), "no action after shutdown");
-    let after: Vec<_> = std::fs::read_dir(t.data.join("stillroom/jobs"))
+    let after: Vec<_> = std::fs::read_dir(t.data.join("mezzotint/jobs"))
         .unwrap()
         .flatten()
         .map(|e| e.file_name())

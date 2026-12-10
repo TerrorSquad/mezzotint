@@ -68,7 +68,7 @@ fn desktop_prefs_lenient() {
     // the system's config folder: XDG's on Linux, Application Support on a Mac
     let file = mezzotint_core::paths::config_dir(&env)
         .unwrap()
-        .join("stillroom/desktop.json");
+        .join("mezzotint/desktop.json");
     let defaults = DesktopPrefs {
         keep_running: true,
         plain_tray_icon: false,

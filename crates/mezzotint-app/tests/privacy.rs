@@ -37,7 +37,7 @@ fn saved(data: &Path) -> Prefs {
 fn wait_for_prefs(data: &Path, cx: &mut VisualTestContext, done: impl Fn(&Prefs) -> bool) {
     for _ in 0..100 {
         cx.run_until_parked();
-        if data.join("stillroom/prefs.json").exists() && done(&saved(data)) {
+        if data.join("mezzotint/prefs.json").exists() && done(&saved(data)) {
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -107,8 +107,8 @@ fn quick_hide_covers_window(cx: &mut TestAppContext) {
 fn f9_when_chosen(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), r#"{"hideKey":"F9"}"#).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), r#"{"hideKey":"F9"}"#).unwrap();
     let (view, cx) = app(cx, &data, d.path());
     cx.simulate_keystrokes("`");
     frames(cx);
@@ -188,7 +188,7 @@ fn blur_pref_persists(cx: &mut TestAppContext) {
     cx.run_until_parked();
     // give the background save its moment
     for _ in 0..50 {
-        if data.join("stillroom/prefs.json").exists() {
+        if data.join("mezzotint/prefs.json").exists() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -197,7 +197,7 @@ fn blur_pref_persists(cx: &mut TestAppContext) {
     let key = mezzotint_core::key::Key::parse(K1).unwrap();
     let lib = OpenLibrary::open(data.clone(), &|_: &str| None, Some(key)).unwrap();
     assert!(Prefs::load(&lib).blur);
-    let raw = std::fs::read(data.join("stillroom/prefs.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/prefs.json")).unwrap();
     assert!(mezzotint_core::sealed::is_sealed(&raw), "prefs.json is sealed");
 }
 
@@ -279,8 +279,8 @@ fn quick_hide_with_a_text_field_focused(cx: &mut TestAppContext) {
 fn blur_covers_every_thumbnail(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 3)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), r#"{"blur":true}"#).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), r#"{"blur":true}"#).unwrap();
     let (view, cx) = app(cx, &data, d.path());
     cx.update(|window, _| window.activate_window());
     frames(cx);
@@ -568,8 +568,8 @@ fn menu_closes_under_cover(cx: &mut TestAppContext) {
 fn inactive_hover_never_reveals(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 3)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), r#"{"blur":true}"#).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), r#"{"blur":true}"#).unwrap();
     let (view, cx) = app(cx, &data, d.path());
     cx.update(|window, _| window.activate_window());
     view.update(cx, |app, cx| app.go(Screen::Gallery("alpha".into()), cx));
@@ -687,7 +687,7 @@ fn sharing_setting_saved(cx: &mut TestAppContext) {
     view.update(cx, |app, cx| app.set_hide_sharing(true, cx));
     wait_for_prefs(&data, cx, |p| p.privacy.hide_from_sharing);
     let raw: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(data.join("stillroom/prefs.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(data.join("mezzotint/prefs.json")).unwrap()).unwrap();
     assert_eq!(raw["privacy"]["hideFromSharing"], true);
 }
 

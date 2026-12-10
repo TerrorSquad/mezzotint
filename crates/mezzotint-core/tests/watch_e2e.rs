@@ -523,7 +523,7 @@ fn load_skips_bad_entries() {
                            "nightOnly": false, "paused": false, "fails": 0, "createdAt": "t" });
         let bad = json!({ "id": "abd", "kind": "gallery", "everyHours": 24, "nightOnly": false, "paused": false,
                           "createdAt": "t" });
-        let file = w.data.join("stillroom").join(watch::FILE);
+        let file = w.data.join("mezzotint").join(watch::FILE);
         let body = Value::Array(vec![good, bad]).to_string();
         write_stored(&file, body.as_bytes(), k.as_ref()).unwrap();
         let (subs, skipped) = watch::load(&w.lib).unwrap();

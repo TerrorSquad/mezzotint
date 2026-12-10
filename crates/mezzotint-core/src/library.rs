@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-/// Installed plugins' components under `<data>/stillroom/` (ADR 0023); their list is `plugins.json`.
+/// Installed plugins' components under `<data>/mezzotint/` (ADR 0023); their list is `plugins.json`.
 pub const PLUGINS_DIR: &str = "plugins";
 
 pub struct OpenLibrary {
@@ -49,7 +49,7 @@ fn names(gallery: &str, file: &str) -> Result<(), LibraryError> {
     }
 }
 
-/// Mezzotint's own files are flat, lower-case `.json` names: nothing can climb out of `<data>/stillroom/`.
+/// Mezzotint's own files are flat, lower-case `.json` names: nothing can climb out of `<data>/mezzotint/`.
 fn own_name(name: &str) -> Result<(), LibraryError> {
     match name.strip_suffix(".json") {
         Some(stem) if !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') => Ok(()),
@@ -334,7 +334,7 @@ impl OpenLibrary {
         Ok(self.lib.images_dir.join(gallery).join(file))
     }
 
-    /// Writes one of Mezzotint's own files in `<data>/stillroom/` (sealed when a key is in use). The folder is made
+    /// Writes one of Mezzotint's own files in `<data>/mezzotint/` (sealed when a key is in use). The folder is made
     /// with `create_dir`, so a data folder that vanished is never recreated around it.
     pub fn save_own_json(&self, name: &str, value: &impl Serialize) -> Result<(), LibraryError> {
         let json = serde_json::to_vec(value).map_err(std::io::Error::other)?;
@@ -407,7 +407,7 @@ impl OpenLibrary {
         Ok(write_stored(path, &json, self.key())?)
     }
 
-    /// An installed plugin's component, `<data>/stillroom/plugins/<id>.wasm` (ADR 0023), unsealed: `None` when
+    /// An installed plugin's component, `<data>/mezzotint/plugins/<id>.wasm` (ADR 0023), unsealed: `None` when
     /// missing, an error for one that won't open (never a default).
     pub fn read_plugin_file(&self, id: &str) -> Result<Option<Vec<u8>>, LibraryError> {
         match read_stored(&self.plugin_path(id)?, self.key()) {

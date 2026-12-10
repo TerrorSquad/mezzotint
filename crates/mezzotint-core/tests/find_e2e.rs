@@ -258,7 +258,7 @@ fn e2e_keyed_all_sealed() {
     let mut r = library(true);
     r.find_then_download();
     r.restart_carries_on();
-    let own = r.data.join("stillroom");
+    let own = r.data.join("mezzotint");
     let folder_files = entries(&own.join("favourites"), false);
     assert_eq!(folder_files.len(), 2, "{folder_files:?}");
     for f in &folder_files {

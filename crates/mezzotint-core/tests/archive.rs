@@ -61,7 +61,7 @@ fn library(keyed: bool) -> Lib {
 
 impl Lib {
     fn dir(&self) -> PathBuf {
-        self.data.join("stillroom").join(DIR)
+        self.data.join("mezzotint").join(DIR)
     }
 
     fn segments(&self) -> Vec<PathBuf> {

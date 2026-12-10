@@ -29,7 +29,7 @@ pub enum Problem {
 }
 
 /// One damaged file: its gallery (`alpha`, or `.trash/<ms>-alpha`) and its path in it, or (no gallery) its path in
-/// the data folder (`stillroom/prefs.json`, `key-check`).
+/// the data folder (`mezzotint/prefs.json`, `key-check`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Damaged {
     pub gallery: Option<String>,
@@ -104,7 +104,7 @@ pub(crate) struct Item {
 
 pub(crate) const TRASH: &str = ".trash";
 
-/// Under `<data>/stillroom/`, what is neither checked nor backed up: caches (the index, partial downloads), the
+/// Under `<data>/mezzotint/`, what is neither checked nor backed up: caches (the index, partial downloads), the
 /// models, and what only lives while something runs (a conversion's journal and rename lists, the window's lock).
 fn own_skipped(rel: &str) -> bool {
     let first = rel.split('/').next().unwrap_or("");
@@ -226,7 +226,7 @@ fn should_be_sealed(it: &Item) -> bool {
         || it.rel == "collections.json"
         || it
             .rel
-            .strip_prefix("stillroom/")
+            .strip_prefix("mezzotint/")
             .is_some_and(crate::convert::own::always_sealed)
 }
 

@@ -96,7 +96,7 @@ fn net_hosts_subset_granted() {
         "only what was ticked and asked for"
     );
     let file: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(data.join("stillroom/plugins.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(data.join("mezzotint/plugins.json")).unwrap()).unwrap();
     assert_eq!(file["plugins"][0]["netHosts"], serde_json::json!(["example.org"]));
     // one more, one back, one never asked for
     grants::grant_host(&lib, "reader", "*.example.net").unwrap();
@@ -129,7 +129,7 @@ fn m24_file_still_opens() {
         .commit(&lib, &BTreeSet::from([Permission::LibraryRead]), false)
         .unwrap();
     // the entry as M24 wrote it: no askedHosts, no netHosts; and a key from some later build
-    let path = data.join("stillroom/plugins.json");
+    let path = data.join("mezzotint/plugins.json");
     let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let entry = v["plugins"][0].as_object_mut().unwrap();
     entry.remove("askedHosts");

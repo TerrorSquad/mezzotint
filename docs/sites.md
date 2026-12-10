@@ -12,7 +12,7 @@ Download only what you have the right to save.
 ## Where definitions live
 
 On the Downloads screen, open **Sites** and press **Open folder**. That makes (if needed) and opens the `sites`
-folder inside Mezzotint's own folder in your library: `<data>/stillroom/sites/`. Every `.toml` file there is a
+folder inside Mezzotint's own folder in your library: `<data>/mezzotint/sites/`. Every `.toml` file there is a
 definition. Press **Reload** after adding or changing one.
 
 - At most 200 files are read, each at most 64 KiB, plain files only (a link that points outside the folder is

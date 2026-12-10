@@ -294,13 +294,13 @@ fn merge_refused_while_downloading(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1), ("gamma", 1)]);
     // a download waiting on its confirm writes to gamma when it goes on
-    std::fs::create_dir_all(data.join("stillroom/jobs")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint/jobs")).unwrap();
     let job = serde_json::json!({
         "id": "j1", "url": "https://example.org/g/1", "selector": "", "slideshowSelector": "",
         "name": "gamma", "status": "stopped", "error": null, "stated": null, "confirm": "ask", "items": [],
         "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"
     });
-    std::fs::write(data.join("stillroom/jobs/j1.json"), job.to_string()).unwrap();
+    std::fs::write(data.join("mezzotint/jobs/j1.json"), job.to_string()).unwrap();
     let (view, cx) = open(cx, &data, d.path());
     let in_use = view.read_with(cx, |a, _| a.downloads.as_ref().unwrap().galleries_in_use());
     assert!(in_use.contains("gamma"), "{in_use:?}");
@@ -326,13 +326,13 @@ fn regroup_greyed_with_reason_while_downloading(cx: &mut TestAppContext) {
     use mezzotint_app::regroup_dialogs::IN_USE;
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1), ("gamma", 3)]);
-    std::fs::create_dir_all(data.join("stillroom/jobs")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint/jobs")).unwrap();
     let job = serde_json::json!({
         "id": "j1", "url": "https://example.org/g/1", "selector": "", "slideshowSelector": "",
         "name": "gamma", "status": "stopped", "error": null, "stated": null, "confirm": "ask", "items": [],
         "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"
     });
-    std::fs::write(data.join("stillroom/jobs/j1.json"), job.to_string()).unwrap();
+    std::fs::write(data.join("mezzotint/jobs/j1.json"), job.to_string()).unwrap();
     let (view, cx) = open(cx, &data, d.path());
     let g = grid(&view, cx);
     let c = card(&g, cx, "gamma");

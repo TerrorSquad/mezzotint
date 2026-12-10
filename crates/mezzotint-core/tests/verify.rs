@@ -126,7 +126,7 @@ fn verify_finds_damage() {
 #[test]
 fn verify_own_files_and_stop() {
     let (_d, data) = library("keyed");
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     std::fs::create_dir_all(&own).unwrap();
     write_stored(&own.join("prefs.json"), b"{not json", key("keyed").as_ref()).unwrap();
     let found = verify(&data, "keyed");
@@ -134,7 +134,7 @@ fn verify_own_files_and_stop() {
         found,
         [Damaged {
             gallery: None,
-            file: "stillroom/prefs.json".into(),
+            file: "mezzotint/prefs.json".into(),
             problem: Problem::BadJson
         }]
     );
@@ -152,8 +152,8 @@ fn verify_reports_unknown_and_not_sealed() {
     std::fs::write(data.join("images/loose.txt"), b"x").unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(data.join("images/loose.txt"), data.join("images/linked")).unwrap();
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), b"{}").unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), b"{}").unwrap();
     let g = std::fs::read_dir(data.join("images"))
         .unwrap()
         .flatten()
@@ -168,7 +168,7 @@ fn verify_reports_unknown_and_not_sealed() {
     assert!(has("images/loose.txt", Problem::Unknown), "{found:?}");
     #[cfg(unix)]
     assert!(has("images/linked", Problem::Unknown), "{found:?}");
-    assert!(has("stillroom/prefs.json", Problem::NotSealed), "{found:?}");
+    assert!(has("mezzotint/prefs.json", Problem::NotSealed), "{found:?}");
     assert!(has("note.txt", Problem::NotSealed), "{found:?}");
     // a plain library has nothing to seal
     let (_p, plain) = library("plain");

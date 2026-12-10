@@ -1,4 +1,4 @@
-//! A folder's file in `<data>/stillroom/favourites/`, the folders read before, where a found gallery already is, the
+//! A folder's file in `<data>/mezzotint/favourites/`, the folders read before, where a found gallery already is, the
 //! view of what was found, and Settings' title words (the reference's `fileOf`, `folderState`, `save`,
 //! `favouriteFolders`, `whereIn`, `view` and `titleWordsSkip`).
 

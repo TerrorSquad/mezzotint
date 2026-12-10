@@ -4,7 +4,7 @@
 //!
 //! It is always sealed with a rebuild passphrase (Argon2id + AES-256-GCM, `passphrase.rs`'s wrap and bounds), never
 //! the library key: a plain library has none, and a new machine shouldn't need the recovery key. To write on its own
-//! Mezzotint keeps the derived key (never the passphrase) in the own file `<data>/stillroom/rebuild.json`, sealed
+//! Mezzotint keeps the derived key (never the passphrase) in the own file `<data>/mezzotint/rebuild.json`, sealed
 //! with the library key when there is one. No request of any kind is made here.
 
 use crate::collections::{Collection as LibCollection, new_collection_id};

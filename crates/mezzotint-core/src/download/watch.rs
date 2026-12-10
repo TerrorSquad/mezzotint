@@ -1,5 +1,5 @@
 //! Subscriptions ("Watching"): a gallery, or a listing page of galleries, the owner asked Mezzotint to check on a
-//! schedule. This file holds what is kept (`<data>/stillroom/subscriptions.json`) and the pure scheduling maths; the
+//! schedule. This file holds what is kept (`<data>/mezzotint/subscriptions.json`) and the pure scheduling maths; the
 //! checks themselves are ordinary jobs and Find reads, started by the engine's one-minute ticker (`queue.rs`).
 //!
 //! Politeness: the shortest interval is 6 hours, every next check is jittered by ±10 % (the random number is passed

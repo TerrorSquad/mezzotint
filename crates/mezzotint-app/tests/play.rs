@@ -282,8 +282,8 @@ fn select_under_blur_and_quick_hide(cx: &mut TestAppContext) {
     use mezzotint_app::thumbs::Tile;
     let d = tempfile::tempdir().unwrap();
     let data = three(d.path());
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), r#"{"blur":true}"#).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), r#"{"blur":true}"#).unwrap();
     let (view, grid, cx) = open_grid(cx, &data, d.path());
     cx.update(|window, _| window.activate_window());
     click(cx, "select");

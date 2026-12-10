@@ -355,7 +355,7 @@ fn screen_event_locks(cx: &mut TestAppContext) {
     assert!(!locked(&view, cx), "off by default: nothing");
     assert!(!view.read_with(cx, |app, _| app.hidden));
     set_screen_lock(&view, cx, true);
-    let saved = std::fs::read_to_string(f.data.join("stillroom/prefs.json")).unwrap_or_default();
+    let saved = std::fs::read_to_string(f.data.join("mezzotint/prefs.json")).unwrap_or_default();
     assert!(!saved.contains("onScreenLock\":false"), "{saved}");
     send(&view, cx);
     assert!(locked(&view, cx), "on: the library locks");
@@ -603,7 +603,7 @@ fn panic_sets_pause_everything_plain(cx: &mut TestAppContext) {
     panic_key(cx);
     settle(&view, cx);
     paused_everything(&view, cx);
-    let saved = std::fs::read_to_string(f.data.join("stillroom/prefs.json")).unwrap();
+    let saved = std::fs::read_to_string(f.data.join("mezzotint/prefs.json")).unwrap();
     assert!(
         saved.contains("\"pauseAll\": true") || saved.contains("\"pauseAll\":true"),
         "{saved}"

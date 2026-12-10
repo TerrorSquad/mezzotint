@@ -12,17 +12,17 @@ a job with progress and Stop, Resume, Retry and Remove; jobs survive a restart a
   `MEZZOTINT_ALLOW_PRIVATE_NETWORK=1`.
 - **Gallery software and your own sites.** Mezzotint knows the software many gallery sites run (WordPress,
   Lychee, Piwigo) and reads its public API or pages; **Sites** on the Downloads screen lists them, with
-  an on/off switch and a Test button. A small TOML file in `<data>/stillroom/sites/` teaches it another site:
+  an on/off switch and a Test button. A small TOML file in `<data>/mezzotint/sites/` teaches it another site:
   see [docs/sites.md](sites.md). Definitions can't carry passwords or keys, ask only the site's own pages, and
   save only full-size pictures. Use them for content you have the right to save.
 - **Speed and hours.** Settings › Downloads caps the download rate (KB/s) and keeps downloads and watched checks
   to the hours you choose. Both only slow downloads down; Find and a Test still run when you ask.
-- **Cookies.** The cookies in `<data>/stillroom/cookies.json` (mode 0600, sealed in an encrypted library) are sent
+- **Cookies.** The cookies in `<data>/mezzotint/cookies.json` (mode 0600, sealed in an encrypted library) are sent
   with their own site's requests, and what that site sets is kept there; cookie values are never shown, logged or
   written into a job.
 - **Encrypted libraries stay encrypted.** Pictures, `gallery.json`, jobs and partial downloads are sealed, and new
   gallery folders get a random name with the title inside `gallery.json`. Site definitions you write in
-  `<data>/stillroom/sites/` are plain text (they name sites, not pictures); which site uses which family is kept in
+  `<data>/mezzotint/sites/` are plain text (they name sites, not pictures); which site uses which family is kept in
   the sealed `prefs.json`.
 
 ## Send to Mezzotint

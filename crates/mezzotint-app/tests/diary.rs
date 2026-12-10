@@ -82,11 +82,11 @@ fn diary_off_by_default(cx: &mut TestAppContext) {
     );
     assert_eq!(
         diary::dir_for(false, Some(home), Some(Path::new("/state"))),
-        Some(PathBuf::from("/state/stillroom/diary"))
+        Some(PathBuf::from("/state/mezzotint/diary"))
     );
     assert_eq!(
         diary::dir_for(false, Some(home), Some(Path::new("relative"))),
-        Some(PathBuf::from("/home/me/.local/state/stillroom/diary"))
+        Some(PathBuf::from("/home/me/.local/state/mezzotint/diary"))
     );
     assert_eq!(diary::dir_for(false, None, None), None);
 

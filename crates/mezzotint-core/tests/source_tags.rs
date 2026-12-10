@@ -82,7 +82,7 @@ fn engine(key: Option<&str>) -> E {
         parsed.as_ref(),
     )
     .unwrap();
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("tagged.toml"), DEF).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key.map(|k| Key::parse(k).unwrap())).unwrap());

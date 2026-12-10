@@ -85,7 +85,7 @@ pub struct ImportReport {
 const EXIF_UNSTRIPPABLE: &[&str] = &["image/avif"];
 
 /// The kind of a file only a decoder plugin reads (M25): stored as it came, under its own extension.
-const PLUGIN_KIND: &str = "application/x-stillroom-plugin";
+const PLUGIN_KIND: &str = "application/x-mezzotint-plugin";
 
 /// The MIME type a picture file's extension stands for (`EXT`'s, plus `.jpeg`), or `PLUGIN_KIND` for an extension
 /// an on decoder plugin claims.

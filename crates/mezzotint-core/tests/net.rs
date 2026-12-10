@@ -65,9 +65,9 @@ fn env(s: Setup) -> Env {
     )
     .unwrap();
     if let Some(cookie) = s.cookie {
-        std::fs::create_dir_all(data.join("stillroom")).unwrap();
+        std::fs::create_dir_all(data.join("mezzotint")).unwrap();
         let doc = json!({ "127.0.0.1": { "cookies": [cookie] } });
-        write_stored(&data.join("stillroom/cookies.json"), doc.to_string().as_bytes(), None).unwrap();
+        write_stored(&data.join("mezzotint/cookies.json"), doc.to_string().as_bytes(), None).unwrap();
     }
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
     let settings = read_settings(lib.paths(), None).unwrap();

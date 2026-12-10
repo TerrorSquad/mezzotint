@@ -95,14 +95,14 @@ pub type Entry = (String, u64, [u8; 32]);
 /// What `tree_digest` leaves out, relative to the data folder: caches and viewing history, which a click may change
 /// without an undo (CLAUDE.md keeps them out of backups too). A prefix matches a folder or a file name's start.
 pub const DIGEST_SKIP: &[&str] = &[
-    "stillroom/index",
-    "stillroom/seen.json",
-    "stillroom/places.json",
-    "stillroom/prefs.json",
-    "stillroom/site-health.json",
-    "stillroom/lock",
+    "mezzotint/index",
+    "mezzotint/seen.json",
+    "mezzotint/places.json",
+    "mezzotint/prefs.json",
+    "mezzotint/site-health.json",
+    "mezzotint/lock",
     // the Search by look model: a download, not library content (backups leave it out too)
-    "stillroom/models/",
+    "mezzotint/models/",
     "thumbs/",
     "images/.staging",
 ];

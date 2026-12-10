@@ -22,7 +22,7 @@ fn keyed() -> (tempfile::TempDir, std::path::PathBuf) {
 }
 
 fn file(data: &Path) -> std::path::PathBuf {
-    data.join("stillroom").join(FILE)
+    data.join("mezzotint").join(FILE)
 }
 
 fn same(a: &Key, b: &Key) -> bool {
@@ -31,7 +31,7 @@ fn same(a: &Key, b: &Key) -> bool {
 
 fn roundtrip(params: Params) {
     let (_d, data) = keyed();
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     assert!(!has_passphrase(&own));
     let k1 = Key::parse(K1).unwrap();
     set(&data, &k1, PASS, params).unwrap();
@@ -254,7 +254,7 @@ fn strong_enough_is_twelve_characters() {
 #[test]
 fn old_short_passphrase_still_opens() {
     let (_d, data) = keyed();
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     // a wrap of K1 under "1234567890", written by Mezzotint before M34
     std::fs::copy(common::fixture("passphrase-short.json"), file(&data)).unwrap();
     assert!(same(&unlock(&data, "1234567890").unwrap(), &Key::parse(K1).unwrap()));
@@ -291,7 +291,7 @@ fn whitespace_only_refused() {
 #[test]
 fn oversized_file_is_damaged_without_reading_it_whole() {
     let (_d, data) = keyed();
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     // a valid start and then far more than the bound: refused, and no Argon2 run
     let mut big = br#"{"v":1,"kdf":"argon2id","#.to_vec();
     big.resize(2 * 1024 * 1024, b' ');
@@ -330,7 +330,7 @@ fn next_wrap_through_a_rotation() {
     set_next(&data, &old, "a stale passphrase", FAST).unwrap();
     clear_next(&data).unwrap();
     assert!(same(&unlock(&data, "the new passphrase").unwrap(), &new));
-    remove(&data.join("stillroom")).unwrap();
+    remove(&data.join("mezzotint")).unwrap();
     set_next(&data, &old, "a stale passphrase", FAST).unwrap();
     clear_next(&data).unwrap();
     assert!(!file(&data).exists());

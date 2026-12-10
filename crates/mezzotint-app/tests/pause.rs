@@ -104,7 +104,7 @@ fn paused(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> (bool, boo
 
 /// `downloads.pauseAll` as saved in the plain library's prefs.json.
 fn saved(data: &Path) -> Option<bool> {
-    let raw = std::fs::read(data.join("stillroom/prefs.json")).ok()?;
+    let raw = std::fs::read(data.join("mezzotint/prefs.json")).ok()?;
     let v: Value = serde_json::from_slice(&raw).ok()?;
     v.pointer("/downloads/pauseAll").and_then(Value::as_bool)
 }
@@ -263,5 +263,5 @@ fn pause_needs_a_library(cx: &mut TestAppContext) {
     view.update(cx, |app, cx| app.set_pause_everything(true, cx));
     frame(cx);
     assert!(!view.read_with(cx, |app, _| app.prefs.downloads.pause_all));
-    assert!(!data.join("stillroom/prefs.json").exists(), "nothing written");
+    assert!(!data.join("mezzotint/prefs.json").exists(), "nothing written");
 }

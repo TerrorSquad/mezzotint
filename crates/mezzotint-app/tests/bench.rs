@@ -853,7 +853,7 @@ fn bench_start() {
         }
         (t.elapsed(), rss_mb())
     };
-    let _ = std::fs::remove_file(Path::new(&data).join("stillroom/index.db"));
+    let _ = std::fs::remove_file(Path::new(&data).join("mezzotint/index.db"));
     let (cold, _) = shown(&data);
     let mut warm: Vec<_> = (0..3).map(|_| shown(&data)).collect();
     warm.sort();
@@ -881,7 +881,7 @@ fn library_copy() -> tempfile::TempDir {
             let e = e.unwrap();
             let (f, t) = (e.path(), to.join(e.file_name()));
             if e.file_type().unwrap().is_dir() {
-                walk(&f, &t, link && e.file_name() != "stillroom");
+                walk(&f, &t, link && e.file_name() != "mezzotint");
             } else if link {
                 std::fs::hard_link(&f, &t).unwrap();
             } else {
@@ -896,7 +896,7 @@ fn library_copy() -> tempfile::TempDir {
         let e = e.unwrap();
         let to = copy.path().join(e.file_name());
         if e.file_type().unwrap().is_dir() {
-            walk(&e.path(), &to, e.file_name() != "stillroom");
+            walk(&e.path(), &to, e.file_name() != "mezzotint");
         } else {
             std::fs::copy(e.path(), to).unwrap();
         }

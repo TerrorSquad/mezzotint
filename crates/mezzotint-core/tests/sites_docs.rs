@@ -86,7 +86,7 @@ fn library() -> (tempfile::TempDir, PathBuf, OpenLibrary) {
 #[test]
 fn examples_validate() {
     let (_d, data, lib) = library();
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     let mut ids = Vec::new();
     let mut files = examples();

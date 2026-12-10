@@ -173,7 +173,7 @@ fn hashes_survive_index_version_bump() {
     store(&lib, "a", picture(5));
     near_index(&lib, 4, &Stop::new()).unwrap();
     drop(lib);
-    let db = rusqlite::Connection::open(data.join("stillroom/index.db")).unwrap();
+    let db = rusqlite::Connection::open(data.join("mezzotint/index.db")).unwrap();
     db.execute_batch("PRAGMA user_version = 1").unwrap();
     drop(db);
     let lib = open(&data, None);

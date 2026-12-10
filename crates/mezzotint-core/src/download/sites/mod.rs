@@ -1,5 +1,5 @@
 //! Site definitions: which definition reads an address. The registry holds the built-in families, the owner's own
-//! files in `<data>/stillroom/sites/`, with each one's on/off state.
+//! files in `<data>/mezzotint/sites/`, with each one's on/off state.
 //!
 //! Built-ins live in `builtin/*.toml`, each embedded with `include_str!` into `BUILTIN` below. They name software,
 //! never a site, and a built-in that doesn't validate is a test failure, never a runtime one (`builtins_validate`).
