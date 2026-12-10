@@ -266,3 +266,148 @@ fn deleted_cookie_stays_deleted_and_unchanged_set_cookie_writes_nothing() {
     jar.save(&lib).unwrap();
     assert!(!f.own_file().exists(), "nothing changed, nothing written");
 }
+
+// ---- Settings › Sign-ins: importing a cookies.txt and forgetting a site ----
+
+const SECRET: &str = "SECRETVALUE7f3a";
+
+/// A cookies.txt as a browser extension exports it: two sites, a subdomain, a comment, an `#HttpOnly_` line, an expired
+/// cookie, a malformed line and one for a whole domain ending.
+fn cookies_txt() -> String {
+    let soon = NOW / 1000.0 + 12.0 * 86_400.0;
+    let later = NOW / 1000.0 + 300.0 * 86_400.0;
+    [
+        "# Netscape HTTP Cookie File".to_string(),
+        String::new(),
+        format!(".a.example\tTRUE\t/\tTRUE\t{later:.0}\tsid\t{SECRET}"),
+        format!("#HttpOnly_www.a.example\tFALSE\t/\tFALSE\t{soon:.0}\tcsrf\ttok"),
+        format!(".b.example\tTRUE\t/\tFALSE\t0\tsession\t{SECRET}"),
+        format!(".a.example\tTRUE\t/\tFALSE\t{:.0}\told\tgone", NOW / 1000.0 - 60.0),
+        "not a cookie line".to_string(),
+        format!(".com\tTRUE\t/\tFALSE\t{later:.0}\twide\teverywhere"),
+    ]
+    .join("\n")
+}
+
+fn write_txt(dir: &std::path::Path, text: &str) -> PathBuf {
+    let p = dir.join("cookies.txt");
+    std::fs::write(&p, text).unwrap();
+    p
+}
+
+#[test]
+fn import_puts_each_cookie_under_its_own_site() {
+    use mezzotint_core::download::cookies::read_cookies_txt;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let now = NOW as u64;
+    for keyed in [false, true] {
+        let f = Fixture::new(keyed);
+        let lib = f.open();
+        let jar = load(&lib).unwrap();
+        let txt = tempfile::tempdir().unwrap();
+        let path = write_txt(txt.path(), &cookies_txt());
+        let before = std::fs::read(&path).unwrap();
+        let (cookies, ignored) = read_cookies_txt(&path, now).unwrap();
+        assert_eq!(
+            (cookies.len(), ignored),
+            (4, 2),
+            "the expired and the malformed line are left out"
+        );
+        let got = jar.import(cookies, now);
+        assert_eq!(
+            (got.sites, got.cookies, got.ignored),
+            (2, 3, 1),
+            "the .com cookie goes nowhere"
+        );
+        jar.save(&lib).unwrap();
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            before,
+            "the file itself is never changed"
+        );
+
+        // each site's own cookies, to its own hosts only
+        let a = jar.header_for("https://www.a.example/g/1", NOW).unwrap();
+        assert!(
+            a.contains("sid=") && a.contains("csrf=tok") && !a.contains("session"),
+            "{a}"
+        );
+        assert_eq!(
+            jar.header_for("https://b.example/", NOW).as_deref(),
+            Some(format!("session={SECRET}").as_str())
+        );
+        assert_eq!(jar.header_for("https://c.example/", NOW), None, "never another site");
+        assert_eq!(
+            jar.header_for("https://shop.com/", NOW),
+            None,
+            "never a whole domain ending"
+        );
+
+        let signed = jar.sign_ins();
+        assert_eq!(signed.len(), 2);
+        assert_eq!((signed[0].site.as_str(), signed[0].cookies), ("a.example", 2));
+        assert_eq!(signed[0].soonest_ms, Some((now / 1000 + 12 * 86_400) * 1000));
+        assert_eq!(
+            (signed[1].site.as_str(), signed[1].soonest_ms),
+            ("b.example", None),
+            "a session cookie"
+        );
+
+        // nothing of a value in Debug, and the jar file sealed with a key
+        assert!(!format!("{jar:?}{signed:?}{got:?}").contains(SECRET));
+        let raw = std::fs::read(f.own_file()).unwrap();
+        assert_eq!(String::from_utf8_lossy(&raw).contains(SECRET), !keyed);
+        assert_eq!(load(&lib).unwrap().sign_ins(), signed, "read back");
+    }
+}
+
+#[test]
+fn import_caps_and_plain_errors() {
+    use mezzotint_core::download::cookies::{MAX_IMPORT_BYTES, MAX_IMPORT_COOKIES, read_cookies_txt};
+    let d = tempfile::tempdir().unwrap();
+    let now = 1_700_000_000_000;
+    let says = |text: &[u8]| {
+        let p = d.path().join("c.txt");
+        std::fs::write(&p, text).unwrap();
+        let e = read_cookies_txt(&p, now).unwrap_err();
+        let shown = format!("{e} {e:?}");
+        assert!(!shown.contains(SECRET), "{shown}");
+        e.to_string()
+    };
+    let line = format!(".a.example\tTRUE\t/\tFALSE\t0\tn\t{SECRET}\n");
+    let big = line.repeat(usize::try_from(MAX_IMPORT_BYTES).unwrap() / line.len() + 1);
+    assert_eq!(
+        says(big.as_bytes()),
+        "That file is over 4 MB: a cookies.txt file is much smaller."
+    );
+    let many = line.repeat(MAX_IMPORT_COOKIES + 1);
+    assert!(says(many.as_bytes()).starts_with("That file holds more than 10,000 cookies"));
+    let mut binary = SECRET.as_bytes().to_vec();
+    binary.extend([0xff, 0xfe, 0x00]);
+    assert_eq!(says(&binary), "That file isn't a cookies.txt file.");
+    assert!(says_missing(&d.path().join("none.txt")).starts_with("Couldn't read that file"));
+}
+
+fn says_missing(p: &std::path::Path) -> String {
+    mezzotint_core::download::cookies::read_cookies_txt(p, 0)
+        .unwrap_err()
+        .to_string()
+}
+
+#[test]
+fn forget_takes_one_site_only() {
+    let f = Fixture::new(true);
+    f.jar_file(&[
+        ("a.example", &[cookie("sid", "1", ".a.example")]),
+        ("b.example", &[cookie("sid", "2", ".b.example")]),
+    ]);
+    let lib = f.open();
+    let jar = load(&lib).unwrap();
+    assert!(jar.forget("a.example"));
+    assert!(!jar.forget("a.example"), "already gone");
+    jar.save(&lib).unwrap();
+    let jar = load(&lib).unwrap();
+    assert_eq!(jar.header_for("https://a.example/", NOW), None);
+    assert_eq!(jar.header_for("https://b.example/", NOW).as_deref(), Some("sid=2"));
+    assert_eq!(jar.sign_ins().len(), 1);
+}
