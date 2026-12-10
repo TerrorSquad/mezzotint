@@ -384,11 +384,6 @@ const ELSEWHERE: &[(&str, &str, &str)] = &[
         "the More menu on Galleries and the palette (tests/places.rs)",
     ),
     (
-        "surprise-me",
-        "Surprise mix",
-        "the More menu on Galleries and the palette (tests/places.rs)",
-    ),
-    (
         "tray",
         "Plain tray icon",
         "Settings › Desktop, only where a panel shows the tray (desktop_section_where_it_applies, tests/background.rs)",

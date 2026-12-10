@@ -173,7 +173,6 @@ viewer.strip_down
 viewer.strip_up
 gallery.continue
 library.surprise
-library.surprise_mix
 pictures.open
 selection.hide
 selection.unhide

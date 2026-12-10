@@ -40,7 +40,7 @@ use crate::settings::{self, SettingsState};
 use crate::showme::{self, NOT_ON_SCREEN, RING_FOR, Ring, Seen};
 use crate::site_editor::SiteEditor;
 use crate::sites::EditSite;
-use crate::slideshow::{Order, SlidePrefs};
+use crate::slideshow::SlidePrefs;
 use crate::smart_view::{self, SmartClosed, SmartDialog};
 use crate::startup::{self, DataDir, KEYCHAIN_URL, KEYCHAIN_USER};
 use crate::stats_screen::{OpenGallery, SearchSite, StatsView};
@@ -505,10 +505,6 @@ pub struct MezzotintApp {
     surprised: Vec<String>,
     /// Continue where I was: the viewer to open at this place once the gallery's grid has listed.
     continue_at: Option<Spot>,
-    /// The next viewer plays shuffled (Surprise mix), whatever order the owner chose.
-    shuffle_next: bool,
-    /// The open viewer plays a Surprise mix: its order (Shuffle on or off, or another) is the mix's own, never saved.
-    mix_order: bool,
     /// The colour picker over these galleries (folder names), while open, and what had the keyboard before.
     pub colour_picker: Option<(Vec<String>, Option<FocusHandle>)>,
     colour_focus: FocusHandle,
@@ -1276,8 +1272,6 @@ impl MezzotintApp {
             places: Arc::default(),
             surprised: Vec::new(),
             continue_at: None,
-            shuffle_next: false,
-            mix_order: false,
             colour_picker: None,
             colour_focus: cx.focus_handle(),
             update: crate::about::UpdateState::default(),
@@ -2782,7 +2776,6 @@ impl MezzotintApp {
 
     /// Lets the viewer go; its images leave the atlas on the next frame.
     fn retire_viewer(&mut self, cx: &mut App) {
-        self.mix_order = false;
         self.viewer_events.clear();
         if let Some(viewer) = self.viewer.take() {
             self.retired.extend(viewer.update(cx, |v, cx| v.take_images(cx)));
@@ -2829,12 +2822,6 @@ impl MezzotintApp {
             title,
             sources,
         };
-        let mut open = open;
-        if std::mem::take(&mut self.shuffle_next) {
-            // a Surprise mix plays shuffled; the owner's own order is left as it was
-            open.prefs.order = Order::Shuffle;
-            self.mix_order = true;
-        }
         let seen = self.seen.clone();
         // only a gallery's own viewer leaves a place: not a mix, Starred, a search or a look's results
         let places = from_gallery.then(|| self.places.clone());
@@ -2923,15 +2910,7 @@ impl MezzotintApp {
                 self.entered_fullscreen = false;
                 self.seen_fullscreen = false;
             }
-            ViewerEvent::Prefs(p) => {
-                let mut p = *p;
-                if self.mix_order {
-                    // a mix's order is the mix's own: Shuffle off or on (or another order) never reaches the
-                    // owner's setting, while speed, transition and loop still do
-                    p.order = self.prefs.viewer.order;
-                }
-                self.set_slide_prefs(p, cx);
-            }
+            ViewerEvent::Prefs(p) => self.set_slide_prefs(*p, cx),
             ViewerEvent::Spread(p) => {
                 if *p != self.prefs.spread {
                     self.prefs.spread = *p;
@@ -3363,7 +3342,6 @@ impl MezzotintApp {
         }
         self.open_first = None;
         self.continue_at = None;
-        self.shuffle_next = false;
         // a saved Starred search's text is for the Starred grid about to be made, not a later visit
         if screen != Screen::Starred {
             self.pending_query = None;
@@ -5017,8 +4995,6 @@ impl MezzotintApp {
         }
     }
 
-    /// **Surprise me** (a gallery's grid) or **Surprise mix** (`MIX` galleries playing, shuffled): picked at random
-    /// off the UI thread, unseen galleries four times as likely, this session's picks last.
     /// A library is open and its listing, once read, has a gallery (before the first read: yes, Surprise me says so
     /// itself when there's none).
     fn has_galleries(&self, cx: &App) -> bool {
@@ -5048,7 +5024,9 @@ impl MezzotintApp {
         }
     }
 
-    fn surprise(&mut self, mix: bool, cx: &mut Context<Self>) {
+    /// **Surprise me**: a gallery's grid, picked at random off the UI thread, unseen galleries four times as likely,
+    /// this session's picks last.
+    fn surprise(&mut self, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         let recent = self.surprised.clone();
         let (generation, rand) = (self.generation, rand::random::<u64>());
@@ -5064,28 +5042,21 @@ impl MezzotintApp {
                 {
                     return;
                 }
-                let count = if mix { surprise::MIX } else { 1 };
-                let picks = match found {
-                    Ok(c) => surprise::pick(&c, &recent, count, rand),
+                let pick = match found {
+                    Ok(c) => surprise::pick(&c, &recent, rand),
                     Err(e) => {
                         app.show_toast(format!("Couldn't pick a gallery: {}", edit_problem(&e)), false, cx);
                         return;
                     }
                 };
-                if picks.is_empty() {
+                let Some(name) = pick else {
                     app.show_toast("Nothing to pick from yet".into(), false, cx);
                     return;
-                }
-                app.surprised.extend(picks.iter().cloned());
+                };
+                app.surprised.push(name.clone());
                 let over = app.surprised.len().saturating_sub(surprise::RECENT);
                 app.surprised.drain(..over);
-                if mix {
-                    app.go(Screen::Play(PlaySource::Galleries(picks)), cx);
-                    app.open_first = Some(true);
-                    app.shuffle_next = true;
-                } else if let Some(name) = picks.into_iter().next() {
-                    app.go(Screen::Gallery(name), cx);
-                }
+                app.go(Screen::Gallery(name), cx);
             });
         })
         .detach();
@@ -5608,10 +5579,9 @@ impl MezzotintApp {
             if let Some(s) = self.looks.as_ref().and_then(|h| h.suggest.as_ref()) {
                 s.reset();
             }
-            // a Play all, Surprise mix or Continue still waiting for its grid opens nothing
+            // a Play all or Continue still waiting for its grid opens nothing
             self.open_first = None;
             self.continue_at = None;
-            self.shuffle_next = false;
             // a Copy picture still being made never lands, and one made during the reveal leaves the clipboard
             self.copying = None;
             if let Some(c) = self.copied.take_if(|c| c.revealed) {
@@ -5786,10 +5756,9 @@ impl MezzotintApp {
             // quick-hide drops what was seen since the last write, as a lock does, and the places set
             self.seen.drop_pending();
             self.places.drop_pending();
-            // a Play all, Surprise mix or Continue still waiting for its grid doesn't open under the cover
+            // a Play all or Continue still waiting for its grid doesn't open under the cover
             self.open_first = None;
             self.continue_at = None;
-            self.shuffle_next = false;
             self.colour_picker = None;
             self.clear_seen_ask = false;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
@@ -7341,10 +7310,7 @@ impl MezzotintApp {
             // only with galleries to pick from, so the menu bar and the palette grey them out otherwise
             .when(self.has_galleries(cx), |r| {
                 r.on_action(Self::held(cx, |app, _: &actions::Surprise, _, cx| {
-                    app.surprise(false, cx);
-                }))
-                .on_action(Self::held(cx, |app, _: &actions::SurpriseMix, _, cx| {
-                    app.surprise(true, cx);
+                    app.surprise(cx);
                 }))
             })
             .on_action(Self::held(cx, |app, _: &actions::RevealHidden, window, cx| {

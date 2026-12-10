@@ -286,8 +286,7 @@ picture at its fitted size that you haven't zoomed yourself, and not in a spread
 holds the picture where it is, and playing again carries on from there. When the system asks for less motion, a \
 Ken Burns show crossfades and doesn't move.
 
-A slideshow in a spread or a strip goes back to showing one picture at a time. Surprise mix plays ten \
-galleries picked for you (see [Surprise me](help:surprise-me)).",
+A slideshow in a spread or a strip goes back to showing one picture at a time.",
         place: Some(Place::Settings),
         show_me: None,
         tour: None,
@@ -400,15 +399,12 @@ too.",
     Topic {
         id: "surprise-me",
         title: "Surprise me",
-        keywords: &["random", "surprise", "mix", "shuffle", "pick", "lucky", "discover"],
+        keywords: &["random", "surprise", "shuffle", "pick", "lucky", "discover"],
         body: "\
 **Surprise me**, in the **More** menu on **Galleries** and in the palette, opens a gallery picked for you, more likely \
 one you haven't looked at yet. The last twenty it picked come up again only once every other gallery has had a turn.
 
-**Surprise mix** plays a slideshow of ten galleries picked the same way, shuffled together. Your own order \
-setting is left as it was.
-
-Neither has a key. Nothing is picked from an empty library.",
+It has no key. Nothing is picked from an empty library.",
         place: Some(Place::Galleries),
         show_me: None,
         tour: None,
@@ -2131,6 +2127,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it. A key you gave \
+Surprise mix now runs Surprise me.",
             "Same colour and Similar colour are one action, Find this colour: pictures mostly the colour you picked or \
 one close to it, with the colour itself first. A key you gave Same colour now runs it.",
             "Settings, Downloads has Pages a minute and Pictures a minute: how many requests Mezzotint makes to \

@@ -218,7 +218,7 @@ actions!(viewer, [RotateCw, RotateCcw, FlipView]);
 actions!(viewer, [NextMode, StripDown, StripUp]);
 
 actions!(gallery, [ContinueGallery]);
-actions!(library, [Surprise, SurpriseMix]);
+actions!(library, [Surprise]);
 actions!(pictures, [OpenPicture]);
 
 /// Opens one Help topic (by its id).
@@ -912,8 +912,6 @@ table! {
         "Opens the picked gallery's viewer at the picture you last looked at there, the way you looked at it.";
     "library.surprise" => Surprise, Everywhere, None, [], Some(IconName::Shuffle),
         "Surprise me", "Opens a gallery picked at random, more likely one you haven't seen yet.";
-    "library.surprise_mix" => SurpriseMix, Everywhere, None, [], Some(IconName::Shuffle),
-        "Surprise mix", "Plays a slideshow of ten galleries picked at random, shuffled.";
     "pictures.open" => OpenPicture, Pictures, P, ["enter"], None,
         "Open picture", "Opens the picture the keyboard is on in the viewer.";
     "selection.hide" => HideSelected, Selection, None, [], Some(IconName::EyeOff),
@@ -1022,7 +1020,6 @@ pub const GALLERIES_MORE: &[&str] = &[
     "rules.open",
     "app.plugins",
     "library.surprise",
-    "library.surprise_mix",
     "library.switch",
 ];
 
@@ -1343,7 +1340,6 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
             "-",
             "gallery.continue",
             "library.surprise",
-            "library.surprise_mix",
         ],
     ),
     (
@@ -1468,7 +1464,10 @@ pub type Overrides = BTreeMap<String, Vec<String>>;
 
 /// Action ids folded into another (an id is a contract, CLAUDE.md "Help"): a key override saved under the old id
 /// moves to the one that does its work now, unless that one has its own (`prefs.json` `keys`, read leniently).
-pub const RETIRED: &[(&str, &str)] = &[("looks.same_colour", "looks.similar_colour")];
+pub const RETIRED: &[(&str, &str)] = &[
+    ("looks.same_colour", "looks.similar_colour"),
+    ("library.surprise_mix", "library.surprise"),
+];
 
 /// Quick-hide's own id: its key is the owner's choice in Settings › Privacy, never an override.
 const QUICK_HIDE: &str = "app.quick_hide";

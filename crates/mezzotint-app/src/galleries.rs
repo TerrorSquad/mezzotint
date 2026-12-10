@@ -675,7 +675,6 @@ impl GalleriesView {
             "galleries.import"
             | "library.statistics"
             | "library.surprise"
-            | "library.surprise_mix"
             | "rules.open"
             | "app.plugins"
             | "library.import_from"
