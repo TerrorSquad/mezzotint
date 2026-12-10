@@ -586,6 +586,7 @@ pub struct Applied {
 /// A failure part-way (a full disk, a folder that can't be made) never loses what was made: it stops making
 /// galleries, says why in `failed`, and still returns the names made and an undo for them. Only a failure before
 /// anything was made is an `Err`.
+#[allow(clippy::too_many_lines)] // the steps in order: folders, their files, the batch, the subscriptions
 pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Result<Applied, RebuildError> {
     let mut out = Applied {
         without_source: c
