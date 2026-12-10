@@ -53,7 +53,7 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
   suggested.
 - **Removed (only what Mezzotint made, each named in the dialog with its size):**
   - `<data>/mezzotint/` whole (the index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`, `favourites/`,
-    `subscriptions.json`, `archive/`, `searches.json`, `not-same.json`, `site-health.json`, `library-id.json`,
+    `subscriptions.json`, `archive/`, `not-same.json`, `site-health.json`, `library-id.json`,
     `places.json`, `labels.json`, `tag-groups.json`, `seen.json`, `smart-folders.json`, `plugins.json`, `plugins/`,
     `rules.json`, `themes.json`, `views.json`, `models/`, `passphrase.json`, the `lock`), except what is kept below.
   - From the thumbnails folder, only files shaped as Mezzotint's thumbnails, then the folder if it is then empty. A

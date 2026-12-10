@@ -363,9 +363,9 @@ fn safe_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
-/// `loadJobs`: every job file. Bad JSON (a write cut off) or something that isn't a job is skipped; a sealed file that
-/// won't open is an error, so a job is never written over by a new one. A job that was running when the app stopped
-/// reads as queued, and a picture an older version gave up on as only a thumbnail waits for its full size again.
+/// Every job file. Bad JSON (a write cut off) or something that isn't a job is skipped; a sealed file that won't open
+/// is an error, so a job is never written over by a new one. A job that was running when the app stopped reads as
+/// queued.
 pub fn load_jobs(lib: &OpenLibrary) -> Result<Vec<Job>, LibraryError> {
     let Ok(dir) = std::fs::read_dir(jobs_dir(lib)) else {
         return Ok(Vec::new());
@@ -388,21 +388,11 @@ pub fn load_jobs(lib: &OpenLibrary) -> Result<Vec<Job>, LibraryError> {
         } else {
             raw
         };
-        let Ok(mut v) = serde_json::from_slice::<Value>(&bytes) else {
+        let Ok(v) = serde_json::from_slice::<Value>(&bytes) else {
             continue;
         };
         if !(v.get("id").is_some_and(Value::is_string) && v.get("items").is_some_and(Value::is_array)) {
             continue;
-        }
-        for i in v["items"].as_array_mut().into_iter().flatten() {
-            if i.get("reason").and_then(Value::as_str) == Some("thumb")
-                && let Some(i) = i.as_object_mut()
-            {
-                i.insert("status".into(), "waiting".into());
-                i.insert("error".into(), ONLY_THUMB.into());
-                i.remove("reason");
-                i.remove("thumbTries");
-            }
         }
         let Ok(mut job) = serde_json::from_value::<Job>(v) else {
             continue;

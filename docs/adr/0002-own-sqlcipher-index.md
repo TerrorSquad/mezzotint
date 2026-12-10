@@ -30,4 +30,4 @@ rebuilt from the files and kept in step by per-gallery stamps avoids that, as lo
 
 - If the index ever stores something only it knows (views, history), the "rebuild when plain meets a key" rule must
   become a rekey.
-- Writing a file the index doesn't read (`hashes.json`) changes the folder's time and resyncs that gallery.
+- Writing a file the index doesn't read changes the folder's time and resyncs that gallery.

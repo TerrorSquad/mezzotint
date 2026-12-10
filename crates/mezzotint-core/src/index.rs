@@ -155,8 +155,8 @@ fn ms(t: SystemTime) -> u128 {
 /// A gallery's stamp: modification times (ms) of the gallery folder, each STAMPED file (0 when missing) and
 /// `thumbs/<gallery>` (0 when missing), joined with ':'. '' when any is from the last 2 s, or the folder is gone:
 /// read again.
-// ponytail: no onlyUnindexedChanged, so writing a file the index doesn't read (hashes.json, upscaled.json) resyncs
-// the gallery; port it if that shows up after a near-copy search over a big library.
+// ponytail: any write in the folder counts, so writing a file the index doesn't read resyncs the
+// gallery; skip files the index doesn't read if that shows up after a big library's edits.
 #[must_use]
 pub fn stamp(lib: &Library, gallery: &str) -> String {
     let dir = lib.images_dir.join(gallery);

@@ -84,11 +84,7 @@ fn library(name: &str) -> (tempfile::TempDir, PathBuf, Option<Key>) {
     let video: Vec<u8> = (0..200_000u32).map(|i| u8::try_from(i % 251).unwrap()).collect();
     let vname = format!("{}.mp4", mezzotint_core::key::content_id(&video, key));
     write_stored(&data.join("images").join(&gallery).join(vname), &video, key).unwrap();
-    // files later milestones added: saved searches (folded into smart folders at open), and near copies marked "not the same" (picture names)
-    w(
-        own.join("searches.json"),
-        &json!({"searches": [{"id": "s1", "name": "wide", "query": "w>2000", "place": "galleries"}]}),
-    );
+    // files later milestones added: near copies marked "not the same" (picture names)
     w(own.join("not-same.json"), &json!({"pairs": [[picture, picture]]}));
     w(
         own.join("site-health.json"),
@@ -551,7 +547,6 @@ fn nothing_plain_left() {
     all_files(&data.join("mezzotint"), &data, &mut files);
     files.push("collections.json".into());
     for f in [
-        "mezzotint/searches.json",
         "mezzotint/not-same.json",
         "mezzotint/site-health.json",
         "mezzotint/places.json",
@@ -653,13 +648,6 @@ fn not_same_names_follow_the_key() {
         files.iter().any(|f| f.ends_with(&format!("/{name}"))),
         "{name} names a picture"
     );
-    // the saved search became a smart folder at open (an empty `searches.json` stays, sealed like it)
-    let s: Value =
-        serde_json::from_slice(&read_stored(&data.join("mezzotint/smart-folders.json"), Some(&new)).unwrap()).unwrap();
-    assert_eq!(s["folders"][0]["query"], "w>2000");
-    let s: Value =
-        serde_json::from_slice(&read_stored(&data.join("mezzotint/searches.json"), Some(&new)).unwrap()).unwrap();
-    assert_eq!(s["searches"], json!([]));
 }
 
 #[test]

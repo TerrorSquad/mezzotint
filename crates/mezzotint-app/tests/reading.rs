@@ -850,16 +850,14 @@ fn reduce_motion_cuts(cx: &mut TestAppContext) {
 fn bars_default_to_fade() {
     use mezzotint_app::slideshow::{Bars, SlidePrefs};
     assert_eq!(SlidePrefs::default().bars, Bars::Fade);
-    // prefs saved before the bars had a setting get the default too; a chosen value is kept
+    // prefs without the bars get the default too; a chosen value is kept
     let p: SlidePrefs = serde_json::from_str(r#"{"interval":2000}"#).unwrap();
     assert_eq!(p.bars, Bars::Fade);
     let p: SlidePrefs = serde_json::from_str(r#"{"bars":"stay"}"#).unwrap();
     assert_eq!(p.bars, Bars::Stay);
-    // See-through, no longer offered, fades
-    for old in ["seeThrough", "seethrough"] {
-        let p: SlidePrefs = serde_json::from_str(&format!(r#"{{"bars":"{old}"}}"#)).unwrap();
-        assert_eq!(p.bars, Bars::Fade, "{old}");
-    }
+    // an unknown word fades
+    let p: SlidePrefs = serde_json::from_str(r#"{"bars":"sideways"}"#).unwrap();
+    assert_eq!(p.bars, Bars::Fade);
 }
 
 #[gpui_kit::test]

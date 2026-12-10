@@ -35,7 +35,6 @@ pub mod rebuild;
 pub mod regroup;
 pub mod rules;
 pub mod sealed;
-pub mod searches;
 pub mod seen;
 pub mod send;
 pub mod shown;

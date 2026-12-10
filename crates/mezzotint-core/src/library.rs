@@ -109,9 +109,6 @@ impl OpenLibrary {
         if lib.mirror_seen().is_err() {
             lib.index().clear_seen().ok();
         }
-        // saved searches became smart folders (`searches.rs`): a format upgrade, once; one that can't run now (a
-        // file that won't open) leaves both files as they were, to try at the next open
-        let _ = lib.fold_searches();
         Ok(lib)
     }
 

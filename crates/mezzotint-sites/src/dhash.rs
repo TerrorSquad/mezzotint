@@ -1,4 +1,4 @@
-//! A picture's dHash, the 64-bit hash `hashes.json` keeps and skip-similar compares. tests/dhash.rs holds it
+//! A picture's dHash, the 64-bit hash the index keeps and skip-similar compares. tests/dhash.rs holds it
 //! within 2 bits of the expected hashes in tests/dhash-cases, so hashes already in a library stay comparable.
 //!
 //! The hash compares neighbouring pixels of a 9×8 thumbnail, so it is only as stable as that thumbnail. The steps follow sharp 0.35 / libvips 8.18 rather than a generic resize: JPEG and

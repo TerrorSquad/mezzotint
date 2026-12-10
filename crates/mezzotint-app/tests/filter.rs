@@ -346,42 +346,6 @@ fn save_full_at_100(cx: &mut TestAppContext) {
     cx.update(|window, _| assert_eq!(window.find("search-save").disabled(), Some(true)));
 }
 
-/// An older library's saved searches open as smart folders, each at its place, and the sidebar has no Saved
-/// searches section.
-#[gpui_kit::test]
-fn old_saved_searches_open_as_smart_folders(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = sites(d.path());
-    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
-    std::fs::write(
-        data.join("mezzotint/searches.json"),
-        serde_json::json!({ "searches": [
-            { "id": "abcd1234", "name": "Beta", "query": "beta", "place": "galleries" },
-            { "id": "abcd1235", "name": "Tall", "query": "shape:portrait", "place": "pictures" },
-        ] })
-        .to_string(),
-    )
-    .unwrap();
-    let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    assert_eq!(
-        saved(&view, cx),
-        [
-            ("Beta".to_string(), "beta".to_string()),
-            ("Tall".to_string(), "shape:portrait".to_string())
-        ]
-    );
-    cx.update(|window, _| {
-        assert!(window.try_find("smart-1").is_some());
-        assert!(window.try_find("saved-searches").is_none());
-    });
-    cx.update(|window, cx| window.click("smart-1", cx));
-    frames(cx);
-    assert_eq!(
-        view.read_with(cx, |a, _| a.screen.clone()),
-        Screen::Search("shape:portrait".into())
-    );
-}
-
 #[gpui_kit::test]
 fn smart_folder_keyed_sealed(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();

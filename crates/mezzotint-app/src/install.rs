@@ -19,9 +19,6 @@ pub const fn app_id() -> &'static str {
     BUNDLE_ID
 }
 
-/// The desktop file's name before M26 (`mezzotint.desktop`): install and uninstall remove it when it is marked ours.
-pub const OLD_DESKTOP: &str = "mezzotint.desktop";
-
 /// The desktop file's name: `io.github.TerrorSquad.Mezzotint.desktop`.
 #[must_use]
 pub fn desktop_name() -> String {
@@ -192,13 +189,12 @@ pub(crate) fn config_home(env: &impl Fn(&str) -> Option<String>) -> io::Result<P
 }
 
 /// `mimeapps.list` without the lines `xdg-mime default` wrote for us (`x-scheme-handler/mezzotint=` our desktop
-/// file, by its name now or the one before M26), or None when there is no such line. A handler the user
+/// file), or None when there is no such line. A handler the user
 /// pointed elsewhere, and every other line, stays.
 fn without_our_handler(text: &str) -> Option<String> {
     let ours = |line: &str| {
         line.split_once('=').is_some_and(|(key, value)| {
-            key.trim() == format!("x-scheme-handler/{SCHEME}")
-                && [desktop_name().as_str(), OLD_DESKTOP].contains(&value.trim().trim_end_matches(';'))
+            key.trim() == format!("x-scheme-handler/{SCHEME}") && value.trim().trim_end_matches(';') == desktop_name()
         })
     };
     if !text.lines().any(ours) {
@@ -249,8 +245,7 @@ pub fn entry_program(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> PathB
 }
 
 /// `--install-desktop`: the desktop entry and the icons under the user's data folder, then the desktop database and
-/// the `mezzotint://` handler updated. Running it again rewrites the same bytes. An entry under the old name
-/// (`mezzotint.desktop`) marked ours goes, so the menu shows one Mezzotint.
+/// the `mezzotint://` handler updated. Running it again rewrites the same bytes.
 pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io::Result<Installed> {
     if cfg!(target_os = "macos") {
         return Err(io::Error::other("On macOS use --install-app"));
@@ -275,12 +270,6 @@ pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io:
     let mut out = Installed::default();
     write_atomic(&desktop, desktop_entry(&entry_program(env, exe)).as_bytes())?;
     out.written.push(desktop);
-    // the old name, only when ours (a hand-made one is kept, with a note)
-    let mut old = Installed::default();
-    remove_entry(&apps.join(OLD_DESKTOP), MARKER, &mut old)?;
-    out.notes
-        .extend(old.written.iter().map(|p| format!("removed {}", p.display())));
-    out.notes.extend(old.notes);
     for (path, bytes) in desktop_files(&data, SCHEME) {
         write_atomic(&path, bytes)?;
         out.written.push(path);
@@ -327,14 +316,12 @@ fn remove_files(data: &Path, name: &str, out: &mut Installed) -> io::Result<()> 
 
 /// `--uninstall-desktop`: removes what the install wrote. The desktop file only when it carries our marker (one the
 /// user made by hand is kept), Start at login's autostart entry the same way, the icons by their fixed names, and the `mezzotint://` handler line in
-/// `mimeapps.list` when it still names our entry. The entry under its old name (`mezzotint.desktop`) goes too, by
-/// the same marker. `written` lists what was removed or changed.
+/// `mimeapps.list` when it still names our entry. `written` lists what was removed or changed.
 pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<Installed> {
     let data = data_home(env)?;
     let apps = data.join("applications");
     let mut out = Installed::default();
     remove_entry(&apps.join(desktop_name()), MARKER, &mut out)?;
-    remove_entry(&apps.join(OLD_DESKTOP), MARKER, &mut out)?;
     remove_files(&data, SCHEME, &mut out)?;
     // Start at login's autostart entry, when it is ours
     if let Some(login) = crate::background::login_item(env) {
@@ -585,13 +572,16 @@ mod tests {
 
     #[test]
     fn handler_line_removed_only_when_ours() {
-        let text = "[Default Applications]\nimage/png=viewer.desktop;\nx-scheme-handler/mezzotint=mezzotint.desktop;\n";
+        let text = "[Default Applications]\nimage/png=viewer.desktop;\nx-scheme-handler/mezzotint=io.github.TerrorSquad.Mezzotint.desktop;\n";
         assert_eq!(
             without_our_handler(text).unwrap(),
             "[Default Applications]\nimage/png=viewer.desktop;\n"
         );
         assert_eq!(without_our_handler("x-scheme-handler/mezzotint=other.desktop;\n"), None);
-        assert_eq!(without_our_handler("image/png=mezzotint.desktop;\n"), None);
+        assert_eq!(
+            without_our_handler("image/png=io.github.TerrorSquad.Mezzotint.desktop;\n"),
+            None
+        );
     }
 
     #[test]

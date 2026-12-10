@@ -259,7 +259,7 @@ fn uninstall_writes_through_linked_mimeapps() {
     let theirs = "[Default Applications]\nimage/png=viewer.desktop;\n";
     std::fs::write(
         &real,
-        format!("{theirs}x-scheme-handler/mezzotint=mezzotint.desktop;\n"),
+        format!("{theirs}x-scheme-handler/mezzotint={};\n", install::desktop_name()),
     )
     .unwrap();
     let link = config.join("mimeapps.list");
@@ -459,37 +459,13 @@ fn appimage_exec_is_its_path() {
     }
 }
 
-/// The entry before M26 was `mezzotint.desktop`: uninstall takes it too when it is marked ours, and keeps one the
-/// user made.
-#[test]
-fn uninstall_removes_old_desktop_name() {
-    let d = tempfile::tempdir().unwrap();
-    let apps = d.path().join("data/applications");
-    std::fs::create_dir_all(&apps).unwrap();
-    let old = apps.join(install::OLD_DESKTOP);
-    std::fs::write(&old, install::desktop_entry(Path::new("/usr/bin/mezzotint"))).unwrap();
-    let done = install::uninstall_desktop(&env(d.path())).unwrap();
-    assert!(!old.exists());
-    assert!(done.written.contains(&old), "{:?}", done.written);
-    let mine = "[Desktop Entry]\nType=Application\nName=Mine\nExec=mine %u\n";
-    std::fs::write(&old, mine).unwrap();
-    install::uninstall_desktop(&env(d.path())).unwrap();
-    assert_eq!(std::fs::read_to_string(&old).unwrap(), mine, "a hand-made one stays");
-}
-
-/// Installing over a library installed before M26: the old marked entry goes, the new name is written, and a
-/// second run changes nothing.
+/// Installing twice: the second run changes nothing.
 #[cfg(target_os = "linux")]
 #[test]
-fn install_idempotent_with_new_name() {
+fn install_idempotent() {
     let d = tempfile::tempdir().unwrap();
     let exe = Path::new("/usr/bin/mezzotint");
-    let apps = d.path().join("data/applications");
-    std::fs::create_dir_all(&apps).unwrap();
-    let old = apps.join(install::OLD_DESKTOP);
-    std::fs::write(&old, install::desktop_entry(exe)).unwrap();
     install::install_desktop(&env(d.path()), exe).unwrap();
-    assert!(!old.exists(), "the old entry is gone");
     let data = d.path().join("data");
     assert_eq!(ours(&data), expected(exe));
     install::install_desktop(&env(d.path()), exe).unwrap();

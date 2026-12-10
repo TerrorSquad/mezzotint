@@ -1,7 +1,6 @@
 //! One library through the whole download engine against the local fake site, plain and keyed: full-size pictures
 //! only, near-copies skipped or set aside, no address downloaded twice, the result reading back as a
-//! library, everything sealed with a key, cookie values kept in the jar, and a gallery's `hashes.json` left
-//! as it was.
+//! library, everything sealed with a key, and cookie values kept in the jar.
 #![allow(clippy::unwrap_used)]
 
 use mezzotint_core::download::job::{ItemStatus, JobStatus};
@@ -23,7 +22,7 @@ const SET_COOKIE_VALUE: &str = "ROTATEDVALUE";
 const BIG: &str = "/g/e2e-12-800-0";
 const SMALL: &str = "/g/e2e-12-400-0";
 const ALL: [&str; 4] = [BIG, SMALL, "/v/c", "/g/broken-4-800-0"];
-/// The pre-existing gallery holding a `hashes.json`.
+/// A gallery already in the library before any download.
 const SEEDED: &str = "aaaaaaaaaa";
 
 fn no_env(_: &str) -> Option<String> {
@@ -52,7 +51,7 @@ fn key(keyed: bool) -> Option<Key> {
     keyed.then(|| Key::parse(K1).unwrap())
 }
 
-/// A library with a cookie for 127.0.0.1 in its jar and a gallery with `hashes.json`; the engine started on it.
+/// A library with a cookie for 127.0.0.1 in its jar and a gallery already there; the engine started on it.
 fn library(keyed: bool) -> Run {
     mezzotint_core::download::fetch::RETRY_DELAY_MS.store(10, std::sync::atomic::Ordering::Relaxed);
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -88,10 +87,6 @@ fn library(keyed: bool) -> Run {
     let file = format!("{}.png", content_id(&png, k));
     std::fs::create_dir_all(data.join("images").join(SEEDED)).unwrap();
     write_stored(&data.join("images").join(SEEDED).join(&file), &png, k).unwrap();
-    put(
-        &format!("images/{SEEDED}/hashes.json"),
-        &json!({ file: { "m": 1, "s": 1, "h": "0000000000000000" } }),
-    );
 
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap());
     let dl = Downloads::start(lib.clone(), &env()).unwrap();
@@ -467,29 +462,6 @@ fn e2e_cookie_values_stay_in_the_jar() {
             text.contains("cookie_run done"),
             "{mode}: the run didn't happen: {text}"
         );
-    }
-}
-
-// --- a gallery's hashes.json -------------------------------------------------------------------------
-
-#[test]
-fn e2e_hashes_json_untouched() {
-    for keyed in [false, true] {
-        let r = library(keyed);
-        let file = r.data.join("images").join(SEEDED).join("hashes.json");
-        let watched = || {
-            (
-                std::fs::read(&file).unwrap(),
-                std::fs::metadata(&file).unwrap().modified().unwrap(),
-            )
-        };
-        let before = watched();
-        let mut r = r;
-        for p in ALL {
-            r.download(p);
-        }
-        r.dl.take().unwrap().shutdown();
-        assert_eq!(watched(), before, "keyed={keyed}");
     }
 }
 

@@ -1,6 +1,6 @@
 //! How far apart two dHashes are (`distance`) and which saved picture is nearest (`nearest`), for skipping
 //! similar pictures. The arithmetic follows JS (`parseInt(…, 16)` on each half, then 32-bit `^` and a float-fed
-//! popcount), so odd text in a saved `hashes.json` gives the answer it always gave.
+//! popcount), so odd text in a stored hash gives a fixed answer.
 
 use crate::util::jsparse::is_js_space;
 

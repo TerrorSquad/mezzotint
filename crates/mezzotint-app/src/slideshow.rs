@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 /// Ms per picture, from 250 ms (faster ones flashed past too quickly to see).
 pub const SPEEDS: [u32; 7] = [250, 500, 1000, 2000, 3000, 5000, 10_000];
 
-/// A saved interval, at least the fastest speed: one saved below it (10 to 100 ms once) reads as that.
+/// A saved interval, at least the fastest speed: a hand-edited faster one would flash past too quickly to see.
 fn at_least_fastest<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
     Ok(u32::deserialize(d)?.max(SPEEDS[0]))
 }
@@ -117,8 +117,7 @@ impl Transition {
     }
 }
 
-/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`). Any other word reads as Fade,
-/// "seeThrough" too (always drawn with a lighter shade, no longer offered).
+/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`). Any other word reads as Fade.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", from = "String")]
 pub enum Bars {
@@ -432,13 +431,12 @@ mod tests {
     }
 
     #[test]
-    fn shuffle_toggles_and_old_orders_read_as_gallery() {
+    fn shuffle_toggles_and_unknown_orders_read_as_gallery() {
         assert_eq!(Order::Gallery.toggle_shuffle(), Order::Shuffle);
         assert_eq!(Order::Shuffle.toggle_shuffle(), Order::Gallery);
-        // prefs.json saved before Largest file first and Highest resolution first went
         for (saved, want) in [
-            ("bytes", Order::Gallery),
-            ("pixels", Order::Gallery),
+            ("random", Order::Gallery),
+            ("gallery", Order::Gallery),
             ("shuffle", Order::Shuffle),
         ] {
             let p: SlidePrefs = serde_json::from_value(serde_json::json!({ "order": saved })).unwrap();

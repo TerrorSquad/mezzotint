@@ -81,10 +81,7 @@ idea, a named query in the sidebar, kept twice. They are one now: **Smart folder
 - The filter bar's **Save** makes a smart folder (its place, Match all) through `Edit::SmartFolders`;
   `Edit::Searches`, the saved-search rows and their `searches.*` actions are gone (`actions::RETIRED` moves a key
   given to them to `smart.*`; a smart folder's row takes F2 and Delete as a saved search's did).
-- At open, once, `OpenLibrary::fold_searches` adds each saved search to `smart-folders.json` (its id when free, its
-  name, text and place, Match all) and then empties `searches.json` (an empty list: the file is never removed).
-  A search already there as a folder (same name, text and place) is left out, so a run cut short between the two
-  writes never makes one twice; what doesn't fit under `MAX_SMART` stays in `searches.json` for a later open. It is
-  a format upgrade, not an edit: no undo step. `searches.json` stays an own file (sealed, in `OWN_FILES`, backed
-  up) and is read only by this.
+- At open, once, `OpenLibrary::fold_searches` added each saved search to `smart-folders.json` and emptied
+  `searches.json`. *Amended by ADR 0034 (2026-12-10):* with no older library to open, the fold, `searches.json`
+  and the moved keys are gone.
 - Smart folders over pictures, left out above, are this much: a query at a picture grid, not a fixed screen.

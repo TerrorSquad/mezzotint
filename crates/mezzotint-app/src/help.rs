@@ -982,8 +982,8 @@ window is covered or the library locked, and a failed one only says so on About.
 and itself, then opens as on a first start, with this folder suggested. Before anything goes, it lists what it \
 removes, with sizes, and what stays.
 
-What goes: Mezzotint's own folder in the library (`mezzotint/`: the index, your settings, waiting downloads, saved \
-searches, smart folders, rules, plugins and what you've seen), the thumbnails it made, the keychain entries it saved \
+What goes: Mezzotint's own folder in the library (`mezzotint/`: the index, your settings, waiting downloads, smart \
+folders, rules, plugins and what you've seen), the thumbnails it made, the keychain entries it saved \
 for this library when the key is forgotten, and its own files for this computer (the desktop settings, start at \
 login and the library it remembers).
 
@@ -2195,16 +2195,15 @@ from one, and so does Rebuild from a file… on the first start.",
             "Duplicates lists every pair in a strip on the left: click one, or use the up and down arrows, to go from \
 pair to pair. The choices moved to the toolbar, each picture's details sit under it clear of the notes, and a pair you \
 decided keeps its row with a tick until you undo it.",
-            "Saved searches are smart folders now: Save beside a search makes a smart folder, and the searches you \
-saved are in the sidebar under Smart folders, each opening where you saved it.",
+            "Saved searches are smart folders now: Save beside a search makes a smart folder in the sidebar, \
+opening where you saved it.",
             "Statistics moved to Settings, as its own page: open it there or from the palette. Galleries' More \
 menu no longer lists it.",
             "Plugins no longer shows a Directory tab: the plugin directory isn't open yet, and the tab only said so. \
 It comes back when the directory opens.",
-            "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it. A key you gave \
-Surprise mix now runs Surprise me.",
+            "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it.",
             "Same colour and Similar colour are one action, Find this colour: pictures mostly the colour you picked or \
-one close to it, with the colour itself first. A key you gave Same colour now runs it.",
+one close to it, with the colour itself first.",
             "Settings, Downloads has Pages a minute and Pictures a minute: how many requests Mezzotint makes to \
 each site a minute, pages and pictures apart. Both are off until you set them.",
             "Start over shows the words to type in bold, and the field's hint now reads delete everything when \

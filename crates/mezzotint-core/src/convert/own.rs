@@ -62,7 +62,6 @@ const OWN_FILES: &[&str] = &[
     "prefs.json",
     "cookies.json",
     "subscriptions.json",
-    "searches.json",
     "not-same.json",
     "labels.json",
     "tag-groups.json",

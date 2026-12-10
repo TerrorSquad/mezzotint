@@ -249,7 +249,7 @@ fn keys_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Overrides, D::Error> 
     let Value::Object(map) = Value::deserialize(d)? else {
         return Ok(Overrides::new());
     };
-    let mut keys: Overrides = map
+    let keys: Overrides = map
         .into_iter()
         .filter_map(|(id, keys)| {
             let Value::Array(keys) = keys else { return None };
@@ -259,11 +259,6 @@ fn keys_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Overrides, D::Error> 
                 .map(|keys| (id, keys))
         })
         .collect();
-    for (old, new) in crate::actions::RETIRED {
-        if let Some(k) = keys.remove(*old) {
-            keys.entry((*new).to_string()).or_insert(k);
-        }
-    }
     Ok(keys)
 }
 
@@ -491,22 +486,6 @@ mod tests {
         }
     }
 
-    /// A prefs.json from before the titles font went still opens: its `titleFont` is passed over, the rest read.
-    #[test]
-    fn old_title_font_ignored() {
-        let d = tempfile::tempdir().unwrap();
-        let lib = open(d.path(), None);
-        std::fs::write(
-            d.path().join("mezzotint/prefs.json"),
-            r#"{"blur":true,"appearance":{"theme":"dark","font":"DejaVu Sans","titleFont":"DejaVu Serif"}}"#,
-        )
-        .unwrap();
-        let p = Prefs::load(&lib);
-        assert!(p.blur);
-        assert_eq!(p.appearance.theme, ThemePref::Dark);
-        assert_eq!(p.appearance.font.as_deref(), Some("DejaVu Sans"));
-    }
-
     /// The zoom reads leniently: missing, not a number or out of range is 100 %, and the rest of the look stays.
     #[test]
     fn zoom_reads_leniently() {
@@ -540,7 +519,7 @@ mod tests {
         let lib = open(d.path(), None);
         std::fs::write(
             d.path().join("mezzotint/prefs.json"),
-            r#"{"blur":true,"appearance":{"theme":"dark","accent":7,"density":"roomy","font":12,"accentCustom":5,"titleFont":["x"],"themeId":"abc"}}"#,
+            r#"{"blur":true,"appearance":{"theme":"dark","accent":7,"density":"roomy","font":12,"accentCustom":5,"other":["x"],"themeId":"abc"}}"#,
         )
         .unwrap();
         let p = Prefs::load(&lib);
@@ -673,37 +652,6 @@ mod tests {
             assert_eq!(Prefs::load(&lib), p);
             let raw = std::fs::read(&file).unwrap();
             assert_eq!(mezzotint_core::sealed::is_sealed(&raw), key.is_some(), "{key:?}");
-        }
-    }
-
-    /// A key saved for an action folded into another moves to that one, unless it has its own; saved, the old id is
-    /// gone from the file.
-    #[test]
-    fn retired_action_keys_move() {
-        let d = tempfile::tempdir().unwrap();
-        let lib = open(d.path(), None);
-        let file = d.path().join("mezzotint/prefs.json");
-        for &(old, new) in crate::actions::RETIRED {
-            assert!(
-                crate::actions::find(new).is_some() && crate::actions::find(old).is_none(),
-                "{old}"
-            );
-            std::fs::write(&file, format!(r#"{{"keys":{{"{old}":["ctrl-k"]}}}}"#)).unwrap();
-            let p = Prefs::load(&lib);
-            assert_eq!(p.keys.get(new), Some(&vec!["ctrl-k".to_string()]), "{old}");
-            p.save(&lib).unwrap();
-            let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-            assert!(raw["keys"].get(old).is_none(), "{old}");
-            std::fs::write(
-                &file,
-                format!(r#"{{"keys":{{"{old}":["ctrl-k"],"{new}":["ctrl-j"]}}}}"#),
-            )
-            .unwrap();
-            assert_eq!(
-                Prefs::load(&lib).keys.get(new),
-                Some(&vec!["ctrl-j".to_string()]),
-                "its own wins"
-            );
         }
     }
 }
