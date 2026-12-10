@@ -47,4 +47,4 @@ it.
 - One more pinned model file and one more own folder under `stillroom/models/`; like CLIP's it isn't sealed (it is
   public), so its presence shows the button was pressed.
 - A face turned away, very small or half hidden can be missed; Help says to look the copy over before sharing it.
-- Upscale (Real-ESRGAN, the plan's third step) follows the same rules; it amends this ADR or gets 0033.
+- Upscale (Real-ESRGAN, the plan's third step) follows the same rules: ADR 0033.
