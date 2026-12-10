@@ -73,9 +73,9 @@ const PROPER: &[&str] = &[
 
 /// First words that make a button or menu row a verb.
 const VERBS: &[&str] = &[
-    "Add", "Apply", "Back", "Cancel", "Change", "Check", "Choose", "Clear", "Close", "Collapse", "Compare", "Continue",
-    "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Export", "Fade", "Fetch", "Find", "Flip",
-    "Fold", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge", "Move", "New", "Open",
+    "Add", "Apply", "Back", "Blur", "Cancel", "Change", "Check", "Choose", "Clear", "Close", "Collapse", "Compare",
+    "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Export", "Fade", "Fetch", "Find",
+    "Flip", "Fold", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge", "Move", "New", "Open",
     "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Remove", "Rename", "Repair", "Reset", "Restore",
     "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select", "Send", "Set", "Show", "Skip", "Split",
     "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test", "Turn", "Undo", "Unhide", "Unmark", "Unstar",

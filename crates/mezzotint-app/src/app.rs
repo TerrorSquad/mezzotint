@@ -13,6 +13,7 @@ use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
 use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, PatternChanged, Retiring};
 use crate::duplicates_screen::{DuplicatesProblem, DuplicatesView, NotSameMarked};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
+use crate::faces_view::BlurAsk;
 use crate::filter_bar::SaveSearch;
 use crate::galleries::{
     ColourAsk, ContinueAsk, EncryptLibrary, GalleriesView, Open, Play, RepairAsk, SamplesAdded, ShowDownloads,
@@ -566,6 +567,14 @@ pub struct MezzotintApp {
     engine_pause: Arc<AtomicBool>,
     /// Copy picture's read and decode, while it runs (let go with the library).
     copying: Option<Task<()>>,
+    /// Blur faces while it runs (`faces_view`): dropped with the library, by the cover and the panic key.
+    pub(crate) blurring: Option<Task<()>>,
+    /// The face model's download, while it runs, and why the last one failed (Settings › Search by look).
+    pub(crate) face_fetch: Option<(
+        Arc<mezzotint_core::download::queue::ModelFetch>,
+        mezzotint_core::download::Stop,
+    )>,
+    pub(crate) face_problem: Option<String>,
     /// The picture Copy picture put on the clipboard last, while it may still be there.
     copied: Option<Copied>,
     /// Copies made this session, never reset (a lock or another library's open neither): `Copied::count`.
@@ -1313,6 +1322,9 @@ impl MezzotintApp {
             interrupted: None,
             engine_pause: Arc::default(),
             copying: None,
+            blurring: None,
+            face_fetch: None,
+            face_problem: None,
             copied: None,
             copies: 0,
             clear_drawn: None,
@@ -2876,6 +2888,7 @@ impl MezzotintApp {
                 app.open_tags(target.clone(), window, cx);
             }),
             cx.subscribe(&viewer, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
+            cx.subscribe(&viewer, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
             // a slideshow playing pauses the look indexer
             cx.observe(&viewer, |app, _, cx| app.sync_looks_pause(cx)),
         ];
@@ -3053,6 +3066,7 @@ impl MezzotintApp {
                 }),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
+                cx.subscribe(&grid, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
                 cx.subscribe_in(&grid, window, |app, _, TagAsk(target), window, cx| {
                     app.open_tags(target.clone(), window, cx);
                 }),
@@ -5820,6 +5834,7 @@ impl MezzotintApp {
             // a Play all or Continue still waiting for its grid doesn't open under the cover
             self.open_first = None;
             self.continue_at = None;
+            self.blurring = None;
             self.colour_picker = None;
             self.clear_seen_ask = false;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
@@ -6315,6 +6330,10 @@ impl MezzotintApp {
         self.continue_at = None;
         // a picture of the library let go leaves the clipboard (if it is still ours), and one on its way never lands
         self.copying = None;
+        self.blurring = None;
+        if let Some((_, stop)) = self.face_fetch.take() {
+            stop.stop(mezzotint_core::download::StopWhy::Stop);
+        }
         self.clear_copied(cx);
         if let Some(grid) = &self.pictures {
             grid.read(cx).drop_pending_view();

@@ -230,6 +230,7 @@ impl EventEmitter<crate::export_view::ExportRequest> for PicturesView {}
 impl EventEmitter<TagAsk> for PicturesView {}
 impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
+impl EventEmitter<crate::faces_view::BlurAsk> for PicturesView {}
 
 /// Size or Layout chosen outside a gallery: the defaults (Settings › Appearance) change.
 pub struct DefaultView {
@@ -698,6 +699,9 @@ impl PicturesView {
             }
             "selection.open_source" => self.source_page().is_some(),
             "pictures.like_this" | "pictures.set_cover" | "selection.copy" => self.selected.len() == 1,
+            "pictures.blur_faces" => {
+                self.selected.len() == 1 && self.selected.keys().all(|(_, f)| !mezzotint_core::gallery::is_video(f))
+            }
             "pictures.split" => self.can_split() && !self.gallery_in_use(),
             "gallery.edit_note" => self.gallery.is_some(),
             "gallery.export" => matches!(self.source, Source::Gallery(_)) && !self.items.is_empty(),
@@ -780,6 +784,19 @@ impl PicturesView {
             cx.emit(CopyAsk {
                 gallery: g.clone(),
                 file: f.clone(),
+            });
+        }
+    }
+
+    /// Asks the app to blur the faces in the one picked picture (`pictures.blur_faces`).
+    pub fn blur_faces_selected(&mut self, cx: &mut Context<Self>) {
+        if self.selected.len() == 1
+            && let Some((g, f)) = self.selected.keys().next()
+        {
+            cx.emit(crate::faces_view::BlurAsk {
+                gallery: g.clone(),
+                file: f.clone(),
+                image: None,
             });
         }
     }
@@ -2412,6 +2429,7 @@ impl Render for PicturesView {
                 d.on_action(cx.listener(|v, _: &LikeThisSelected, _, cx| v.like_this(cx)))
                     .on_action(cx.listener(|v, _: &SetCoverSelected, _, cx| v.set_cover_selected(cx)))
                     .on_action(cx.listener(|v, _: &CopySelected, _, cx| v.copy_selected(cx)))
+                    .on_action(cx.listener(|v, _: &crate::actions::BlurFacesSelected, _, cx| v.blur_faces_selected(cx)))
             })
             .when(self.available("selection.tag"), |d| {
                 d.on_action(cx.listener(|v, _: &TagSelected, _, cx| v.tag_selected(cx)))

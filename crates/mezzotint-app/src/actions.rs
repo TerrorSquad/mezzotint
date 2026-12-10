@@ -310,8 +310,9 @@ actions!(
     [HideSelected, UnhideSelected, MarkSafeSelected, UnmarkSafeSelected]
 );
 actions!(library, [RevealHidden, HideAgain, ToggleSafeMode]);
-actions!(viewer, [CopyShown]);
+actions!(viewer, [CopyShown, BlurFacesShown]);
 actions!(selection, [CopySelected]);
+actions!(pictures, [BlurFacesSelected]);
 
 /// Opens a smart folder's screen (by its id).
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -930,6 +931,10 @@ table! {
     // macOS only: elsewhere the root never handles it, so the palette and the Privacy popover leave it out
     "app.hide_from_sharing" => ToggleHideSharing, Everywhere, None, [], Some(IconName::ScreenShareOff),
         "Hide from screen sharing", "Keeps the window out of screen shares, recordings and screenshots, or lets it show again.";
+    "viewer.blur_faces" => BlurFacesShown, Viewer, V, [], Some(IconName::EyeOff),
+        "Blur faces", "Adds a copy of the picture with every face blurred past recognition; the original stays.";
+    "pictures.blur_faces" => BlurFacesSelected, Pictures in [Picking], None, [], Some(IconName::EyeOff),
+        "Blur faces", "Adds a copy of the picked picture with every face blurred past recognition; the original stays.";
 }
 
 /// A collection row's right-click menu in the sidebar.
@@ -1024,6 +1029,7 @@ pub const PICTURE_MENU: &[&str] = &[
     "pictures.set_cover",
     "pictures.split",
     "selection.copy",
+    "pictures.blur_faces",
     "-",
     "plugins.actions",
     "-",
@@ -1040,6 +1046,7 @@ pub const VIEWER_MENU: &[&str] = &[
     "-",
     "viewer.tag",
     "viewer.set_cover",
+    "viewer.blur_faces",
     "viewer.anim_toggle",
     "-",
     "viewer.rotate_cw",
