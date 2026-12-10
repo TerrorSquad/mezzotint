@@ -1,5 +1,5 @@
 //! The engine's part of Mezzotint's own `prefs.json`: `downloads` (the speed limit, the requests a minute, the
-//! download hours and Pause everything, ADR 0018 and 0022). The window and `mezzotint-cli` read it alike, and the engine applies it as it
+//! download hours, the smallest picture and Pause everything, ADR 0018 and 0022). The window and `mezzotint-cli` read it alike, and the engine applies it as it
 //! starts, so nothing goes out before a pause saved earlier holds it. Only the window writes it (through its
 //! `Prefs`, which keeps this struct as its `downloads`).
 
@@ -30,6 +30,39 @@ pub struct DownloadPrefs {
     pub pause_all: bool,
     pub pages_per_minute: Option<u32>,
     pub pictures_per_minute: Option<u32>,
+    /// **Smallest picture**: a picture under it isn't downloaded (`Smallest`).
+    pub smallest: Smallest,
+}
+
+/// The custom size's bounds, in pixels.
+pub const SMALLEST_PX: RangeInclusive<u32> = 1..=100_000;
+
+/// **Smallest picture** (`downloads.smallest`): the shortest long side, width and height a downloaded picture may
+/// have, in pixels; none (or 0) for no limit on that side. Every one set must hold. Applied to every download job,
+/// watched check and night retry, as soon as a picture's header tells its size.
+#[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Smallest {
+    pub long_side: Option<u32>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+impl Smallest {
+    /// No side set: every picture passes.
+    #[must_use]
+    pub fn is_off(self) -> bool {
+        [self.long_side, self.width, self.height]
+            .iter()
+            .all(|n| n.unwrap_or(0) == 0)
+    }
+
+    /// Whether a `width` × `height` picture is big enough.
+    #[must_use]
+    pub fn holds(self, width: u32, height: u32) -> bool {
+        let at_least = |n: u32, min: Option<u32>| n >= min.unwrap_or(0);
+        at_least(width.max(height), self.long_side) && at_least(width, self.width) && at_least(height, self.height)
+    }
 }
 
 impl DownloadPrefs {
@@ -123,5 +156,52 @@ mod tests {
             ..DownloadPrefs::default()
         };
         assert_eq!(edge.request_gaps(), (100, 10));
+    }
+
+    #[test]
+    fn smallest_round_trips_and_old_files_open() {
+        let p = DownloadPrefs {
+            smallest: Smallest {
+                long_side: Some(1920),
+                width: None,
+                height: Some(800),
+            },
+            ..DownloadPrefs::default()
+        };
+        let raw = serde_json::to_value(p).unwrap();
+        assert_eq!(
+            raw["smallest"],
+            serde_json::json!({"longSide": 1920, "width": null, "height": 800})
+        );
+        assert_eq!(field_by_field::<DownloadPrefs>(raw), p);
+        // a file from before the setting: unchanged, and nothing is held back
+        let old: DownloadPrefs = field_by_field(serde_json::json!({"maxKbps": 64, "pauseAll": true}));
+        assert_eq!(
+            old,
+            DownloadPrefs {
+                max_kbps: Some(64),
+                pause_all: true,
+                ..DownloadPrefs::default()
+            }
+        );
+        assert!(old.smallest.is_off() && old.smallest.holds(1, 1));
+    }
+
+    #[test]
+    fn smallest_needs_every_side_set() {
+        let s = Smallest {
+            long_side: Some(1280),
+            width: Some(800),
+            height: None,
+        };
+        assert!(!s.is_off());
+        assert!(s.holds(1280, 720) && s.holds(800, 1280));
+        assert!(!s.holds(1279, 900), "long side short");
+        assert!(!s.holds(700, 1300), "width short");
+        let zero = Smallest {
+            long_side: Some(0),
+            ..Smallest::default()
+        };
+        assert!(zero.is_off() && zero.holds(1, 1), "0 is off");
     }
 }

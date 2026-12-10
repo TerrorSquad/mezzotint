@@ -7,7 +7,7 @@ use jiff::ToSpan;
 use jiff::tz::TimeZone;
 use mezzotint_core::download::favourites::FindHow;
 use mezzotint_core::download::job::JobStatus;
-use mezzotint_core::download::own_prefs::{self, DownloadPrefs};
+use mezzotint_core::download::own_prefs::{self, DownloadPrefs, Smallest};
 use mezzotint_core::download::queue::{Downloads, Env, PAUSED};
 use mezzotint_core::key::Key;
 use mezzotint_core::library::OpenLibrary;
@@ -294,6 +294,24 @@ fn requests_a_minute_read_at_start() {
         ..DownloadPrefs::default()
     });
     assert_eq!(e.dl.request_gaps(), (0, 500));
+}
+
+/// `downloads.smallest` reaches the engine at its start, and `apply_prefs` changes it live.
+#[test]
+fn smallest_read_at_start() {
+    let e = engine(Some(
+        &json!({ "downloads": { "smallest": { "longSide": 1920, "height": 0 } } }),
+    ));
+    assert_eq!(
+        e.dl.smallest(),
+        Smallest {
+            long_side: Some(1920),
+            width: None,
+            height: Some(0),
+        }
+    );
+    e.dl.apply_prefs(DownloadPrefs::default());
+    assert!(e.dl.smallest().is_off());
 }
 
 #[test]
