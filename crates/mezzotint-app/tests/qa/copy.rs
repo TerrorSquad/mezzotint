@@ -91,6 +91,7 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Settings", "a place"),
     ("Help", "a place"),
     ("Trash", "a place"),
+    ("History", "a place"),
     ("Duplicates", "a place"),
     ("Statistics", "a place"),
     ("Rules", "a place"),

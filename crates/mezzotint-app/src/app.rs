@@ -162,6 +162,8 @@ pub enum Screen {
     Help(Option<String>),
     /// What was set aside, to restore.
     Trash,
+    /// Every address worked with (ADR 0035).
+    History,
     /// A look search's ranked hits.
     Looks(Arc<LookResults>),
     /// Near copies, a pair at a time.
@@ -392,6 +394,8 @@ pub struct MezzotintApp {
     pending_query: Option<String>,
     /// The Trash screen, made when it opens and let go when it closes.
     pub trash: Option<Entity<TrashView>>,
+    /// The History screen while it shows, and its asks.
+    pub history: Option<(Entity<crate::history_view::HistoryView>, Subscription)>,
     trash_watch: Option<Subscription>,
     /// Settings › Statistics' view, made when the page opens and let go (its read stopped) when it closes.
     pub stats: Option<Entity<StatsView>>,
@@ -1227,6 +1231,7 @@ impl MezzotintApp {
             queued: Vec::new(),
             pending_query: None,
             trash: None,
+            history: None,
             trash_watch: None,
             duplicates: None,
             duplicates_watch: Vec::new(),
@@ -2660,6 +2665,7 @@ impl MezzotintApp {
         self.site_editor = None;
         self.editor_seed = None;
         self.downloads_view = None;
+        self.history = None;
         self.downloads_problem = None;
         self.stranded = 0;
         if let Some(dl) = self.downloads.take() {
@@ -2730,6 +2736,36 @@ impl MezzotintApp {
             self.downloads_view = Some(view);
         }
         self.downloads_view.clone()
+    }
+
+    /// The History screen while it shows, for the running engine; let go on any other screen (its rows with it).
+    fn history_screen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<crate::history_view::HistoryView>> {
+        use crate::history_view::{HistoryAsk, HistoryView};
+        if self.screen != Screen::History {
+            self.history = None;
+            return None;
+        }
+        if self.history.is_none()
+            && let Some(dl) = self.downloads.clone()
+        {
+            let view = cx.new(|cx| HistoryView::new(dl, window, cx));
+            let watch = cx.subscribe_in(&view, window, |app, _, ask: &HistoryAsk, window, cx| match ask {
+                HistoryAsk::Open(name) => app.go(Screen::Gallery(name.clone()), cx),
+                HistoryAsk::Again { url, find } => {
+                    // through the Downloads box, so a click here follows the box's rules
+                    app.go(Screen::Downloads, cx);
+                    if let Some(view) = app.downloads_screen(window, cx) {
+                        view.update(cx, |v, cx| v.again(url.clone(), *find, window, cx));
+                    }
+                }
+            });
+            self.history = Some((view, watch));
+        }
+        self.history.as_ref().map(|(v, _)| v.clone())
     }
 
     /// Opens the definition editor on `text` (from the owner's file `path`, or new); made on the next frame.
@@ -5710,6 +5746,9 @@ impl MezzotintApp {
         if let Some(view) = &self.downloads_view {
             view.update(cx, DownloadsView::sight_changed);
         }
+        if let Some((view, _)) = &self.history {
+            view.update(cx, crate::history_view::HistoryView::refresh);
+        }
         cx.notify();
     }
 
@@ -7282,6 +7321,9 @@ impl MezzotintApp {
                 app.go(Screen::Downloads, cx);
             }))
             .on_action(Self::held(cx, |app, _: &GoTrash, _, cx| app.go(Screen::Trash, cx)))
+            .on_action(Self::held(cx, |app, _: &actions::GoHistory, _, cx| {
+                app.go(Screen::History, cx);
+            }))
             // only on the Trash screen, and Empty the Trash only while it lists something, so the palette offers it
             // only there
             .when(self.screen == Screen::Trash && self.library.is_some(), |r| {
@@ -8116,6 +8158,7 @@ impl MezzotintApp {
             }
             Screen::Duplicates => self.duplicates.as_ref().map(|d| d.read(cx).focus.clone()),
             Screen::Trash => self.trash.as_ref().map(|t| t.read(cx).focus.clone()),
+            Screen::History => self.history.as_ref().map(|(h, _)| h.read(cx).focus.clone()),
             Screen::SiteEditor(_) => self.site_editor.as_ref().map(|e| e.read(cx).text_focus(cx)),
             _ => None,
         };
@@ -8449,6 +8492,7 @@ impl MezzotintApp {
         }
         let pictures = self.pictures_grid(window, cx);
         let downloads = self.downloads_screen(window, cx);
+        let history = self.history_screen(window, cx);
         let trash = self.trash_screen(cx);
         self.stats_screen(window, cx);
         let rules = self.rules_screen(cx);
@@ -8547,6 +8591,11 @@ impl MezzotintApp {
             Screen::Settings => settings::render(self, window, cx),
             Screen::Help(open) => help_screen::render(self, open.as_deref(), window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
+            Screen::History => match (history, &self.downloads_problem) {
+                (Some(view), _) => view.into_any_element(),
+                (None, Some(problem)) => screens::message(problem.clone()),
+                (None, None) => screens::opening(),
+            },
             Screen::Rules => rules.map_or_else(screens::opening, IntoElement::into_any_element),
             #[cfg(feature = "plugins")]
             Screen::Plugins => self

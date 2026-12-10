@@ -51,7 +51,9 @@ pub struct WatchGallery {
     pub url: String,
 }
 
-actions!(app, [Palette, GoTrash]);
+actions!(app, [Palette, GoTrash, GoHistory]);
+
+actions!(history, [ClearHistory]);
 
 /// Deletes the chosen Trash entries for good (ADR 0029), after asking: a Trash row's **Delete now…**.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -365,6 +367,8 @@ pub const DUPLICATES: &str = "Duplicates";
 pub const COMPARE: &str = "Compare";
 /// The key context the Trash screen sets while it has the keyboard.
 pub const TRASH: &str = "Trash";
+/// The key context the History screen sets while it has the keyboard.
+pub const HISTORY: &str = "History";
 
 /// The key context the cheat-sheet sets while it has the keyboard, so the screen under it doesn't.
 pub const CHEAT_SHEET: &str = "CheatSheet";
@@ -465,6 +469,7 @@ pub enum ScreenKind {
     /// The Plugins screen.
     Plugins,
     Trash,
+    History,
 }
 
 pub struct ActionDef {
@@ -633,6 +638,10 @@ table! {
         "Find anything", "Finds an action, a help topic, a setting, a gallery or a smart folder by typing.";
     "app.go_trash" => GoTrash, Everywhere, None, ["secondary-4"], Some(IconName::Trash),
         "Trash", "Shows what was moved to the Trash, to get it back within 30 days.";
+    "app.go_history" => GoHistory, Everywhere, None, [], Some(IconName::Clock),
+        "History", "Shows every address you downloaded, found galleries on or watched, newest first, with how it went.";
+    "history.clear" => ClearHistory, Everywhere + dialog in [History], None, [], Some(IconName::Trash),
+        "Clear history…", "Removes the addresses History lists from the disk, every site's or one site's, after asking.";
     "edit.undo" => Undo, Everywhere, None, ["secondary-z"], Some(IconName::Undo),
         "Undo", "Takes back the last change.";
     "edit.redo" => Redo, Everywhere, None, ["secondary-shift-z"], Some(IconName::Redo),

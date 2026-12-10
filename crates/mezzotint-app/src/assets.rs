@@ -63,13 +63,16 @@ icon_assets!(
         FolderInput,
         Menu,
         PanelLeftClose,
-        PanelLeftOpen
+        PanelLeftOpen,
+        Clock
     ]
 );
 
 /// Every icon path the app draws, so a test catches an icon added without its SVG. gpui-kit's own components ask
 /// for theirs too (the checkbox's tick, the key field's eye).
 pub const USED: &[&str] = &[
+    "icons/clock.svg",
+    "icons/heart.svg",
     "icons/check.svg",
     "icons/grip-vertical.svg",
     "icons/eye.svg",

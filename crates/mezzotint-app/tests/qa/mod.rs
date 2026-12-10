@@ -58,6 +58,7 @@ fn needs(screen: &Screen) -> Needs {
         | Screen::Settings
         | Screen::Help(_)
         | Screen::Trash
+        | Screen::History
         | Screen::Duplicates
         | Screen::Import
         | Screen::Rules
@@ -79,6 +80,7 @@ fn library_routes() -> Vec<Screen> {
         Screen::Settings,
         Screen::Help(None),
         Screen::Trash,
+        Screen::History,
         Screen::Duplicates,
         Screen::Import,
         Screen::Rules,

@@ -29,6 +29,7 @@ mod fuzz_corpus;
 mod galleries;
 mod gestures;
 mod help;
+mod history;
 mod import_export;
 mod install;
 mod instance;

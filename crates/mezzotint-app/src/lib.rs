@@ -38,6 +38,7 @@ pub mod gestures;
 pub mod grid_layout;
 pub mod help;
 pub mod help_screen;
+pub mod history_view;
 pub mod import_view;
 pub mod install;
 pub mod instance;

@@ -157,6 +157,8 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
                 && !["rules.run_now", "rules.toggle", "rules.delete"].contains(&a.id)
                 // Delete now and Empty the Trash need the Trash screen with something in it (tests/trash.rs)
                 && !a.id.starts_with("trash.")
+                // Clear history… needs History with something in it (tests/history.rs)
+                && !a.id.starts_with("history.")
                 // the update check's need it open in this build and a newer release (tests/about.rs)
                 && !["about.check_updates", "about.release_notes"].contains(&a.id)
                 // Lock now needs an encrypted library (tests/onboarding.rs locks one)

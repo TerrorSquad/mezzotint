@@ -52,6 +52,8 @@ about.check_updates
 about.release_notes
 app.palette
 app.go_trash
+app.go_history
+history.clear
 edit.undo
 edit.redo
 galleries.select_all

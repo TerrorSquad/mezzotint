@@ -62,6 +62,7 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
         ScreenKind::Rules => &["rules"],
         ScreenKind::Plugins => &["plugins"],
         ScreenKind::Trash => &["trash"],
+        ScreenKind::History => &["history"],
     }
 }
 
@@ -129,6 +130,10 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
     (
         "viewer.anim_next",
         "needs an animated picture; the fixture's are stills (tests/animation.rs)",
+    ),
+    (
+        "history.clear",
+        "Clear history… runs only with addresses listed; the crawl library's history is empty (history.rs)",
     ),
     (
         "app.lock",
@@ -932,7 +937,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "trash picked",
         ],
     ),
-    ("downloads", &["downloads", "site editor open"]),
+    ("downloads", &["downloads", "history", "site editor open"]),
     ("settings", &["settings appearance"]),
     ("picking", &["galleries picking", "marked picked"]),
     (
