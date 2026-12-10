@@ -115,11 +115,6 @@ fn folder_of(data_dir: &Path, id: &str) -> String {
     hex(&sha.finalize()[..16])
 }
 
-/// The digest every id file held before ADR 0019: the real path's alone. Only read, to upgrade such a file.
-fn unsalted_folder_of(data_dir: &Path) -> String {
-    hex(&Sha256::digest(real(data_dir).to_string_lossy().as_bytes())[..16])
-}
-
 /// Writes the id file (plain, atomically).
 fn write_id_file(data_dir: &Path, f: &IdFile) -> Result<(), LibraryError> {
     let own = data_dir.join(crate::paths::OWN_DIR);
@@ -135,24 +130,13 @@ fn write_id_file(data_dir: &Path, f: &IdFile) -> Result<(), LibraryError> {
     Ok(())
 }
 
-/// The id file and whether it is this folder's own. One holding the unsalted digest of this very folder (written
-/// before ADR 0019) is its own too, and is rewritten with the salted digest and the same id, so the keychain entries
-/// and backups naming that id still find it. A rewrite that fails is tried again on the next read: the id is this
-/// folder's either way.
+/// The id file and whether it is this folder's own (its digest is this folder's).
 fn own_id_file(data_dir: &Path) -> Result<Option<(IdFile, bool)>, BackupError> {
-    let Some(mut f) = read_id_file(data_dir)? else {
+    let Some(f) = read_id_file(data_dir)? else {
         return Ok(None);
     };
-    let salted = folder_of(data_dir, &f.id);
-    if f.folder == salted {
-        return Ok(Some((f, true)));
-    }
-    if f.folder != unsalted_folder_of(data_dir) {
-        return Ok(Some((f, false)));
-    }
-    f.folder = salted;
-    let _ = write_id_file(data_dir, &f);
-    Ok(Some((f, true)))
+    let own = f.folder == folder_of(data_dir, &f.id);
+    Ok(Some((f, own)))
 }
 
 /// The backup's copy of the id file: the id and the earlier ones, never the folder digest. Its salt sits beside it,
@@ -174,14 +158,7 @@ fn read_id_file(data_dir: &Path) -> Result<Option<IdFile>, BackupError> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err(BackupError::IdDamaged),
     };
-    let f = serde_json::from_slice::<IdFile>(&raw)
-        .or_else(|_| {
-            serde_json::from_slice::<String>(&raw).map(|id| IdFile {
-                id,
-                ..IdFile::default()
-            })
-        })
-        .map_err(|_| BackupError::IdDamaged)?;
+    let f = serde_json::from_slice::<IdFile>(&raw).map_err(|_| BackupError::IdDamaged)?;
     if is_id(&f.id) && f.was.iter().all(|w| is_id(w)) {
         Ok(Some(f))
     } else {

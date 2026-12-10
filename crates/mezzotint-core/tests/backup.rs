@@ -709,7 +709,7 @@ fn id_json(data: &Path) -> Value {
     serde_json::from_slice(&std::fs::read(id_path(data)).unwrap()).unwrap()
 }
 
-/// The folder digest every `library-id.json` held before ADR 0019: the real path's SHA-256, unsalted, 16 bytes.
+/// The real path's SHA-256, unsalted, 16 bytes: what the salt keeps out of `library-id.json`.
 fn unsalted(data: &Path) -> String {
     use sha2::Digest;
     let real = std::fs::canonicalize(data).unwrap();
@@ -727,25 +727,6 @@ fn salted(data: &Path, id: &str) -> String {
     sha.update(real.to_string_lossy().as_bytes());
     hex(&sha.finalize()[..16])
 }
-
-/// Writes `library-id.json` exactly as Mezzotint wrote it before ADR 0019 (`{"id","folder","was"}`, compact, the
-/// unsalted digest of `folder_for`'s real path).
-fn write_old_id(data: &Path, folder_for: &Path, id: &str, was: &[&str]) {
-    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
-    let was: Vec<String> = was.iter().map(|w| format!("\"{w}\"")).collect();
-    std::fs::write(
-        id_path(data),
-        format!(
-            "{{\"id\":\"{id}\",\"folder\":\"{}\",\"was\":[{}]}}",
-            unsalted(folder_for),
-            was.join(",")
-        ),
-    )
-    .unwrap();
-}
-
-const OLD_ID: &str = "0123456789abcdef0123456789abcdef";
-const OLDER_ID: &str = "fedcba9876543210fedcba9876543210";
 
 /// The same path in two libraries digests differently: no table of common paths fits every library's file.
 #[test]
@@ -769,56 +750,14 @@ fn id_digest_salted() {
     );
 }
 
-/// A file written before ADR 0019 (the unsalted digest of this very folder) is still this folder's: the same id, so
-/// its keychain entries and backups still name it, and the file is rewritten in place with the salted digest.
-#[test]
-fn old_digest_upgraded_same_id() {
-    use mezzotint_core::backup::{earlier_library_ids, library_id_made, read_library_id};
-    let d = tempfile::tempdir().unwrap();
-    let data = d.path().join("data");
-    write_old_id(&data, &data, OLD_ID, &[OLDER_ID]);
-    assert_eq!(read_library_id(&data).unwrap().as_deref(), Some(OLD_ID));
-    let now = id_json(&data);
-    assert_eq!(now["id"], OLD_ID);
-    assert_eq!(now["folder"].as_str().unwrap(), salted(&data, OLD_ID));
-    assert_eq!(now["was"], serde_json::json!([OLDER_ID]), "the earlier ids kept");
-    assert_eq!(earlier_library_ids(&data), [OLDER_ID]);
-    assert_eq!(library_id_made(&data).unwrap(), OLD_ID);
-    // every way in finds the same id, the file untouched once upgraded
-    let before = std::fs::read(id_path(&data)).unwrap();
-    assert_eq!(read_library_id(&data).unwrap().as_deref(), Some(OLD_ID));
-    assert_eq!(std::fs::read(id_path(&data)).unwrap(), before);
-    // and an old file asked first for its earlier ids upgrades the same way
-    let other = d.path().join("other");
-    write_old_id(&other, &other, OLD_ID, &[]);
-    assert!(
-        earlier_library_ids(&other).is_empty(),
-        "its own id isn't an earlier one"
-    );
-    assert_eq!(id_json(&other)["folder"].as_str().unwrap(), salted(&other, OLD_ID));
-}
-
-/// A copy (or a move) still reads as another folder, whether its file was written before ADR 0019 or after: no id
-/// of its own until it makes one, the earlier one remembered.
+/// A copy (or a move) reads as another folder: no id of its own until it makes one, the earlier one remembered.
 #[cfg(unix)]
 #[test]
 fn copy_still_gets_new_id() {
     use mezzotint_core::backup::{earlier_library_ids, library_id_made, read_library_id};
     let d = tempfile::tempdir().unwrap();
-    let (data, copy) = (d.path().join("data"), d.path().join("copy"));
+    let data = d.path().join("data");
     std::fs::create_dir(&data).unwrap();
-    // the old shape, copied: its digest is the original folder's
-    write_old_id(&copy, &data, OLD_ID, &[]);
-    assert_eq!(read_library_id(&copy).unwrap(), None);
-    assert!(
-        id_json(&copy)["folder"].as_str().unwrap() == unsalted(&data),
-        "left alone"
-    );
-    assert_eq!(earlier_library_ids(&copy), [OLD_ID]);
-    let new = library_id_made(&copy).unwrap();
-    assert_ne!(new, OLD_ID);
-    assert_eq!(earlier_library_ids(&copy), [OLD_ID]);
-    // the new shape, copied
     let id = library_id_made(&data).unwrap();
     let again = d.path().join("again");
     std::fs::create_dir_all(again.join("mezzotint")).unwrap();
@@ -857,37 +796,6 @@ fn backup_copy_has_no_folder() {
             .unwrap();
         assert_eq!(damaged, Some(Vec::new()), "{name}");
     }
-}
-
-/// A backup made before ADR 0019 (its copy of the id file has the folder digest, the library's file the unsalted
-/// one) is still this library's: backing up again goes into it, and replaces the copy with one without a folder.
-#[test]
-/// An older backup still takes this library: the point is the id, which the upgrade must keep (`claim` also
-/// accepts earlier ids, so without the id assert this would pass however the upgrade went).
-fn old_backup_keeps_the_id_and_loses_the_digest() {
-    let (_d, data, lib, dest) = setup("plain");
-    backup(&lib, &dest);
-    let id = id_json(&data)["id"].as_str().unwrap().to_string();
-    drop(lib);
-    // as the library and the backup were before: the unsalted digest in both
-    write_old_id(&data, &data, &id, &[]);
-    std::fs::copy(id_path(&data), id_path(&dest)).unwrap();
-    let mut m: Value = serde_json::from_slice(&std::fs::read(dest.join(MANIFEST)).unwrap()).unwrap();
-    let raw = std::fs::read(id_path(&dest)).unwrap();
-    {
-        use sha2::Digest;
-        let e = &mut m["files"]["mezzotint/library-id.json"];
-        e["sha256"] = hex(&sha2::Sha256::digest(&raw)).into();
-        e["size"] = raw.len().into();
-    }
-    std::fs::write(dest.join(MANIFEST), serde_json::to_vec(&m).unwrap()).unwrap();
-    let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
-    let report = backup(&lib, &dest);
-    assert_eq!(report.copied, 1, "only the id file");
-    assert_eq!(id_json(&data)["id"], id.as_str());
-    let copy: Value = serde_json::from_slice(&std::fs::read(id_path(&dest)).unwrap()).unwrap();
-    assert_eq!(copy.get("folder"), None);
-    assert_eq!(copy["id"], id.as_str());
 }
 
 /// Neither the id file nor its backup copy holds the data folder's path, or its unsalted digest.

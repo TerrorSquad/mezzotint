@@ -379,38 +379,4 @@ mod tests {
         assert!(may_save_in_keychain(d.path(), &right));
         assert!(!may_save_in_keychain(d.path(), &Key::parse(K2).unwrap()));
     }
-
-    /// A library whose `library-id.json` was written before ADR 0019 (the unsalted folder digest) finds the same
-    /// keychain entries after the digest was salted: its id never changes, and no other library's entry is named.
-    #[test]
-    fn keychain_entry_survives_digest_upgrade() {
-        use super::{KEYCHAIN_NEXT_URL, KEYCHAIN_URL, keychain_fallbacks, keychain_url};
-        use sha2::Digest;
-        let d = tempfile::tempdir().unwrap();
-        let real = std::fs::canonicalize(d.path()).unwrap();
-        let folder = sha2::Sha256::digest(real.to_string_lossy().as_bytes())[..16]
-            .iter()
-            .fold(String::new(), |mut s, b| {
-                use std::fmt::Write;
-                let _ = write!(s, "{b:02x}");
-                s
-            });
-        let id = "00112233445566778899aabbccddeeff";
-        std::fs::create_dir(d.path().join("mezzotint")).unwrap();
-        std::fs::write(
-            d.path().join("mezzotint/library-id.json"),
-            format!("{{\"id\":\"{id}\",\"folder\":\"{folder}\",\"was\":[]}}"),
-        )
-        .unwrap();
-        let want = format!("{KEYCHAIN_URL}/{id}");
-        assert_eq!(keychain_url(KEYCHAIN_URL, d.path(), false), Some(want.clone()));
-        assert_eq!(keychain_url(KEYCHAIN_URL, d.path(), true), Some(want));
-        assert_eq!(
-            keychain_url(KEYCHAIN_NEXT_URL, d.path(), false),
-            Some(format!("{KEYCHAIN_NEXT_URL}/{id}"))
-        );
-        assert_eq!(keychain_fallbacks(KEYCHAIN_URL, d.path()), Vec::<String>::new());
-        let now = std::fs::read_to_string(d.path().join("mezzotint/library-id.json")).unwrap();
-        assert!(!now.contains(&folder), "upgraded in place: {now}");
-    }
 }

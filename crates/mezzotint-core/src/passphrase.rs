@@ -22,9 +22,8 @@ use zeroize::Zeroizing;
 
 pub const FILE: &str = "passphrase.json";
 
-/// Whether `passphrase` may be set (ADR 0016, amended 2026-12-22): at least 12 characters (not bytes) once trimmed.
-/// Asked only when one is set or changed, never when one opens the library: a 10-character passphrase set before
-/// stays good for opening.
+/// Whether `passphrase` may be set or open the library (ADR 0016, amended 2026-12-22): at least 12 characters (not
+/// bytes) once trimmed. Opening asks it only after Argon2 has run, so a short guess takes as long as any other.
 #[must_use]
 pub fn strong_enough(passphrase: &str) -> bool {
     passphrase.trim().chars().count() >= 12
@@ -298,6 +297,10 @@ fn unwrap(c: Checked, passphrase: &str) -> Result<Key, PassError> {
         )
         .map(Zeroizing::new)
         .map_err(|_| PassError::Wrong)?;
+    // nothing this version writes is under a short one
+    if !strong_enough(passphrase) {
+        return Err(PassError::Wrong);
+    }
     let text = std::str::from_utf8(&text).map_err(|_| PassError::Damaged)?;
     Key::parse(text).map_err(|_| PassError::Damaged)
 }
@@ -394,7 +397,22 @@ pub fn remove(own_dir: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PassError, unhex};
+    use super::{Params, PassError, checked, unhex, unwrap, wrap};
+    use crate::key::Key;
+
+    /// A wrap under a passphrase shorter than `strong_enough` allows (no setter makes one) doesn't open.
+    #[test]
+    fn short_wrap_refused() {
+        let key = Key::parse("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
+        let fast = Params { m_kib: 64, t: 1, p: 1 };
+        let short = wrap(&key, "ten chars!", fast).unwrap();
+        assert_eq!(
+            unwrap(checked(&short).unwrap(), "ten chars!").err(),
+            Some(PassError::Wrong)
+        );
+        let long = wrap(&key, "twelve chars", fast).unwrap();
+        assert!(unwrap(checked(&long).unwrap(), "twelve chars").is_ok());
+    }
 
     #[test]
     fn unhex_strict() {

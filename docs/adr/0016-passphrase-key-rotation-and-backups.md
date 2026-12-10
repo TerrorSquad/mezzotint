@@ -38,7 +38,7 @@ then seal every picture again, a weak passphrase would be the key itself, and a 
    characters): characters, not bytes, once trimmed. Nothing else is required (no symbols, no mixed case); the hint
    says four or more words make a good one. A first draft also let in "four words" by count, but four real words are
    already 12 characters, so that clause only admitted weak ones such as "a b c d"; it was dropped. It applies when a passphrase is set or changed (`set`,
-   `set_next`), never when one opens the library: a 10-character passphrase set before still opens.
+   `set_next`), and since 2026-12-10 (ADR 0034) when one opens the library too, after Argon2 has run.
 6. **Words.** "Library key" becomes "recovery key" wherever a person reads it (Help, labels, errors, the CLI's
    messages about a sealed library); the code keeps `Key`. The copy lint's `SYNONYMS` maps "library key" to
    "recovery key", so it can't creep back.

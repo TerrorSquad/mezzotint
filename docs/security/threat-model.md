@@ -64,7 +64,7 @@ Held by: `lock_drops_every_library_handle`, `unlock_ignores_env_after_lock`, `un
 A backup carries the passphrase file, so it opens with the passphrase alone
 ([ADR 0016](../adr/0016-passphrase-key-rotation-and-backups.md), amended 2026-12-22). Whoever holds the backup can
 try passphrases against it, offline, each guess slowed by Argon2id (m 64 MiB, t 3, p 4). So a new passphrase is at
-least 12 characters; one set before that rule still opens. A restore brings the passphrase back only
+least 12 characters, and a shorter one never opens the library. A restore brings the passphrase back only
 to a library under the same key that has none, never over one it has, and the backup's check reads the file.
 Held by: `backup_carries_passphrase`, `backup_check_reads_passphrase`, `strong_enough_is_twelve_characters`,
 `restore_opens_with_passphrase_only`, `restore_keeps_existing_passphrase`.
