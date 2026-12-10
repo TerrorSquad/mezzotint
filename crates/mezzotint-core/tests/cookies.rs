@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use mezzotint_core::download::cookies::{Jar, load};
+use mezzotint_core::download::cookies::load;
 use mezzotint_core::key::Key;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::sealed::seal;
@@ -62,10 +62,6 @@ impl Fixture {
         OpenLibrary::open(self.data.clone(), &no_env, self.key()).unwrap()
     }
 
-    fn jar(&self, lib: &OpenLibrary) -> Jar {
-        load(lib).unwrap()
-    }
-
     fn own_file(&self) -> PathBuf {
         self.data.join("stillroom/cookies.json")
     }
@@ -76,7 +72,7 @@ fn jar_cookies_sent() {
     for keyed in [false, true] {
         let f = Fixture::new(keyed);
         f.jar_file(&[("example.com", &[cookie("sid", "abc", ".example.com")])]);
-        let jar = f.jar(&f.open());
+        let jar = load(&f.open()).unwrap();
         assert_eq!(
             jar.header_for("https://www.example.com/g/1", NOW).as_deref(),
             Some("sid=abc"),
@@ -90,7 +86,7 @@ fn jar_cookies_sent() {
 fn cdn_cookie_via_other_site() {
     let f = Fixture::new(false);
     f.jar_file(&[("example.com", &[cookie("cdn", "tok", "cdn.other.net")])]);
-    let jar = f.jar(&f.open());
+    let jar = load(&f.open()).unwrap();
     assert_eq!(
         jar.header_for("https://cdn.other.net/p/1.jpg", NOW).as_deref(),
         Some("cdn=tok")
@@ -107,7 +103,7 @@ fn set_cookie_kept_only_for_a_site_in_the_jar() {
     let f = Fixture::new(false);
     let lib = f.open();
     // an empty jar: nothing kept, no file
-    let jar = f.jar(&lib);
+    let jar = load(&lib).unwrap();
     let set = [
         "fresh=1; Path=/".to_string(),
         "sid=renewed; Path=/; Domain=example.com".to_string(),
@@ -117,7 +113,7 @@ fn set_cookie_kept_only_for_a_site_in_the_jar() {
     assert!(!f.own_file().exists(), "no site in the jar, nothing kept");
 
     f.jar_file(&[("example.com", &[cookie("sid", "abc", ".example.com")])]);
-    let jar = f.jar(&lib);
+    let jar = load(&lib).unwrap();
     jar.store("https://nosite.org/x", &set, NOW);
     assert_eq!(jar.header_for("https://nosite.org/", NOW), None);
     jar.store("https://example.com/x", &set, NOW);
@@ -129,7 +125,7 @@ fn set_cookie_kept_only_for_a_site_in_the_jar() {
     assert!(saved.get("nosite.org").is_none());
 
     // a new run sees it
-    let again = f.jar(&lib);
+    let again = load(&lib).unwrap();
     assert!(
         again
             .header_for("https://example.com/", NOW)
@@ -148,7 +144,7 @@ fn cookies_json_sealed_0600() {
         let f = Fixture::new(keyed);
         f.jar_file(&[("example.com", &[cookie("sid", "abc", ".example.com")])]);
         let lib = f.open();
-        let jar = f.jar(&lib);
+        let jar = load(&lib).unwrap();
         jar.store("https://example.com/", &["n=v".to_string()], NOW);
         jar.save(&lib).unwrap();
         let raw = std::fs::read(f.own_file()).unwrap();
@@ -167,7 +163,8 @@ fn cookies_json_sealed_0600() {
             "plain without a key only"
         );
         assert!(
-            f.jar(&lib)
+            load(&lib)
+                .unwrap()
                 .header_for("https://example.com/", NOW)
                 .unwrap()
                 .contains("n=v")
@@ -187,7 +184,7 @@ fn bad_cookie_skipped_wrong_key_errors() {
         ),
         ("../evil", &[cookie("x", "1", "evil")]),
     ]);
-    let jar = f.jar(&f.open());
+    let jar = load(&f.open()).unwrap();
     assert_eq!(
         jar.header_for("https://example.com/", NOW).as_deref(),
         Some("sid=abc"),
@@ -210,7 +207,7 @@ fn bad_cookie_skipped_wrong_key_errors() {
 fn jar_debug_hides_values() {
     let f = Fixture::new(false);
     f.jar_file(&[("example.com", &[cookie("sid", "SECRETVALUE", ".example.com")])]);
-    let jar = f.jar(&f.open());
+    let jar = load(&f.open()).unwrap();
     let shown = format!("{jar:?}");
     assert!(
         !shown.contains("SECRETVALUE") && shown.contains("example.com"),
@@ -229,12 +226,12 @@ fn deleted_cookie_stays_deleted_and_unchanged_set_cookie_writes_nothing() {
         ],
     )]);
     let lib = f.open();
-    let jar = f.jar(&lib);
+    let jar = load(&lib).unwrap();
     let del = |n: &str| format!("{n}=; Path=/; Domain=example.com; Max-Age=0");
     jar.store("https://example.com/", &[del("sid")], NOW);
     assert_eq!(jar.header_for("https://example.com/", NOW).as_deref(), Some("keep=k"));
     jar.save(&lib).unwrap();
-    let jar = f.jar(&lib);
+    let jar = load(&lib).unwrap();
     assert_eq!(
         jar.header_for("https://example.com/", NOW).as_deref(),
         Some("keep=k"),
@@ -256,7 +253,7 @@ fn deleted_cookie_stays_deleted_and_unchanged_set_cookie_writes_nothing() {
     let f = Fixture::new(false);
     f.jar_file(&[("example.com", &[cookie("a", "1", ".example.com")])]);
     let lib = f.open();
-    let jar = f.jar(&lib);
+    let jar = load(&lib).unwrap();
     let line = ["n=v; Path=/".to_string()];
     jar.store("https://example.com/", &line, NOW);
     jar.save(&lib).unwrap();

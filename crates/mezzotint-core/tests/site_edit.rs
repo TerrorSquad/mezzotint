@@ -90,7 +90,7 @@ fn engine() -> E {
     );
     crate::common::jar_cookie(&data, None, "127.0.0.1", "sid", COOKIE_VALUE);
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
-    let dl = Downloads::start(lib, env()).unwrap();
+    let dl = Downloads::start(lib, &env()).unwrap();
     E {
         dl,
         site,

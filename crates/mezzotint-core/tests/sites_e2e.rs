@@ -128,7 +128,7 @@ fn engine_with(defs: &[(&str, &str)], settings: &Value) -> E {
         std::fs::write(dir.join(name), text).unwrap();
     }
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     assert!(dl.sites().errors.is_empty(), "{:?}", dl.sites().errors);
     E {
         dl: Some(dl),

@@ -40,7 +40,7 @@ fn engine(settings: &Value) -> E {
     write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     E {
         dl,
         lib,
@@ -245,7 +245,7 @@ fn repair_respects_set_aside_without_job() {
     write_stored(&meta_path, meta.to_string().as_bytes(), None).unwrap();
     let env: mezzotint_core::download::queue::Env =
         Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    e.dl = Downloads::start(e.lib.clone(), env).unwrap();
+    e.dl = Downloads::start(e.lib.clone(), &env).unwrap();
     assert!(e.dl.snapshot().is_empty(), "no job left");
     let before = e.picture_hits("fresh");
 

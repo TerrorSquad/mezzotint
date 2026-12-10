@@ -631,7 +631,7 @@ impl Downloads {
     /// retry is checked every minute. A sealed file that won't open (settings, cookies, a job) is an error and nothing
     /// starts.
     #[allow(clippy::too_many_lines)] // one line per piece of the engine's state, in the order `Inner` lists them
-    pub fn start(lib: Arc<OpenLibrary>, env: Env) -> Result<Arc<Downloads>, LibraryError> {
+    pub fn start(lib: Arc<OpenLibrary>, env: &Env) -> Result<Arc<Downloads>, LibraryError> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("mezzotint-dl")
@@ -3860,7 +3860,8 @@ mod tests {
         let data = d.path().join("data");
         std::fs::create_dir_all(data.join("images")).unwrap();
         let lib = Arc::new(OpenLibrary::open(data, &|_| None, None).unwrap());
-        let dl = Downloads::start(lib, Arc::new(|_: &str| None)).unwrap();
+        let env: Env = Arc::new(|_: &str| None);
+        let dl = Downloads::start(lib, &env).unwrap();
         let own = d.path().join("own");
         // one running: the next is refused at once, and nothing is spawned for it
         dl.model_running.store(true, Ordering::SeqCst);

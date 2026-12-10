@@ -259,7 +259,7 @@ fn fetch_model_stopped_writes_nothing() {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
     let env: Env = Arc::new(no_env);
-    let dl = Downloads::start(lib, env).unwrap();
+    let dl = Downloads::start(lib, &env).unwrap();
     let own = d.path().join("own");
     let fetch = Arc::new(ModelFetch::default());
     let stop = Stop::new();

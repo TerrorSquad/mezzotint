@@ -1,5 +1,5 @@
 //! Site plugins (ADR 0025, decision 2) through the `SiteHook` port, against the fake site: `resolve`'s place for
-//! them (the owner's TOML beats a plugin, a plugin beats profiles, built-ins and probes), the engine making every
+//! them (the owner's TOML beats a plugin, a plugin beats built-ins and probes), the engine making every
 //! request (pages on the address' own site, pictures through the picture fetch, a thumbnail never), the caps on
 //! rounds, pages and pictures, site health's two plugin causes, the Test writing nothing, Find reading a plugin's
 //! listing, a stopped call holding the job, and the CLI never running a plugin. The hook here is plain Rust standing
@@ -237,7 +237,7 @@ fn engine(keyed: bool, defs: &[(&str, &str)], hooked: bool) -> E {
         std::fs::write(dir.join(name), text).unwrap();
     }
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     let hook = Arc::new(Fake {
         site: Some(plugin_site("127.0.0.1")),
         ..Fake::default()

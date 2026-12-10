@@ -61,7 +61,7 @@ fn setup_with(settings: &Value, key: Option<&str>) -> T {
     }
     write_settings(&data, key.as_ref(), settings);
     let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     T {
         dl: Some(dl),
         lib,
@@ -254,7 +254,7 @@ fn jobs_resume_after_restart() {
     t.dl.take().unwrap().shutdown();
     let saved: Value = serde_json::from_slice(&std::fs::read(t.job_file(&id)).unwrap()).unwrap();
     assert_eq!(saved["status"], json!("queued"), "parked until the next start");
-    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     t.idle();
     let s = t.summary(&id);
     assert_eq!((s.status, s.counts.saved), (JobStatus::Done, 6), "{s:?}");
@@ -352,7 +352,7 @@ fn bot_check_pauses_site() {
     // the site's cookie in the jar (the check lets it through), seen by the next start
     t.dl.take().unwrap().shutdown();
     crate::common::jar_cookie(&t.data, None, "127.0.0.1", "pass", "1");
-    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     assert!(t.dl().act(&checked.id, Action::Retry));
     t.idle();
     for id in &ids {
@@ -564,14 +564,14 @@ fn odd_files_in_jobs_skipped() {
     let jobs = t.data.join("stillroom/jobs");
     std::fs::create_dir(jobs.join("folder.json")).unwrap();
     std::fs::write(jobs.join("broken.json"), "{ half").unwrap();
-    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     assert_eq!(t.dl().snapshot().len(), 1);
     assert_eq!(t.summary(&id).status, JobStatus::Done);
     // a sealed job file that won't open stops the start: it would be written over
     t.dl.take().unwrap().shutdown();
     let k = Key::parse(K1).unwrap();
     std::fs::write(jobs.join("aaaaaaaaaaaa.json"), seal(b"{}", k.content())).unwrap();
-    assert!(Downloads::start(t.lib.clone(), env()).is_err());
+    assert!(Downloads::start(t.lib.clone(), &env()).is_err());
 }
 
 #[test]

@@ -79,7 +79,7 @@ fn library(keyed: bool) -> Run {
     .unwrap();
     std::fs::write(data.join("favourites/x.json"), r#"{"url":"planted","photos":{}}"#).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, keyed.then(|| Key::parse(K1).unwrap())).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     Run {
         dl: Some(dl),
         lib,
@@ -138,7 +138,7 @@ impl Run {
         let id = self.find(SLOW, GO);
         self.until(&id, |v| v.done >= 2);
         self.dl.take().unwrap().shutdown();
-        self.dl = Some(Downloads::start(self.lib.clone(), env()).unwrap());
+        self.dl = Some(Downloads::start(self.lib.clone(), &env()).unwrap());
         let url = self.site.url(SLOW);
         let folders = self.dl().folders().unwrap();
         let slow = folders.iter().find(|f| f.url == url).unwrap();

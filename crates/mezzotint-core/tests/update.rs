@@ -208,7 +208,7 @@ fn engine() -> Engine {
     crate::common::jar_cookie(&data, None, "127.0.0.1", "sid", "secret-cookie-value");
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib, env).unwrap();
+    let dl = Downloads::start(lib, &env).unwrap();
     Engine { _d: d, dl }
 }
 

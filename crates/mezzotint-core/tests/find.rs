@@ -68,7 +68,7 @@ fn setup_with(settings: &Value) -> T {
     }
     write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     T {
         dl: Some(dl),
         lib,
@@ -327,7 +327,7 @@ fn shutdown_then_restart_carries_on() {
     let a = t.find(&slow(8), GO);
     t.until(&a.id, |v| v.done >= 2);
     t.dl.take().unwrap().shutdown();
-    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     assert_eq!(t.dl().find_view(&a.id), None, "gone with the restart");
     let folders = t.dl().folders().unwrap();
     assert_eq!(folders.len(), 1);

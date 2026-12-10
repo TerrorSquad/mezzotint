@@ -234,7 +234,7 @@ fn torn_segment_is_error() {
     assert!(e.to_string().contains("archive"), "{e}");
     let lib = Arc::new(l.open);
     let before = snapshot(&l.data);
-    assert!(Downloads::start(lib.clone(), env()).is_err());
+    assert!(Downloads::start(lib.clone(), &env()).is_err());
     assert_eq!(snapshot(&l.data), before, "nothing written");
 
     // sealed with another key
@@ -243,7 +243,7 @@ fn torn_segment_is_error() {
     write_stored(&seg, &[0u8; 16], Some(&Key::parse(K2).unwrap())).unwrap();
     assert!(matches!(Archive::open(&lib), Err(LibraryError::Archive(_))));
     let before = snapshot(&l.data);
-    assert!(Downloads::start(lib, env()).is_err());
+    assert!(Downloads::start(lib, &env()).is_err());
     assert_eq!(snapshot(&l.data), before, "nothing written");
 
     // plain: a record cut off

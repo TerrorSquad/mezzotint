@@ -90,7 +90,7 @@ fn library(keyed: bool) -> Run {
     );
 
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     Run {
         dl: Some(dl),
         lib,
@@ -579,7 +579,7 @@ fn archived_address_not_fetched(keyed: bool) {
     .unwrap();
     std::fs::remove_dir_all(r.data.join("stillroom").join("archive")).unwrap();
     r.lib.sync().unwrap();
-    r.dl = Some(Downloads::start(r.lib.clone(), env()).unwrap());
+    r.dl = Some(Downloads::start(r.lib.clone(), &env()).unwrap());
     let before: Vec<usize> = (0..3).map(|i| r.site.hits_to(&arc_picture(i)).len()).collect();
     r.download(ARC);
     let after: Vec<usize> = (0..3).map(|i| r.site.hits_to(&arc_picture(i)).len()).collect();
@@ -708,7 +708,7 @@ fn import_skips_are_said() {
     r.dl().shutdown();
     // no marker: the next start imports again
     let _ = std::fs::remove_dir_all(r.data.join("stillroom").join("archive"));
-    let dl = Downloads::start(r.lib.clone(), env()).unwrap();
+    let dl = Downloads::start(r.lib.clone(), &env()).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while dl.start_notes().is_empty() {
         assert!(

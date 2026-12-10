@@ -152,7 +152,7 @@ fn four_jobs() -> (tempfile::TempDir, Arc<OpenLibrary>, String) {
     )
     .unwrap();
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     for path in ["/g/robots-3-800-0", "/nothing-here", "/w/thumbs", "/g/good-3-800-0"] {
         dl.add(&[site.url(path)]).remove(0).unwrap();
         assert!(dl.wait_idle(Duration::from_secs(30)), "{:?}", dl.snapshot());
@@ -378,7 +378,7 @@ fn no_health_after_closing() {
     )
     .unwrap();
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     mezzotint_core::download::queue::HEALTH_PAUSE_MS.store(1500, Ordering::Relaxed);
     let url = site.url("/albums");
     let reading = {

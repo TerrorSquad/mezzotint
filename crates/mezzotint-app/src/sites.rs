@@ -629,7 +629,7 @@ impl SitesSection {
     fn edit_button(i: usize, source: &Source, id: String, cx: &mut Context<Self>) -> Button {
         let (button, label) = match source {
             Source::User(_) => ("site-edit", "Edit"),
-            _ => ("site-copy", "Edit a copy"),
+            Source::Builtin => ("site-copy", "Edit a copy"),
         };
         Button::new((button, i))
             .label(label)

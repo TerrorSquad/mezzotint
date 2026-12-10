@@ -659,7 +659,7 @@ fn engine() -> Engine {
     let lib = Arc::new(OpenLibrary::open(data, &no_env, Some(key)).unwrap());
     let bus = Arc::new(Bus::new());
     lib.set_rules_bus(Some(bus.clone()));
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     Engine {
         dl: Some(dl),
         lib,

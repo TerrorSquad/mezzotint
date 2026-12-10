@@ -69,7 +69,7 @@ fn setup(keyed: bool) -> W {
     )
     .unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap());
-    let dl = Downloads::start(lib.clone(), env()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     W {
         dl: Some(dl),
         lib,
@@ -432,7 +432,7 @@ fn due_after_start_staggered() {
         w.dl().watch(&w.url(g), 6, false).unwrap();
     }
     w.dl.take().unwrap().shutdown();
-    w.dl = Some(Downloads::start(w.lib.clone(), env()).unwrap());
+    w.dl = Some(Downloads::start(w.lib.clone(), &env()).unwrap());
     assert_eq!(w.dl().watches().len(), 3, "kept across the restart");
     for n in 1..=3 {
         w.tick();
@@ -529,7 +529,7 @@ fn load_skips_bad_entries() {
         let (subs, skipped) = watch::load(&w.lib).unwrap();
         assert_eq!((subs.len(), skipped), (1, 1), "keyed={keyed}");
         // the engine says so on the Downloads screen
-        let dl = Downloads::start(w.lib.clone(), env()).unwrap();
+        let dl = Downloads::start(w.lib.clone(), &env()).unwrap();
         let notes = dl.start_notes();
         assert!(
             notes
@@ -600,7 +600,7 @@ fn listing_bot_check_held_across_restart() {
         "{s:?}"
     );
     w.dl.take().unwrap().shutdown();
-    w.dl = Some(Downloads::start(w.lib.clone(), env()).unwrap());
+    w.dl = Some(Downloads::start(w.lib.clone(), &env()).unwrap());
     for _ in 0..3 {
         w.tick();
         w.idle();
@@ -648,7 +648,7 @@ fn old_clean_read_never_clears_a_later_check() {
         "a subscription on a held site was started"
     );
     w.dl.take().unwrap().shutdown();
-    w.dl = Some(Downloads::start(w.lib.clone(), env()).unwrap());
+    w.dl = Some(Downloads::start(w.lib.clone(), &env()).unwrap());
     w.dl().refresh_known();
     w.tick();
     w.idle();

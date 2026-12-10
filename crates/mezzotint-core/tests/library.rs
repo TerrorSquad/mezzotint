@@ -462,7 +462,7 @@ fn engine_shutdown_releases_library() {
     let (_d, data, _) = library(Some(&k));
     let lib = std::sync::Arc::new(OpenLibrary::open(data.clone(), &no_env, Some(key(K1))).unwrap());
     let env: Env = std::sync::Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
 
     let read = dl
         .find(
@@ -524,7 +524,7 @@ fn shutdown_cuts_long_import_short() {
     IMPORT_PAUSE_MS.store(250, Ordering::Relaxed);
     let lib = std::sync::Arc::new(OpenLibrary::open(data.clone(), &no_env, Some(key(K1))).unwrap());
     let env: Env = std::sync::Arc::new(|_: &str| None);
-    let dl = Downloads::start(lib.clone(), env).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     std::thread::sleep(Duration::from_millis(300));
     let started = std::time::Instant::now();
     dl.shutdown();

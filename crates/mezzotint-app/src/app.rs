@@ -2600,7 +2600,7 @@ impl MezzotintApp {
                 .background_spawn(async move {
                     // the engine before it has saved its jobs and cookies first, so the two never write at once
                     let _settled = retiring.settle();
-                    let started = Downloads::start(lib, env);
+                    let started = Downloads::start(lib, &env);
                     // ponytail: `start` resumes the saved jobs itself, so a request may still go out between it and
                     // this Stop; an engine option that starts with jobs stopped closes that (an engine change)
                     if let Ok(dl) = &started

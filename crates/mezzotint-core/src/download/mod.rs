@@ -24,8 +24,7 @@ pub mod watch;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
-/// The User-Agent every request sends unless a cookie session names its own (the reference's `UA`: sites and
-/// robots.txt then treat both apps as one client).
+/// The User-Agent every request sends; robots.txt rules for `mezzotint` apply to it.
 pub const UA: &str = "Mozilla/5.0 (compatible; Mezzotint/1.0; image scraper)";
 
 /// A request is for a page or for a picture: they have separate gaps and lanes.
