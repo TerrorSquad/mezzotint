@@ -238,7 +238,7 @@ fn again_moves_up_and_clear() {
 /// naming no gallery hide too.
 #[test]
 fn hidden_rows() {
-    let (_d, _data, lib) = fixture(None);
+    let (_d, data, lib) = fixture(None);
     let mut h = History::default();
     h.record(
         Kind::Gallery,
@@ -263,6 +263,21 @@ fn hidden_rows() {
             .collect::<Vec<bool>>()
     };
     assert_eq!(rows(&lib), [true, true, true]);
+    let opens = |lib: &OpenLibrary| {
+        history::rows(lib, h.entries())
+            .unwrap()
+            .into_iter()
+            .map(|r| r.gallery)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(opens(&lib), [None, Some("beta".into()), Some("alpha".into())]);
+    std::fs::rename(data.join("images/beta"), data.join("beta-gone")).unwrap();
+    assert_eq!(
+        opens(&lib),
+        [None, None, Some("alpha".into())],
+        "no Open once the gallery is gone"
+    );
+    std::fs::rename(data.join("beta-gone"), data.join("images/beta")).unwrap();
     lib.apply(&Edit::Hide(vec![("alpha".into(), true)]), NOW).unwrap();
     assert_eq!(rows(&lib), [true, true, false], "newest first: alpha hidden");
     let hidden = history::rows(&lib, h.entries()).unwrap().pop().unwrap();

@@ -238,6 +238,9 @@ pub fn rows<'a>(
     let out = lib.out_of_sight()?;
     // ponytail: one index read per gallery named, only in safe mode; a set of the safe ones if that gets slow
     let mut asked: HashMap<&str, bool> = HashMap::new();
+    // Open only while the gallery's folder is in the library (a trashed one has moved into `.trash`)
+    let images = &lib.paths().images_dir;
+    let mut live: HashMap<&str, bool> = HashMap::new();
     let mut rows = Vec::new();
     for e in entries.rev() {
         let hidden = match e.gallery.as_deref() {
@@ -269,7 +272,15 @@ pub fn rows<'a>(
                 outcome: e.outcome.clone(),
                 site: site_of(&e.url).unwrap_or_default(),
                 url: Some(e.url.clone()),
-                gallery: e.gallery.clone(),
+                gallery: e
+                    .gallery
+                    .as_deref()
+                    .filter(|g| {
+                        *live
+                            .entry(g)
+                            .or_insert_with(|| images.join(g).join("gallery.json").exists())
+                    })
+                    .map(str::to_string),
             }
         });
     }
