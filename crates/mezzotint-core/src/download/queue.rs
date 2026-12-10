@@ -142,6 +142,13 @@ enum Checked {
     BotCheck(String),
 }
 
+/// What **Retry all** did: downloads tried again, and downloads left waiting on their site's check.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RetriedAll {
+    pub retried: usize,
+    pub held: usize,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Stop,
@@ -929,6 +936,27 @@ impl Downloads {
     /// `jobAction`. `false` when there is no such job, or the engine is shutting down.
     pub fn act(&self, id: &str, a: Action) -> bool {
         self.inner.act(id, a)
+    }
+
+    /// **Retry all**: each download's Retry for every one with something to try again (`retryable`), on the same
+    /// queue, lanes and pace as one Retry. Downloads waiting on their site's check are left for the owner to get past
+    /// it. Writes job files: off the UI thread.
+    pub fn retry_all(&self) -> RetriedAll {
+        let mut out = RetriedAll::default();
+        for s in self.snapshot() {
+            if s.status == JobStatus::Failed && s.bot_check.is_some() {
+                out.held += 1;
+            } else if super::job::retryable(&s) && self.act(&s.id, Action::Retry) {
+                out.retried += 1;
+            }
+        }
+        out
+    }
+
+    /// The free space (MB) the engine keeps on the library's disk: a picture isn't saved under it.
+    #[must_use]
+    pub fn min_free_mb(&self) -> u64 {
+        self.inner.settings().min_free_mb
     }
 
     /// Settings › Sign-ins: each site in the cookie jar, its cookie count and soonest expiry. In memory only, and
