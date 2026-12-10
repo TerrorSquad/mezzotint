@@ -120,7 +120,7 @@ fn stats_hidden_by_cover(cx: &mut TestAppContext) {
     let data = library(d.path(), None, &[("alpha", 2)]);
     let (view, cx) = open(cx, &data, d.path());
     view.update(cx, |a, cx| {
-        a.open_settings(mezzotint_app::settings::Category::Statistics, cx)
+        a.open_settings(mezzotint_app::settings::Category::Statistics, cx);
     });
     frames(cx);
     assert!(drawn(cx, "stats-figures"));
