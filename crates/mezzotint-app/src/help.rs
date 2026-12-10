@@ -861,8 +861,8 @@ On the **Appearance** page of **Settings**:
 - **Text size**: bigger or smaller text. Beside it, the window's zoom, which makes everything bigger or smaller: {key:app.zoom_in} zooms in, {key:app.zoom_out} zooms out and {key:app.zoom_reset} goes back to 100%, from anywhere (also in the View menu and the palette). **Reset zoom** does the same as the last.
 - **Font**: the typeface.
 
-On the **Browsing** page, **Density** and **Thumbnail size** give the grids more or less room and bigger or smaller \
-thumbnails, and **Layout** sets how pictures sit in a grid; see [grid layouts](help:grid-layouts).
+On the **Browsing** page, **Density** makes the toolbars, lists and grids tighter or roomier on every screen, \
+**Thumbnail size** makes the grids' thumbnails bigger or smaller, and **Layout** sets how pictures sit in a grid; see [grid layouts](help:grid-layouts).
 
 The viewer stays dark whatever the theme.",
         place: Some(Place::Settings),
