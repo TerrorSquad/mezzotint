@@ -479,6 +479,29 @@ impl Graph<'_, '_> {
                 cx.notify();
             }
         });
+        // Settings › Customise's Sidebar rows hide and move the sidebar's entries (prefs, not the library, so no undo):
+        // shown and in order again, or every later stand loses the entries a route clicks
+        self.w.view.update(self.w.cx, |a, cx| {
+            let s = &a.prefs.sidebar;
+            if !s.hidden.is_empty() || !s.order.is_empty() {
+                let back = mezzotint_app::customise::SidebarPrefs {
+                    hidden: Vec::new(),
+                    order: Vec::new(),
+                    ..s.clone()
+                };
+                a.set_sidebar(back, cx);
+            }
+        });
+        // Downloads' Sites section opened by a step stays open in its view: folded again, or every later stand on
+        // Downloads lands on "sites" and what is reached from there (the ☰ menu's rows) is never visited
+        let sites = self.w.view.read_with(self.w.cx, |a, cx| {
+            a.downloads_view.as_ref().map(|d| d.read(cx).sites.clone())
+        });
+        if let Some(sites) = sites
+            && sites.read_with(self.w.cx, |s, _| s.open)
+        {
+            sites.update(self.w.cx, mezzotint_app::sites::SitesSection::toggle);
+        }
         let (galleries, pictures) = self
             .w
             .view
