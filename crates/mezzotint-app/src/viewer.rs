@@ -63,7 +63,7 @@ use mezzotint_core::places::{Place, PlaceWriter};
 use mezzotint_core::seen::SeenWriter;
 use mezzotint_core::thumbs::{Size as ThumbSize, decode_oriented};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -222,6 +222,12 @@ pub struct Viewer {
     /// Where a pause stopped Ken Burns (the picture's index and its progress): held while paused, carried on from
     /// when the show plays again.
     kb_from: Option<(usize, f32)>,
+    /// Where Ken Burns aims in each picture (`focus::focus`), by content id and the turn it was worked out under:
+    /// memory only, the oldest let go past `FOCUS_KEPT`, gone with the viewer.
+    aims: HashMap<(String, Orient), (f32, f32)>,
+    focus_order: VecDeque<(String, Orient)>,
+    /// Focus points being worked out, off the UI thread; dropping one cancels it.
+    focusing: HashMap<(String, Orient), Task<()>>,
     /// Images let go, dropped from the GPU atlas on the next frame (one may still be painted in this one).
     evicted: Vec<Arc<RenderImage>>,
     /// Pictures moved off but still decoded: they leave the GPU atlas next frame, so it holds what's on screen rather
@@ -518,6 +524,20 @@ impl Edged {
     }
 }
 
+/// Focus points the viewer keeps: a few hundred pairs of floats, far more than one show looks ahead.
+const FOCUS_KEPT: usize = 512;
+
+/// Where the eye goes in a picture the viewer already decoded (GPUI's BGRA frame), read in place: no second decode,
+/// no copy. The whole picture, as sharp read it for Loupe: a smaller stand-in moves the point.
+fn focus_of(image: &RenderImage) -> Option<(f32, f32)> {
+    let (w, h) = image_size(image);
+    let bytes = image.as_bytes(0)?;
+    mezzotint_core::focus::focus_with(w, h, |x, y| {
+        let at = 4 * (y * w + x) as usize;
+        bytes.get(at..at + 3).map_or([0; 3], |p| [p[2], p[1], p[0]])
+    })
+}
+
 /// `image` with its edge pixels repeated once round it (still BGRA, as GPUI holds it).
 fn edged(image: &RenderImage) -> Arc<RenderImage> {
     let (width, height) = image_size(image);
@@ -600,6 +620,9 @@ impl Viewer {
             leaving: None,
             kb_drawn: None,
             kb_from: None,
+            aims: HashMap::new(),
+            focus_order: VecDeque::new(),
+            focusing: HashMap::new(),
             evicted: Vec::new(),
             unshown: Vec::new(),
             edged: RefCell::default(),
@@ -1201,6 +1224,7 @@ impl Viewer {
         self.unshown.retain(|img| !showing.iter().any(|s| Arc::ptr_eq(s, img)));
         self.load(cx);
         self.sync_facts(cx);
+        self.sync_focus(i, cx);
         self.filmstrip_scroll
             .scroll_to_item(self.sequence.pos(self.index), ScrollStrategy::Center);
         cx.notify();
@@ -1320,6 +1344,7 @@ impl Viewer {
         self.sync_anim(cx);
         self.load(cx);
         self.sync_facts(cx);
+        self.sync_focus(key.0, cx);
         cx.notify();
     }
 
@@ -1514,6 +1539,7 @@ impl Viewer {
             self.set_mode(Mode::Single, cx);
         }
         self.playing = on && !self.items.is_empty();
+        self.sync_focus(self.index, cx);
         self.clock.start(cx.background_executor().now());
         if self.playing {
             self.start_ticker(cx);
@@ -2141,7 +2167,53 @@ impl Viewer {
             && self.fit == Fit::Fit
             && !self.zoomed
             && !cx.reduce_motion())
-        .then(|| ken_burns(self.kb_progress(), self.index as u64))
+        .then(|| ken_burns(self.kb_progress(), self.index as u64, self.focus_at(self.index)))
+    }
+
+    /// Where Ken Burns aims in picture `i` as it's turned now, once worked out, a test hook.
+    #[must_use]
+    pub fn focus_at(&self, i: usize) -> Option<(f32, f32)> {
+        let file = &self.items.get(i)?.1.file;
+        self.aims.get(&(file.clone(), self.orient(i))).copied()
+    }
+
+    /// Works out where Ken Burns aims in picture `i`, off the UI thread, from its full-size decode (a thumbnail
+    /// would move the point: the show waits for the full size anyway), once per picture and turn. Only while Ken
+    /// Burns is the transition.
+    fn sync_focus(&mut self, i: usize, cx: &mut Context<Self>) {
+        if self.prefs.transition != Transition::KenBurns {
+            return;
+        }
+        let key = (i, Kind::Full);
+        let Some(image) = self.cache.get(&key).cloned() else {
+            return;
+        };
+        let Some((_, p)) = self.items.get(i) else { return };
+        // the image is made turned: its focus belongs to that turn
+        let turn = self.made.get(&key).map_or_else(Orient::default, |m| m.0);
+        let id = (p.file.clone(), turn);
+        if self.aims.contains_key(&id) || self.focusing.contains_key(&id) {
+            return;
+        }
+        let task = cx.spawn({
+            let id = id.clone();
+            async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+                let found = cx.background_spawn(async move { focus_of(&image) }).await;
+                let _ = this.update(cx, |v, cx| {
+                    v.focusing.remove(&id);
+                    let Some(point) = found else { return };
+                    if v.focus_order.len() >= FOCUS_KEPT
+                        && let Some(old) = v.focus_order.pop_front()
+                    {
+                        v.aims.remove(&old);
+                    }
+                    v.focus_order.push_back(id.clone());
+                    v.aims.insert(id, point);
+                    cx.notify();
+                });
+            }
+        });
+        self.focusing.insert(id, task);
     }
 
     /// Ken Burns' progress through the picture's time: the clock's, or after a pause the held point, carried on to

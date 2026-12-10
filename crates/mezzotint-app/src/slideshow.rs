@@ -203,19 +203,28 @@ pub fn fade_ms(t: Transition, playing: bool, interval: u32, fit: Fit) -> u32 {
 pub const KEN_BURNS_ZOOM: f32 = 1.12;
 
 /// Scale over fit and offset (as fractions of the picture's size) at `progress` 0..=1 of the slide: zooming in on
-/// even seeds, out on odd ones, toward one of four corners chosen by the seed. The picture always covers what it
-/// covered at fit: no stage shows where picture was.
+/// even seeds, out on odd ones. With a `focus` (fractions of the picture, `focus::focus`), the zoomed end is framed
+/// on it as far as the picture still covers the stage; without one, toward one of four corners chosen by the seed.
+/// The picture always covers what it covered at fit: no stage shows where picture was.
 #[must_use]
-pub fn ken_burns(progress: f32, seed: u64) -> (f32, (f32, f32)) {
+pub fn ken_burns(progress: f32, seed: u64, focus: Option<(f32, f32)>) -> (f32, (f32, f32)) {
     let p = progress.clamp(0.0, 1.0);
     let p = if seed.is_multiple_of(2) { p } else { 1.0 - p };
     let scale = 1.0 + (KEN_BURNS_ZOOM - 1.0) * p;
-    // scaled about its centre the picture overhangs by (scale - 1) / 2 a side: moving it up to that far toward a
-    // corner leaves its far edges where they were, so it still covers the fit rectangle
+    // scaled about its centre the picture overhangs by (scale - 1) / 2 a side: moving it up to that far leaves its
+    // far edges where they were, so it still covers the fit rectangle
     let room = (scale - 1.0) / 2.0;
-    let corner = (seed / 2) % 4;
-    let dx = if corner & 1 == 0 { -room } else { room };
-    let dy = if corner & 2 == 0 { -room } else { room };
+    // the focus is drawn at the middle when the offset is scale * (0.5 - focus); the room clamps it
+    let (dx, dy) = if let Some((fx, fy)) = focus {
+        let to = |f: f32| (scale * (0.5 - f)).clamp(-room, room);
+        (to(fx), to(fy))
+    } else {
+        let corner = (seed / 2) % 4;
+        (
+            if corner & 1 == 0 { -room } else { room },
+            if corner & 2 == 0 { -room } else { room },
+        )
+    };
     (scale, (dx, dy))
 }
 
@@ -464,15 +473,33 @@ mod tests {
         let z = KEN_BURNS_ZOOM;
         let r = (z - 1.0) / 2.0;
         // seed 0: in, corner 0 (up left); seed 2: in, corner 1; seed 4: corner 2; seed 6: corner 3
-        assert_eq!(ken_burns(0.0, 0), (1.0, (0.0, 0.0)));
-        assert_eq!(ken_burns(1.0, 0), (z, (-r, -r)));
-        assert_eq!(ken_burns(1.0, 2), (z, (r, -r)));
-        assert_eq!(ken_burns(1.0, 4), (z, (-r, r)));
-        assert_eq!(ken_burns(1.0, 6), (z, (r, r)));
+        assert_eq!(ken_burns(0.0, 0, None), (1.0, (0.0, 0.0)));
+        assert_eq!(ken_burns(1.0, 0, None), (z, (-r, -r)));
+        assert_eq!(ken_burns(1.0, 2, None), (z, (r, -r)));
+        assert_eq!(ken_burns(1.0, 4, None), (z, (-r, r)));
+        assert_eq!(ken_burns(1.0, 6, None), (z, (r, r)));
         // odd seeds zoom out: full zoom first, fit last
-        assert_eq!(ken_burns(0.0, 1), (z, (-r, -r)));
-        assert_eq!(ken_burns(1.0, 1), (1.0, (0.0, 0.0)));
-        assert_eq!(ken_burns(2.0, 0), ken_burns(1.0, 0), "progress is clamped");
+        assert_eq!(ken_burns(0.0, 1, None), (z, (-r, -r)));
+        assert_eq!(ken_burns(1.0, 1, None), (1.0, (0.0, 0.0)));
+        assert_eq!(ken_burns(2.0, 0, None), ken_burns(1.0, 0, None), "progress is clamped");
+        // with a focus: the middle stays put, one off to the right and down pans there, as far as the room allows
+        assert_eq!(ken_burns(1.0, 0, Some((0.5, 0.5))), (z, (0.0, 0.0)));
+        assert_eq!(ken_burns(1.0, 0, Some((1.0, 0.0))), (z, (-r, r)));
+        let (_, (dx, dy)) = ken_burns(1.0, 0, Some((0.52, 0.47)));
+        assert!(
+            (dx + z * 0.02).abs() < 1e-6 && (dy - z * 0.03).abs() < 1e-6,
+            "near the middle: framed exactly"
+        );
+        assert_eq!(
+            ken_burns(0.0, 0, Some((1.0, 0.0))),
+            (1.0, (0.0, 0.0)),
+            "it starts at fit"
+        );
+        assert_eq!(
+            ken_burns(0.0, 1, Some((1.0, 0.0))),
+            (z, (-r, r)),
+            "zooming out starts on it"
+        );
     }
 
     #[test]
@@ -523,8 +550,8 @@ mod tests {
 
     proptest! {
         #[test]
-        fn never_uncovers(progress in -0.5f32..1.5, seed: u64) {
-            let (scale, (dx, dy)) = ken_burns(progress, seed);
+        fn never_uncovers(progress in -0.5f32..1.5, seed: u64, fx in -1.0f32..2.0, fy in -1.0f32..2.0, aim: bool) {
+            let (scale, (dx, dy)) = ken_burns(progress, seed, aim.then_some((fx, fy)));
             prop_assert!((1.0..=KEN_BURNS_ZOOM).contains(&scale));
             // the picture's edges, as fractions of its fit size, must reach past 0 and 1 on both axes
             for d in [dx, dy] {

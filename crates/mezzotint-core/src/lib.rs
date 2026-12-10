@@ -9,6 +9,7 @@ pub mod directory;
 pub mod download;
 pub mod edits;
 pub mod export;
+pub mod focus;
 pub mod fsio;
 pub mod gallery;
 pub mod histogram;
