@@ -384,7 +384,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
             .into_any_element(),
         );
     }
-    let words: Vec<String> = crate::help::fold(&s.search.read(cx).value())
+    let words: Vec<String> = crate::palette::fold(&s.search.read(cx).value())
         .split_whitespace()
         .map(String::from)
         .collect();
@@ -394,7 +394,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
             .iter()
             .filter(|d| d.group == g)
             .filter(|d| {
-                let text = crate::help::fold(&format!("{} {}", d.label, d.description));
+                let text = crate::palette::fold(&format!("{} {}", d.label, d.description));
                 words.iter().all(|w| text.contains(w.as_str()))
             })
             .map(|d| row(&state, d, app, cx))

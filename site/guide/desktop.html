@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>On the desktop · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: on the desktop." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/desktop.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>On the desktop</h1>
+<h2 id="the-tray">The tray</h2>
+<p>Where your desktop has a tray (KDE, Xfce, Cinnamon, GNOME with the AppIndicator extension) or a menu bar (a Mac), Mezzotint puts an icon there: Open Mezzotint, how many downloads run and wait, Pause everything, Quick-hide, Lock and Quit. It shows counts only, never a name or address, and nothing under the cover or while locked. <strong>Plain tray icon</strong> (the Desktop page of Settings) swaps it for a plain dot.</p>
+<h2 id="running-in-the-background">Running in the background</h2>
+<p><strong>Keep running in the tray when the window closes</strong> (on at first, where there is a tray) lets downloads and watched checks go on after you close the window. Open it again from the tray or by starting Mezzotint. Revealed hidden galleries are hidden again when the window closes, and an idle encrypted library still locks. <strong>Start at login</strong> starts Mezzotint in the tray, with no window, when you log in.</p>
+<h2 id="progress-on-the-dock">Progress on the Dock</h2>
+<p>While downloads run, the Dock icon (a Mac) or the launcher (KDE Plasma, Dash to Dock, Plank) shows the overall percentage. Nothing shows while paused, locked or covered.</p>
+<h2 id="the-command-line">The command line</h2>
+<p><code>mezzotint-cli</code> lists, searches, tags, exports and downloads from a terminal, with JSON out, using the same <a href="searching.html">search</a> as the window. Beside a running Mezzotint the read-only commands work, and <code>download</code> hands its addresses to the window, where they wait for a click. A key comes from standard input (<code>--key-stdin</code>), never an argument. Every command is in <a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/cli.html">docs/cli.md</a>.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

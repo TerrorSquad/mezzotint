@@ -1,9 +1,8 @@
 # Mezzotint's threat model
 
-This is the long form of Help's **Encryption explained** page (the `encryption` topic in
-`crates/mezzotint-app/src/help.rs`). Help is the short, in-app version; this page says the same things in more
-detail, for people reading the repository. Where the two disagree, one of them is wrong: `threat_model_matches_help`
-checks the facts they share.
+This is the long form of the guide's [Encryption](../guide/encryption.md) page, which is the short version on
+Mezzotint's website; this page says the same things in more detail, for people reading the repository. Where the two
+disagree, one of them is wrong: `threat_model_matches_guide` checks the facts they share.
 
 Every defence below names the tests that hold it ("Held by"), so you can check the claim yourself.
 `threat_model_tests_exist` fails when one of those tests is renamed or removed. A claim with no test is not made here.
@@ -127,8 +126,9 @@ and the model against pinned digests ([ADR 0026](../adr/0026-install-anywhere.md
 Held by: `pinned_host_only`, `request_carries_nothing_personal`, `update_check_never_requests_in_tests`,
 `signature_checked_before_parse`, `fetch_sends_no_cookie_and_nothing_else`, `download_checks_digest`.
 
-Help never links outside the app.
-Held by: `no_outside_links`.
+Help opens the guide in your browser, only on Mezzotint's own website, and only on a click: never under the cover
+or while locked.
+Held by: `site_prefix_pinned`, `guide_not_opened_under_cover`.
 
 ## What it does not protect against
 

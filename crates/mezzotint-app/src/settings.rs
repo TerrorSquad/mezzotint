@@ -303,7 +303,7 @@ pub const ENTRIES: &[Entry] = &[
     entry("Start over", Category::About, "start-over-section", Only::Always),
 ];
 
-/// The page a Show me name sits on, so Help's Show me opens it first. Section anchors not in `ENTRIES` are listed
+/// The page a Show me name sits on, so Show me (Search settings, a tour) opens it first. Section anchors not in `ENTRIES` are listed
 /// here; a name on no page is Appearance's (the page Settings opens on).
 #[must_use]
 pub fn category_of(target: &str) -> Category {
@@ -1749,7 +1749,7 @@ fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement;
                     .items_center()
                     .gap_1()
                     .child(label.test_text(label))
-                    .when(label == "Lock after", |d| d.child(help_link("auto-lock"))),
+                    .when(label == "Lock after", |d| d.child(help_link("auto-lock", "encryption"))),
             )
             .child(control);
         anchor(label, row).into_any_element()
@@ -1925,7 +1925,7 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help("Downloads", "speed-and-hours"))
+        .child(section_title_help("Downloads", "download-settings"))
         .child(boxed_list(None, rows, cx))
         .children(notes)
         .child(crate::chrome::meta(
@@ -2102,7 +2102,7 @@ fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElem
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(section_title_help("Desktop", "run-in-background"))
+                .child(section_title_help("Desktop", "desktop"))
                 .child(boxed_list(None, rows, cx)),
         )
         .into_any_element(),
@@ -2155,7 +2155,7 @@ impl MezzotintApp {
         if let Some(s) = &self.settings {
             s.search.update(cx, |input, cx| input.set_value("", window, cx));
         }
-        self.show(crate::help::Place::Settings, row.target, cx);
+        self.show(crate::showme::Place::Settings, row.target, cx);
     }
 }
 
@@ -2169,12 +2169,12 @@ pub(crate) fn page(app: &MezzotintApp) -> Category {
 }
 
 /// A titled boxed list with its `?` link, as the sections of other files draw it.
-fn titled(title: &'static str, topic: &'static str, rows: Vec<AnyElement>, cx: &Context<MezzotintApp>) -> AnyElement {
+fn titled(title: &'static str, page: &'static str, rows: Vec<AnyElement>, cx: &Context<MezzotintApp>) -> AnyElement {
     div()
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help(title, topic))
+        .child(section_title_help(title, page))
         .child(boxed_list(None, rows, cx))
         .into_any_element()
 }
@@ -2205,7 +2205,7 @@ fn sections(
             boxed_list(Some("Viewer"), viewer(app, cx), cx).into_any_element(),
             titled("Slideshow", "slideshow", slideshow(app, state, cx), cx),
         ],
-        Category::Privacy => vec![titled("Privacy", "quick-hide", privacy(app, cx), cx)],
+        Category::Privacy => vec![titled("Privacy", "privacy", privacy(app, cx), cx)],
         Category::Security => {
             let mut all: Vec<AnyElement> = crate::security_settings::section(app, window, cx).into_iter().collect();
             all.push(
@@ -2260,7 +2260,7 @@ fn sections(
         // the numbers' view, made (and its read started) by the app while this page shows
         Category::Statistics => vec![
             // titled like every other page, so the numbers don't start the page unexplained
-            section_title_help("Statistics", "statistics").into_any_element(),
+            section_title_help("Statistics", "smart-folders").into_any_element(),
             app.stats
                 .clone()
                 .map_or_else(screens::opening, IntoElement::into_any_element),

@@ -94,12 +94,17 @@ struct Seen {
     app_menu: bool,
     /// The sidebar is folded away.
     folded: bool,
+    /// The last page opened in the browser (the guide).
+    opened: Option<String>,
+    /// The Tours card shows.
+    tours_card: bool,
 }
 
 fn seen(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Seen {
     let grid = view.read_with(cx, |a, _| a.galleries.clone()).unwrap();
     let search = grid.read_with(cx, |g, _| g.search.clone());
     let search_focused = cx.update(|window, cx| search.read(cx).focus_handle(cx).is_focused(window));
+    let opened = cx.opened_url();
     view.read_with(cx, |a, cx| Seen {
         screen: a.screen.clone(),
         hidden: a.hidden,
@@ -123,6 +128,8 @@ fn seen(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Seen {
         library: a.library.as_ref().map(|l| std::sync::Arc::as_ptr(l) as usize),
         app_menu: a.app_menu.is_some(),
         folded: a.prefs.sidebar.folded,
+        opened,
+        tours_card: a.tours_card,
     })
 }
 
@@ -142,12 +149,13 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
     let ids: Vec<&str> = ACTIONS
         .iter()
         .filter(|a| matches!(a.group, Group::Everywhere | Group::Galleries))
-        // Quit would end the test; Show me comes with its rings; a saved search's actions need one
+        // Quit would end the test; a guide page needs its name (the `?` buttons, tests/help.rs); a saved search's
+        // actions need one
         // (tests/filter.rs runs them), a collection's theirs (tests/collections.rs) and a smart folder's theirs
         // (tests/smart.rs)
         .filter(|a| {
             // a tour needs its id (tests/tours.rs starts each)
-            !["app.quit", "app.show_me", "help.start_tour"].contains(&a.id)
+            !["app.quit", "app.open_help", "help.start_tour"].contains(&a.id)
                 && !a.id.starts_with("searches.")
                 && !a.id.starts_with("collections.")
                 && !a.id.starts_with("smart.")
@@ -183,6 +191,7 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
                 a.toggle_hidden(cx);
             }
             a.cheat_sheet = false;
+            a.tours_card = false;
             a.palette = None;
             // a dialog the last action opened holds the keyboard: closed, as Esc would
             a.tag_editor = None;

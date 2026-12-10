@@ -394,16 +394,16 @@ fn screenshots() {
         app.go(Screen::Settings, cx);
     });
     // Show me's ring, over a Settings row
-    shot.act(|app, cx| app.show(mezzotint_app::help::Place::Settings, "quick-hide-key", cx));
+    shot.act(|app, cx| app.show(mezzotint_app::showme::Place::Settings, "quick-hide-key", cx));
     shot.twins("show-me");
-    // Help at a topic with a Show me, then the cheat-sheet over Galleries
-    shot.act(|app, cx| app.go(Screen::Help(Some("archive".into())), cx));
-    shot.twins("help");
-    // the keys topic: its tables made from the registry
-    shot.act(|app, cx| app.go(Screen::Help(Some("keys".into())), cx));
-    shot.twins("help-keys");
+    // after an update: the card over Galleries, then the cheat-sheet
     shot.act(|app, cx| {
         app.go(Screen::Galleries, cx);
+        app.whats_new = true;
+    });
+    shot.twins("updated");
+    shot.act(|app, _| {
+        app.whats_new = false;
         app.cheat_sheet = true;
     });
     shot.twins("keys");
@@ -2404,9 +2404,9 @@ fn out_of_sight_screenshots() {
     shot.act(MezzotintApp::toggle_safe_mode);
     let found = shot
         .cx
-        .update_window(shot.window, |_, w, _| w.try_find("learn-safe-mode").is_some())
+        .update_window(shot.window, |_, w, _| w.try_find("learn-privacy").is_some())
         .unwrap();
-    assert!(found, "safe mode's empty state links its Help topic");
+    assert!(found, "safe mode's empty state links its guide page");
     shot.twins("safe-mode");
 }
 

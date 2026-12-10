@@ -1,7 +1,7 @@
 //! The copy lint (M32 decision 7): one list of rules over every word the window shows. It reads the registry's
 //! labels and descriptions, every noted control's label (the control registry joined with each screen's
-//! accessibility snapshot, Galleries' More menu too), Help's titles, bodies and bold labels, `WHATS_NEW` and the
-//! tours' titles and steps (`tours::TOURS`).
+//! accessibility snapshot, Galleries' More menu too) and the tours' titles and steps (`tours::TOURS`). The guide
+//! is Markdown on the site (`docs/guide/`), not read here.
 //!
 //! The rules, each a test:
 //! - `copy_sentence_case`: a label or title starts with a capital and the rest is lower case, unless a word is in
@@ -14,17 +14,14 @@
 //! - `copy_no_banned_words`: none of `BANNED` (whole word, any case), except where `ALLOWED` names the place and why.
 //! - `copy_one_word_per_thing`: picture, gallery, Trash, star and folder, never their synonyms (`SYNONYMS`), with
 //!   the same `ALLOWED` exceptions.
-//!
-//! Keys written out in Help are `keys_named_from_registry`'s job (tests/help.rs), not repeated here.
 
 use super::*;
 use mezzotint_app::actions::ACTIONS;
-use mezzotint_app::help::{self, TOPICS, WHATS_NEW};
 
 /// One text the window shows, and where it was read: messages name the place, and `ALLOWED` matches on it.
 #[derive(Debug, Clone)]
 struct Text {
-    /// "action:viewer.next", "control:galleries:Button:…", "help:archive", "whats-new:2026-12-09".
+    /// "action:viewer.next", "control:galleries:Button:…", "tour:first-look".
     place: String,
     words: String,
     /// A label or title (sentence case applies) rather than prose.
@@ -224,58 +221,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "removes a smart folder, its galleries stay",
     ),
     ("action:rules.delete", "delete", "removes a rule"),
-    ("help:collections", "delete", "removes a collection"),
-    ("help:smart-folders", "delete", "removes a smart folder"),
-    ("help:rules", "delete", "removes a rule; Help names the Delete button"),
-    (
-        "help:start-over",
-        "delete",
-        "Start over's own tick and button, which remove pictures for good (ADR 0028): no Trash",
-    ),
-    ("whats-new:2026-12-02", "delete", "removes a saved search"),
-    (
-        "help:encryption",
-        "delete",
-        "Key needed's Delete this library…, which removes a library whose key is lost for good (ADR 0028 amended \
-         2026-12-22): no Trash",
-    ),
     // Delete now… and Empty the Trash… delete for good what waits in the Trash (ADR 0029): there is no Trash after it
     (
         "action:trash.",
         "delete",
         "Delete now… and Empty the Trash… delete for good, from the Trash itself",
-    ),
-    (
-        "help:trash",
-        "delete",
-        "Delete now… on the Trash screen deletes for good, the topic names it",
-    ),
-    (
-        "help:trash",
-        "deleted",
-        "a picture deleted for good from the Trash, which Repair never fetches again",
-    ),
-    (
-        "whats-new:2026-12-09",
-        "delete",
-        "the line that announced Delete now…, which deletes for good",
-    ),
-    // the archive's pictures are gone from the library for good, which is its subject; its switch says so
-    ("help:archive", "deleted", "pictures gone for good, the topic's subject"),
-    (
-        "control:help:Row:Name(\"help-topic-archive\")",
-        "deleted",
-        "the archive topic's title",
-    ),
-    (
-        "help:backup",
-        "deleted",
-        "files at a backup's destination, which backup never removes",
-    ),
-    (
-        "whats-new:2026-12-09",
-        "set aside",
-        "the line that announced the rename to Move to Trash",
     ),
     (
         "action:plugins.install",
@@ -285,17 +235,6 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     // the plugin directory is a list of plugins online, not a folder
     ("action:plugins.", "directory", "the plugin directory"),
     ("control:plugins:", "directory", "the Plugins screen's Directory tab"),
-    ("help:plugin", "directory", "the plugin directory"),
-    (
-        "whats-new:2026-12-09",
-        "directory",
-        "the Plugins screen's Directory tab",
-    ),
-    (
-        "control:help:Row:Name(\"help-topic-plugin-directory\")",
-        "directory",
-        "the plugin directory",
-    ),
 ];
 
 fn text(place: String, text: &str, label: bool, button: bool) -> Text {
@@ -309,7 +248,7 @@ fn text(place: String, text: &str, label: bool, button: bool) -> Text {
 }
 
 /// Every text the lint reads: the registry, the noted controls of every screen an open library reaches and of
-/// Galleries' More menu, Help and What's new.
+/// Galleries' More menu, and the tours.
 fn texts(cx: &mut TestAppContext) -> Vec<Text> {
     let mut out = Vec::new();
     for a in ACTIONS {
@@ -321,19 +260,7 @@ fn texts(cx: &mut TestAppContext) -> Vec<Text> {
             false,
         ));
     }
-    for t in TOPICS {
-        out.push(text(format!("help:{}:title", t.id), t.title, true, false));
-        out.push(text(format!("help:{}", t.id), t.body, false, false));
-        for l in help::labels(t.body) {
-            out.push(text(format!("help:{}:label", t.id), l, true, false));
-        }
-    }
-    for w in WHATS_NEW {
-        for l in w.lines {
-            out.push(text(format!("whats-new:{}", w.date), l, false, false));
-        }
-    }
-    // the tours' cards: titles as labels, the rest as prose, like Help
+    // the tours' cards: titles as labels, the rest as prose
     for t in mezzotint_app::tours::TOURS {
         out.push(text(format!("tour:{}:title", t.id), t.title, true, false));
         out.push(text(format!("tour:{}", t.id), t.blurb, false, false));

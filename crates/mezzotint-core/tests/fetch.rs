@@ -12,6 +12,7 @@ use mezzotint_core::download::fetch::{
     Ctx, FetchError, Got, JobRun, RETRY_DELAY_MS, SIZE_PREFIX, answered, download_item, fetch_image, size_from_prefix,
 };
 use mezzotint_core::download::job::{FailReason, ItemStatus, Job, JobItem, ONLY_THUMB};
+use mezzotint_core::download::log::Step;
 use mezzotint_core::download::meta::{FileRecord, MetaUpdate, file_entry, update_meta};
 use mezzotint_core::download::net::{Net, NetConfig, Timeouts};
 use mezzotint_core::download::settings::{AutoPace, read_settings};
@@ -528,10 +529,29 @@ async fn skip_similar_skips_smaller() {
     let near = near(&e);
     let mut it = e.item(0, &["/p/a-0-400-0.jpeg"]);
     let run = JobRun::new(job("new"));
-    download_item(&e.ctx, &run, &mut it, Some(&near), &Stop::new())
-        .await
-        .unwrap();
+    // its log says it was a near copy, not that the library already had this address
+    let steps = Arc::new(Mutex::new(Vec::new()));
+    let to = steps.clone();
+    let stop = Stop::new().logged(Arc::new(move |s: Step| to.lock().unwrap().push(s)));
+    download_item(&e.ctx, &run, &mut it, Some(&near), &stop).await.unwrap();
     assert_eq!(it.status, ItemStatus::Similar);
+    let steps = steps.lock().unwrap();
+    assert!(
+        steps
+            .iter()
+            .any(|s| matches!(s, Step::Similar { url } if url.contains("/p/a-0-400-0"))),
+        "{:?}",
+        steps.iter().map(|s| s.words(true)).collect::<Vec<_>>()
+    );
+    assert!(!steps.iter().any(|s| matches!(s, Step::InLibrary { .. })));
+    assert_eq!(
+        steps
+            .iter()
+            .find(|s| matches!(s, Step::Similar { .. }))
+            .unwrap()
+            .words(true),
+        "Similar to a picture you have: not kept"
+    );
     let similar = it.similar.unwrap();
     assert_eq!((similar.gallery.as_str(), similar.file), ("old", old));
     assert!(e.files("new").is_empty());

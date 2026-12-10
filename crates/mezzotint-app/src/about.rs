@@ -255,7 +255,7 @@ pub fn page(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElemen
             .flex_col()
             .gap_3()
             .child(head)
-            .child(chrome::section_title_help("About", "about"))
+            .child(chrome::section_title_help("About", "installing"))
             .child(
                 div()
                     .flex()

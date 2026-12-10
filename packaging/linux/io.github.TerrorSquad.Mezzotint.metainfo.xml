@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- AppStream metadata (ADR 0026), for the AppImage. Its newest release
-     follows help::WHATS_NEW (metainfo_releases_match_whats_new): release-please bumps the version on the marked line,
-     the date is What's new's newest. -->
+     follows CHANGELOG.md (metainfo_releases_match_changelog): release-please bumps the version on the marked line,
+     the date is set by hand to the changelog's newest. -->
 <component type="desktop-application">
   <id>io.github.TerrorSquad.Mezzotint</id>
   <metadata_license>CC0-1.0</metadata_license>

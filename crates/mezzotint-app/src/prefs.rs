@@ -119,8 +119,8 @@ pub struct Prefs {
     pub auto_lock: AutoLock,
     /// The first-run welcome was dismissed.
     pub welcomed: bool,
-    /// The date of the newest What's new entry already shown ("2026-11-30").
-    pub whats_new_seen: Option<String>,
+    /// The version the library last ran ("0.5.0"): a newer one shows the update card once (`screens::updated`).
+    pub last_version: Option<String>,
     /// Settings' Search by look: the indexer looks at pictures only while this is on.
     pub looks: bool,
     #[serde(deserialize_with = "lenient")]
@@ -168,7 +168,7 @@ impl Default for Prefs {
             appearance: Look::default(),
             auto_lock: AutoLock::default(),
             welcomed: false,
-            whats_new_seen: None,
+            last_version: None,
             looks: false,
             backup: BackupPrefs::default(),
             downloads: DownloadPrefs::default(),
@@ -341,7 +341,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_string(&Prefs::default()).unwrap(),
-            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"whatsNewSeen":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null}}"#
+            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null}}"#
         );
     }
 
@@ -625,7 +625,7 @@ mod tests {
         assert_eq!(Prefs::load(&lib).auto_lock.idle_min, Some(15));
     }
 
-    /// `welcomed` and `whatsNewSeen`: missing gives the defaults, a wrong type keeps the default and the rest still
+    /// `welcomed` and `lastVersion`: missing gives the defaults, a wrong type keeps the default and the rest still
     /// read, and both round-trip, plain and sealed.
     #[test]
     fn prefs_new_fields_lenient() {
@@ -637,15 +637,15 @@ mod tests {
             let put = |raw: &str| write_stored(&file, raw.as_bytes(), k.as_ref()).unwrap();
             put(r#"{"blur":true}"#);
             let p = Prefs::load(&lib);
-            assert_eq!((p.blur, p.welcomed, p.whats_new_seen), (true, false, None), "{key:?}");
-            put(r#"{"blur":true,"welcomed":"yes","whatsNewSeen":20261130}"#);
+            assert_eq!((p.blur, p.welcomed, p.last_version), (true, false, None), "{key:?}");
+            put(r#"{"blur":true,"welcomed":"yes","lastVersion":500}"#);
             let p = Prefs::load(&lib);
-            assert_eq!((p.blur, p.welcomed, p.whats_new_seen), (true, false, None), "{key:?}");
-            put(r#"{"welcomed":true,"whatsNewSeen":"2026-11-30","hideKey":7}"#);
+            assert_eq!((p.blur, p.welcomed, p.last_version), (true, false, None), "{key:?}");
+            put(r#"{"welcomed":true,"lastVersion":"0.4.0","hideKey":7}"#);
             let p = Prefs::load(&lib);
             assert_eq!(
-                (p.welcomed, p.whats_new_seen.as_deref(), p.hide_key),
-                (true, Some("2026-11-30"), HideKey::Backquote),
+                (p.welcomed, p.last_version.as_deref(), p.hide_key),
+                (true, Some("0.4.0"), HideKey::Backquote),
                 "{key:?}"
             );
             p.save(&lib).unwrap();

@@ -85,7 +85,7 @@ impl RegroupDialog {
             Regroup::Merge { from } => galleries
                 .iter()
                 .filter(|(n, _)| !from.contains(n))
-                .map(|(n, t)| (n.clone(), t.clone(), crate::help::fold(&format!("{t} {n}"))))
+                .map(|(n, t)| (n.clone(), t.clone(), crate::palette::fold(&format!("{t} {n}"))))
                 .collect(),
             _ => Vec::new(),
         };
@@ -103,7 +103,7 @@ impl RegroupDialog {
     /// Merge: the other galleries whose title or folder holds the search's words (any case), in list order.
     #[must_use]
     pub fn shown_targets(&self, cx: &gpui_kit::App) -> Vec<(String, String)> {
-        let text = crate::help::fold(self.input.read(cx).value().as_ref());
+        let text = crate::palette::fold(self.input.read(cx).value().as_ref());
         self.targets
             .iter()
             .filter(|(_, _, hay)| text.split_whitespace().all(|w| hay.contains(w)))

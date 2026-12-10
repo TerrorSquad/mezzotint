@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Encryption · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: encryption." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/encryption.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>Encryption</h1>
+<p>An encrypted library is sealed with a key: a long random string made when you encrypt it. You open it with a passphrase you choose; the key itself is the recovery key, for the day you forget the passphrase. Without one or the other, the library's files can't be read. The long form is the <a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/security/threat-model.html">threat model</a>.</p>
+<h2 id="what-it-protects">What it protects</h2>
+<p>Every picture and thumbnail, the files beside them (stars, order, notes, tags, covers), the index, gallery folder names (they become random ids), and Mezzotint's own files: settings, downloads, cookies, watched sites, the record of pictures saved and what Search by look noted. Each sealed file starts <code>MZTSEAL1</code> and is AES-256-GCM; a changed file won't open and a wrong key opens nothing. The passphrase wraps the key under Argon2id (m 64 MiB, t 3, p 4): whoever copies the library or a backup can try passphrases against it, each guess slowed, so a new passphrase is at least 12 characters.</p>
+<h2 id="what-it-doesn-t-hide">What it doesn't hide</h2>
+<p>That a library is there, roughly how big and how many files it holds; the site definitions you write (plain text); the library's id; anything you export or another program saves; copies your computer makes outside the library (swap, caches); a hidden gallery from someone with the key. Nor does it help while the library is open and another program running as you reads it.</p>
+<h2 id="encrypting-a-library">Encrypting a library</h2>
+<p>On the Security page of Settings press <strong>Encrypt this library…</strong>. Type a passphrase twice (at least 12 characters; four or more words make a good one) and choose whether the keychain keeps the key too. Mezzotint then shows the recovery key once: copy it into a password manager or onto paper and press <strong>I saved it</strong>. Every file is sealed, gallery by gallery; you can stop and carry on later. A disk may keep old readable copies (SSDs especially), and so do older backups: when that matters, start a new encrypted library and download into it.</p>
+<h2 id="the-passphrase">The passphrase</h2>
+<p><strong>Set a passphrase…</strong>, <strong>Change passphrase…</strong> and <strong>Remove</strong> are on the Security page. A forgotten passphrase can't be recovered, but the recovery key still opens the library: press <strong>Use the recovery key</strong> under the field, type the recovery key, then set a new passphrase. <strong>Show the recovery key…</strong> asks for the passphrase first; a copied key leaves the clipboard after a minute.</p>
+<h2 id="changing-the-key">Changing the key</h2>
+<p>If someone may have seen your recovery key, press <strong>Rotate the key…</strong>. The new key is saved in its places before any file changes, then every file is sealed again; you can stop and carry on, even after a crash. Back up into a new, empty folder afterwards.</p>
+<h2 id="where-the-key-comes-from">Where the key comes from</h2>
+<p>In order: the <code>MEZZOTINT_KEY</code> setting, a <code>.env</code> file (the one <code>MEZZOTINT_ENV_FILE</code> names, else the one beside the library folder), then the system keychain. With none, <strong>Key needed</strong> asks for the passphrase (or the recovery key) and can save the key in the keychain; <strong>Where Mezzotint looked</strong> lists the places.</p>
+<p>If you lose both the passphrase and the recovery key, nobody can open the library: there is no reset and no back door. <strong>Lost the key?</strong> on Key needed says where the key might still be; if it is gone for good, <strong>Delete this library…</strong> removes the library without opening it.</p>
+<h2 id="locking">Locking</h2>
+<p>On the Security page, <strong>Lock after</strong> some idle minutes, or <strong>Lock when the computer sleeps</strong>, or (Linux, GNOME and KDE) <strong>Lock when the screen locks</strong>. <strong>Lock now</strong> in the menu or the palette locks at once. A lock closes the library, forgets the key and stops downloads. Only the passphrase or recovery key typed again (or Touch ID on a Mac) opens it; a key from the environment or a <code>.env</code> isn't used again after a lock. A plain library can't lock: the cover goes up instead.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

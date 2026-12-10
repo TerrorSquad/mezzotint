@@ -34,8 +34,6 @@ pub struct Touring {
     pub at: usize,
     /// The screen it began on: every way of ending it comes back here.
     pub start: Screen,
-    /// Help's Back target when it began, put back with the screen.
-    pub help_back: Option<Screen>,
     /// What had the keyboard when it began, which has it again after.
     pub back: Option<FocusHandle>,
     /// The card's: it holds the keyboard while the tour shows.
@@ -328,6 +326,77 @@ pub fn tab_within(card: &FocusHandle, forward: bool, window: &mut Window, cx: &m
         seen.push(at);
         advance(window, cx);
     }
+}
+
+/// Take a tour…'s card: one row per tour, a click (or Enter) starts it. Drawn over the screen like the cheat-sheet,
+/// in its focus (`MezzotintApp::sheet_overlay`); Esc or a press outside closes it.
+pub fn tours_card(
+    focus: &FocusHandle,
+    app: gpui_kit::WeakEntity<MezzotintApp>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let rows: Vec<AnyElement> = tours::TOURS
+        .iter()
+        .map(|t| {
+            let id = t.id;
+            chrome::pressable_row(gpui_kit::SharedString::from(format!("tour-{id}")), t.title, window, cx)
+                .on_click(move |_, window, cx| {
+                    window.dispatch_action(Box::new(crate::actions::StartTour { id: id.into() }), cx);
+                })
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(chrome::text(t.title))
+                        .child(chrome::meta(t.blurb, cx)),
+                )
+                .into_any_element()
+        })
+        .collect();
+    let theme = cx.theme();
+    div()
+        .absolute()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .p_4()
+        .child(
+            div()
+                .id("tours-card")
+                .test_support()
+                .track_focus(focus)
+                .key_context(crate::actions::CHEAT_SHEET)
+                .occlude()
+                // a press outside closes it, and reaches nothing under it
+                .on_mouse_down_out(move |_, _, cx| {
+                    let _ = app.update(cx, |app, cx| {
+                        app.tours_card = false;
+                        cx.notify();
+                    });
+                    cx.stop_propagation();
+                })
+                .w(rems(30.))
+                .max_w_full()
+                .max_h_full()
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .p_6()
+                .rounded(theme.radius_lg)
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .text_color(theme.popover_foreground)
+                .shadow_lg()
+                .child(chrome::section_title("Tours"))
+                .child(chrome::boxed_list(None, rows, cx)),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]

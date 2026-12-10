@@ -25,7 +25,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Sites' line once the owner has a definition of their own; **How to write one** beside it opens Help's topic.
+/// Sites' line once the owner has a definition of their own; **How to write one** beside it opens the guide's page.
 pub const HELP: &str = "Write your own in that folder.";
 /// Sites' line while none of the definitions is the owner's own file.
 pub const NONE_OWN: &str = "You have no definitions of your own yet. Open folder shows where their files go.";
@@ -864,7 +864,7 @@ impl SitesSection {
                         Button::new(("health-fix", i))
                             .label("How to fix a definition")
                             .link()
-                            .on_click(chrome::open_help("site-editor")),
+                            .on_click(chrome::open_help("sites")),
                     )
                 })
         });
@@ -907,8 +907,8 @@ impl SitesSection {
             .items_center()
             .gap_1()
             .child(section_title(HEALTH_TITLE))
-            .child(chrome::help_link("site-health"));
-        // the heading stays before the first download, so Help's Show me has somewhere to point
+            .child(chrome::help_link("site-health", "sites"));
+        // the heading stays before the first download, so its `?` has somewhere to sit
         let body = if self.health.is_empty() {
             chrome::meta(HEALTH_EMPTY, cx).into_any_element()
         } else {
@@ -984,10 +984,10 @@ impl SitesSection {
     }
 
     /// Where the owner's own files go: the usual hint, or while there are none, a line pointing at Open folder and
-    /// the topic.
+    /// the guide.
     fn own_line(view: &SitesView, cx: &mut Context<Self>) -> AnyElement {
         let own = view.defs.iter().any(|e| matches!(e.source, Source::User(_)));
-        // where the files go, and how to write one: Help's topic, never a file in Mezzotint's source
+        // where the files go, and how to write one: the guide's page
         div()
             .id(if own { "sites-own" } else { "sites-none-own" })
             .test_support()
@@ -1142,7 +1142,7 @@ impl Render for SitesSection {
                             .test_support(),
                     ))
                     // beside the toggle, not in it: a click on the ? opens Help, not the section
-                    .child(chrome::help_link("sites")),
+                    .child(chrome::help_link("sites", "sites")),
             )
             .when(self.open, |d| d.child(self.body(cx)))
             .test_support()

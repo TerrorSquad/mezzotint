@@ -1,7 +1,7 @@
 //! The screens before a library is open (Choose folder, Key needed, a problem) and small shared pieces.
 
-use crate::actions::{Help, OpenHelp};
-use crate::app::{MezzotintApp, Screen};
+use crate::actions::Help;
+use crate::app::MezzotintApp;
 use crate::chrome;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariants as _;
@@ -132,7 +132,7 @@ pub fn verify_banner(n: usize, cx: &mut Context<MezzotintApp>) -> AnyElement {
                 .label("Review")
                 .outline()
                 .small()
-                .on_click(cx.listener(|app, _, _, cx| app.show(crate::help::Place::Settings, "verify-run", cx))),
+                .on_click(cx.listener(|app, _, _, cx| app.show(crate::showme::Place::Settings, "verify-run", cx))),
         )
         .child(
             chrome::icon_button("verify-banner-dismiss", IconName::Close, "Dismiss")
@@ -226,8 +226,21 @@ pub fn welcome(hide_keys: &[Keystroke], cx: &mut Context<MezzotintApp>) -> AnyEl
         .into_any_element()
 }
 
-/// After an update: a notice with a way to What's new; the button or the × marks the newest entry seen.
-pub fn whats_new_notice(cx: &mut Context<MezzotintApp>) -> AnyElement {
+/// Whether this run is newer than `last`, the version the library last ran (`prefs.json` `lastVersion`): the
+/// update card is due. Never on a first run (`None`, the welcome shows instead), a version that doesn't read or a
+/// downgrade.
+#[must_use]
+pub fn updated(last: Option<&str>) -> bool {
+    use mezzotint_core::update::{CURRENT, is_newer, parse_tag};
+    match (last.and_then(parse_tag), parse_tag(CURRENT)) {
+        (Some(last), Some(now)) => is_newer(&now, &last),
+        _ => false,
+    }
+}
+
+/// After an update: "Updated to <version>", with **What's new** (that version's notes on the site, in the browser)
+/// and **Dismiss**; either marks this version seen.
+pub fn updated_card(cx: &mut Context<MezzotintApp>) -> AnyElement {
     let theme = cx.theme();
     div()
         .id("whats-new-notice")
@@ -241,41 +254,36 @@ pub fn whats_new_notice(cx: &mut Context<MezzotintApp>) -> AnyElement {
         .border_b_1()
         .border_color(theme.border)
         .child(Icon::from(IconName::Info).text_color(theme.muted_foreground))
-        .child(div().flex_1().child(chrome::text("Mezzotint has been updated.")))
+        .child(
+            div()
+                .flex_1()
+                .child(chrome::text(format!("Updated to {}", mezzotint_core::update::CURRENT))),
+        )
         .child(
             chrome::button("whats-new-open", crate::qa::Kind::Button)
                 .label("What's new")
                 .outline()
                 .small()
-                .on_click(cx.listener(|app, _, _, cx| {
-                    app.whats_new_done(Some(Screen::Help(Some("whats-new".into()))), cx);
-                })),
+                .on_click(cx.listener(|app, _, _, cx| app.whats_new_done(true, cx))),
         )
         .child(
             chrome::icon_button("whats-new-dismiss", IconName::Close, "Dismiss")
                 .small()
-                .on_click(cx.listener(|app, _, _, cx| app.whats_new_done(None, cx))),
+                .on_click(cx.listener(|app, _, _, cx| app.whats_new_done(false, cx))),
         )
         // findable by UI tests (a no-op in the app's own build)
         .test_support()
         .into_any_element()
 }
 
-/// A startup card's quiet links into Help, which is static text and so may show before a library opens; Key needed
-/// adds the encryption topic.
+/// A startup card's quiet links to the guide on the site (an outside page, so drawn as links); Key needed adds the
+/// encryption page.
 fn help_links(encryption: bool) -> AnyElement {
     let encryption = encryption.then(|| {
         chrome::button("help-encryption", crate::qa::Kind::Link)
             .label("What does encryption protect?")
             .link()
-            .on_click(|_, window, cx| {
-                window.dispatch_action(
-                    Box::new(OpenHelp {
-                        topic: "encryption".into(),
-                    }),
-                    cx,
-                );
-            })
+            .on_click(chrome::open_help("encryption"))
     });
     div()
         .flex()
@@ -576,6 +584,9 @@ pub fn locked_says(said: SharedString) -> SharedString {
     }
 }
 
+/// The Locked screen's line under the passphrase field, over **Use the recovery key**.
+pub const FORGOT_PASSPHRASE: &str = "Forgot your passphrase? Use the recovery key instead.";
+
 /// Key needed after an auto-lock: the key field and Unlock, and nothing of the library (no names, no counts). Only a
 /// typed key, or the keychain item the OS checks the person for first, opens it again.
 fn locked(
@@ -595,6 +606,17 @@ fn locked(
             .into_any_element(),
         key_field(input, label),
     ];
+    // the one question a locked screen raises, answered here: the guide can't open while locked (ADR 0036), and
+    // the way out is the link just below
+    if has_passphrase && label == crate::app::PASSPHRASE_PLACEHOLDER {
+        children.push(
+            div()
+                .id("forgot-passphrase")
+                .test_support()
+                .child(chrome::meta(FORGOT_PASSPHRASE, cx))
+                .into_any_element(),
+        );
+    }
     children.extend(switch_link(label, has_passphrase, cx));
     children.extend(said.map(|s| {
         div()
@@ -620,23 +642,21 @@ fn locked(
             .on_click(cx.listener(|app, _, window, cx| app.unlock(window, cx))),
     );
     children.push(chrome::button_row(buttons));
-    // the one question a locked screen raises: straight to the topic that answers it, not Help's front page; only
-    // with a passphrase to forget (without one, the recovery key is what opens it)
-    if has_passphrase {
-        children.push(
-            chrome::button("forgot-passphrase", crate::qa::Kind::Link)
-                .label("Forgot your passphrase?")
-                .link()
-                .on_click(|_, window, cx| {
-                    window.dispatch_action(
-                        Box::new(OpenHelp {
-                            topic: "passphrase".into(),
-                        }),
-                        cx,
-                    );
-                })
-                .into_any_element(),
-        );
-    }
     chrome::centred_card(IconName::Lock, "Locked", children, cx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::updated;
+
+    #[test]
+    fn updated_table() {
+        assert!(!updated(None), "a first run");
+        assert!(!updated(Some(mezzotint_core::update::CURRENT)), "seen it");
+        assert!(updated(Some("0.0.1")), "an older version");
+        assert!(!updated(Some("999.0.0")), "a downgrade");
+        for bad in ["", "yesterday", "2026-11-30", "1.2"] {
+            assert!(!updated(Some(bad)), "{bad}");
+        }
+    }
 }

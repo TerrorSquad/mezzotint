@@ -55,7 +55,7 @@ was added or moved. The tools, their outputs and their exemption lists: `referen
 | Settings pages | `crawl_settings`, `crawl_settings_more` | `nothing_buried_settings` | backup, lock-unlock, lock-now, import-zed-theme, start-over, start-over-confirm |
 | Downloads, Sites, the definition editor, Find, Watching | `crawl_downloads` | `nothing_buried_downloads` | download-gallery, failed-download |
 | Import, Rules, Plugins | `crawl_plugins_rules` (their dialogs: `crawl_dialogs`) | `nothing_buried_screens` | install-plugin, make-rule |
-| Help; every dialog; tours; the ☰ menu (Linux) | `crawl_help`; `crawl_dialogs` | `nothing_buried_screens`, `_duplicates` | close-dialogs, take-tour, linux-menu |
+| The cheat-sheet; every dialog; tours; the ☰ menu (Linux) | `crawl_tours`; `crawl_dialogs` | `nothing_buried_screens`, `_duplicates` | close-dialogs, take-tour, linux-menu |
 | Locked, Key needed, Converting, first start | `crawl_encrypted_library`, `crawl_closed` | none | first-library, first-start, switch-library, lock-unlock, lock-now |
 
 If unsure, `grep -n '<Screen variant>' crates/mezzotint-app/tests/qa/crawl.rs` shows the route's group.
@@ -87,7 +87,7 @@ Advisory (owner answer 9): not a CI gate, but **every severity 3-4 finding is tr
    update` (a Mac, in a container) or the smoke test on Linux refreshes them; `mise run smoke` writes
    `target/smoke/x-*.png`; walkthrough reports are in `target/qa/<task>-<stamp>/`. **Stale?** Compare
    `git log -1 -- crates/mezzotint-app/tests/screens/linux` with the branch's commits touching labels
-   (`actions.rs`, `help.rs`, views) or `assets/theme.json`; if newer ones exist, say the shots are stale and name
+   (`actions.rs`, views) or `assets/theme.json`; if newer ones exist, say the shots are stale and name
    what they miss, and read labels from the code.
 2. **Load `gpui-kit-design-guides`** and read its "Design review checklist" and "Interface language" sections.
 3. **Look at every light shot of the screens in scope** (a milestone's new or changed ones; the whole set for a

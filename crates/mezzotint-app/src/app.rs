@@ -2,10 +2,11 @@
 
 use crate::actions::{
     self, Back, FocusAddresses, FocusSearch, GoDownloads, GoGalleries, GoStarred, GoTrash, Group, Help, ImportFolder,
-    OpenHelp, OpenSettings, Palette as PaletteAction, PlayAll, Quit, Redo, SelectPictures, ShowKeys, ShowMe,
-    ShowPictures, StarredOnly, StartSelect, ToggleBlur, ZoomIn, ZoomOut, ZoomReset,
+    OpenHelp, OpenSettings, Palette as PaletteAction, PlayAll, Quit, Redo, SelectPictures, ShowKeys, ShowPictures,
+    StarredOnly, StartSelect, ToggleBlur, ZoomIn, ZoomOut, ZoomReset,
 };
 use crate::actions::{SimilarColour, ToggleFilter};
+use crate::cheat_sheet::{self, Search};
 use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
@@ -20,8 +21,6 @@ use crate::galleries::{
     ShowPictures as ShowPicturesEvent,
 };
 use crate::gestures::GesturePrefs;
-use crate::help::{self, Place};
-use crate::help_screen::{self, Search};
 use crate::import_view::{ImportView, Imported};
 use crate::instance::{self, LIBRARY_BUSY, LibraryBusy};
 use crate::lock;
@@ -38,6 +37,7 @@ use crate::screen_watch::{self, Reaction, ScreenEvent};
 use crate::screens;
 use crate::send::Arrival;
 use crate::settings::{self, SettingsState};
+use crate::showme::Place;
 use crate::showme::{self, NOT_ON_SCREEN, RING_FOR, Ring, Seen};
 use crate::site_editor::SiteEditor;
 use crate::sites::EditSite;
@@ -158,8 +158,6 @@ pub enum Screen {
     Search(String),
     Downloads,
     Settings,
-    /// Help, at a topic or its first page.
-    Help(Option<String>),
     /// What was set aside, to restore.
     Trash,
     /// Every address worked with (ADR 0035).
@@ -229,10 +227,10 @@ pub struct MezzotintApp {
     sheet_focus: FocusHandle,
     /// What had the keyboard when the cheat-sheet opened, which has it again when the sheet closes.
     sheet_return: Option<FocusHandle>,
-    /// The Help screen's search, made when Help opens (and focused then) and let go when it closes.
-    pub help: Option<Search>,
-    /// The screen Help was opened from: Back and Esc return there.
-    pub help_back: Option<Screen>,
+    /// Take a tour…'s card is open: drawn like the cheat-sheet, in its focus.
+    pub tours_card: bool,
+    /// The cheat-sheet or the Tours card took the keyboard (`sheet_overlay`), to hand back when it closes.
+    sheet_up: bool,
     /// What had the keyboard when the cover went up, so it has it again after (a text field, the viewer).
     restore_focus: Option<FocusHandle>,
     /// The root's own focus. GPUI dispatches a key or an action from the focused element up, and with nothing focused
@@ -259,7 +257,7 @@ pub struct MezzotintApp {
     pub notice: Option<SharedString>,
     /// A notice for the next open (what a conversion has to say), shown once the library is up.
     pending_notice: Option<SharedString>,
-    /// "Mezzotint has been updated." is due: decided once per open (`opened`), gone when dismissed.
+    /// "Updated to <version>" is due: decided once per open (`opened`), gone when dismissed.
     pub whats_new: bool,
     /// What the Key needed screen says about the typed key.
     pub key_message: Option<SharedString>,
@@ -1160,8 +1158,8 @@ impl MezzotintApp {
             cheat: None,
             sheet_focus: cx.focus_handle(),
             sheet_return: None,
-            help: None,
-            help_back: None,
+            tours_card: false,
+            sheet_up: false,
             restore_focus: None,
             focus: cx.focus_handle(),
             refocus: false,
@@ -1456,7 +1454,8 @@ impl MezzotintApp {
         self.cheat_sheet = false;
         self.cheat = None;
         self.sheet_return = None;
-        self.help = None;
+        self.tours_card = false;
+        self.sheet_up = false;
         self.restore_focus = None;
         self.colour_picker = None;
         self.clear_seen_ask = false;
@@ -1678,10 +1677,10 @@ impl MezzotintApp {
                 #[cfg(feature = "plugins")]
                 self.refresh_plugin_offers(cx);
                 crate::sharing::apply(prefs.privacy.hide_from_sharing);
-                // What's new once after an update, and the welcome first: when both are due, What's new waits for
-                // the next open. The first run only remembers the newest entry: a new owner missed nothing.
-                self.whats_new = prefs.welcomed && help::unseen(prefs.whats_new_seen.as_deref()).is_some();
-                let first_run = prefs.whats_new_seen.is_none();
+                // the update card once after an update, and the welcome first: when both are due, the card waits for
+                // the next open. The first run only remembers this version: a new owner missed nothing.
+                self.whats_new = prefs.welcomed && crate::screens::updated(prefs.last_version.as_deref());
+                let first_run = prefs.last_version.is_none();
                 actions::rebind(&prefs.keys, cx);
                 self.prefs = prefs;
                 cx.set_global(crate::themes::Installed(themes));
@@ -1708,7 +1707,7 @@ impl MezzotintApp {
                 if first_run {
                     // held, and written with the next save (the welcome's Skip at the latest): opening writes
                     // nothing, and until then every open is a first run again, which shows nothing either
-                    self.prefs.whats_new_seen = help::WHATS_NEW.first().map(|w| w.date.into());
+                    self.prefs.last_version = Some(mezzotint_core::update::CURRENT.into());
                 }
                 // only the latest open is remembered (stale ones never get here), off the UI thread
                 let env = self.env.clone();
@@ -3475,18 +3474,14 @@ impl MezzotintApp {
             self.site_editor = None;
             self.editor_seed = None;
         }
-        let into_help = matches!(screen, Screen::Help(_));
-        let in_help = matches!(self.screen, Screen::Help(_));
         // only a real move takes the keyboard back: an arrival's go(Downloads) while the owner types in the
-        // addresses box must leave the box focused; going from topic to topic leaves it in Help's search
-        self.refocus |= (self.screen != screen || self.viewer.is_some()) && !(into_help && in_help);
-        if into_help && !in_help {
-            self.help_back = Some(self.screen.clone());
-        }
+        // addresses box must leave the box focused
+        self.refocus |= self.screen != screen || self.viewer.is_some();
         // the ring points at a control on the screen being left, and the cheat-sheet listed its keys
         self.ring = None;
         if self.screen != screen {
             self.cheat_sheet = false;
+            self.tours_card = false;
         }
         self.retire_viewer(cx);
         // a look now, rather than at the next slow poll
@@ -3512,16 +3507,10 @@ impl MezzotintApp {
         cx.notify();
     }
 
-    /// Back from Help (its Back button, Esc): to the screen it was opened from.
-    pub fn help_back(&mut self, cx: &mut Context<Self>) {
-        if let Some(to) = self.help_back.take() {
-            self.go(to, cx);
-        }
-    }
-
-    /// The cheat-sheet is up: it is open and no viewer is (the viewer keeps its own dark list of keys).
+    /// The cheat-sheet or the Tours card is up: one is open and no viewer is (the viewer keeps its own dark list of
+    /// keys).
     fn sheet_shown(&self) -> bool {
-        self.cheat_sheet && self.viewer.is_none()
+        (self.cheat_sheet || self.tours_card) && self.viewer.is_none()
     }
 
     /// A dialog or chooser is over the screen: it holds the keyboard as it holds the pointer, so the root's actions
@@ -3586,17 +3575,16 @@ impl MezzotintApp {
         }
     }
 
-    /// `app.back` (Esc): closes the cheat-sheet, else leaves Help. Its handler is drawn only while one of them is up.
-    /// A text field's own Esc goes on to it, and the sheet has the keyboard while it shows, so a grid's Esc can't
-    /// take it.
+    /// `app.back` (Esc): ends a tour, else closes the cheat-sheet or the Tours card. Its handler is drawn only while
+    /// one of them is up. A text field's own Esc goes on to it, and the sheet has the keyboard while it shows, so a
+    /// grid's Esc can't take it.
     fn back(&mut self, cx: &mut Context<Self>) {
         if self.tour.is_some() {
             self.end_tour(true, cx);
-        } else if self.sheet_shown() {
-            self.cheat_sheet = false;
-            cx.notify();
         } else {
-            self.help_back(cx);
+            self.cheat_sheet = false;
+            self.tours_card = false;
+            cx.notify();
         }
     }
 
@@ -4280,8 +4268,7 @@ impl MezzotintApp {
     }
 
     /// Runs the palette's row at (group, row): an action through the registry (from what had the keyboard before,
-    /// so a grid's own actions find their grid), a topic in Help, a setting through Show me, a gallery by opening
-    /// it. The palette closes first.
+    /// so a grid's own actions find their grid), a gallery by opening it. The palette closes first.
     pub fn palette_run(&mut self, section: usize, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(p) = &self.palette else { return };
         let Some(i) = p.entry_at(section, row) else { return };
@@ -4293,14 +4280,6 @@ impl MezzotintApp {
                 if !actions::run(d.id, window, cx) {
                     crate::diary::from(crate::diary::Source::Click);
                 }
-            }
-            PaletteEntry::Topic(t) => {
-                let topic = t.id.to_string();
-                window.dispatch_action(Box::new(OpenHelp { topic }), cx);
-            }
-            PaletteEntry::Setting(t) => {
-                let topic = t.id.to_string();
-                window.dispatch_action(Box::new(ShowMe { topic }), cx);
             }
             PaletteEntry::Gallery { name, .. } => self.go(Screen::Gallery(name.clone()), cx),
             PaletteEntry::Smart { id, .. } => {
@@ -4334,7 +4313,7 @@ impl MezzotintApp {
             self.set_settings_category(settings::category_of(id), cx);
         }
         self.go(place.screen(), cx);
-        if matches!(id, "sites" | "site-editor" | "sites-import" | "site-health")
+        if id == "sites"
             && let Some(view) = &self.downloads_view
         {
             let sites = view.read(cx).sites.clone();
@@ -4347,15 +4326,6 @@ impl MezzotintApp {
         // Safe mode's switch lives in the Privacy popover: Show me opens it to ring the switch
         if id == "safe-mode" {
             self.privacy_open = true;
-        }
-        // the box's options sit behind its Options disclosure
-        if matches!(id, "archive" | "open-address-list")
-            && let Some(view) = &self.downloads_view
-        {
-            view.update(cx, |v, cx| {
-                v.options_open = true;
-                cx.notify();
-            });
         }
         if self.notice.as_deref() == Some(NOT_ON_SCREEN) {
             self.notice = None;
@@ -4496,12 +4466,12 @@ impl MezzotintApp {
         }
         self.app_menu = None;
         self.cheat_sheet = false;
+        self.tours_card = false;
         self.tour = Some(crate::tour_view::Touring {
             tour,
             steps,
             at: 0,
             start: self.screen.clone(),
-            help_back: self.help_back.clone(),
             back: window.focused(cx),
             focus: cx.focus_handle(),
             missing: false,
@@ -4558,7 +4528,6 @@ impl MezzotintApp {
         cx.set_global(crate::tour_view::TourDrawn::default());
         if back && self.library.is_some() {
             self.go(t.start, cx);
-            self.help_back = t.help_back;
             if let Some(focus) = t.back {
                 self.refocus = false;
                 self.restore_focus = Some(focus);
@@ -6287,13 +6256,14 @@ impl MezzotintApp {
         cx.notify();
     }
 
-    /// What's new's button or its ×: the newest entry counts as seen.
-    pub fn whats_new_done(&mut self, then: Option<Screen>, cx: &mut Context<Self>) {
+    /// The update card's **What's new** (`open`: this version's notes on the site, in the browser) or **Dismiss**:
+    /// either way this version counts as seen.
+    pub fn whats_new_done(&mut self, open: bool, cx: &mut Context<Self>) {
         self.whats_new = false;
-        self.prefs.whats_new_seen = help::WHATS_NEW.first().map(|w| w.date.into());
+        self.prefs.last_version = Some(mezzotint_core::update::CURRENT.into());
         self.save_prefs(cx);
-        if let Some(screen) = then {
-            self.go(screen, cx);
+        if open {
+            crate::site::open(self, &format!("whats-new#{}", mezzotint_core::update::CURRENT), cx);
         }
         cx.notify();
     }
@@ -7303,28 +7273,29 @@ impl MezzotintApp {
         let root = root
             .track_focus(&self.focus)
             .key_context("Mezzotint")
-            .on_action(Self::held(cx, |app, _: &Help, _, cx| app.go(Screen::Help(None), cx)))
+            // the guide is on the site, opened in the browser (ADR 0036)
+            .on_action(Self::held(cx, |app, _: &Help, _, cx| {
+                crate::site::open(app, "index", cx);
+            }))
             .on_action(Self::held(cx, |app, a: &OpenHelp, _, cx| {
-                app.go(Screen::Help(Some(a.topic.clone())), cx);
+                crate::site::open(app, &a.page, cx);
             }))
             .on_action(Self::held(cx, |app, _: &ShowKeys, _, cx| {
                 app.cheat_sheet = !app.cheat_sheet;
+                app.tours_card = false;
                 cx.notify();
             }))
             .on_action(cx.listener(|app, _: &PaletteAction, window, cx| app.toggle_palette(window, cx)))
-            .when(
-                self.sheet_shown() || matches!(self.screen, Screen::Help(_)) || self.tour.is_some(),
-                |root| {
-                    root.on_action(cx.listener(|app, _: &Back, _, cx| {
-                        // a dialog over Help takes its own Esc (its key handler, after the action passes)
-                        if app.tour.is_none() && !app.sheet_shown() && app.dialog_open() {
-                            cx.propagate();
-                        } else {
-                            app.back(cx);
-                        }
-                    }))
-                },
-            );
+            .when(self.sheet_shown() || self.tour.is_some(), |root| {
+                root.on_action(cx.listener(|app, _: &Back, _, cx| {
+                    // a dialog over the sheet takes its own Esc (its key handler, after the action passes)
+                    if app.tour.is_none() && !app.sheet_shown() && app.dialog_open() {
+                        cx.propagate();
+                    } else {
+                        app.back(cx);
+                    }
+                }))
+            });
         // Switch library… with no library open too (Key needed, a problem, a first start), but never while locked
         // (another folder would end the lock's hold on where a key may come from), converting or starting over
         let root = root.when(self.may_switch(), |r| {
@@ -7336,9 +7307,11 @@ impl MezzotintApp {
             return root;
         }
         let root = root
-            // guided tours (ADR 0028): Take a tour… opens Help at them; a tour starts only with a library open
+            // guided tours (ADR 0028): Take a tour… lists them on a card; a tour starts only with a library open
             .on_action(Self::held(cx, |app, _: &actions::Tours, _, cx| {
-                app.go(Screen::Help(Some("tours".into())), cx);
+                app.tours_card = true;
+                app.cheat_sheet = false;
+                cx.notify();
             }))
             .on_action(Self::held(cx, |app, a: &actions::StartTour, window, cx| {
                 app.start_tour(&a.id, window, cx);
@@ -7483,14 +7456,7 @@ impl MezzotintApp {
             })
             .when(self.undo.can_redo(), |r| {
                 r.on_action(Self::held(cx, |app, _: &Redo, _, cx| app.redo_last(cx)))
-            })
-            .on_action(Self::held(cx, |app, a: &ShowMe, _, cx| {
-                if let Some(t) = help::topic(&a.topic)
-                    && let (Some(place), Some(id)) = (t.place, t.show_me)
-                {
-                    app.show(place, id, cx);
-                }
-            }));
+            });
         let root = self.collection_actions(root, cx);
         // the screen's own actions wait while the cheat-sheet is over it
         if self.sheet_shown() {
@@ -7708,7 +7674,6 @@ impl MezzotintApp {
             .child(crate::showme::anchor(
                 "nav-help",
                 chrome::action_button("nav-help", "app.help")
-                    .selected(matches!(self.screen, Screen::Help(_)))
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(Help), cx)),
             ))
             .child(
@@ -8236,11 +8201,13 @@ impl MezzotintApp {
         }
     }
 
-    /// The cheat-sheet over the screen while it shows. Opening, it takes the keyboard; closing, it lets its search go
-    /// and hands the keyboard back to what had it, unless the keyboard has moved on (a new screen took it).
-    fn cheat_sheet_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
-        if !self.cheat_sheet {
-            if self.cheat.take().is_some() {
+    /// The cheat-sheet or the Tours card over the screen while one shows. Opening, it takes the keyboard; closing, it
+    /// lets its search go and hands the keyboard back to what had it, unless the keyboard has moved on (a new screen
+    /// took it).
+    fn sheet_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        if !self.cheat_sheet && !self.tours_card {
+            self.cheat = None;
+            if std::mem::take(&mut self.sheet_up) {
                 let back = self.sheet_return.take();
                 if self.sheet_focus.contains_focused(window, cx) {
                     back.unwrap_or_else(|| self.focus.clone()).focus(window, cx);
@@ -8252,16 +8219,25 @@ impl MezzotintApp {
         if self.viewer.is_some() {
             return None;
         }
-        if self.cheat.is_none() {
+        if !std::mem::replace(&mut self.sheet_up, true) {
             self.sheet_return = window.focused(cx);
             self.sheet_focus.focus(window, cx);
+        }
+        if self.tours_card {
+            self.cheat = None;
+            return Some(crate::tour_view::tours_card(
+                &self.sheet_focus,
+                cx.weak_entity(),
+                window,
+                cx,
+            ));
         }
         let (group, unlocked) = (self.screen_group(), self.library.is_some());
         // a grid with no search box drawn (a mix to play, an empty gallery) has no key for it
         let no_search =
             group == Some(Group::Pictures) && !self.pictures.as_ref().is_some_and(|g| g.read(cx).search_shown());
         let search = self.cheat.get_or_insert_with(|| Search::new("Search keys", window, cx));
-        let sheet = help_screen::Sheet {
+        let sheet = cheat_sheet::Sheet {
             search,
             focus: &self.sheet_focus,
             group,
@@ -8269,27 +8245,10 @@ impl MezzotintApp {
             hidden: if no_search { &["pictures.search"] } else { &[] },
             app: cx.weak_entity(),
         };
-        Some(help_screen::cheat_sheet(sheet, window, cx))
+        Some(cheat_sheet::cheat_sheet(sheet, window, cx))
     }
 
-    /// Help's search, made (and given the keyboard, after `take_keyboard`) when Help opens, let go when it closes.
-    /// A key typed on Key needed doesn't wait in memory behind Help: the field is made anew.
-    fn help_state(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(self.screen, Screen::Help(_)) {
-            self.help = None;
-            return;
-        }
-        if self.help.is_none() {
-            let search = Search::new("Search help", window, cx);
-            search.input.update(cx, |s, cx| s.focus(window, cx));
-            self.help = Some(search);
-            if matches!(self.help_back, Some(Screen::KeyNeeded { .. })) {
-                self.new_key_field(window, cx);
-            }
-        }
-    }
-
-    /// The content column beside the sidebar: the notice slot (the welcome, else What's new: the welcome wins; then
+    /// The content column beside the sidebar: the notice slot (the welcome, else the update card: the welcome wins; then
     /// any notice) over the screen, and the toast floating over its foot.
     fn column(&self, body: gpui_kit::AnyElement, window: &Window, cx: &mut Context<Self>) -> gpui_kit::Div {
         let mut notices = Vec::new();
@@ -8297,7 +8256,7 @@ impl MezzotintApp {
             let hide = actions::find("app.quick_hide").map_or_default(|d| actions::keystrokes_now(d, window));
             notices.push(screens::welcome(&hide, cx));
         } else if self.whats_new && !self.busy {
-            notices.push(screens::whats_new_notice(cx));
+            notices.push(screens::updated_card(cx));
         }
         notices.extend(self.notice.clone().map(|text| screens::notice(text, cx)));
         notices.extend(self.verify_banner(cx));
@@ -8570,7 +8529,6 @@ impl MezzotintApp {
         } else if self.settings.is_none() {
             self.settings = Some(SettingsState::new(self, window, cx));
         }
-        self.help_state(window, cx);
         self.converting_state(window, cx);
         self.verify_state(cx);
         if let Some(view) = &downloads {
@@ -8650,7 +8608,6 @@ impl MezzotintApp {
                 (None, None) => screens::opening(),
             },
             Screen::Settings => settings::render(self, window, cx),
-            Screen::Help(open) => help_screen::render(self, open.as_deref(), window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::History => match (history, &self.downloads_problem) {
                 (Some(view), _) => view.into_any_element(),
@@ -8677,7 +8634,7 @@ impl MezzotintApp {
                 .map_or_else(screens::opening, IntoElement::into_any_element),
         };
         let sheet = self
-            .cheat_sheet_overlay(window, cx)
+            .sheet_overlay(window, cx)
             .into_iter()
             .chain(self.export.clone().map(IntoElement::into_any_element))
             .chain(self.plugin_chooser(window, cx))

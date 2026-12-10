@@ -1056,7 +1056,7 @@ impl GalleriesView {
         // a label and a rating lead the line under the title, drawn only when set: an unlabelled card is as it was
         let dot = colour.map(|c| crate::rating::dot(("tile-label", i), look::mark(look::label_pair(c), dark), 10.));
         let stars = crate::rating::stars(("tile-rating", i), rating, look::mark(look::STAR_RATED, dark), 12.)
-            // the first card's stars are where Help's Show me for ratings points
+            // the first card's stars are a Show me anchor
             .map(|s| {
                 if i == 0 {
                     crate::showme::anchor("tile-rating-0", s).into_any_element()
@@ -1575,7 +1575,7 @@ impl Render for GalleriesView {
                     crate::out_of_sight::NO_SAFE,
                     "Turn Safe mode off in the sidebar, pick galleries, and choose Mark as safe from their right-click \
                      menu.",
-                    Some(chrome::learn_more("safe-mode")),
+                    Some(chrome::learn_more("privacy")),
                 ),
             )
         } else if self.list.is_empty() {
@@ -1602,9 +1602,8 @@ impl Render for GalleriesView {
                  they arrive here; or import a folder of pictures you already have.",
             );
             let mut actions = vec![go, import];
-            // only while the sample pictures may be fetched (`demo::ENABLED`, or a test's source). Help and What's new
-            // get their lines in the release that flips `ENABLED`: until then the button is never drawn, and
-            // `named_labels_on_screen` needs every label Help names to be.
+            // only while the sample pictures may be fetched (`demo::ENABLED`, or a test's source). The guide gets its
+            // line in the release that flips `ENABLED`: until then the button is never drawn.
             if self.downloads.is_some() && mezzotint_core::demo::Source::current().open() {
                 let adding = self.adding.is_some();
                 actions.push(

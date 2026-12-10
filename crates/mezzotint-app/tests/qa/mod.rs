@@ -56,7 +56,6 @@ fn needs(screen: &Screen) -> Needs {
         | Screen::Search(_)
         | Screen::Downloads
         | Screen::Settings
-        | Screen::Help(_)
         | Screen::Trash
         | Screen::History
         | Screen::Log
@@ -79,7 +78,6 @@ fn library_routes() -> Vec<Screen> {
         Screen::Search("alpha".into()),
         Screen::Downloads,
         Screen::Settings,
-        Screen::Help(None),
         Screen::Trash,
         Screen::History,
         Screen::Log,
@@ -272,6 +270,56 @@ fn controls_listed_on_galleries(cx: &mut TestAppContext) {
         "{rows:#?}"
     );
     assert!(rows.iter().any(|r| r.action == Some("rules.open")), "{rows:#?}");
+}
+
+/// No two controls drawn in one frame share an id: the walks' `where <id>`, the crawler and UI tests find a control
+/// by its id, and a second one with it is unreachable that way (two `?` beside different sections, M41). Every
+/// screen an open library reaches, every Settings page, and Galleries' More menu, read from the frame's
+/// accessibility snapshot (one entry per element drawn).
+#[gpui_kit::test]
+fn control_ids_unique_per_frame(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let data = library(dir.path(), None, &[("alpha", 2), ("beta", 1)]);
+    let (view, cx) = open(cx, &data, dir.path());
+    let ids = |cx: &mut VisualTestContext| -> Vec<String> {
+        cx.update(|window, cx| {
+            begin_frame(window);
+            window.render_frame(cx);
+            window
+                .elements()
+                .iter()
+                .filter(|e| e.role().is_some())
+                .filter_map(|e| e.path().last().map(|id| format!("{id:?}")))
+                // gpui-kit's text field names its own inner element so, inside each field's own id
+                .filter(|id| id != "Name(\"input-state\")")
+                .collect()
+        })
+    };
+    let mut drawn: Vec<(String, Vec<String>)> = Vec::new();
+    for screen in library_routes() {
+        let name = format!("{screen:?}");
+        go(&view, cx, screen);
+        drawn.push((name, ids(cx)));
+    }
+    for category in mezzotint_app::settings::Category::ALL {
+        view.update(cx, |app, cx| app.open_settings(category, cx));
+        frames(cx);
+        drawn.push((format!("Settings {category:?}"), ids(cx)));
+    }
+    go(&view, cx, Screen::Galleries);
+    click(cx, "galleries-more");
+    drawn.push(("galleries-more".into(), ids(cx)));
+    let mut found = Vec::new();
+    for (place, list) in drawn {
+        let mut seen = std::collections::BTreeSet::new();
+        for id in list {
+            if !seen.insert(id.clone()) {
+                found.push(format!("{place}: {id}"));
+            }
+        }
+    }
+    found.dedup();
+    assert!(found.is_empty(), "ids drawn twice in one frame:\n{}", found.join("\n"));
 }
 
 /// Every clickable element on every screen an open library reaches, and in Galleries' More menu, is a noted control

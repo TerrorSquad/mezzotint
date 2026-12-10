@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backups and the rebuild file · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: backups and the rebuild file." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/backup.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>Backups and the rebuild file</h1>
+<h2 id="backups">Backups</h2>
+<p>On the Backup page of Settings press <strong>Choose…</strong> beside <strong>Backup folder</strong>, pick a folder on another drive, then <strong>Back up now</strong>. Mezzotint copies the library's files exactly as they are (an encrypted library stays encrypted), reads each copy back, and next time copies only what changed. Nothing is ever deleted from a backup. There is no schedule.</p>
+<p><strong>Check the backup</strong> reads every file and compares it; a damaged one is copied again next time. <strong>Restore from a backup…</strong> lists a backup's galleries: tick the ones to bring back and press <strong>Restore</strong>. Each comes back as a new gallery beside what you have; nothing is replaced.</p>
+<p>A backup carries the passphrase file too, so it opens with the passphrase or the recovery key.</p>
+<h2 id="verify-the-library">Verify the library</h2>
+<p><strong>Verify the library</strong> (the Security page) opens every file and checks each picture is what its name says. It only reads. Damaged pictures are listed with <strong>Move to Trash</strong> and <strong>Open gallery</strong>; a banner on Galleries counts them.</p>
+<h2 id="the-rebuild-file">The rebuild file</h2>
+<p>A rebuild file is a small sealed list of every gallery's title and the addresses its pictures came from, with tags, notes, marks, collections, subscriptions and unfinished downloads. It holds no pictures, so it stays a few megabytes. Keep it in a folder your sync program uploads, and a lost library can be downloaded again from it.</p>
+<p>Press <strong>Choose…</strong> beside <strong>Rebuild file folder</strong> and set the <strong>Rebuild passphrase</strong>. Mezzotint writes one a minute after the library opens and daily after that when something changed, keeping the newest 5; <strong>Write now</strong> writes one at once. The rebuild passphrase seals only these files, so another computer can read them without your recovery key.</p>
+<p>To rebuild, choose <strong>Open rebuild file…</strong> (the File menu or the palette), or <strong>Rebuild from a file…</strong> on the first start. It says what the file holds; Download makes each gallery and fetches its pictures again, at each site's pace. Stars, ratings, labels, order and covers aren't in it.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

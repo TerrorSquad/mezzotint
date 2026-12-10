@@ -522,7 +522,7 @@ fn saved_pictures_search_reruns_in_place(cx: &mut TestAppContext) {
     assert_eq!(grid.read_with(cx, |g, _| g.shown.len()), 2);
 }
 
-/// A Starred smart folder whose grid wasn't made (Help pressed first) leaves nothing for a later Starred visit.
+/// A Starred smart folder whose grid wasn't made (Settings pressed first) leaves nothing for a later Starred visit.
 #[gpui_kit::test]
 fn starred_query_not_left_over(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -532,7 +532,7 @@ fn starred_query_not_left_over(cx: &mut TestAppContext) {
     let id = view.read_with(cx, |a, _| a.smart_folders.as_ref().unwrap()[0].id.clone());
     view.update(cx, |app, cx| {
         app.open_smart(&id, cx);
-        app.go(Screen::Help(None), cx);
+        app.go(Screen::Settings, cx);
     });
     frames(cx);
     view.update(cx, |app, cx| app.go(Screen::Starred, cx));

@@ -136,9 +136,9 @@ fn changing_the_key_rebinds_it(cx: &mut TestAppContext) {
     wait_for_prefs(&data, cx, |p| p.hide_key == HideKey::Backquote);
     cx.simulate_keystrokes("`");
     assert!(view.read_with(cx, |app, _| app.hidden));
-    // with the newest What's new date, which the first open holds and the first save writes
+    // with this version, which the first open holds and the first save writes
     let first_run = Prefs {
-        whats_new_seen: Some(mezzotint_app::help::WHATS_NEW[0].date.into()),
+        last_version: Some(mezzotint_core::update::CURRENT.into()),
         ..Prefs::default()
     };
     assert_eq!(saved(&data), first_run, "saved as it was set");

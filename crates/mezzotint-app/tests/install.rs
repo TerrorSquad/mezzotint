@@ -486,10 +486,10 @@ fn version_prints_and_exits() {
     );
 }
 
-/// The shared metainfo's newest `<release>` is this version, dated with What's new's newest entry, so the
-/// `AppStream` data the Linux packages install keeps in step with the app.
+/// The shared metainfo's newest `<release>` is this version, dated as the changelog's newest release: release-please
+/// bumps the version on its marked line, never the date, so a release whose date wasn't set fails here.
 #[test]
-fn metainfo_releases_match_whats_new() {
+fn metainfo_releases_match_changelog() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../packaging/linux/io.github.TerrorSquad.Mezzotint.metainfo.xml");
     let xml = std::fs::read_to_string(&path).unwrap();
@@ -504,9 +504,13 @@ fn metainfo_releases_match_whats_new() {
         release[from..].split('"').next().unwrap().to_owned()
     };
     assert_eq!(attr("version"), env!("CARGO_PKG_VERSION"));
-    assert_eq!(
-        attr("date"),
-        mezzotint_app::help::WHATS_NEW[0].date,
-        "the newest release is What's new's newest date"
+    let changelog = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../CHANGELOG.md")).unwrap();
+    let newest = changelog
+        .lines()
+        .find(|l| l.starts_with("## "))
+        .expect("a release in the changelog");
+    assert!(
+        newest.starts_with(&format!("## [{}]", attr("version"))) && newest.ends_with(&format!("({})", attr("date"))),
+        "the newest release is the changelog's newest: {newest}"
     );
 }

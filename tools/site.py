@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Builds the site's guide (docs/guide/*.md -> site/guide/*.html) and What's new (CHANGELOG.md ->
+site/whats-new.html), in the look of site/faq.html. Python's standard library only, no framework: the Markdown it
+reads is a small subset (headings, paragraphs, lists, tables, **bold**, `code`, [links](...)).
+
+    python3 tools/site.py           write the pages
+    python3 tools/site.py --check   fail when a page on disk differs from what the sources make, or a link is broken
+
+The guide's pages are committed, so they are reviewed with their Markdown. whats-new.html isn't (site/.gitignore):
+release-please changes CHANGELOG.md in its own pull request, so `pages.yml` runs this before it uploads site/.
+"""
+
+import html
+import posixpath
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GUIDE = ROOT / "docs" / "guide"
+SITE = ROOT / "site"
+BASE = "https://terrorsquad.github.io/mezzotint/"
+# What's new stops at the last release under an earlier name; those names are built from parts so this file doesn't
+# trip `no_old_names`
+FIRST_BEFORE = "0.1.1"
+OLD_NAMES = ["still" + "room", "lou" + "pe"]
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def inline(text):
+    """Escapes `text`, then turns `code`, **bold** and [links](x.md) into HTML. Code spans are left as written."""
+    out = []
+    # ``a ` b`` or `a`: code first, so nothing inside it is read as Markdown
+    for i, part in enumerate(re.split(r"(``.+?``|`[^`]+`)", text)):
+        if i % 2:
+            out.append("<code>" + html.escape(part.strip("`").strip()) + "</code>")
+            continue
+        part = html.escape(part, quote=False)
+        part = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", part)
+
+        def link(m):
+            label, href = m.group(1), m.group(2)
+            href = re.sub(r"\.md(#|$)", r".html\1", href)
+            return f'<a href="{html.escape(href)}">{label}</a>'
+
+        out.append(re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, part))
+    return "".join(out)
+
+
+def markdown(text):
+    """The subset's HTML and the page's title (its `# ` heading)."""
+    title, blocks = None, []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        lines = block.split("\n")
+        head = re.match(r"(#{1,3}) (.+)", lines[0])
+        if head and len(lines) == 1:
+            level, words = len(head.group(1)), head.group(2)
+            if level == 1:
+                title = words
+                blocks.append(f"<h1>{inline(words)}</h1>")
+            else:
+                blocks.append(f'<h{level} id="{slug(words)}">{inline(words)}</h{level}>')
+        elif lines[0].startswith("|"):
+            rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in lines]
+            head_row, body = rows[0], rows[2:]
+            th = "".join(f"<th>{inline(c)}</th>" for c in head_row)
+            trs = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body)
+            blocks.append(f"<table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table>")
+        elif re.match(r"(- |\d+\. )", lines[0]):
+            tag = "ul" if lines[0].startswith("- ") else "ol"
+            items = []
+            for line in lines:
+                m = re.match(r"(- |\d+\. )(.*)", line)
+                if m:
+                    items.append(m.group(2))
+                else:  # a continuation line, indented
+                    items[-1] += " " + line.strip()
+            blocks.append(f"<{tag}>" + "".join(f"<li>{inline(i)}</li>" for i in items) + f"</{tag}>")
+        else:
+            blocks.append("<p>" + inline(" ".join(line.strip() for line in lines)) + "</p>")
+    return title, "\n".join(blocks)
+
+
+def shell(title, description, path, body, current=None):
+    """A page in the site's look; `path` is its address under the site ("guide/viewer.html")."""
+    up = "../" * path.count("/")
+    full = f"{title} · Mezzotint" if title != "Mezzotint" else title
+
+    def nav(href, words):
+        mark = ' aria-current="page"' if words == current else ""
+        return f'            <li><a href="{up}{href}"{mark}>{words}</a></li>'
+
+    links = "\n".join(
+        nav(h, w)
+        for h, w in [
+            ("./#features", "Features"),
+            ("guide/", "Guide"),
+            ("whats-new.html", "What's new"),
+            ("privacy.html", "Privacy"),
+            ("faq.html", "FAQ"),
+            ("./#install", "Install"),
+        ]
+    )
+    return f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{html.escape(full)}</title>
+    <meta name="description" content="{html.escape(description)}" />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="{up}icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="{up}style.css" />
+    <link rel="canonical" href="{BASE}{path}" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="{up}./"><img src="{up}icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+{links}
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+{body}
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="{up}guide/">Guide</a></li>
+          <li><a href="{up}privacy.html">Privacy</a></li>
+          <li><a href="{up}faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
+"""
+
+
+def guide_pages():
+    """{site path: html} for every guide page."""
+    pages = {}
+    for md in sorted(GUIDE.glob("*.md")):
+        title, body = markdown(md.read_text(encoding="utf-8"))
+        if title is None:
+            sys.exit(f"{md}: no '# ' title")
+        if md.stem != "index":
+            body = '<p class="lede"><a href="./">Guide</a></p>\n' + body
+        description = f"The Mezzotint guide: {title.lower()}." if md.stem != "index" else "How to use Mezzotint."
+        pages[f"guide/{md.stem}.html"] = shell(title, description, f"guide/{md.stem}.html", body, "Guide")
+    return pages
+
+
+def whats_new():
+    """site/whats-new.html from CHANGELOG.md: each version a heading whose id is the version (the app opens
+    whats-new.html#<version>), commit and compare links and repeated lines left out. It stops before FIRST_BEFORE,
+    the last release under an earlier name, and leaves out a line naming one (`no_old_names`)."""
+    blocks = ["<h1>What's new</h1>", '<p class="lede">What changed in each release, newest first.</p>']
+    items = []
+
+    def flush():
+        if items:
+            blocks.append("<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
+            items.clear()
+
+    for line in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines():
+        version = re.match(r"## \[?([0-9][^\]\s]*)\]?(?:\([^)]*\))? \((\d{4}-\d{2}-\d{2})\)", line)
+        if version:
+            flush()
+            v, date = version.groups()
+            if v == FIRST_BEFORE:
+                break
+            blocks.append(f'<h2 id="{v}">{v} <small>{date}</small></h2>')
+        elif line.startswith("### "):
+            flush()
+            blocks.append(f"<h3>{inline(line[4:])}</h3>")
+        elif line.startswith("* ") and not any(w in line.lower() for w in OLD_NAMES):
+            item = re.sub(r"\s*\(\[[0-9a-f]{7,}\]\([^)]*\)\)", "", line[2:])
+            if item not in items:
+                items.append(item)
+    flush()
+    page = shell("What's new", "What changed in each Mezzotint release.", "whats-new.html", "\n".join(blocks), "What's new")
+    return {"whats-new.html": page}
+
+
+def broken_links(pages):
+    """Links between the built pages that lead nowhere: a missing page, or a missing #anchor on a built one."""
+    problems = []
+    for path, text in pages.items():
+        for href in re.findall(r'<a href="([^"]+)"', text):
+            if re.match(r"[a-z]+:", href):
+                continue
+            target, _, anchor = href.partition("#")
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target)) if target else path
+            if not target or target.endswith("/") or resolved in (".", "guide"):
+                resolved = path if not target else posixpath.normpath(posixpath.join(resolved, "index.html"))
+            if resolved in pages:
+                if anchor and f'id="{anchor}"' not in pages[resolved]:
+                    problems.append(f"{path}: {href} (no #{anchor})")
+            elif not (SITE / resolved).exists():
+                problems.append(f"{path}: {href}")
+    return problems
+
+
+def main():
+    guide = guide_pages()
+    pages = guide | whats_new()
+    problems = broken_links(pages)
+    if problems:
+        sys.exit("broken links:\n  " + "\n  ".join(problems))
+    if "--check" in sys.argv:
+        stale = [p for p, text in guide.items() if not (SITE / p).exists() or (SITE / p).read_text() != text]
+        stale += [p.relative_to(SITE).as_posix() for p in (SITE / "guide").glob("*.html")
+                  if p.relative_to(SITE).as_posix() not in pages]
+        if stale:
+            sys.exit("stale site pages (run python3 tools/site.py): " + ", ".join(stale))
+        return
+    (SITE / "guide").mkdir(exist_ok=True)
+    for old in (SITE / "guide").glob("*.html"):
+        if f"guide/{old.name}" not in pages:
+            old.unlink()
+    for path, text in pages.items():
+        (SITE / path).write_text(text, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

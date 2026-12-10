@@ -38,7 +38,7 @@ const TEXTS: [&str; 9] = [
 
 /// Further pairs, (text or mark, what it is drawn on, the bar), each named in both themes.
 pub const CONTRAST_PAIRS: &[(&str, &str, f64)] = &[
-    // the selected row (sidebar, Help's topics, a collection): its label and a muted count beside it
+    // the selected row (sidebar, a collection): its label and a muted count beside it
     ("foreground", "list.active.background", TEXT),
     ("sidebar.foreground", "list.active.background", TEXT),
     ("muted.foreground", "list.active.background", TEXT),

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Finding and searching · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: finding and searching." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/searching.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>Finding and searching</h1>
+<p><strong>Galleries</strong> shows every gallery as a card; click one to open it. The sort orders them: <strong>Newest</strong>, <strong>Largest</strong>, <strong>Most pictures</strong> or <strong>Name</strong>. <strong>Surprise me</strong>, in the More menu (the … button), opens a gallery picked for you, more likely one you haven't looked at yet.</p>
+<h2 id="the-search-box">The search box</h2>
+<p>Type in <strong>Search galleries</strong> (Ctrl+F) to show only the galleries whose title, tags, sources or note hold those words. A gallery, <strong>Starred</strong> and a search across the library have the same box. <strong>Show pictures</strong>, in the More menu on Galleries, shows every picture the search matches.</p>
+<p>Write conditions one after another; only what matches all of them shows. A minus turns one around (<code>-starred</code>), and quotes keep words together. For example <code>site:example.org -starred w&gt;2000 shape:portrait</code>.</p>
+<table><thead><tr><th>Field</th><th>Write it</th><th>Shows</th></tr></thead><tbody><tr><td>words</td><td><code>word</code>, <code>&quot;two words&quot;</code></td><td>Title, tags, sources or note contain it, in any case.</td></tr><tr><td>site</td><td><code>site:example.org</code></td><td>From that site; sub-domains count as the same site.</td></tr><tr><td>width</td><td><code>w&gt;2000</code>, <code>width&lt;=N</code></td><td>Pictures that many pixels wide.</td></tr><tr><td>height</td><td><code>h&lt;800</code>, <code>height&gt;=N</code></td><td>Pictures that many pixels tall.</td></tr><tr><td>size</td><td><code>size&gt;2mb</code>, <code>size&lt;500kb</code></td><td>Size on disk, 1024-based.</td></tr><tr><td>count</td><td><code>count&gt;=100</code></td><td>Galleries with that many pictures.</td></tr><tr><td>type</td><td><code>type:png</code>, <code>type:jxl</code>, <code>type:video</code></td><td>Pictures of that file type.</td></tr><tr><td>added</td><td><code>added&gt;=2026-11-01</code>, <code>added:7d</code>, <code>added:2w</code></td><td>Saved on or around that date, or in the last days or weeks.</td></tr><tr><td>starred</td><td><code>starred</code></td><td>Starred pictures.</td></tr><tr><td>shape</td><td><code>shape:portrait</code>, <code>landscape</code>, <code>square</code>, <code>panorama</code></td><td>Taller, wider, square within 10 %, or at least twice as long one way.</td></tr><tr><td>tag</td><td><code>tag:cats</code>, <code>tag:&quot;red car&quot;</code></td><td>Tagged so: a picture or its gallery.</td></tr><tr><td>note</td><td><code>note:summer</code></td><td>A gallery whose note contains it.</td></tr><tr><td>rating</td><td><code>rating&gt;=4</code>, <code>rating:0</code></td><td>Rated so (0 is unrated).</td></tr><tr><td>label</td><td><code>label:red</code></td><td>The gallery's colour label.</td></tr><tr><td>unseen</td><td><code>unseen</code></td><td>A gallery never opened, a picture never shown.</td></tr><tr><td>has</td><td><code>has:note</code></td><td>The gallery has a note.</td></tr></tbody></table>
+<p>On Galleries a picture condition means the gallery has such a picture. In a gallery or on Starred a gallery condition asks about the picture's gallery. While a search has a mistake, the line under the box says what and where, and the grid keeps what it showed. <strong>Save</strong> keeps the search in the sidebar as a <a href="smart-folders.html">smart folder</a>.</p>
+<h2 id="the-filter-bar">The filter bar</h2>
+<p><strong>Filter</strong>, beside the search, opens a bar of choices: Shape, Type, Size, Width, Added and Site, then <strong>Starred only</strong> and <strong>Clear</strong>. A choice writes its condition into the search box, as if typed, so the box always says what shows. What you type shows on the bar too; a condition it can't show reads Custom. <strong>Clear</strong> takes out every condition and keeps your words.</p>
+<h2 id="where-i-was">Where I was</h2>
+<p>Mezzotint remembers the picture a gallery's viewer last showed, and whether you read it as a spread or a strip. Open the gallery again and its grid scrolls there. <strong>Continue where I was</strong>, in a gallery's right-click menu and the palette, opens the viewer right there. It is viewing history: never in a backup, dropped by quick-hide's cover and a lock, and forgotten by <strong>Clear what I've seen</strong>.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

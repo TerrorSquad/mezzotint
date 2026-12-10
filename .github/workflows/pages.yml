@@ -22,6 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # What's new from CHANGELOG.md (the guide's pages are committed; this writes them again, the same)
+      - run: python3 tools/site.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

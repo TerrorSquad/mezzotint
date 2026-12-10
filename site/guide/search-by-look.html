@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search by look · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: search by look." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/search-by-look.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>Search by look</h1>
+<p>Turn on <strong>Search by look</strong> in Settings and Mezzotint looks at each picture, on this computer only, to find them by colour and by likeness. It works on two pictures at a time in the background, pauses while a slideshow plays, and can be paused in Settings. It is off at first.</p>
+<ul><li>Colour: a colour button sits beside the search. Pick a colour, then <strong>Find this colour</strong> for pictures mostly that colour (it counts when it covers about a fifth of the picture). Pictures not looked at yet are left out, and the results say how many are still to go.</li><li>A picture file: drop one on the search box to find pictures like it. It is only read, never kept or copied.</li><li><strong>More like this</strong> (right-click a picture, or M in the viewer) shows the pictures most like it. It works with the switch off too, from each picture's fingerprint.</li><li>Words ("red car at night") need a model, downloaded once from Settings when you ask. Then the By look button beside the Galleries search sends the typed words there. With the model, the tag editor and the viewer's details also offer <strong>Suggested</strong> tags; nothing is added until you click one.</li></ul>
+<p>Results are rankings by likeness and can be wrong. What it notes of each picture stays in the library's index, sealed in an encrypted library. The model files are public and not sealed, so their presence in <code>mezzotint/models</code> shows the feature was on; remove that folder to remove them.</p>
+<h2 id="blur-faces">Blur faces</h2>
+<p><strong>Blur faces</strong>, in a picture's menu, adds a copy with every face it finds blurred. The original stays; Undo takes the copy away. It needs the face model (under 1 MB, <strong>Face model</strong> under <strong>Blur faces</strong> in Settings); faces are found on this computer and nothing about them is kept. A face turned away, very small or half hidden may be missed: look the copy over before you share it.</p>
+<h2 id="upscale">Upscale</h2>
+<p><strong>Upscale…</strong>, in a picture's menu, adds a copy two or four times as big, its detail filled in by a model. The dialog says how big and about how long; Stop ends it and adds nothing. It needs the upscale model (about 5 MB, <strong>Upscale model</strong> under <strong>Upscale</strong> in Settings). The model guesses at detail the picture never had: the copy isn't a truer record than the original.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

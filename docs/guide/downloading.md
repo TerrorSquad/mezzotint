@@ -1,0 +1,55 @@
+# Downloading
+
+Go to **Downloads**, paste a gallery address in the box and press **Download**. Ctrl+L puts the cursor in the box.
+Download only what you have the right to save.
+
+Pasting several addresses, or text with addresses in it, lists them above the box to pick from: those Mezzotint
+recognises as galleries come ticked. Untick what you don't want and press **Download**. **Open a list of
+addresses…**, under **Options** below the box, does the same with a text file (up to 1 MB, 1000 addresses).
+
+## Your downloads
+
+Each download gets a row under **Recent** with its progress and buttons to stop, resume, retry or remove it; a
+finished one's **Open** shows its gallery. The pills list **All**, **Active**, **Failed** or **Done**, and **Clear
+finished** takes the done and failed ones off the list (their galleries stay). Downloads carry on after a restart.
+
+When pictures don't arrive, the row says why in plain words ("3 not found on the site", "kept out by the site's
+robots.txt", "too small"). **Details** lists each with its reason, and **Retry** tries them again. A strip above
+the list says what needs you (a site asking for a check, downloads that found nothing, a full disk, a big download
+waiting for your yes), and the sidebar's Downloads row counts them. **Retry all** tries every failed one again.
+
+## Full size only
+
+Mezzotint downloads every picture at full size, never a thumbnail in its place: a picture whose full size isn't
+there yet waits and is tried again at night.
+
+## The pace
+
+Mezzotint asks each site politely, so the site doesn't slow you down or block you: one page at a time per site, a
+few pictures at once at most, with a pause between requests. It follows robots.txt and its crawl delay, and when a
+site says "too many requests" it waits as long as asked. What didn't finish is tried again at night, between 01:00
+and 06:00, once an hour, up to ten times. All of this can be slowed further in
+[Download settings](download-settings.md), never made faster.
+
+## Send to Mezzotint
+
+On Downloads, press **Send to Mezzotint**, then **Copy bookmarklet**, and paste it as a bookmark's address. On a
+gallery the bookmark sends that gallery; on a page of galleries, every gallery link that looks like **Gallery links
+look like**; on a favourites folder, the folder. What arrives waits on Downloads with a tick beside each address:
+nothing downloads until you press **Download**.
+
+## Pictures you deleted before
+
+Mezzotint remembers every picture it saved, so one you deleted isn't downloaded again. To fetch them anyway, open
+**Options** under the box and tick **Fetch pictures I deleted before**: it counts for that one download.
+
+## Repair
+
+**Repair**, in a gallery's right-click menu, downloads what the gallery is missing from the pages it came from:
+pictures that failed or waited, and pictures lost on disk. A picture you moved to the Trash stays away.
+
+## Pause everything
+
+**Pause downloads**, the switch at the foot of the sidebar (also in the Downloads menu, the tray and the palette),
+holds every download, Find read and watched check, and is remembered after a restart. Pictures under way finish;
+nothing new starts. **Resume** lets them go.

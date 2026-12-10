@@ -400,7 +400,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(section_title_help("Rebuild file", "rebuild"))
+                .child(section_title_help("Rebuild file", "backup"))
                 .child(meta(
                     "A small sealed list of every gallery's addresses, from which a library can be downloaded again.",
                     cx,

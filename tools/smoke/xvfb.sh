@@ -4,9 +4,8 @@
 # with Ken Burns), downloads a gallery
 # from the local fake site on the Downloads screen (x-downloads.png), finds an organizer's galleries (x-find.png) and
 # checks the window's title, then downloads an album from a second fake site answering as Piwigo
-# (x-family-done.png) and Tests the same address in the Sites section (x-sites-test.png), then opens Help,
-# searches "archive" and presses its Show me (x-help.png, x-show-me.png) and shows the keyboard cheat-sheet on
-# Galleries (x-keys.png), Settings at its Security page (x-security.png) and the Import screen from the
+# (x-family-done.png) and Tests the same address in the Sites section (x-sites-test.png), then shows the
+# keyboard cheat-sheet on Galleries (x-keys.png), Settings at its Security page (x-security.png) and the Import screen from the
 # palette (x-import.png: the folder picker itself is the desktop's, which Xvfb has none of; tests/smoke.rs draws
 # the screen with a folder's galleries), then a search opening the filter bar (x-filter.png) and saved to the
 # sidebar as a smart folder (x-saved.png), a gallery tagged from its header (x-tags.png), a collection made and opened
@@ -124,15 +123,13 @@ card=(380 150)      # the first gallery card
 tile=(310 150)      # the first picture tile
 tile2=(480 150)     # the second
 next_arrow=(1255 400) # the viewer's arrow to the next picture: its 40 px button at the stage's right, halfway down
-nav_help=(150 779)  # the sidebar's ?
-show_me=(510 258)   # Help's Show me under the archive topic's text
-paste=(600 100)     # the Downloads address box
+paste=(600 130)     # the Downloads address box (inside it with or without the Needs attention strip)
 download=(1205 166) # its Download button
-job_watch=(1204 300) # the first job row's Watch (eye) button, below the Sites row
+job_watch=(1121 300) # the first job row's Watch (bell) button, left of Show log, below the Sites row
 find_close=(1251 27) # the Find panel's close button
-sites=(246 213)     # the Sites row under the box, which opens the section
-site_test_address=(600 250) # its "Try an address" box
-site_test=(1240 250) # and its Test button
+sites=(246 251)     # the Sites row under the box (below the Needs attention strip by then), which opens it
+site_test_address=(600 288) # its "Try an address" box
+site_test=(1240 288) # and its Test button
 nav_duplicates=(70 247) # under Get's Downloads and Import and Tidy's label
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
@@ -159,7 +156,7 @@ settings_security=(250 250)
 settings_desktop=(250 390)
 settings_customise=(250 461)
 settings_statistics=(250 496) # the page after Customise
-tour_first=(300 140) # Help's first tour, First look, at the top of its Tours list
+tour_first=(640 330) # the Tours card's first row, First look (the card is centred in the window)
 # a palette entry run: Ctrl+K, the words, Enter
 palette() {
   xdotool key ctrl+k
@@ -354,16 +351,6 @@ tail -n +"$((before + 1))" "$family_log" | grep -qs 'method=pwg.categories.getIm
 ! tail -n +"$((before + 1))" "$family_log" | grep -qs '^/upload/' || { echo "xvfb: the Test fetched a picture" >&2; exit 1; }
 xdotool mousemove 700 700
 shot x-sites-test.png 2
-# Help: the sidebar's ? opens it with the keyboard in its search (not F1: this xdotool sends F1 with Alt held, and
-# tests/help.rs covers the key); "archive" finds the download archive's topic, and its Show me goes back to
-# Downloads and rings the checkbox (for three seconds, so the shot is taken at once)
-xdotool mousemove "${nav_help[@]}" click 1
-sleep 1
-xdotool type --delay 20 archive
-xdotool mousemove 700 700
-shot x-help.png 2
-xdotool mousemove "${show_me[@]}" click 1
-shot x-show-me.png 1
 # the keyboard cheat-sheet on Galleries: its keys first, then Everywhere; Esc puts it away
 xdotool key ctrl+1
 sleep 1
@@ -536,7 +523,7 @@ xdotool key Escape
 sleep 1
 [ -f "$data/mezzotint/prefs.json" ] && [ -z "$(find "$data" -maxdepth 1 -name '.mezzotint-start-over-*')" ] ||
   { echo "xvfb: Start over's Cancel removed something" >&2; exit 1; }
-# A tour: Take a tour... opens Help at its tours, the first (First look) starts with its card beside the control it
+# A tour: Take a tour... opens the Tours card, the first (First look) starts with its card beside the control it
 # rings (x-tour.png); Esc ends it where it began
 palette "take a tour"
 sleep 1
@@ -698,6 +685,6 @@ mkdir -p "$work/home" && : >"$work/home/empty.env"
 
 env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" \
   xvfb-run -a -s '-screen 0 1280x800x24' "$work/run.sh" "$tgt/release/mezzotint" "$work/data" "$PWD/$out" "$work/home" "$site" "$work/keyed/data" "$smoke_key" "$family" "$work/family.txt" "$smoke_pass" "$PWD"
-echo "xvfb: $out/x-galleries.png x-folded.png x-gallery.png x-viewer.png x-arrows.png x-spread.png x-strip.png x-details.png x-hidden.png x-play-{1,2,pre,hidden,back}.png x-kenburns.png x-selected.png x-trash.png x-palette.png x-colour.png x-duplicates.png x-compare.png x-downloads.png x-watching.png x-find.png x-family-done.png x-sites-test.png x-help.png x-show-me.png x-keys.png x-filter.png x-saved.png x-security.png x-import.png x-tags.png x-collections.png x-rated.png x-smart-dialog.png x-smart-text.png x-smart.png x-more.png x-stats.png x-hide-menu.png x-hid.png x-revealed.png x-unhidden.png x-safe.png x-panic.png x-paused.png x-desktop.png x-about.png x-start-over.png x-tour.png x-paste.png x-site-editor.png x-justified.png x-theme.png x-customise.png x-rules.png x-plugin-hosts.png x-{galleries,gallery,viewer,downloads}-dark.png"
+echo "xvfb: $out/x-galleries.png x-folded.png x-gallery.png x-viewer.png x-arrows.png x-spread.png x-strip.png x-details.png x-hidden.png x-play-{1,2,pre,hidden,back}.png x-kenburns.png x-selected.png x-trash.png x-palette.png x-colour.png x-duplicates.png x-compare.png x-downloads.png x-watching.png x-find.png x-family-done.png x-sites-test.png x-keys.png x-filter.png x-saved.png x-security.png x-import.png x-tags.png x-collections.png x-rated.png x-smart-dialog.png x-smart-text.png x-smart.png x-more.png x-stats.png x-hide-menu.png x-hid.png x-revealed.png x-unhidden.png x-safe.png x-panic.png x-paused.png x-desktop.png x-about.png x-start-over.png x-tour.png x-paste.png x-site-editor.png x-justified.png x-theme.png x-customise.png x-rules.png x-plugin-hosts.png x-{galleries,gallery,viewer,downloads}-dark.png"
 [ "${SMOKE_LOCK:-}" = 1 ] && echo "xvfb: $out/x-lock-set.png x-locked.png x-locked-empty.png x-unlocked.png x-passphrase.png"
 exit 0

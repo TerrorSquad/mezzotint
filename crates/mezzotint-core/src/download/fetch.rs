@@ -1422,7 +1422,7 @@ async fn download_once(
                 if let Some(m) = &matched
                     && pixels(info.width, info.height) <= pixels(m.width, m.height)
                 {
-                    stop.log(|| Step::InLibrary {
+                    stop.log(|| Step::Similar {
                         url: steps::kept(&info.src),
                     });
                     item.status = ItemStatus::Similar;

@@ -502,7 +502,7 @@ impl Render for HistoryView {
                     "No history yet.",
                     "Every address you download, find galleries on or watch is listed here, newest first, with how \
                      it went, even after its gallery is gone.",
-                    Some(chrome::learn_more("history")),
+                    Some(chrome::learn_more("history-and-log")),
                 ))
                 .test_support()
                 .into_any_element(),

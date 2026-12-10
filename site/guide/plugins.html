@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plugins · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: plugins." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/plugins.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>Plugins</h1>
+<p>A plugin adds to Mezzotint: actions on pictures, an importer or exporter, a site it reads for downloads, or a picture format. Open <strong>Plugins</strong> from the More menu on Galleries or the palette. Writing one is in <a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/plugins.html">docs/plugins.md</a>.</p>
+<p><strong>Install from file…</strong> picks a <code>.wasm</code> file. Before anything is installed Mezzotint shows what the plugin is and what it asks to do, with nothing ticked. Plugins aren't signed: install only plugins you trust.</p>
+<p>A plugin runs sealed off: no files, no network of its own, nothing kept between runs. You grant what it may do, one permission at a time: read galleries (never a hidden one or a path), read pictures, change the library (never delete; one run undoes in one step), add menu items, export into a folder you pick, read pages from sites you tick (at Mezzotint's pace, never with your cookies), read sites for downloads, and read picture formats.</p>
+<p>Click a plugin to <strong>Grant</strong> or <strong>Revoke</strong> a permission; its switch turns it off, <strong>Remove</strong> takes it away after asking. One marked Damaged changed on disk and never runs.</p>
+<p>While a plugin runs, a bar says so with Stop, which keeps nothing it did. A plugin stops by itself at a lock, the cover and the panic key.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

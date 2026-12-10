@@ -43,8 +43,8 @@ opens the old shape.
 - `mise run test`: nextest only. `mise run dev`: `mezzotint-cli` (`ls`, `show`, `search`, `tags`, `tag`, `export`,
   `download`, `--json`, `--key-stdin`: `docs/cli.md`). `mise run app`: the window (release build).
 - Per task (an agent working one task of a milestone): fmt, clippy, typos, taplo, the task's own tests and the
-  modules it touches (`cargo nextest run -p <crate> --test it -E 'test(/module::/)'`), plus `help::` and `qa::copy::`
-  when Help or labels change. Not per task: `mise run quick` / the full app suite, the QA suite (crawl, monkey,
+  modules it touches (`cargo nextest run -p <crate> --test it -E 'test(/module::/)'`), plus the app's `site::`
+  (`--lib`), `help::` and `qa::copy::` when the guide or labels change. Not per task: `mise run quick` / the full app suite, the QA suite (crawl, monkey,
   model, reach, budgets, a11y) and `tools/smoke/linux.sh` (screens, walks): those run once, at the very end of the
   milestone, by the lead: `mise run check -- --force`, then the screens, then the fixes. A task's report lists the
   screens it expects to change. Agents run one at a time in the main checkout on the milestone branch (no worktrees)
@@ -55,8 +55,7 @@ opens the old shape.
   covered and a Ken Burns one moving (`x-kenburns.png`), two tiles picked, set aside and in the Trash,
   the palette, a colour search (`x-colour.png`) and the Duplicates screen (`x-duplicates.png`), then a download from the fake site on the Downloads screen, watched from its row: `x-watching.png`,
   then a Piwigo album through its family, `x-family-done.png`, and the Sites Test of it, `x-sites-test.png`, then
-  Help from the sidebar, a search for "archive" and its Show me, `x-help.png` and `x-show-me.png`, and `?` on
-  Galleries, `x-keys.png`, then Settings at Security, `x-security.png`, and the Import screen,
+  `?` on Galleries, `x-keys.png`, then Settings at Security, `x-security.png`, and the Import screen,
   `x-import.png`, then a search opening the filter bar, `x-filter.png`, saved to the sidebar as a smart folder, `x-saved.png`, a
   picture rated and a smart folder made, `x-smart.png`, Settings at Statistics, `x-stats.png`, then a gallery
   hidden from its menu and revealed, `x-hid.png` and `x-revealed.png`, Safe mode, `x-safe.png`, and the panic key,
@@ -120,7 +119,8 @@ opens the old shape.
     `to_string()` back into the box; smart folders store the text.
   - Every value from a query is a bound parameter: SQL text comes only from fixed fragments per term kind
     (`sql_has_no_user_text`). At most `MAX_QUERY` characters and `MAX_CLAUSES` clauses.
-  - Help's syntax table is generated from `query::FIELDS` (`help::syntax_table`): a new field is a `FIELDS` row.
+  - The guide's syntax table (`docs/guide/searching.md`) lists every `query::FIELDS` row
+    (`guide_lists_every_field`): a new field is a `FIELDS` row and a line there.
   - Queries run off the UI thread after `SEARCH_PAUSE`, newest generation wins (`listing::run_search`); smart
     folders are read only with a library open, never drawn under the cover.
   - A picture `Source` searches only when `Source::scope()` says where; a new source (a ranked list) falls to
@@ -198,27 +198,30 @@ opens the old shape.
   - Closing the window ends a reveal and its prompt and takes an encrypted library's copied picture
     (`detach_drops_the_reveal`); the screen-lock reader and the panic key work with no window or a reopened one,
     and the panic turns Pause everything on before it locks.
-- Help (M12): `actions.rs` (the action registry: the static `ACTIONS` table of `ActionDef`s, the GPUI key bindings
-  made from it, quick-hide's `hide_bindings`, `cheat_rows`), `help.rs` (help topics as Rust data with Markdown
-  bodies, their search, `WHATS_NEW` and its "unseen" maths), `help_screen.rs` (the Help screen, the theme-coloured
-  keyboard cheat-sheet, `follow_link`) and `showme.rs` (`anchor`: the named controls a screen registers as it paints;
-  the Show me ring over one). `tests/help.rs` holds the guards.
+- Help (M12, ADR 0036): the guide is Markdown in `docs/guide/` (`index.md` and a page per area), built with What's
+  new (from `CHANGELOG.md`) into `site/` by `tools/site.py` (`mise run site`; `--check` in `check` fails on a stale
+  page). The app: `site.rs` (`open`, the one opener: `PREFIX`, `GUIDE` checked against `docs/guide/`, on a click
+  only, never under the cover or locked; `guide_links_exist`, `guide_labels_exist`, `site_prefix_pinned`),
+  `actions.rs` (the action registry: the static `ACTIONS` table of `ActionDef`s, the GPUI key bindings made from it,
+  quick-hide's `hide_bindings`, `cheat_rows`), `cheat_sheet.rs` (the theme-coloured keyboard cheat-sheet),
+  `screens::updated_card` (after an update, "Updated to <version>" once: `prefs.json` `lastVersion`) and `showme.rs`
+  (`anchor`: the named controls a screen registers as it paints; `Place`; the Show me ring over one, for tours,
+  Search settings and banners). `tests/help.rs` holds what stays.
   - Every user action is a registry entry (settings switches aren't actions). Its id (`app.toggle_blur`) is a stable
     contract: renaming one needs a `prefs.json` migration. An icon button for an action is `chrome::action_button`
     (or `action_toggle`), never a literal tooltip.
-  - Every change that adds, renames or moves a control updates its Help topic. A screen label a topic names is
-    `**bold**` in its body (bold means a screen label there, nothing else); `named_labels_on_screen` and
-    `show_me_targets_drawn` must stay green.
-  - Help text never writes a key out: it names the action, `{key:viewer.star}`, filled with the keys bound now
-    (`actions::fill_keys`; plain text such as the welcome uses `keys_for`). `keys_named_from_registry` holds it.
+  - Every user-visible change updates its guide page in Markdown; the changelog is What's new. A label on screen is
+    `**bold**` in the guide (bold means a label there, nothing else) and must be drawn somewhere
+    (`guide_labels_exist`); a `?` or Learn more names a page in `site::GUIDE` (`guide_links_exist`).
+  - Text in the app never writes a key out: a tour step names the action, `{key:viewer.star}`, filled with the keys
+    bound now (`actions::fill_keys`; plain text such as the welcome uses `keys_for`). The guide writes the default
+    keys.
   - Key overrides (ADR 0021, `keys_settings.rs`) are per library, in `prefs.json` `keys` against action ids
     (`actions::rebind` on open, the defaults on lock and close). An action with no context may not take a key text
     fields use (`is_field_key`); quick-hide's, panic's and reveal's entries are never overridden (`actions::FIXED`).
     The app's own keys are one list, `actions::APP_KEYS` (quick-hide's, panic, reveal): never an override's, and
     Settings › Keys' capture lets them through to their action; a new app-level key joins that list, never a second
     check.
-  - Every user-visible change gets a plain line in `WHATS_NEW`, one entry per date, newest first.
-  - Help links are `help:<topic>` only: the link handler drops every other address (`no_outside_links`).
 - The look (ADR 0006, `drafting-table/mezzotint/design/2026-11-29-visual-pass.md`): `look.rs` (the appearance settings `Look`, a GPUI
   global; their pure maths `Metrics`, accents, the mode from the system appearance; `apply`), `assets/theme.json`
   ("Mezzotint Light" and "Mezzotint Dark" in gpui-kit's theme schema), `assets.rs` (`AppAssets`: gpui-kit's icons plus the
@@ -305,9 +308,10 @@ opens the old shape.
     is an ordinary edit, never a file copy.
   - Right-click menus list registry ids (`GALLERY_MENU`, `PICTURE_MENU`, `VIEWER_MENU` in `actions.rs`); the palette
     lists `actions::available`. A new action is a registry row first.
-  - The window opens a browser in two places only, one open per click: Open the source page (`listing::web_page`,
-    `http`/`https` only) and About's **Release notes** (the update check's `html_url`, on
-    `github.com/TerrorSquad/mezzotint/releases/` only; ADR 0026). Help links never leave the app.
+  - The window opens a browser in three places only, one open per click: Open the source page (`listing::web_page`,
+    `http`/`https` only), About's **Release notes** (the update check's `html_url`, on
+    `github.com/TerrorSquad/mezzotint/releases/` only; ADR 0026) and the guide and What's new (`site::open`, under
+    `site::PREFIX` only; ADR 0036).
   - The 30-day purge runs `PURGE_AFTER` an open's first sync, off the UI thread, and a lock or quit stops it.
 - Labels and smart folders (M16, ADR 0017): core `labels.rs` (`labels.json`: gallery ratings and colour labels,
   picture ratings by file name; `tag-groups.json`), `seen.rs` (`seen.json` and `SeenWriter`'s batched writes, not
@@ -344,7 +348,7 @@ opens the old shape.
   - M21's surfaces read through the same filter: Surprise me and Surprise mix pick from `surprise_candidates`, and a
     pick, Play all or Continue still in flight when the view narrows opens nothing.
   - Platform calls only through safe bindings (`unsafe` stays forbidden): a feature with none is left out on that
-    system and Help says so (no screen-lock watch on macOS, no sharing switch on Linux).
+    system and the guide says so (no screen-lock watch on macOS, no sharing switch on Linux).
 - Finding by look (ADR 0015): `crates/mezzotint-core/src/looks/` (`model.rs` the pinned CLIP files, their download
   and the tract runtime; `tokenizer.rs` the CLIP tokenizer over `regex`; `colours.rs` dominant colours in Oklab, pure;
   `mod.rs` the index's `looks` table, the indexer's batches and the searches by colour, words, picture and More like
@@ -387,8 +391,8 @@ opens the old shape.
     picture and Duplicates share the one decode path. Downloads store `.jxl` as it came (never converted to WebP).
   - The compare view is always dark, has no clock, obeys `reduce_motion()`; its two decodes count in the viewer's
     budget and go on Back, a lock and the cover.
-- Ready to open (M27, ADR 0027): `docs/security/` (the threat model, the long form of Help's `encryption` topic:
-  same claims, each defence naming the test that holds it; `threat_model_tests_exist`, `threat_model_matches_help`)
+- Ready to open (M27, ADR 0027): `docs/security/` (the threat model, the long form of the guide's encryption page:
+  same claims, each defence naming the test that holds it; `threat_model_tests_exist`, `threat_model_matches_guide`)
   and `tools/scrub/` (`scan.sh`, the history scan, report only; `gitleaks.toml`, `allow.toml`).
 - `crates/mezzotint-sites`: what Mezzotint knows about gallery sites, pure (no network, no disk): `scraper` (page
   reading, picture and gallery addresses), `favourites`, `naming`, `cookies` (the jar), `http` (robots.txt,
@@ -486,8 +490,7 @@ opens the old shape.
   Fetched only on the empty Galleries' **Add sample pictures** click, through `Net` with every hop on the pinned
   hosts, its size and SHA-256 checked before the zip is read, its entries checked before any is written to a
   temporary folder outside the library, then an ordinary Copy import (undoes like one). Off (`ENABLED = false`, no
-  button) until the repository is public; the release that flips it uploads the asset and adds Help's and What's
-  new's lines. Tests reach it only through `TEST_SOURCE` / `Source::for_tests` behind the dev-only `test-demo`
+  button) until the repository is public; the release that flips it uploads the asset and adds the guide's line. Tests reach it only through `TEST_SOURCE` / `Source::for_tests` behind the dev-only `test-demo`
   feature (`demo_url_knob_test_only`).
 - Agent skills in `.claude/skills/` (see its README): `gpui-kit` for GPUI and gpui-kit code, `gpui-kit-design-guides`
   for any screen or UI review, `gpui-test` for writing or debugging GPUI tests, `gpui-bench` for frame-time work. Load
@@ -526,8 +529,8 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
   - Reachability (`reach.rs`): every action in the palette or `palette::NOT_LISTED`; within 3 clicks (or 2 and a
     key) of where it applies (`ActionDef.applies`), else `BURIED_OK` with a reason.
   - Copy lint (`copy.rs`): sentence case (`PROPER`), `…` exactly for `ActionDef::opens_dialog`, verb-first buttons
-    (`VERBS`, `NOUN_OK`), `BANNED` words and `SYNONYMS` (`ALLOWED` names place and reason). It reads labels, Help
-    and `WHATS_NEW`, not strings built at runtime (errors, toasts): keep those to the same words by hand.
+    (`VERBS`, `NOUN_OK`), `BANNED` words and `SYNONYMS` (`ALLOWED` names place and reason). It reads labels and the
+    tours, not the guide (Markdown on the site) or strings built at runtime (errors, toasts): keep those to the same words by hand.
   - Click budgets (`budgets.rs`, `tools/qa/budgets.toml`): the walk scripts run in the harness;
     `click_budgets_hold` fails a task over its clicks or keys, `every_walk_has_a_budget`.
   - Faults: core `tests/faults.rs` over `fsio` (ENOSPC, EIO, slow, vanishing), `chmod 0555`, damaged sealed files

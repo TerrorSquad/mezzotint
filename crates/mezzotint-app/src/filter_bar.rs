@@ -242,7 +242,7 @@ pub fn filter_bar(
         crate::qa::note(&"filter-starred".into(), crate::qa::Kind::Toggle, None);
         Toggle::new("filter-starred")
             .icon(IconName::Star)
-            // as test text too, so Help's labels test sees it
+            // as test text too, so UI tests see it
             .child("Starred only".test_text("Starred only"))
             .outline()
             .small()

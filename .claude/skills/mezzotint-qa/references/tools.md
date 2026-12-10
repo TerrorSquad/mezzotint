@@ -26,7 +26,7 @@ button brings back the same `Place` (screen, overlay stack, selection), and any 
 (`tree_digest`) is undone by `app.undo`.
 
 - Tests: `routes_cover_every_screen` (a new `Screen` or dialog action without a route fails), `crawl_galleries`,
-  `crawl_viewer`, `crawl_settings`, `crawl_settings_more`, `crawl_downloads`, `crawl_plugins_rules`, `crawl_help`,
+  `crawl_viewer`, `crawl_settings`, `crawl_settings_more`, `crawl_downloads`, `crawl_plugins_rules`, `crawl_tours`,
   `crawl_dialogs`, `crawl_encrypted_library`, `crawl_closed`, `undo_restores_files`.
 - **Reading a failure**: it names the route, the control or action, what broke (Place differs: before/after;
   files differ: the paths), and the steps from a fresh window. Reproduce with that test alone.
@@ -130,7 +130,7 @@ screen-reader pass is by hand: `tools/qa/charters/screen-reader.md`.
 `theme_contrast_light`, `theme_contrast_dark`, `viewer_constants_contrast`: every `CONTRAST_PAIRS` text/background
 token pair in `assets/theme.json` at WCAG AA (4.5:1 text, 3:1 large text, borders and focus rings), and `look.rs`'s
 viewer constants on the viewer's dark. A new token pair a view draws joins `CONTRAST_PAIRS`; a failing one gets the
-smallest colour change that passes (re-approve the screens, add a `WHATS_NEW` line).
+smallest colour change that passes (re-approve the screens, update its guide page).
 
 ## Reachability (`tests/qa/reach.rs`) (CI, slow set)
 
@@ -143,14 +143,14 @@ menu row, a right-click row) rather than joining `BURIED_OK`.
 
 ## Copy lint (`tests/qa/copy.rs`) (CI)
 
-Every registry label and description, every noted control's label, Help's titles and bodies, `WHATS_NEW`:
+Every registry label and description, every noted control's label, the tours' titles and steps:
 `copy_sentence_case` (`PROPER` keeps capitals), `copy_ellipsis_for_dialogs` (an action with
 `ActionDef::opens_dialog` ends in `…`, never `...`; one that acts at once doesn't), `copy_verb_first` (`VERBS`, or
 a noun in `NOUN_OK` with its reason), `copy_no_banned_words` (`BANNED`: set aside, purge, invalid, abort, please,
 just, e.g., config, directory, "!" and more, each with its replacement; `ALLOWED` names place and reason),
 `copy_one_word_per_thing` (`SYNONYMS`: picture, gallery, Trash, star, folder). **It does not read** error strings
 built at runtime (search errors, job errors, toasts): read those by eye in screenshots. A renamed label updates
-its Help topic and `WHATS_NEW` (`named_labels_on_screen` must stay green).
+its guide page in `docs/guide/` (`guide_labels_exist` must stay green).
 
 ## Fault tests (CI; one by hand)
 

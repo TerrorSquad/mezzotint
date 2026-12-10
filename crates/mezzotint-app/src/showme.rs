@@ -1,7 +1,9 @@
-//! Show me: the named controls a help topic can point at, and the ring drawn over one. GPUI has no DOM to query, so
+//! Show me: the named controls a tour's step (or Settings' search, a banner's Review) can point at, and the ring
+//! drawn over one. GPUI has no DOM to query, so
 //! screens name their controls as they draw (`anchor`), the root forgets every name at the start of a frame, and the
 //! ring, drawn last, reads this frame's bounds. Anchors go on controls only, never on grid tiles.
 
+use crate::app::Screen;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{
     AnyElement, App, BorderStyle, Bounds, DispatchPhase, Element, ElementId, Global, GlobalElementId,
@@ -10,6 +12,46 @@ use gpui_kit::{
 };
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
+
+/// The screens Show me (a tour's step, Settings' search, a banner's Review) can go to; each maps to an `app::Screen`
+/// reachable with `go`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Galleries,
+    Starred,
+    Downloads,
+    Settings,
+    Trash,
+    History,
+    Log,
+    Duplicates,
+    Rules,
+    /// The Plugins screen (only in a build with the plugin host).
+    #[cfg(feature = "plugins")]
+    Plugins,
+    /// A gallery's screen: the one on screen, else the first listed (`MezzotintApp::go` reads the empty name so).
+    Gallery,
+}
+
+impl Place {
+    #[must_use]
+    pub fn screen(self) -> Screen {
+        match self {
+            Place::Galleries => Screen::Galleries,
+            Place::Starred => Screen::Starred,
+            Place::Downloads => Screen::Downloads,
+            Place::Settings => Screen::Settings,
+            Place::Trash => Screen::Trash,
+            Place::History => Screen::History,
+            Place::Log => Screen::Log,
+            Place::Duplicates => Screen::Duplicates,
+            Place::Rules => Screen::Rules,
+            #[cfg(feature = "plugins")]
+            Place::Plugins => Screen::Plugins,
+            Place::Gallery => Screen::Gallery(String::new()),
+        }
+    }
+}
 
 /// How long the ring stays, on the executor's clock; any click or key takes it away sooner.
 pub const RING_FOR: Duration = Duration::from_secs(3);
