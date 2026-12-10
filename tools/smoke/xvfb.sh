@@ -9,7 +9,7 @@
 # Galleries (x-keys.png), Settings at its Security page (x-security.png) and the Import screen from the
 # palette (x-import.png: the folder picker itself is the desktop's, which Xvfb has none of; tests/smoke.rs draws
 # the screen with a folder's galleries), then a search opening the filter bar (x-filter.png) and saved to the
-# sidebar (x-saved.png), a gallery tagged from its header (x-tags.png), a collection made and opened
+# sidebar as a smart folder (x-saved.png), a gallery tagged from its header (x-tags.png), a collection made and opened
 # (x-collections.png), a picture rated and a smart folder made (x-smart.png), Galleries' More menu (x-more.png) and
 # Settings › Statistics
 # (x-stats.png), then a gallery hidden, revealed and shown again (x-hide-menu.png, x-hid.png, x-revealed.png,
@@ -140,7 +140,7 @@ duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
 search_save=(973 23) # Galleries' Save (the bookmark) beside the search, left of the sort
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-collection_new=(179 382) # the + beside Collections, under the saved search the filter step left
+collection_new=(179 382) # the + beside Collections (the filter step's smart folder undone)
 collection_0=(100 411) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
@@ -387,7 +387,7 @@ shot x-import.png 2
 xdotool key ctrl+1
 sleep 1
 # the filter bar: a search with conditions opens it under the box (x-filter.png); Save names it (Enter keeps the
-# search's own text as its name) and it shows in the sidebar under Saved searches (x-saved.png)
+# search's own text as its name) and it shows in the sidebar under Smart folders (x-saved.png)
 xdotool key ctrl+f
 xdotool type --delay 20 "w>500 shape:landscape"
 xdotool mousemove 700 700
@@ -397,8 +397,8 @@ sleep 1
 xdotool key Return
 xdotool mousemove 700 700
 shot x-saved.png 2
-[ "$(convert "$out/x-saved.png" -crop 200x120+0+170 +repage -unique-colors -format "%[fx:w]" info:)" -gt 1 ] ||
-  { echo "xvfb: no saved search in the sidebar" >&2; exit 1; }
+grep -qs 'shape:landscape' "$data/stillroom/smart-folders.json" ||
+  { echo "xvfb: the saved search wasn't written as a smart folder" >&2; exit 1; }
 xdotool key ctrl+z
 sleep 6
 # a gallery tagged from its header: Edit tags, a tag and Enter, then Enter in the empty field is Done (x-tags.png)
