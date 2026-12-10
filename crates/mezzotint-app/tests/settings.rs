@@ -562,6 +562,8 @@ fn downloads_smallest_picture(cx: &mut TestAppContext) {
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+    // focus and blur reach their subscribers only in an active window
+    cx.update(|window, _| window.activate_window());
     click(cx, "settings-cat-downloads");
     frames(cx);
     for id in [
@@ -620,6 +622,23 @@ fn downloads_smallest_picture(cx: &mut TestAppContext) {
         Some(10000),
         "the last good value"
     );
+    // left with a size that doesn't read: the field shows what is saved again
+    let search = view.read_with(cx, |app, _| app.settings.as_ref().unwrap().search.clone());
+    let leave = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| search.update(cx, |s, cx| s.focus(window, cx)));
+        frames(cx);
+    };
+    leave(cx);
+    assert_eq!(field.read_with(cx, |f, _| f.value().to_string()), "10000");
+    assert!(!has(cx, "smallest-width-bad"));
+    // Custom picked and left empty: the select goes back to what is saved (Off), its field away
+    choose(2, "Custom", cx);
+    assert!(has(cx, "settings-smallest-height-custom"));
+    cx.update(|window, cx| sides[2].1.update(cx, |s, cx| s.focus(window, cx)));
+    leave(cx);
+    assert!(!has(cx, "settings-smallest-height-custom"));
+    let shown = sides[2].0.read_with(cx, |s, cx| s.selected_index(cx).map(|i| i.row));
+    assert_eq!(shown, Some(0), "Off");
     typed("1500", cx);
     wait_for_prefs(&data, cx, |p| p.downloads.smallest.width == Some(1500));
     assert!(!has(cx, "smallest-width-bad"));

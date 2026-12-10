@@ -791,19 +791,40 @@ fn smallest_controls(
             },
         ));
         let chosen = select.clone();
-        watch.push(cx.subscribe(&field, move |app, input, e: &InputEvent, cx| {
-            if matches!(e, InputEvent::Change)
-                && custom_chosen(&chosen, cx)
-                && let Ok(Some(n)) = parse_pixels(&input.read(cx).value())
-            {
-                let d = DownloadPrefs {
-                    smallest: with_side(app.prefs.downloads.smallest, side, Some(n)),
-                    ..app.prefs.downloads
-                };
-                app.set_download_prefs(d, cx);
-            }
-            cx.notify();
-        }));
+        watch.push(
+            cx.subscribe_in(&field, window, move |app, input, e: &InputEvent, window, cx| {
+                if !custom_chosen(&chosen, cx) {
+                    return;
+                }
+                let typed = parse_pixels(&input.read(cx).value());
+                let saved = smallest_side(app.prefs.downloads.smallest, side);
+                match e {
+                    InputEvent::Change => {
+                        if let Ok(Some(n)) = typed {
+                            let d = DownloadPrefs {
+                                smallest: with_side(app.prefs.downloads.smallest, side, Some(n)),
+                                ..app.prefs.downloads
+                            };
+                            app.set_download_prefs(d, cx);
+                        }
+                    }
+                    // left showing other than what is saved (a bad size, nothing typed, or a common size typed):
+                    // the row shows what is saved
+                    InputEvent::Blur if smallest_choice(saved) != SMALLEST_CHOICES.len() - 1 || typed != Ok(saved) => {
+                        let at = smallest_choice(saved);
+                        if at == SMALLEST_CHOICES.len() - 1
+                            && let Some(n) = saved
+                        {
+                            input.update(cx, |f, cx| f.set_value(n.to_string(), window, cx));
+                        } else {
+                            chosen.update(cx, |s, cx| s.set_selected_index(Some(IndexPath::new(at)), window, cx));
+                        }
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            }),
+        );
         controls.push((select, field));
     }
     (controls, watch)
