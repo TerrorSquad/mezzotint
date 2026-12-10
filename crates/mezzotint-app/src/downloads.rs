@@ -2169,6 +2169,20 @@ impl DownloadsView {
             .into_any_element()
     }
 
+    /// The toolbar's Retry all: disabled, saying why, with nothing to try again.
+    fn retry_button(&self) -> AnyElement {
+        let can_retry = self.can_retry();
+        chrome::action_button("downloads-retry-all", "downloads.retry_all")
+            .label("Retry all")
+            .outline()
+            .disabled(!can_retry)
+            .when(!can_retry, |b| {
+                b.tooltip("Nothing failed, so there is nothing to retry")
+            })
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx))
+            .into_any_element()
+    }
+
     /// Needs attention: under the toolbar, one line per kind of problem that needs the owner, each with what to do
     /// about it. Counts only (`Problems`); nothing at all while everything is fine.
     fn attention(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -2270,6 +2284,26 @@ impl DownloadsView {
 
     /// The paste box: a card with Download inside at the bottom-right, "Find its galleries" beside it when the first
     /// address can be read as a list, and the rarer options behind "Options".
+    /// The addresses box's text field.
+    fn box_text(&self) -> gpui_kit::Stateful<gpui_kit::Div> {
+        // a wheel over a box with more lines than it shows is the box's, never the screen's: the field
+        // scrolls its own lines first (its listener is the inner one), then the wheel stops here, short of
+        // the column around it, even where the field would let it go (at either end of its lines). A box
+        // whose lines all show leaves the wheel to the screen.
+        div()
+            .id("downloads-box-text")
+            .debug_selector(|| "downloads-box-text".into())
+            .on_scroll({
+                let input = self.input.clone();
+                move |_, _, cx| {
+                    if input.read(cx).value().lines().count() > BOX_LINES {
+                        cx.stop_propagation();
+                    }
+                }
+            })
+            .child(Textarea::new(&self.input).appearance(false))
+    }
+
     fn paste_box(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let label = self.add_label(cx);
@@ -2351,24 +2385,7 @@ impl DownloadsView {
             .border_1()
             .border_color(theme.border)
             .bg(theme.secondary)
-            .child(
-                // a wheel over a box with more lines than it shows is the box's, never the screen's: the field
-                // scrolls its own lines first (its listener is the inner one), then the wheel stops here, short of
-                // the column around it, even where the field would let it go (at either end of its lines). A box
-                // whose lines all show leaves the wheel to the screen.
-                div()
-                    .id("downloads-box-text")
-                    .debug_selector(|| "downloads-box-text".into())
-                    .on_scroll({
-                        let input = self.input.clone();
-                        move |_, _, cx| {
-                            if input.read(cx).value().lines().count() > BOX_LINES {
-                                cx.stop_propagation();
-                            }
-                        }
-                    })
-                    .child(Textarea::new(&self.input).appearance(false)),
-            )
+            .child(self.box_text())
             .child(
                 // too narrow for one line (the Find panel open beside it), the buttons move down a line, whole,
                 // rather than squeezing into each other
@@ -2447,16 +2464,7 @@ impl Render for DownloadsView {
         let watch_hint = self.watch_hint(cx);
         let paste = crate::showme::anchor("downloads-box", self.paste_box(cx));
         let send = self.send_button(cx);
-        let can_retry = self.can_retry();
-        let retry = chrome::action_button("downloads-retry-all", "downloads.retry_all")
-            .label("Retry all")
-            .outline()
-            .disabled(!can_retry)
-            .when(!can_retry, |b| {
-                b.tooltip("Nothing failed, so there is nothing to retry")
-            })
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx))
-            .into_any_element();
+        let retry = self.retry_button();
         let attention = self.attention(cx);
         let jobs = div()
             .flex_1()

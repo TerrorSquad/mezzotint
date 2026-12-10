@@ -1213,16 +1213,16 @@ fn needs_attention_groups(cx: &mut TestAppContext) {
         assert!(shown(cx, id), "{id}");
     }
     assert!(shown(cx, "downloads-problems-badge"));
-    assert_eq!(view.read_with(cx, |a, cx| a.downloads_problems(cx)), 7);
+    assert_eq!(view.read_with(cx, MezzotintApp::downloads_problems), 7);
     assert!(
-        view.read_with(cx, |a, cx| a.downloads_label(cx))
+        view.read_with(cx, MezzotintApp::downloads_label)
             .ends_with("7 need attention")
     );
 
-    view.update(cx, |a, cx| a.cover(cx));
+    view.update(cx, MezzotintApp::cover);
     frame(cx);
     assert_eq!(
-        view.read_with(cx, |a, cx| a.downloads_problems(cx)),
+        view.read_with(cx, MezzotintApp::downloads_problems),
         0,
         "nothing under the cover"
     );
@@ -1370,7 +1370,7 @@ fn wheel_over_the_box_scrolls_only_the_box(cx: &mut TestAppContext) {
     let box_offset = |cx: &mut VisualTestContext| input.read_with(cx, |s, _| s.scroll_offset());
     let at = cx.debug_bounds("downloads-box-text").unwrap().center();
     let column_before = column.offset();
-    let mut wheel = |cx: &mut VisualTestContext, delta: ScrollDelta| {
+    let wheel = |cx: &mut VisualTestContext, delta: ScrollDelta| {
         let before = box_offset(cx);
         cx.simulate_event(ScrollEvent {
             position: at,
