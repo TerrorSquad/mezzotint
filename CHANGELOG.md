@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.4.0](https://github.com/TerrorSquad/mezzotint/compare/v0.3.0...v0.4.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **library:** a library made by an earlier version doesn't open.
+
+### Features
+
+* **downloads:** Needs attention strip, Retry all and the sidebar's problems badge ([88973f4](https://github.com/TerrorSquad/mezzotint/commit/88973f4b71aeccde9a1dc3afa040ccfaebbbc0c0))
+* **downloads:** Retry all in the engine, leaving downloads held by a site's check ([fac8adc](https://github.com/TerrorSquad/mezzotint/commit/fac8adc8c5c3d877c0d9822734f936c5d328fe3f))
+* **downloads:** Smallest picture, checked before the download ([8bddbb4](https://github.com/TerrorSquad/mezzotint/commit/8bddbb477dc5f3ee3b3734eb31b9d5457b738e37))
+* **find,downloads:** empty pages end a folder, a link shows its own galleries, Retry all, Needs attention, several folders at once (M39) ([0609606](https://github.com/TerrorSquad/mezzotint/commit/0609606d1343719a298f00365d98fbe6a9108500))
+* **find:** several folders at once, a row each, their galleries ticked in one list and one Download ([b28c156](https://github.com/TerrorSquad/mezzotint/commit/b28c15612da9d5b391db2dda386e71a55dc19e2b))
+* **library:** the encryption's labels are Mezzotint's own ([b2efbac](https://github.com/TerrorSquad/mezzotint/commit/b2efbac1d83c2ca5d78369af58bd69d8c7def6b1))
+* **rebuild:** the rebuild dialog, its toast, Help and ADR 0031 count the unfinished downloads ([eed379d](https://github.com/TerrorSquad/mezzotint/commit/eed379dd8c39604bf65cb9de039984cf70d9b8e5))
+* **rebuild:** the rebuild file lists unfinished downloads and a rebuild adds them again ([29b46de](https://github.com/TerrorSquad/mezzotint/commit/29b46de81e1f93113ad2db71d6fe8932675e73bf))
+* **settings:** a Sign-ins page listing each site's cookies by count and expiry, with Import cookies.txt… and Forget ([bf39bb5](https://github.com/TerrorSquad/mezzotint/commit/bf39bb5d8f6ab0ea1efee51c661e79e9337f0611))
+* **sign-ins:** import a cookies.txt into the jar, each cookie under its own site, and forget a site ([30c430c](https://github.com/TerrorSquad/mezzotint/commit/30c430c89e26f52021a8b7a128863fe857b4d9ef))
+* **sign-ins:** Settings › Sign-ins with Import cookies.txt…, its Help topic; the rebuild file keeps unfinished downloads (M38) ([63b10c8](https://github.com/TerrorSquad/mezzotint/commit/63b10c8163aa87dc9f303e558d968344223ba8ca))
+
+
+### Bug Fixes
+
+* **downloads:** a wheel over a full addresses box scrolls only the box ([4ad5108](https://github.com/TerrorSquad/mezzotint/commit/4ad5108fb4338c6e839ee6f8cad92a0281197466))
+* **downloads:** Needs attention counts a change that lands inside its second ([0fc5672](https://github.com/TerrorSquad/mezzotint/commit/0fc56728c25956bc95b49a77f2333e23cda2d769))
+* **find:** a check's message is plain sentences, without brackets inside brackets ([cf63413](https://github.com/TerrorSquad/mezzotint/commit/cf63413be5f6936a29df597e3779ca25b44baa52))
+* **find:** a folder is its whole path and every parameter but the paging ones ([1e959a8](https://github.com/TerrorSquad/mezzotint/commit/1e959a843841162dee3f304d08a17dd88f90662d))
+* **find:** a folder's heading in the combined list puts its count first and cuts a long address ([3f3223f](https://github.com/TerrorSquad/mezzotint/commit/3f3223f178f0cab02c2c3379a86b0432b3cf3603))
+* **find:** empty pages at a folder's end finish the read, not a check ([85c2dda](https://github.com/TerrorSquad/mezzotint/commit/85c2dda09e3edcf055fc35bf972e4400a10b0147))
+* **help:** the Find topic says pictures, the copy lint's word ([f038c37](https://github.com/TerrorSquad/mezzotint/commit/f038c3754b7da192038a412cbc31d41fea1924d6))
+* **sign-ins:** the jar makes its folder through fsio, and the fsio guard covers cookies.rs ([b38a4c8](https://github.com/TerrorSquad/mezzotint/commit/b38a4c8b47e91751f6876b94c419a9e3cdc0ad99))
+
 ## [0.3.0](https://github.com/TerrorSquad/mezzotint/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
