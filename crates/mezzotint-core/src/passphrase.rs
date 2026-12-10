@@ -67,8 +67,8 @@ pub fn new_params() -> Params {
 const MAX_M_KIB: u32 = 1 << 20;
 const MAX_T: u32 = 20;
 const MAX_P: u32 = 16;
-const SALT_BYTES: usize = 16;
-const NONCE_BYTES: usize = 12;
+pub(crate) const SALT_BYTES: usize = 16;
+pub(crate) const NONCE_BYTES: usize = 12;
 /// The key text (44 characters) and the GCM tag.
 const WRAPPED_BYTES: usize = 44 + 16;
 /// The file is a few hundred bytes; a bigger one isn't read at all.
@@ -117,7 +117,9 @@ pub fn argon_runs() -> usize {
     ARGON_RUNS.load(Ordering::Relaxed)
 }
 
-fn bounded(p: Params) -> Result<argon2::Params, PassError> {
+/// `p` within what a file may ask for, as argon2's parameters; anything beyond is `Damaged`. The rebuild file
+/// (ADR 0031) reads its header through this too.
+pub(crate) fn bounded(p: Params) -> Result<argon2::Params, PassError> {
     if p.m_kib > MAX_M_KIB || p.t > MAX_T || p.p > MAX_P {
         return Err(PassError::Damaged);
     }
@@ -125,17 +127,22 @@ fn bounded(p: Params) -> Result<argon2::Params, PassError> {
     argon2::Params::new(p.m_kib, p.t, p.p, Some(32)).map_err(|_| PassError::Damaged)
 }
 
-fn wrapping_key(passphrase: &str, salt: &[u8], params: argon2::Params) -> Result<Aes256Gcm, PassError> {
+/// Argon2id of `passphrase` under `salt`: the 32-byte key a wrap (or a rebuild file, ADR 0031) is sealed with.
+pub(crate) fn derive(passphrase: &str, salt: &[u8], params: argon2::Params) -> Result<Zeroizing<[u8; 32]>, PassError> {
     #[cfg(feature = "test-argon")]
     ARGON_RUNS.fetch_add(1, Ordering::Relaxed);
     let mut out = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into(passphrase.as_bytes(), salt, &mut *out)
         .map_err(|_| PassError::Damaged)?;
-    Ok(Aes256Gcm::new(&(*out).into()))
+    Ok(out)
 }
 
-fn unhex<const N: usize>(s: &str) -> Result<[u8; N], PassError> {
+fn wrapping_key(passphrase: &str, salt: &[u8], params: argon2::Params) -> Result<Aes256Gcm, PassError> {
+    Ok(Aes256Gcm::new(&(*derive(passphrase, salt, params)?).into()))
+}
+
+pub(crate) fn unhex<const N: usize>(s: &str) -> Result<[u8; N], PassError> {
     let b = s.as_bytes();
     if b.len() != 2 * N {
         return Err(PassError::Damaged);
