@@ -1,7 +1,8 @@
 //! Guards over the repository's own files (M27, ADR 0027): every Cargo manifest's licence, CONTRIBUTING's commands
 //! and links, a notice for every bundled or test picture, every fixture key allow-listed for the secret scan, and
 //! the security files (SECURITY.md and the code of conduct name one contact, every test the threat model names
-//! exists, the issue forms parse and ask for nothing private). They read files only, by line where YAML is
+//! exists, the issue forms parse and ask for nothing private), and no tracked file names the app's earlier names
+//! (ADR 0034). They read files only, by line where YAML is
 //! concerned (no YAML dependency for a guard); nothing here builds or runs.
 #![allow(clippy::unwrap_used)]
 
@@ -391,4 +392,38 @@ fn site_icon_is_the_app_icon() {
         read("crates/mezzotint-app/assets/icon.svg"),
         "copy crates/mezzotint-app/assets/icon.svg over site/icon.svg"
     );
+}
+
+/// Neither of the app's earlier names appears in a tracked file, in any case (ADR 0034): nothing in Mezzotint refers
+/// to them. `CHANGELOG.md` keeps past release notes as they were. Binary files (not UTF-8) are skipped.
+#[test]
+fn no_old_names() {
+    // built from parts, so this file doesn't trip its own guard
+    let words = [["still", "room"].concat(), ["lou", "pe"].concat()];
+    let out = std::process::Command::new("git")
+        .args(["ls-files", "-z"])
+        .current_dir(root())
+        .output()
+        .expect("git runs");
+    assert!(out.status.success(), "git ls-files failed");
+    let mut hits = Vec::new();
+    for rel in String::from_utf8(out.stdout)
+        .unwrap()
+        .split('\0')
+        .filter(|r| !r.is_empty())
+    {
+        if rel == "CHANGELOG.md" {
+            continue;
+        }
+        let Some(text) = fs::read(root().join(rel)).ok().and_then(|b| String::from_utf8(b).ok()) else {
+            continue;
+        };
+        for (n, line) in text.lines().enumerate() {
+            let lower = line.to_lowercase();
+            if words.iter().any(|w| lower.contains(w.as_str())) {
+                hits.push(format!("{rel}:{}: {}", n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(hits.is_empty(), "earlier names in tracked files:\n{}", hits.join("\n"));
 }
