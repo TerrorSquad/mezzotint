@@ -530,7 +530,7 @@ impl Edged {
 const FOCUS_KEPT: usize = 512;
 
 /// Where the eye goes in a picture the viewer already decoded (GPUI's BGRA frame), read in place: no second decode,
-/// no copy. The whole picture, as sharp read it for Loupe: a smaller stand-in moves the point.
+/// no copy. The whole picture, at its own size: a smaller stand-in moves the point.
 fn focus_of(image: &RenderImage) -> Option<(f32, f32)> {
     let (w, h) = image_size(image);
     let bytes = image.as_bytes(0)?;

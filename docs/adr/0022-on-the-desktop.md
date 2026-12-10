@@ -115,7 +115,7 @@ covers each in turn: Pause everything, the tray, running in the background and t
   panel may come up after Mezzotint) the window opens, since there would be no way to it. Beside a running
   Mezzotint it exits quietly: it asks the socket by connecting without a message (`instance::running`), so the
   running window doesn't come forward.
-- **`desktop.json`:** `<config>/stillroom/desktop.json`, beside the remembered `data-dir` file, per user and plain,
+- **`desktop.json`:** `<config>/mezzotint/desktop.json`, beside the remembered `data-dir` file, per user and plain,
   because the tray shows before any library opens. It holds `keepRunning` and `plainTrayIcon` and nothing else: no
   library's name, path, count or anything it contains (the remembered-folder file already says which folder was
   used last; this file adds nothing about it). Read field by field; a bad file or field is its default; written

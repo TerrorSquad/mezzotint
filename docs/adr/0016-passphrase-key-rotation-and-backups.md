@@ -53,10 +53,10 @@ writes outside the usual paths, so the rules are set down together here.
 
 ## Decision
 
-- **The passphrase wraps the key, it doesn't replace it.** `<data>/stillroom/passphrase.json` holds the key text
+- **The passphrase wraps the key, it doesn't replace it.** `<data>/mezzotint/passphrase.json` holds the key text
   sealed with AES-256-GCM under a key Argon2id makes from the passphrase:
   `{"v":1,"kdf":"argon2id","m":65536,"t":3,"p":4,"salt":"<32 hex>","nonce":"<24 hex>","wrapped":"<hex>"}`,
-  associated data `stillroom-passphrase-v1`, mode 0600, written atomically (temp file, then rename). The key stays
+  associated data `mezzotint-passphrase-v1`, mode 0600, written atomically (temp file, then rename). The key stays
   the library's one secret: changing the passphrase rewrites one small file, and the key still opens the library
   when the passphrase is forgotten. Only a key that opens `key-check` is ever wrapped.
 - **Argon2id parameters:** m = 64 MiB, t = 3, p = 4 (RFC 9106's second recommended option), a 16-byte salt from the
@@ -75,7 +75,7 @@ writes outside the usual paths, so the rules are set down together here.
 - **A passphrase is a typed source** (ADR 0008): after an auto-lock it opens the library like a typed key, and
   `MEZZOTINT_KEY`, `.env` and the plain keychain entry stay unread.
 - **Encrypting and rotating are one conversion engine** (milestone 18, Task 2): gallery by gallery into
-  `.converting/` and swapped in, with a plain journal (`<data>/stillroom/convert.json`) that holds nothing secret,
+  `.converting/` and swapped in, with a plain journal (`<data>/mezzotint/convert.json`) that holds nothing secret,
   resumable at every step. A gallery is converted whole or not at all. While the journal exists the library can't
   be opened (`LibraryError::Converting`), so nothing acts on a half-converted library. The download archive keeps
   its own random digest key, stored sealed by the library key and sealed again by a conversion, so its digests stay
@@ -90,7 +90,7 @@ writes outside the usual paths, so the rules are set down together here.
     `resume` checks the new key against `key-check-next` (`KeyMismatch`), converts what is left and commits. A
     gallery's steps: build under `.converting/<n>` (its slot in the journal; pictures streamed and renamed to their content id under the
     new key, every JSON file with old picture names replaced in keys and values, other files sealed again; each file
-    read back), keep the renames sealed in `stillroom/convert-names/` (for job items), move the original to
+    read back), keep the renames sealed in `mezzotint/convert-names/` (for job items), move the original to
     `.converting/<n>.old`, move the build in, record, then remove the original and the thumbnail files in
     `thumbs/<g>` (only files shaped as Mezzotint's thumbnails; the folder goes when that empties it). A stop before the
     record redoes the gallery from the original (or finishes the swap if the original was already moved aside);
@@ -99,7 +99,7 @@ writes outside the usual paths, so the rules are set down together here.
     `gallery.json` `title` to the old folder name when it has none (writing a `gallery.json` when there is none).
     Folders the library format doesn't make (`Not_A_Gallery`) are refused by an Encrypt and listed, since their
     plain names would stay.
-  - Own files: everything under `<data>/stillroom/` is sealed again file by file (a file the new key opens is
+  - Own files: everything under `<data>/mezzotint/` is sealed again file by file (a file the new key opens is
     skipped after a stop) except the index, `models/`, `partial/` (emptied), `passphrase.json` (Task 3 rewraps it),
     `library-id.json` (plain on purpose, below), the journal and `sites/*.toml`. `OWN_FILES` lists the own files
     that must end up sealed (prefs, cookies, subscriptions, saved searches, `not-same.json`, jobs, favourites, site
@@ -123,8 +123,8 @@ writes outside the usual paths, so the rules are set down together here.
   moves the key again; only then does `finish_commit` remove the journal. Until it does, start-up comes back to the
   Converting screen, which reads the next-key places, so the new key is never left only in a place Mezzotint stops
   reading.
-- **Keychain entries are per library:** `stillroom://library-key/<library id>` and
-  `stillroom://library-key-next/<library id>`, the id from `<data>/stillroom/library-id.json` (32 random hex
+- **Keychain entries are per library:** `mezzotint://library-key/<library id>` and
+  `mezzotint://library-key-next/<library id>`, the id from `<data>/mezzotint/library-id.json` (32 random hex
   digits, made the first time a key is saved there or a backup is made). The id is plain even in an encrypted
   library: it is no secret, and the entry is read before any key is known. So a conversion, a Save in keychain or a
   start-up tidy of one library never reads, replaces or deletes another library's key. With no journal, start-up
@@ -163,10 +163,9 @@ writes outside the usual paths, so the rules are set down together here.
   drop that place from there yet.
 - The id in `library-id.json` is tied to its folder (a digest of the data folder's real path, never the path;
   salted with the id and left off backups since ADR 0019): a
-  copied or moved folder makes an id of its own, remembers the earlier ones (`was`), and finds its key under them
-  or under the one shared `stillroom://library-key` entry that Mezzotint used before entries were per library, each
-  only when it opens this folder's `key-check`, then copies it into its own entry. The shared and earlier entries
-  are never changed or removed. A backup made under an earlier id is still this library's. The start-up tidy
+  copied or moved folder makes an id of its own, remembers the earlier ones (`was`), and finds its key under them,
+  each only when it opens this folder's `key-check`, then copies it into its own entry. The earlier entries are
+  never changed or removed. A backup made under an earlier id is still this library's. The start-up tidy
   removes a next-key entry only when its key opens nothing here, and never while a Start is writing its places.
 - The Converting screen holds the old and the new key while it runs and has no auto-lock (no library is open to
   lock); quitting lets them go, and the run carries on next time.

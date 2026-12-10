@@ -15,7 +15,7 @@ from the recommended defaults) are recorded there.
 
 ### 1. The `net` permission: GETs only, through the polite lanes, only to granted hosts
 
-- **One interface, `stillroom:plugin/net@0.1.0`** (`wit/net.wit`): `get(url, kind) -> result<page, net-error>`,
+- **One interface, `mezzotint:plugin/net@0.1.0`** (`wit/net.wit`): `get(url, kind) -> result<page, net-error>`,
   `kind` page or json. A page is the final address, the status, the content type and the body, at most 8 MiB (the
   definition Test's cap; more is `too-large`). No headers in or out, no method, no body: GET only by its shape. No
   pictures: a site plugin returns addresses and the engine fetches them (decision 2), so the full-size and
@@ -91,7 +91,7 @@ from the recommended defaults) are recorded there.
 
 ### 4. Automation rules
 
-- **Store:** `<data>/stillroom/rules.json` (`rules/mod.rs`), sealed with a key, unknown keys kept, at most 100 rules
+- **Store:** `<data>/mezzotint/rules.json` (`rules/mod.rs`), sealed with a key, unknown keys kept, at most 100 rules
   of 16 actions; an `OWN_FILES` row; in backups, never brought in by restore or import. Changed only through
   `Edit::Rules`, so making, changing or deleting a rule undoes. A file that won't open is an error: rules don't run.
 - **Events** (`rules/events.rs`): `GalleryAdded { how: download | import | plugin }`, `DownloadDone`,

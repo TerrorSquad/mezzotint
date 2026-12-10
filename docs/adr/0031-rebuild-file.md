@@ -22,7 +22,7 @@ Mezzotint writes a **rebuild file**, a sealed record of what the library downloa
   - It is not the library key: a plain library has none, and a new machine shouldn't need the recovery key to read the
     list of its own downloads.
   - To write by itself, Mezzotint keeps the derived key, never the passphrase, in the own file
-    `<data>/stillroom/rebuild.json`, along with the folder and the salt. That file is sealed with the library key when
+    `<data>/mezzotint/rebuild.json`, along with the folder and the salt. That file is sealed with the library key when
     there is one; in a plain library it is plain like the rest of that library. It has an `OWN_FILES` row and goes in
     backups.
 - **Format.**

@@ -54,7 +54,7 @@ hidden gallery, and the dedupe against what it holds, work as before.
   only for pictures of what it lists, and drops what it holds when the view narrows.
 - **The library id's folder digest is salted and stays off backups.** `library-id.json`'s `folder` was the
   unsalted SHA-256 of the data folder's real path, and every backup carried a copy: a lost drive confirmed a guessed
-  path (a home folder, a usual place) with one hash. It is now `SHA-256("stillroom/library-folder\0" ‖ id ‖ "\0" ‖
+  path (a home folder, a usual place) with one hash. It is now `SHA-256("mezzotint/library-folder\0" ‖ id ‖ "\0" ‖
   real path)`, first 16 bytes in hex, so no table of common paths fits every library. Salting alone isn't enough,
   since the salt sits beside the digest, so the backup's copy carries `id` and `was` only; the manifest records the
   copy's own digest. A file holding the old digest of this very folder is this folder's: it is rewritten in place

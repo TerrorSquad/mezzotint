@@ -8,11 +8,11 @@
 Milestone 16 lets the owner rate galleries and pictures 1 to 5, give a gallery a colour label, put tags in
 coloured groups, see what they haven't opened yet, keep smart folders that fill themselves, and see the library's
 numbers. None of this is in the library format's organising files (ADR 0014): it is Mezzotint's own data, so it
-belongs in `<data>/stillroom/` with the rest of Mezzotint's files, sealed with a key like them.
+belongs in `<data>/mezzotint/` with the rest of Mezzotint's files, sealed with a key like them.
 
 ## Decision
 
-- **What lives where.** Four own files in `<data>/stillroom/`, each changed under the own files' one lock,
+- **What lives where.** Four own files in `<data>/mezzotint/`, each changed under the own files' one lock,
   read-modify-write, atomic, sealed with a key, keys Mezzotint doesn't know kept in place with `preserve_order`; a
   sealed file that won't open is an error, never an empty default. `labels.json`, `tag-groups.json` and
   `smart-folders.json`, whose edits undo, go through `update_own_json_strict`: a file that isn't JSON or isn't in

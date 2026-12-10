@@ -10,7 +10,7 @@ rebuilt from the files and kept in step by per-gallery stamps avoids that, as lo
 
 ## Decision
 
-- Mezzotint keeps its cache at `<data>/stillroom/index.db` (tables `galleries` and `pictures`), only ever read from
+- Mezzotint keeps its cache at `<data>/mezzotint/index.db` (tables `galleries` and `pictures`), only ever read from
   the files. `list_galleries` / `read_gallery` answer from it after a stamp check per gallery.
 - A stamp is the mtimes (ms) of the gallery folder, its stamped JSON files and `thumbs/<gallery>`, joined with ':';
   '' (always read again) when any is from the last 2 s. A changed stamp reads the gallery again; a folder gone from

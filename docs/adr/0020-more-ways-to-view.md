@@ -97,7 +97,7 @@ holds every frame decoded: a 300-frame 512 px GIF is 300 MB, and nothing a test 
     screen). Offsets and scroll are `f64`: a 50k-picture strip runs past 80 M px, where `f32` steps are 8 px.
   - A spread remembers the side under the pointer, not the page, so after an arrow key the actions act on the new
     spread's page on that side.
-- **Remember where I was (`places.rs`).** `<data>/stillroom/places.json`
+- **Remember where I was (`places.rs`).** `<data>/mezzotint/places.json`
   `{"galleries":{"<folder>":{"file":"<content id>","mode":"strip"}}}`: the picture a gallery's own viewer last
   showed and its mode. It is viewing history, kept as seen is (ADR 0017): set in memory as each picture shows,
   written with seen (every 30 s and when the viewer closes, off the UI thread), dropped on quick-hide, let go whole

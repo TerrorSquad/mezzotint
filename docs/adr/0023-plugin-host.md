@@ -16,7 +16,7 @@ how long it runs and how much memory it takes. Plan: `drafting-table/mezzotint/p
 ### 1. Runtime: wasmtime with the component model, WIT versioned per hook
 
 - `wasmtime` directly (default features off; runtime, cranelift, component-model, parallel-compilation, std), one
-  WIT package `stillroom:plugin@0.1.0` (`crates/mezzotint-plugins/wit/`). The hooks `picture-action`, `importer`
+  WIT package `mezzotint:plugin@0.1.0` (`crates/mezzotint-plugins/wit/`). The hooks `picture-action`, `importer`
   and `exporter` are separate interfaces, so each can move to a new version alone; the host links the past versions
   it still supports, and a plugin asking for a version it doesn't know is refused at install: "made for a newer
   Mezzotint".
@@ -64,7 +64,7 @@ granted by default. A call into an ungranted capability returns `error::denied`,
 
 - **No `net` in M24** (owner answer): no network interface exists in the WIT, `net` isn't a permission and
   `net-hosts` isn't a manifest key. It comes with M25's site plugins, through the download lanes.
-  *Amended by ADR 0025 (M25):* `net` is now a permission opening `stillroom:plugin/net@0.1.0` (one `get`, GET
+  *Amended by ADR 0025 (M25):* `net` is now a permission opening `mezzotint:plugin/net@0.1.0` (one `get`, GET
   only, pages and JSON, at most 8 MiB), with `net-hosts` in the manifest and the granted subset as `netHosts` (and
   the asked list as `askedHosts`) in `plugins.json`; every request goes through `Net::plugin_get`. Two more
   permissions gate exports and open no interface: `sites.read` (the `site` hook, a site plugin's `sites`) and
@@ -78,7 +78,7 @@ granted by default. A call into an ungranted capability returns `error::denied`,
 
 ### 3. Where plugins and grants live: per library, sealed
 
-`<data>/stillroom/plugins/<id>.wasm` (the component as picked, sealed with a key) and `plugins.json` (id, version,
+`<data>/mezzotint/plugins/<id>.wasm` (the component as picked, sealed with a key) and `plugins.json` (id, version,
 SHA-256 of the plain wasm, on, the permissions the manifest asks for (`asked`, so a grant or an update is checked
 without compiling), granted permissions, installed time; sealed with a key; unknown keys kept; no `netHosts` until
 M25's `net`). Install checks the size (at most 32 MiB), the manifest and every import before writing anything, and
@@ -107,7 +107,7 @@ manifest to the entry. Unsigned installs from a file stay allowed beside it, wit
 
 ### 5. Manifest
 
-TOML in the component's `stillroom-plugin` custom section (`id`, `name`, `version`, `description`, `permissions`,
+TOML in the component's `mezzotint-plugin` custom section (`id`, `name`, `version`, `description`, `permissions`,
 `actions = [{ id, label, applies-to }]`, `importers`, `exporters`), appended by the host crate's `embed-manifest`
 tool, so a plugin is one file. `deny_unknown_fields`; ids `[a-z0-9-]{1,40}`, unique across actions, importers and
 exporters; names and labels at most 60 characters; at most 20 of each; actions need `ui.menu`, importers

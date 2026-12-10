@@ -25,7 +25,7 @@ const WHAT: &str = "face model";
 /// The side the model reads: the picture fitted inside it at the top left, the rest black.
 const SIDE: usize = 640;
 const STRIDES: [usize; 3] = [8, 16, 32];
-/// The least score a face is kept at (as Loupe's default sensitivity).
+/// The least score a face is kept at: lower finds more faces, and more that are none.
 pub const MIN_SCORE: f32 = 0.6;
 /// Two faces overlapping more than this are one (the surer kept).
 const SAME_FACE: f32 = 0.3;

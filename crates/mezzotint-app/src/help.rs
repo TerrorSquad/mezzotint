@@ -2228,8 +2228,6 @@ show saved faster plays at 250 ms.",
             "Filmstrip and bars has two choices, Fade when idle and Stay: See-through is gone, and a viewer set to it \
 fades.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
-            "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
-named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",
             "Mezzotint is open source, under the GPL. Settings › About can check GitHub for a newer version once a \
 day: turn on Check for updates (it starts off).",
             "An empty library offers Add sample pictures: 92 public-domain artworks to try Mezzotint on.",
