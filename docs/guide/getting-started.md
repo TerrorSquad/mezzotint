@@ -4,12 +4,33 @@ Mezzotint keeps your galleries in a library: a folder on your computer.
 
 ## The first start
 
-Mezzotint offers two choices: **Start a new library** makes the folder it suggests and opens it, and **Open a
-library…** picks one you already have. **Rebuild from a file…** makes a new library from a
+Mezzotint offers three choices: **Start a new library** makes the folder it suggests and opens it, **Open a
+library…** picks one you already have, and **Rebuild from a file…** makes a new library from a
 [rebuild file](backup.md#the-rebuild-file).
 
-To use another library later, choose **Switch library…** (the More menu on Galleries, the File menu or the palette).
-The library open now closes, as a lock closes it.
+## When the library isn't there
+
+Mezzotint opens the library it used last. When that folder isn't where it was left, it says so: "Mezzotint can't
+find" and the folder, since it may have been moved, renamed or deleted, or its drive isn't plugged in. Only a folder
+on a removable drive whose drive is gone reads "The library is on a drive that isn't plugged in".
+
+- **Find it…**: pick the folder where the library is now. When it is the same library, it opens and Mezzotint
+  remembers its new place. Another library says "This is another library." and waits for **Open anyway**; a folder
+  that holds no library says so and nothing changes. Mezzotint reads only the folder you pick: it never searches
+  your disk.
+- **Try again**: for a drive you have just plugged in.
+
+## Recent libraries
+
+Once you have opened two libraries or more, they are listed under **Recent libraries**, the newest first: click one
+(or move to it with the arrow keys and press Enter) to open it. An encrypted library's row reads **Encrypted
+library**, its folder hidden until **Show path** on that row. **Remove from this list** forgets the row; the
+library's folder is never touched. The list holds the last ten and lives beside Mezzotint's other settings, outside
+every library.
+
+To use another library later, choose **Switch library…** (the More menu on Galleries, the File menu or the palette):
+it shows the same choices and the recent libraries. The library open now stays open until you pick another, then
+closes as a lock closes it.
 
 A new library isn't encrypted. While Galleries is empty it offers to encrypt it: the easiest time to do it. See
 [Encryption](encryption.md).

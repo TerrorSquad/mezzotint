@@ -318,3 +318,15 @@ fn start_screen_under_cover_shows_nothing(cx: &mut TestAppContext) {
     assert!(!text.contains(&data.display().to_string()), "{text}");
     assert!(!exists(cx, "start-find"));
 }
+
+/// A remembered path that is now a file (or a folder that can't be read) is a missing library, never a panic.
+#[gpui_kit::test]
+fn remembered_file_reads_missing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = remembered(&d.path().join("lib"), d.path(), None);
+    std::fs::remove_dir_all(&data).unwrap();
+    std::fs::write(&data, b"a file now").unwrap();
+    let (view, cx) = start(cx, env(d.path(), &[]));
+    frames(cx);
+    assert_eq!(missing(&view, cx), Some((data, Missing::Moved)));
+}
