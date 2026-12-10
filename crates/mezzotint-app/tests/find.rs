@@ -225,6 +225,36 @@ fn galleries_appear_ticked(cx: &mut TestAppContext) {
     assert!(dl(&view, cx).snapshot().is_empty(), "nothing downloads until Download");
 }
 
+/// A new link shows its own galleries: folder B (the same kind and numbers as A, another list by a parameter) opens
+/// a panel of its own read, never drawing A's galleries before or while B reads.
+#[gpui_kit::test]
+fn new_link_shows_its_own_galleries(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let a = find(&view, cx, &f, FOLDER);
+    finished(&view, cx, &a);
+    let five = f.site.url("/gallery/5");
+    assert!(urls(&a, cx).contains(&five));
+    let other = "/showfavorites.php?userid=5&folderid=1&list=9";
+    paste(&view, cx, &f.site.url(other));
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("download-add", cx);
+        window.render_frame(cx);
+    });
+    let b = panel(&view, cx).expect("the panel opened");
+    assert_ne!(a.entity_id(), b.entity_id(), "a panel of its own");
+    assert!(b.read_with(cx, |p, _| p.read.is_none()), "nothing of A's read is shown");
+    frame(cx);
+    assert_eq!(b.read_with(cx, |p, _| p.url.clone()), f.site.url(other));
+    let shown = urls(&b, cx);
+    assert!(!shown.contains(&five), "A's galleries under B's address: {shown:?}");
+    finished(&view, cx, &b);
+    let shown = urls(&b, cx);
+    assert_eq!(shown.len(), 4, "{shown:?}");
+    assert!(!shown.contains(&five), "{shown:?}");
+}
+
 #[gpui_kit::test]
 fn known_and_skipped_start_unticked(cx: &mut TestAppContext) {
     let f = fixture(&json!({ "skipWords": ["Second"] }));

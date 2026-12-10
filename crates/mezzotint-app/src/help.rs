@@ -2219,6 +2219,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
         lines: &[
             "Finding a folder's galleries no longer stops at a check when the site offers more pages than the \
 folder has: empty pages at the end are the folder's end.",
+            "A new folder or organizer address always shows its own galleries, never those of another one read \
+before that differs only by a name or a setting in its address.",
             "A library made by an earlier version of Mezzotint doesn't open in this one: export what you want to keep \
 with the earlier version first, then add it to a new library.",
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \
