@@ -205,6 +205,9 @@ pub const ENTRIES: &[Entry] = &[
     entry("Back up now", Category::Backup, "backup-run", Only::Always),
     entry("Check the backup", Category::Backup, "backup", Only::Always),
     entry("Restore from a backup…", Category::Backup, "backup", Only::Always),
+    entry("Rebuild file folder", Category::Backup, "rebuild", Only::Always),
+    entry("Rebuild passphrase", Category::Backup, "rebuild", Only::Always),
+    entry("Write now", Category::Backup, "rebuild-write", Only::Always),
     entry("Speed limit", Category::Downloads, "speed-limit", Only::Engine),
     entry("Pages a minute", Category::Downloads, "pages-per-minute", Only::Engine),
     entry(
@@ -1553,7 +1556,10 @@ fn sections(
             );
             all
         }
-        Category::Backup => crate::backup_settings::section(app, window, cx).into_iter().collect(),
+        Category::Backup => crate::backup_settings::section(app, window, cx)
+            .into_iter()
+            .chain(crate::rebuild_view::section(app, window, cx))
+            .collect(),
         Category::Downloads => vec![downloads(app, state, cx)],
         Category::Looks => vec![crate::looks_settings::section(app, cx)],
         Category::Desktop => desktop(app, cx).into_iter().collect(),

@@ -313,6 +313,19 @@ pub fn choose_folder(suggestion: &Path, cx: &mut Context<MezzotintApp>) -> AnyEl
     } else {
         ("Your library", LIBRARY_IS, "Open a library\u{2026}")
     };
+    // the same new library (or the one already there), then Open rebuild file…'s dialog once it is open
+    let rebuild_into = suggestion.to_path_buf();
+    let rebuild = chrome::button("rebuild-from-file", crate::qa::Kind::Button)
+        .label("Rebuild from a file\u{2026}")
+        .ghost()
+        .on_click(cx.listener(move |app, _, _, cx| {
+            app.rebuild_after_open = true;
+            if existing {
+                app.open(rebuild_into.clone(), cx);
+            } else {
+                app.start_new_library(rebuild_into.clone(), cx);
+            }
+        }));
     let main = if existing {
         chrome::button("use-folder", crate::qa::Kind::Button)
             .label("Open this library")
@@ -328,6 +341,7 @@ pub fn choose_folder(suggestion: &Path, cx: &mut Context<MezzotintApp>) -> AnyEl
         div().child(chrome::text(intro)).into_any_element(),
         chrome::path_box(suggestion.display().to_string(), cx),
         chrome::button_row(vec![
+            rebuild,
             chrome::button("choose-folder", crate::qa::Kind::Button)
                 .label(open_label)
                 .outline()

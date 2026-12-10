@@ -192,6 +192,9 @@ struct EditDone {
     busy: usize,
 }
 
+/// How long an Undo of added galleries waits for their downloads to stop before it leaves the busy ones alone.
+const UNDO_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// What an edit did, in the notice slot for `TOAST_FOR`; an Undo button after a set-aside.
 pub struct Toast {
     pub text: SharedString,
@@ -497,6 +500,13 @@ pub struct MezzotintApp {
     /// Settings › About's update check: the session's part (memory only) and its timer while it may run.
     pub update: crate::about::UpdateState,
     update_watch: Option<Task<()>>,
+    /// The rebuild file's scheduled writes (ADR 0031): their state and their timer while a library is open.
+    pub rebuild_writes: crate::rebuild_view::Writes,
+    rebuild_watch: Option<Task<()>>,
+    /// **Open rebuild file…**'s dialog, and its watch.
+    pub rebuild: Option<(Entity<crate::rebuild_view::RebuildDialog>, Subscription)>,
+    /// Choose folder's **Rebuild from a file…**: the dialog opens once the new library is open and downloading.
+    pub rebuild_after_open: bool,
     /// The licence or the third-party list, in its dialog; where the keyboard was before it opened.
     pub about_text: Option<crate::about::Shown>,
     about_focus: FocusHandle,
@@ -1270,6 +1280,10 @@ impl MezzotintApp {
             colour_focus: cx.focus_handle(),
             update: crate::about::UpdateState::default(),
             update_watch: None,
+            rebuild_writes: crate::rebuild_view::Writes::default(),
+            rebuild_watch: None,
+            rebuild: None,
+            rebuild_after_open: false,
             about_text: None,
             about_focus: cx.focus_handle(),
             about_back: None,
@@ -1709,6 +1723,8 @@ impl MezzotintApp {
         self.retire_transfers();
         self.idle_watch = None;
         self.update_watch = None;
+        self.rebuild_watch = None;
+        self.rebuild_after_open = false;
         self.open_first = None;
         self.open_encrypt.set(false);
         self.retire_grid(cx);
@@ -1941,13 +1957,26 @@ impl MezzotintApp {
 
     /// Galleries an import or a restore added: their undo sets them aside, the grid lists them, the toast says so.
     pub fn galleries_added(&mut self, verb: &str, made: Vec<String>, text: String, cx: &mut Context<Self>) {
+        let names = made.clone();
+        self.galleries_added_with(verb, &names, Edit::TrashGalleries(made), text, cx);
+    }
+
+    /// `galleries_added` with its own undo (a rebuild's also puts the collections back as they were).
+    pub fn galleries_added_with(
+        &mut self,
+        verb: &str,
+        made: &[String],
+        undo: Edit,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
         let any = !made.is_empty();
         if any {
             let label = format!(
                 "{verb} {}",
-                undo::describe(&Edit::TrashGalleries(made.clone())).trim_start_matches("Set aside ")
+                undo::describe(&Edit::TrashGalleries(made.to_vec())).trim_start_matches("Set aside ")
             );
-            self.undo.record(label, Edit::TrashGalleries(made));
+            self.undo.record(label, undo);
         }
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(true, cx));
@@ -3383,6 +3412,7 @@ impl MezzotintApp {
             || self.clear_seen_ask
             || self.delete_now_ask.is_some()
             || self.start_over.is_some()
+            || self.rebuild.is_some()
             || self.about_text.is_some()
             || self.reveal_prompt.is_some()
             || self.collection_picker.is_some()
@@ -4473,6 +4503,23 @@ impl MezzotintApp {
                 .background_spawn(async move {
                     // a gallery a download is writing to stays put, whichever way the edit runs (the bars and menus
                     // already leave it out of a new one)
+                    // undoing galleries just added (an import's, a restore's, a rebuild's, whose Repairs started at
+                    // once): their downloads stop first, so the Undo can set them aside
+                    if step == Step::Undo
+                        && let Some(dl) = &dl
+                    {
+                        let added: Vec<String> = undo::leaves(&edit)
+                            .into_iter()
+                            .filter_map(|e| match e {
+                                Edit::TrashGalleries(names) => Some(names.clone()),
+                                _ => None,
+                            })
+                            .flatten()
+                            .collect();
+                        if !added.is_empty() {
+                            dl.stop_galleries(&added, UNDO_STOP_WAIT);
+                        }
+                    }
                     let in_use = dl.as_ref().map_or_default(|dl| dl.galleries_in_use());
                     let (run, busy) = undo::without_busy(&edit, &in_use);
                     // a merge or split of one is refused whole
@@ -5087,6 +5134,144 @@ impl MezzotintApp {
         }));
     }
 
+    /// Starts or stops the rebuild file's daily write to match the library (ADR 0031): the first `FIRST_AFTER` an
+    /// open, then every `EVERY`, on the executor's clock; one due under the cover or while the library syncs waits
+    /// `RETRY` and looks again. `write_if_changed` itself does nothing until a folder and a passphrase are set.
+    fn watch_rebuild(&mut self, cx: &mut Context<Self>) {
+        let wanted = self.library.is_some() && !self.locked && self.screen != Screen::Converting;
+        if !wanted {
+            self.rebuild_watch = None;
+            return;
+        }
+        if self.rebuild_watch.is_some() {
+            return;
+        }
+        self.rebuild_watch = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let mut wait = crate::rebuild_view::FIRST_AFTER;
+            loop {
+                cx.background_executor().timer(wait).await;
+                let Ok(next) = this.update(cx, |app, cx| {
+                    if app.hidden || app.busy || app.rebuild_writes.writing {
+                        return crate::rebuild_view::RETRY;
+                    }
+                    app.write_rebuild(false, cx);
+                    crate::rebuild_view::EVERY
+                }) else {
+                    return;
+                };
+                wait = next;
+            }
+        }));
+    }
+
+    /// Writes a rebuild file off the UI thread: when the record changed, or always with `force` (**Write now**).
+    /// Never under the cover, while locked or converting; a failure is one quiet line on Settings › Backup.
+    pub fn write_rebuild(&mut self, force: bool, cx: &mut Context<Self>) {
+        let Some(lib) = self.library.clone() else { return };
+        if self.rebuild_writes.writing || self.hidden || self.locked || self.screen == Screen::Converting {
+            return;
+        }
+        self.rebuild_writes.writing = true;
+        cx.notify();
+        let (generation, now, retiring) = (self.generation, self.update_now_ms(cx), self.retiring.clone());
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let got = cx
+                .background_spawn(async move {
+                    let _flushing = retiring.flushing();
+                    mezzotint_core::rebuild::write_if_changed(&lib, now, force)
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                // a lock or close meanwhile: nothing lands
+                if app.generation != generation {
+                    return;
+                }
+                let w = &mut app.rebuild_writes;
+                w.writing = false;
+                w.done += 1;
+                w.problem = got.err().map(|e| crate::rebuild_view::plain(&e).into());
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// `library.open_rebuild` (the ☰ menu, the palette) and Choose folder's **Rebuild from a file…** once the new
+    /// library opens: the dialog, only with a library open and unlocked, never under the cover or converting.
+    pub fn open_rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::rebuild_view::{RebuildDialog, RebuildEvent};
+        if self.library.is_none() || self.hidden || self.locked || self.rebuild.is_some() || self.starting_over {
+            return;
+        }
+        let dialog = cx.new(|cx| RebuildDialog::new(window, cx));
+        let focus = dialog.read(cx).pass.clone();
+        focus.update(cx, |s, cx| s.focus(window, cx));
+        let watch = cx.subscribe_in(&dialog, window, |app, dialog, e: &RebuildEvent, window, cx| {
+            match e {
+                RebuildEvent::Cancel => {
+                    if let Some(back) = dialog.read(cx).back.clone() {
+                        back.focus(window, cx);
+                    } else {
+                        app.refocus = true;
+                    }
+                    app.rebuild = None;
+                }
+                RebuildEvent::Download(c) => app.begin_rebuild(c.clone(), cx),
+            }
+            cx.notify();
+        });
+        self.rebuild = Some((dialog, watch));
+        cx.notify();
+    }
+
+    /// **Download**: core's `apply` and each made gallery's Repair off the UI thread, then one Undo for what was
+    /// made (as an import's) and a toast. Galleries made before a failure stay, are repaired and undo; the toast
+    /// says where it stopped. Nothing lands after a lock or close.
+    fn begin_rebuild(&mut self, c: Arc<mezzotint_core::rebuild::Contents>, cx: &mut Context<Self>) {
+        let refuse = |app: &mut Self, why: &str, cx: &mut Context<Self>| {
+            if let Some((d, _)) = &app.rebuild {
+                d.update(cx, |d, cx| d.refuse(why.to_string(), cx));
+            }
+        };
+        let Some(lib) = self.library.clone() else { return };
+        if self.hidden || self.locked || self.screen == Screen::Converting {
+            return;
+        }
+        let Some(dl) = self.downloads.clone() else {
+            return refuse(self, crate::rebuild_view::NO_ENGINE, cx);
+        };
+        let (generation, now) = (self.generation, self.update_now_ms(cx));
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let got = cx
+                .background_spawn(async move {
+                    let applied = mezzotint_core::rebuild::apply(&lib, &dl, &c, now)?;
+                    let unqueued = applied.made.iter().filter(|g| dl.repair(g).is_err()).count();
+                    Ok::<_, mezzotint_core::rebuild::RebuildError>((applied, unqueued))
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation != generation {
+                    return;
+                }
+                match got {
+                    Ok((applied, unqueued)) => {
+                        app.rebuild = None;
+                        app.refocus = true;
+                        let text = crate::rebuild_view::done_text(&applied, unqueued);
+                        let undo = applied.undo.clone().unwrap_or(Edit::Batch(Vec::new()));
+                        app.galleries_added_with("Rebuild", &applied.made, undo, text, cx);
+                        if let Some(t) = &mut app.toast {
+                            t.show_downloads = !applied.made.is_empty();
+                        }
+                    }
+                    Err(e) => refuse(app, &crate::rebuild_view::plain(&e), cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// **Clear what I've seen** asks first.
     pub fn ask_clear_seen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.library.is_some() {
@@ -5636,6 +5821,8 @@ impl MezzotintApp {
             // Start over's dialog closes unfinished, nothing removed and what was typed gone (its steps, once begun,
             // run on behind the cover)
             self.start_over = None;
+            // the rebuild dialog too: nothing downloaded, the typed passphrase gone with its field
+            self.rebuild = None;
             self.about_text = None;
             // a toast names what was just done: it goes with the cover, never waiting behind it to show again
             self.toast = None;
@@ -6135,6 +6322,11 @@ impl MezzotintApp {
         // the update check waits for the next open; one on its way lands nowhere (`generation`)
         self.update_watch = None;
         self.update.checking = false;
+        // the rebuild file's timer waits for the next open; a write on its way lands nowhere (`generation`), and its
+        // dialog closes with nothing done, the typed passphrase gone with it
+        self.rebuild_watch = None;
+        self.rebuild_writes = crate::rebuild_view::Writes::default();
+        self.rebuild = None;
         // an open, sync or engine start still running belongs to the library let go: its result is ignored
         self.generation += 1;
         self.busy = false;
@@ -6179,6 +6371,7 @@ impl MezzotintApp {
         self.tag_watch = None;
         self.regroup = None;
         self.start_over = None;
+        self.rebuild = None;
         self.collection_picker = None;
         self.retire_duplicates(cx);
         self.retire_trash(cx);
@@ -7089,6 +7282,9 @@ impl MezzotintApp {
             })
             .on_action(Self::held(cx, |app, _: &actions::StartOver, window, cx| {
                 app.open_start_over(window, cx);
+            }))
+            .on_action(Self::held(cx, |app, _: &actions::OpenRebuild, window, cx| {
+                app.open_rebuild(window, cx);
             }))
             // only with galleries to pick from, so the menu bar and the palette grey them out otherwise
             .when(self.has_galleries(cx), |r| {
@@ -8047,6 +8243,7 @@ impl MezzotintApp {
             (self.colour_picker.is_some(), "colour-picker"),
             (self.reveal_prompt.is_some(), "reveal-prompt"),
             (self.start_over.is_some(), "start-over"),
+            (self.rebuild.is_some(), "rebuild"),
             (self.delete_now_ask.is_some(), "delete-now"),
         ];
         open.into_iter().find(|(on, _)| *on).map(|(_, kind)| kind)
@@ -8080,6 +8277,11 @@ impl MezzotintApp {
         self.fullscreen_without_library(window);
         self.watch_idle(cx);
         self.watch_updates(cx);
+        self.watch_rebuild(cx);
+        if self.rebuild_after_open && self.downloads.is_some() && !self.busy && !self.hidden && !self.locked {
+            self.rebuild_after_open = false;
+            self.open_rebuild(window, cx);
+        }
         self.watch_screen();
         if let Some(ours) = self.clear_drawn.take() {
             clear_after_cover(ours, window, cx);
@@ -8250,6 +8452,7 @@ impl MezzotintApp {
             .chain(self.clear_seen_overlay(cx))
             .chain(self.delete_now_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))
+            .chain(self.rebuild.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(
                 self.about_text
                     .map(|t| crate::about::dialog(t, &self.about_focus, &self.about_scroll, cx)),

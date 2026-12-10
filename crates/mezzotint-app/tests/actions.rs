@@ -76,7 +76,7 @@ struct Seen {
     filter: bool,
     /// Something to undo, something to redo.
     history: (bool, bool),
-    /// Clear what I've seen is asking first.
+    /// Clear what I've seen, Start over or Open rebuild file… is asking first.
     asking: bool,
     /// Import from or Export to's chooser shows.
     choosing: Option<String>,
@@ -111,7 +111,7 @@ fn seen(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Seen {
         search_focused,
         filter: grid.read(cx).ui.shown(&grid.read(cx).filter.query),
         history: (a.undo.can_undo(), a.undo.can_redo()),
-        asking: a.clear_seen_ask || a.start_over.is_some(),
+        asking: a.clear_seen_ask || a.start_over.is_some() || a.rebuild.is_some(),
         choosing: choosing(a),
         shown: a.library.as_ref().map_or((false, false), |l| {
             let s = l.shown();
@@ -196,6 +196,7 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
             a.set_zoom(mezzotint_app::look::Zoom::percent(110), cx);
             a.clear_seen_ask = false;
             a.start_over = None;
+            a.rebuild = None;
             a.app_menu = None;
             a.set_reveal(false, cx);
             if a.prefs.safe_mode {

@@ -98,7 +98,7 @@ actions!(pictures, [LikeThisSelected]);
 actions!(viewer, [LikeThisShown, ShowLocation]);
 
 actions!(app, [GoDuplicates]);
-actions!(library, [ShowStatistics, SwitchLibrary]);
+actions!(library, [ShowStatistics, SwitchLibrary, OpenRebuild]);
 
 // Automation rules (ADR 0025): the Rules screen and a new rule; the others act on one rule by its id, from its row.
 actions!(rules, [OpenRules, NewRule]);
@@ -853,6 +853,8 @@ table! {
         "Export to…", "Exports the picked galleries (or all of them) as a folder, or with a plugin's exporter.";
     "library.switch" => SwitchLibrary, Everywhere + dialog, None, [], Some(IconName::FolderOpen),
         "Switch library…", "Closes this library and opens another folder you pick (Cancel keeps this one open).";
+    "library.open_rebuild" => OpenRebuild, Everywhere + dialog, None, [], Some(IconName::FolderInput),
+        "Open rebuild file…", "Reads a rebuild file, shows what it holds, then downloads its galleries again.";
     "sites.new" => NewSite, Downloads, None, [], Some(IconName::Plus),
         "New definition", "Opens the definition editor on a new site definition.";
     "sites.import" => ImportSite, Downloads + dialog, None, [], None,
@@ -1238,6 +1240,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
             "galleries.export",
             "library.import_from",
             "library.export_to",
+            "library.open_rebuild",
             "-",
             "collections.new",
             "smart.new",
