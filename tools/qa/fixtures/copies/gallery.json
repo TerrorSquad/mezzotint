@@ -1,0 +1,29 @@
+{
+  "title": "Copies",
+  "sources": [
+    {
+      "url": "https://example.com/copies",
+      "selector": null,
+      "scrapedAt": "2026-03-01T00:00:00.000Z",
+      "saved": 2
+    }
+  ],
+  "files": [
+    {
+      "file": "2c04241bca9e.png",
+      "offset": 0,
+      "via": "",
+      "width": 96,
+      "height": 72,
+      "bytes": null
+    },
+    {
+      "file": "0cf9bbf6d9f2.png",
+      "offset": 1,
+      "via": "",
+      "width": 80,
+      "height": 60,
+      "bytes": null
+    }
+  ]
+}

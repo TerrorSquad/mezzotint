@@ -1,0 +1,13 @@
+# Keep the better of two near copies, then take it back.
+open copies
+note I have the same picture twice and want to keep the bigger one.
+click nav-duplicates
+click duplicates-find
+wait duplicate-row-0
+shot pairs
+key Down
+key Up
+click duplicate-keep-left
+shot kept
+key ctrl+z
+shot back
