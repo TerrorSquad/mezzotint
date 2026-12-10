@@ -1,5 +1,5 @@
-//! The "Send to Mezzotint" bookmarklet: the reference's script, character for character, except that it opens
-//! `mezzotint://send?urls=` in place of the reference's own address. On a gallery page it sends that page; on a page
+//! The "Send to Mezzotint" bookmarklet: a small script that opens `mezzotint://send?urls=` with the addresses it
+//! picks from the page. On a gallery page it sends that page; on a page
 //! that lists galleries it sends every same-site link that looks like the gallery pattern, in page order; on any
 //! other page, a favourites folder or an organizer it sends the page itself. Nothing downloads until a click here.
 

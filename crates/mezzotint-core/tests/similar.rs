@@ -64,7 +64,7 @@ fn store(lib: &OpenLibrary, gallery: &str, bytes: Vec<u8>) -> String {
         .file
 }
 
-/// Node's `mtimeMs` and size of a file, as the reference writes them into `hashes.json`.
+/// A file's `mtimeMs` (ms as a float) and size, as `hashes.json` holds them.
 fn m_s(path: &Path) -> (f64, u64) {
     let meta = std::fs::metadata(path).unwrap();
     let d = meta.modified().unwrap().duration_since(UNIX_EPOCH).unwrap();

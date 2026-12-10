@@ -59,13 +59,13 @@ pub struct Knobs {
     pub trickle: Option<Duration>,
     /// A `Set-Cookie` line every gallery page sends (a site rotating its session cookie).
     pub set_cookie: Option<String>,
-    /// How long a favourites folder's `?slow=1` photo page waits (site.ts's two seconds).
+    /// How long a favourites folder's `?slow=1` photo page waits (two seconds by default).
     pub photo_delay: Duration,
     /// A favourites folder's second page answers the captcha form in place of its photos.
     pub folder_captcha: bool,
     /// A favourites folder's pages show no photos (a folder emptied, or a check without a captcha box).
     pub folder_empty: bool,
-    /// An organizer's first page links this many galleries (`n`, `n+1`, …, titled "Gallery i"); 0 keeps site.ts's
+    /// An organizer's first page links this many galleries (`n`, `n+1`, …, titled "Gallery i"); 0 keeps the usual
     /// two, a long list for the window's 50k rule.
     pub organizer_galleries: u32,
     /// Names the organizer's galleries in place of "Gallery i" (the screenshots' tidy titles; the rest keep theirs),
@@ -654,7 +654,7 @@ async fn route(path: &str, headers: &[(String, String)], knobs: &Knobs, count: u
         "/never" => std::future::pending().await,
         // one byte past the client's 20 MB page cap
         "/huge" => html(&"a".repeat((20 << 20) + 1)),
-        // the reference's site refuses its thumbnails and counts them against you
+        // the site refuses its thumbnails and counts them against you
         _ if bare.starts_with("/images/thumbs/") => reply(403, "no thumbnails"),
         _ => reply(404, "not found"),
     }
@@ -838,7 +838,7 @@ fn grown(target: &str, knobs: &Knobs) -> Option<Reply> {
     Some(page(body))
 }
 
-// --- favourites folders and organizers (site.ts, same addresses and HTML) --------------------------------
+// --- favourites folders and organizers --------------------------------------------------------------------
 //
 // A favourites folder (/showfavorites.php?userid=<n>&folderid=1, two pages by page=) of photos /photo/<n>0<k>, whose
 // pages link their gallery: photos 1 and 2 are in gallery n (as /gallery/n/first and /gallery.php?gid=n), 3 in n+1
@@ -1165,12 +1165,12 @@ fn pictures(path: &str, headers: &[(String, String)], knobs: &Knobs, count: usiz
 /// mezzotint-core's JPEG XL fixture (`tools/make-meta-fixtures.sh`).
 const SMALL_JXL: &[u8] = include_bytes!("../../mezzotint-core/tests/fixtures/pictures/small.jxl");
 
-// --- the gallery site (the reference's tests/e2e/site.ts, same addresses and HTML) -------------------------
+// --- the gallery site ------------------------------------------------------------------------------------
 //
 // /g/<seed>-<n>-<width>-<delay> lists n thumbnails in #gallery, each linking to its slideshow page (/s/.../<i>),
 // whose #slideshow holds every full-size picture. A seed always draws the same pictures. Every third picture is
 // portrait, and formats rotate through JPEG, PNG and WebP; `delay` slows each picture down. /b/... is the same
-// gallery behind a bot check until the `pass` cookie, which /pass sets (the reference's "I'm a person" button).
+// gallery behind a bot check until the `pass` cookie, which /pass sets (an "I'm a person" button).
 // /v/<seed> is two pictures and a short video. A seed that starts with "broken" has a broken second picture.
 
 const FORMATS: [&str; 3] = ["jpeg", "png", "webp"];
@@ -1181,7 +1181,7 @@ const CHECK: &str = r#"<title>Just a moment...</title><p>Checking that you are a
 
 const CLIP: &[u8] = include_bytes!("../media/clip.webm");
 
-/// Blocks of colour from a seeded generator (site.ts's `blocks`: FNV-1a, then its mixing), 8 × 6 RGB.
+/// Blocks of colour from a seeded generator (FNV-1a, then a mix), 8 × 6 RGB.
 fn blocks(seed: &str, i: u32) -> Vec<u8> {
     let mut h: u32 = 2_166_136_261;
     for c in format!("{seed}/{i}").bytes() {
@@ -1299,7 +1299,7 @@ fn gallery_id(id: &str) -> Option<(&str, u32, u32, u32)> {
 }
 
 /// The gallery site's answer, `None` when the address isn't one of its.
-#[allow(clippy::too_many_lines)] // one route table, as in site.ts
+#[allow(clippy::too_many_lines)] // one route table
 async fn gallery(target: &str, headers: &[(String, String)]) -> Option<Reply> {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let param = |name: &str| {

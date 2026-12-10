@@ -92,7 +92,7 @@ pub fn seal(plain: &[u8], content_key: &[u8; 32]) -> Vec<u8> {
     out
 }
 
-/// `seal`, a piece at a time (the reference's `sealTransform`): the same bytes for the same plain bytes and salt, so
+/// `seal`, a piece at a time: the same bytes for the same plain bytes and salt, so
 /// a download is sealed as it arrives without being held whole. Chunks are written once the next byte shows they
 /// aren't the last; `finish` writes the last one (a file that ends early still ends properly).
 pub struct Sealer<W: io::Write> {

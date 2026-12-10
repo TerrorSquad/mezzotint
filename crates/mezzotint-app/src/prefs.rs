@@ -1,5 +1,4 @@
-//! The app's own settings, `<data>/mezzotint/prefs.json` (sealed with the key in use). Names and values follow the
-//! library format's reference implementation, so the two read alike.
+//! The app's own settings, `<data>/mezzotint/prefs.json` (sealed with the key in use).
 
 use crate::actions::Overrides;
 use crate::bookmarklet::DEFAULT_PATTERN;

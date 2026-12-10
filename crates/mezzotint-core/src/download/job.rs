@@ -1,7 +1,6 @@
-//! A download job and its pictures, in the reference's job JSON (server/utils/jobs/store.ts `Job`, `JobItem`), so a
-//! job file round-trips and the vendored retry rules read `serde_json::to_value(&job)` as they are. Also the
-//! download filter (`matchesFilter`, shared/utils/filter.ts), the job files in `<own>/jobs/` (store.ts) and what the
-//! screen sees of a job (summary.ts, estimate.ts). The queue that runs jobs is `queue.rs`.
+//! A download job and its pictures as JSON, so a job file round-trips and the retry rules read
+//! `serde_json::to_value(&job)` as they are. Also the download filter, the job files in `<own>/jobs/` and what the
+//! screen sees of a job. The queue that runs jobs is `queue.rs`.
 
 use super::own_prefs::Smallest;
 use super::walk::GalleryItem;
@@ -16,7 +15,7 @@ use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// A waiting picture's error (the reference's `ONLY_THUMB`): what it says on the download card.
+/// A waiting picture's error: what it says on the download card.
 pub const ONLY_THUMB: &str = "Only a thumbnail was there; the full-size picture is fetched on a later try";
 
 /// A picture under `downloads.smallest`'s item error: how `summarize` and Details tell it from other filtered ones.
@@ -41,7 +40,7 @@ pub enum ItemStatus {
     Similar,
 }
 
-/// Why a picture couldn't be saved (the reference's `FailReason`).
+/// Why a picture couldn't be saved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FailReason {

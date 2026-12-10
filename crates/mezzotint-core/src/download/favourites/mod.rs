@@ -1,6 +1,5 @@
-//! Reading a favourites folder or an organizer for the galleries its photos belong to (the reference's
-//! `server/utils/favourites.ts`). What was read is kept per folder in `<data>/mezzotint/favourites/`, in the
-//! reference's `FolderState` shape, so a stopped read carries on from where it stopped, also after a restart.
+//! Reading a favourites folder or an organizer for the galleries its photos belong to. What was read is kept per folder in `<data>/mezzotint/favourites/`, as a
+//! `FolderState`, so a stopped read carries on from where it stopped, also after a restart.
 
 pub mod read;
 pub mod state;
@@ -62,7 +61,7 @@ pub struct Walk {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderState {
-    // the reference only insists on `photos`
+    // only `photos` must be there
     #[serde(default)]
     pub url: String,
     pub photos: IndexMap<String, Photo>,

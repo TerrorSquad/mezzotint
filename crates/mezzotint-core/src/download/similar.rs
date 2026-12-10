@@ -1,8 +1,7 @@
-//! The near-copy index `skipSimilar` checks each new picture against, as the reference's `nearIndex`
-//! (server/utils/jobs/fetch.ts) over `hashPictures` (server/utils/similar.ts): every picture's 64-bit dHash, then the
+//! The near-copy index `skipSimilar` checks each new picture against: every picture's 64-bit dHash, then the
 //! closest one within the threshold.
 //!
-//! Hashes are kept in the index's own `hashes` table. A gallery's `hashes.json` (the reference's cache) is read as a
+//! Hashes are kept in the index's own `hashes` table. A gallery's `hashes.json` (an older cache) is read as a
 //! seed when its time and size still match the file, and never written.
 
 use super::Stop;
@@ -37,7 +36,7 @@ pub struct NearIndex {
 #[doc(hidden)]
 pub static DHASHED: AtomicUsize = AtomicUsize::new(0);
 
-/// A `hashes.json` entry: `h` null when the reference couldn't read the picture, `m` its `mtimeMs`, `s` its size.
+/// A `hashes.json` entry: `h` null when the picture couldn't be read, `m` its `mtimeMs`, `s` its size.
 #[derive(Deserialize)]
 struct Seed {
     h: Option<String>,
@@ -54,7 +53,7 @@ fn mtime_ms(t: SystemTime) -> f64 {
     })
 }
 
-/// The reference's `pixels`: width × height, a missing side as 0.
+/// Width × height, a missing side as 0.
 #[must_use]
 pub fn pixels(w: Option<u32>, h: Option<u32>) -> u64 {
     u64::from(w.unwrap_or(0)) * u64::from(h.unwrap_or(0))

@@ -1,5 +1,5 @@
 //! The Find panel, beside the Downloads screen's job list: the galleries a favourites folder or organizer points at,
-//! listed as the engine finds them, to tick before anything downloads (the reference's `FavouritesPreview`). New
+//! listed as the engine finds them, to tick before anything downloads. New
 //! ones start ticked unless the library or the download list has them, or Settings' word lists skip them; after that
 //! the owner's tick stands. Download stops the read and queues only the ticked galleries. A read the site stopped
 //! with a check, or the owner stopped, carries on; a finished one can be read again or forgotten (the Downloads
@@ -96,7 +96,7 @@ pub const FIND_EMPTY: &str = "This page lists no galleries. A favourites folder'
                               https://example.org/showfavorites.php?userid=1&folderid=2, and an organizer's like \
                               https://example.org/organizer/12/its-name.";
 
-/// How the read is going, in the reference's words (`FavouritesPreview`'s `status`).
+/// How the read is going, in a line: pages read, photos seen, galleries found.
 #[must_use]
 pub fn status_line(r: &FavouritesRead) -> String {
     let organizer = r.what == "organizer";
@@ -503,7 +503,7 @@ impl FindView {
     }
 }
 
-/// "organizer" for an organizer, else "folder" (the reference's `what`, short).
+/// "organizer" for an organizer, else "folder": the short word the panel's lines use.
 #[must_use]
 pub fn noun(url: &str) -> &'static str {
     if mezzotint_core::ports::list_pages::list_page_of(url).is_some_and(|k| k.what == "organizer") {
@@ -916,7 +916,7 @@ mod tests {
     }
 
     #[test]
-    fn status_in_the_references_words() {
+    fn status_line_says_how_the_read_goes() {
         let r = |pages, photos, done, finished| FavouritesRead {
             what: "favourites folder",
             pages,

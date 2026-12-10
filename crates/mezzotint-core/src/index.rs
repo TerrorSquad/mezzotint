@@ -427,7 +427,7 @@ impl Index {
     }
 
     /// Every starred picture of the galleries `shown` lists, with its gallery: galleries newest first, each in
-    /// gallery order (the library format's reference order).
+    /// gallery order.
     pub(crate) fn starred(&self, shown: Shown) -> Result<Vec<(String, Picture)>, LibraryError> {
         let rows = self
             .db
@@ -441,7 +441,7 @@ impl Index {
         Ok(rows)
     }
 
-    /// The reference's `pictureFrom`: a picture of another gallery than `except` downloaded from `src`, as indexed.
+    /// A picture of another gallery than `except` downloaded from `src`, as indexed.
     pub(crate) fn picture_from(&self, src: &str, except: &str) -> Result<Option<(String, String)>, LibraryError> {
         Ok(self
             .db

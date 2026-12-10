@@ -1,5 +1,5 @@
 //! The arrivals panel, above the Downloads box: addresses sent from outside (the "Send to Mezzotint" bookmarklet, or a
-//! second launch), listed for a click to confirm, after the reference's "Check the list, then press Download". Any
+//! second launch), listed for a click to confirm: check the list, then press Download. Any
 //! web page can send them, so nothing here downloads or even requests anything until the owner presses Download
 //! (galleries) or Find its galleries (a list page, which isn't read until then).
 

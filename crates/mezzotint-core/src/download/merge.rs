@@ -1,7 +1,7 @@
 //! How a fresh read of a gallery's pages joins the job: which picture read is which picture the job has
 //! (`claim`), the pictures read put into the job (`mergeBatch`), where a walk of numbered pages can start
 //! (`resumeAt`), and a new job for a gallery already in the library seeded from its `gallery.json`
-//! (`seedFromGallery`). The reference's server/utils/jobs/queue.ts, pure.
+//! (`seedFromGallery`). Pure.
 
 use super::job::{ItemStatus, Job, JobItem};
 use super::meta::GalleryMeta;
@@ -103,7 +103,7 @@ pub fn claim(items: &[JobItem], batch: &[GalleryItem], files: &[Map<String, Valu
 /// `stopped_early`: a subscription's fresh walk stopped before the end of the gallery. The pictures after the last
 /// one it knew weren't read, so they move by as much as that one moved (pictures added at the top push them all
 /// down): every picture keeps a number of its own, in the site's order, as a full read would have numbered them.
-#[allow(clippy::too_many_lines)] // `mergeBatch` in the reference's order, plus the stopped-early move
+#[allow(clippy::too_many_lines)] // one merge, its steps in order, plus the stopped-early move
 pub fn merge_batch(
     job: &mut Job,
     batch: Vec<GalleryItem>,

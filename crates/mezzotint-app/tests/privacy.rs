@@ -218,7 +218,7 @@ fn quick_hide_with_a_text_field_focused(cx: &mut TestAppContext) {
     let search = view.read_with(cx, |app, cx| app.galleries.as_ref().unwrap().read(cx).search.clone());
     cx.update(|window, cx| search.update(cx, |s, cx| s.focus(window, cx)));
     cx.simulate_input("ab");
-    // the backtick is text in a field, as in the reference implementation; F9 is the key that hides from there
+    // the backtick is text in a field; F9 is the key that hides from there
     cx.simulate_keystrokes("`");
     frames(cx);
     assert!(!view.read_with(cx, |app, _| app.hidden), "` types in a field");

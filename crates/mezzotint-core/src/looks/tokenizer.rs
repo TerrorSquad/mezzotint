@@ -120,7 +120,7 @@ impl Tokenizer {
                 .min();
             let Some((_, i)) = best else { break };
             let (a, b) = (parts[i].clone(), parts[i + 1].clone());
-            // every pair (a, b) merges at once, left to right, as the reference does
+            // every pair (a, b) merges at once, left to right, as `simple_tokenizer.py` does
             let mut merged = Vec::with_capacity(parts.len());
             let mut j = 0;
             while j < parts.len() {

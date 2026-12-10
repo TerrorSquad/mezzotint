@@ -238,7 +238,7 @@ async fn retry_after_two_retries_then_the_answer() {
     // three 429s: two retries, then the 429 itself
     let site = start("127.0.0.1").await;
     site.set(|k| {
-        k.retry_after = Some("0".into()); // at least 1 s, as the reference rounds up
+        k.retry_after = Some("0".into()); // at least 1 s: a 0 is rounded up
         k.busy_times = 3;
     });
     let e = env(Setup::default());
@@ -582,8 +582,8 @@ fn proxy_env_ignored() {
 }
 
 #[test]
-fn captcha_sign_matches_reference() {
-    // the reference's scripts/scrape.test.ts cases
+fn captcha_sign_cases() {
+    // a link to a check page, a loader script, a plain mention
     let menu = r#"<nav><a href="/human-verification">Verify</a></nav><script src="/js/captcha-loader.js"></script><script>var captcha = 1</script>"#;
     assert_eq!(
         captcha_sign(&format!(r#"{menu}<div id="gallery"><img src="/t/1.jpg"></div>"#)),

@@ -1,4 +1,4 @@
-//! The gallery page walk against the local fake site, checked against the reference's own `galleryItems`.
+//! The gallery page walk against the local fake site, checked against what the site lists.
 #![allow(clippy::unwrap_used)]
 
 use mezzotint_core::download::Stop;
@@ -173,7 +173,7 @@ async fn walk_empty_selector() {
     let Err(WalkError::Page(m)) = got else {
         panic!("{got:?}")
     };
-    // the reference's explanation, and no advice about JavaScript (there's no browser here)
+    // the explanation, and no advice about JavaScript (there's no browser here)
     assert!(m.starts_with("#nothing isn't"), "{m}");
     assert!(
         m.contains("Containers that do hold images here: #gallery (3 images)"),

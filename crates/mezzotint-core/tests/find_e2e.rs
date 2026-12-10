@@ -1,7 +1,7 @@
 //! One library through the whole engine against the local fake site, plain and keyed: an organizer's galleries are
 //! found, the ones not skipped are downloaded, a slow folder stopped by a shutdown carries on after a restart without
-//! asking for a photo twice, the result opens in the reference implementation, every folder file is sealed under a
-//! name that tells nothing, the reference's own `favourites/` is left alone, and the site is asked only for pages and
+//! asking for a photo twice, the downloaded galleries read back, every folder file is sealed under a
+//! name that tells nothing, a `favourites/` folder outside Mezzotint's own is left alone, and the site is asked only for pages and
 //! the ticked galleries' full-size pictures.
 #![allow(clippy::unwrap_used)]
 
@@ -52,7 +52,7 @@ struct Run {
     _d: tempfile::TempDir,
 }
 
-/// M5's end-to-end settings plus a skip word, and a planted `favourites/x.json` of the reference's.
+/// M5's end-to-end settings plus a skip word, and a planted `favourites/x.json` outside Mezzotint's own folder.
 fn library(keyed: bool) -> Run {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
@@ -297,10 +297,10 @@ fn e2e_keyed_all_sealed() {
     assert!(r.key.is_some());
 }
 
-// --- the reference's favourites ------------------------------------------------------------------------
+// --- a favourites folder that isn't Mezzotint's ---------------------------------------------------------
 
 #[test]
-fn e2e_reference_favourites_untouched() {
+fn e2e_other_favourites_untouched() {
     for keyed in [false, true] {
         let mut r = library(keyed);
         let planted = r.data.join("favourites/x.json");

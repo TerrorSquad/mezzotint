@@ -93,7 +93,7 @@ fn load_save_round_trip() {
     let raw = std::fs::read_to_string(&file).unwrap();
     assert!(
         !raw.contains('\n') && raw.contains("\"stoppedOn\""),
-        "compact JSON in the reference's names"
+        "compact JSON in camelCase names"
     );
 }
 

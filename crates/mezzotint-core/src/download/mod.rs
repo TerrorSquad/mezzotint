@@ -52,7 +52,7 @@ pub enum StopWhy {
     },
 }
 
-/// One run's stop signal, as the reference's per-run `AbortController`: the first reason wins.
+/// One run's stop signal: the first reason wins.
 /// A run's stop signal also says whether its requests wait for the download hours (`Net::set_hours`) and Pause
 /// everything (`Net::set_paused`): a download job's and a subscription check's do; the owner's own reads (Find, a
 /// Test) don't (Pause everything stops and refuses Find reads in the engine instead). A plugin's own `net.get` outside

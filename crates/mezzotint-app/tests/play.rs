@@ -122,7 +122,7 @@ fn select_all_and_none(cx: &mut TestAppContext) {
     click(cx, "select");
     click(cx, ("gallery-card", 1usize));
     click(cx, "select-all");
-    // as the reference's toggleAll: the selection becomes the shown galleries, in shown order
+    // the selection becomes the shown galleries, in shown order
     assert_eq!(selected(&grid, cx), names);
     click(cx, "select-all");
     assert_eq!(selected(&grid, cx), Vec::<String>::new());
@@ -234,7 +234,7 @@ fn play_label_stays_off_the_title(cx: &mut TestAppContext) {
     assert_eq!(opened.as_deref(), Some("Mezzotint"));
 }
 
-/// "All" while searching is the reference's toggleAll: the selection becomes what is shown, so a pick the search
+/// "All" while searching: the selection becomes what is shown, so a pick the search
 /// hides is let go, and what plays is what "All" was pressed on.
 #[gpui_kit::test]
 fn select_all_while_searching(cx: &mut TestAppContext) {

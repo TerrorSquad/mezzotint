@@ -458,7 +458,7 @@ fn tiff_with_gps() -> Vec<u8> {
 
 #[test]
 fn tiff_gps_is_dropped() {
-    // The reference stores this TIFF as it came (sharp reports no EXIF for TIFF tags); here it's encoded again
+    // TIFF keeps GPS as its own tags, not EXIF: the TIFF is encoded again, which drops them
     let input = tiff_with_gps();
     assert!(decodes(&input, "image/tiff"));
     let out = prepare_for_disk(input.clone(), "image/tiff", &settings(false, true)).unwrap();

@@ -1,4 +1,4 @@
-//! The download engine: the job queue (the reference's server/utils/jobs/queue.ts), one per open library. It owns a
+//! The download engine: the job queue, one per open library. It owns a
 //! small tokio runtime; the app only calls the plain API here (`add`, `act`, `snapshot`, `shutdown`) and reads
 //! in-memory snapshots, never tokio.
 //!
@@ -156,7 +156,7 @@ pub enum Action {
 const ITEM_CONCURRENCY: usize = 4;
 /// How long a shutdown lets a read finish the page in hand before dropping it (a photo page answers well within).
 const READ_GRACE_MS: u64 = 5000;
-/// Pictures on their way across every job (the reference's `downloads` lane); tests turn it down.
+/// Pictures on their way across every job; tests turn it down.
 #[doc(hidden)]
 pub static PICTURES_AT_ONCE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(12);
 // The three test hooks below (and `MAX_PAGES_NOW` in favourites/read.rs) are process-wide: they assume the tests run
@@ -229,7 +229,7 @@ fn random() -> f64 {
     rand::random()
 }
 
-/// A rule from the vendored retry port, which reads and changes a job as its JSON.
+/// A retry rule, which reads and changes a job as its JSON.
 fn with_value<T>(job: &mut Job, f: impl FnOnce(&mut Value) -> T) -> T {
     let mut v = serde_json::to_value(&*job).unwrap_or(Value::Null);
     let out = f(&mut v);
@@ -399,8 +399,8 @@ fn save_source_tags(lib: &OpenLibrary, job: &Job, closing: &AtomicBool) {
     }
 }
 
-/// An address a job can be made of: a web address, and not a list page (the reference's `jobs` endpoint refuses
-/// one: its galleries are picked in the Find panel).
+/// An address a job can be made of: a web address, and not a list page (its galleries are picked in the
+/// Find panel).
 pub(crate) fn downloadable(url: &str) -> Result<(), String> {
     let parsed = url::Url::parse(url).map_err(|_| format!("Not a web address: {url}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -496,7 +496,7 @@ impl FindRun {
 }
 
 /// The reads in the order they started, the folders being started (one start per folder at a time) and each
-/// folder's state as its last read left it (the reference's `reads`, `starting` and `folders`).
+/// folder's state as its last read left it.
 #[derive(Default)]
 struct Finds {
     runs: Vec<Arc<FindRun>>,
@@ -514,7 +514,7 @@ struct Finds {
 pub static FORGET_HOLD_MS: AtomicU64 = AtomicU64::new(5000);
 
 /// The jobs in the order they were added (or read from disk): jobs added at the same millisecond still start in
-/// that order, as the reference's list keeps them.
+/// that order.
 #[derive(Default)]
 struct Jobs(Vec<(String, Shared)>);
 
@@ -1711,7 +1711,7 @@ impl Inner {
 
     /// `runQueue`: starts the oldest queued jobs, up to `galleriesAtOnce` in all and `galleriesPerSite` per site
     /// (they share its pace), never two into the same gallery, none for a site waiting on a bot check.
-    #[allow(clippy::too_many_lines)] // one pass of runQueue, in the reference's order
+    #[allow(clippy::too_many_lines)] // one pass of the queue, its steps in order
     fn run_queue(self: &Arc<Self>) {
         if self.closing.load(Ordering::SeqCst) {
             self.changed.notify_all();
@@ -1753,7 +1753,7 @@ impl Inner {
             .keys()
             .filter_map(|id| jobs.get(id).and_then(|j| lock(j).name.clone()))
             .collect();
-        // the reference's range for "Galleries at once"
+        // "Galleries at once" stays between 1 and 6
         let at_once = settings.galleries_at_once.clamp(1, 6);
         for (_, id, site, name, job) in queued {
             if active.len() >= at_once {
@@ -1771,7 +1771,7 @@ impl Inner {
             }
             *per_site.entry(site.clone()).or_default() += 1;
             galleries.extend(name);
-            // running from now, as the reference marks it before anything else can look
+            // running from now, marked before anything else can look
             lock(&job).status = JobStatus::Running;
             // its requests wait for the download hours (`Net::set_hours`)
             let stop = Stop::held_to_hours();
@@ -2324,7 +2324,7 @@ impl Inner {
 
     /// The gallery's pages read (from where they were left), the gallery named, the pictures merged in, and a big
     /// download stopped to ask first.
-    #[allow(clippy::too_many_lines)] // one step of runJob, in the reference's order
+    #[allow(clippy::too_many_lines)] // one step of a job, its parts in order
     async fn read_pages(
         self: &Arc<Self>,
         id: &str,

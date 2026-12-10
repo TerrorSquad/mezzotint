@@ -191,7 +191,7 @@ impl OpenLibrary {
     }
 
     /// Every starred picture with its gallery: galleries newest first, each in gallery order, a file name once (from
-    /// its newest gallery). Hidden ones are left out after that, as the library format's reference implementation does.
+    /// its newest gallery). Hidden ones are left out after that.
     pub fn starred(&self) -> Result<Vec<(String, Picture)>, LibraryError> {
         let mut seen = HashSet::new();
         let mut rows = self.index().starred(self.view())?;
@@ -202,7 +202,7 @@ impl OpenLibrary {
     /// The pictures of a slideshow across galleries, with their galleries, hidden ones left out. `None` is every
     /// gallery newest first; `Some(names)` is those galleries in the order given, a name given twice played once.
     /// Each gallery plays in its own order. A name that isn't a gallery name is `BadName`; one that isn't indexed is
-    /// left out, since the library format's reference implementation may have deleted it since it was picked.
+    /// left out: it may have gone (a download, the purge) since it was picked.
     pub fn play(&self, galleries: Option<&[String]>) -> Result<Vec<(String, Picture)>, LibraryError> {
         if let Some(names) = galleries {
             names.iter().try_for_each(|n| gallery(n))?;
@@ -275,14 +275,14 @@ impl OpenLibrary {
         self.index().sites(self.view())
     }
 
-    /// The reference's `pictureFrom`: a picture of another gallery than `except` downloaded from `src`, as indexed
+    /// A picture of another gallery than `except` downloaded from `src`, as indexed
     /// (sync first to see the latest), so an address saved elsewhere isn't downloaded twice.
     pub fn picture_from(&self, src: &str, except: &str) -> Result<Option<(String, String)>, LibraryError> {
         self.index().picture_from(src, except)
     }
 
     /// The first gallery (newest first) with a source that is the same gallery as `url` (`same_gallery`: one
-    /// gallery at two addresses counts). Syncs first, as the reference's `listGalleries` does.
+    /// gallery at two addresses counts). Syncs first, so a gallery just written counts.
     pub fn gallery_with_source(&self, url: &str) -> Result<Option<String>, LibraryError> {
         self.sync()?;
         Ok(self

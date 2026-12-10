@@ -1,7 +1,6 @@
 //! One picture: fetched at full size (resumed from a kept piece with Range / If-Range), held to the size limits,
 //! measured, filtered, checked against near-copies and stored; retried on network and server errors, and its gallery
-//! page read again once when its address goes stale. The reference's `fetchImage` and `probe`
-//! (server/utils/scraper.ts) and `downloadItem` (server/utils/jobs/fetch.ts), branch for branch.
+//! page read again once when its address goes stale.
 //!
 //! A thumbnail is never asked for and never saved: a picture that has only one, or whose full-size address leads to
 //! one, waits (`ONLY_THUMB`) for a later try.
@@ -53,7 +52,7 @@ const RECENT: usize = 12;
 #[doc(hidden)]
 pub static RETRY_DELAY_MS: AtomicU64 = AtomicU64::new(2000);
 
-/// What a picture is, measured (the reference's `ImageInfo`; `kind` is its `type`: the MIME subtype, or a video's).
+/// What a picture is, measured (`kind`: the MIME subtype, or a video's).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImageInfo {
     pub src: String,
@@ -484,7 +483,7 @@ pub async fn fetch_image(ctx: &Ctx, url: &str, from: Option<&str>, stop: &Stop) 
 /// `fetch_image`, a picture under `smallest` stopped as soon as its first bytes tell its size (`Got::TooSmall`): the
 /// connection dropped, nothing written. A resumed piece, a video or a size its first `SIZE_PREFIX` bytes don't tell
 /// downloads as usual; the check after the decode still holds it.
-#[allow(clippy::too_many_lines)] // one function, in the reference's order
+#[allow(clippy::too_many_lines)] // one fetch, its steps in order
 pub async fn fetch_sized(
     ctx: &Ctx,
     url: &str,
@@ -578,7 +577,7 @@ pub async fn fetch_sized(
         Media::Image => MAX_DOWNLOAD_BYTES,
     };
     // only an answer to the Range asked for continues the piece: a 206 nobody asked for is never spliced onto a stale
-    // one (a deliberate, safer reading than the reference's)
+    // one
     let resumed = status == 206 && have > 0;
     if resumed && range_start(&res.headers) != Some(have) {
         drop(res);
@@ -1082,7 +1081,7 @@ fn wait(item: &mut JobItem, error: &str) -> Once {
     Once::Done(None)
 }
 
-#[allow(clippy::too_many_lines)] // one picture, in the reference's order
+#[allow(clippy::too_many_lines)] // one picture, its steps in order
 async fn download_once(
     ctx: &Ctx,
     run: &JobRun,

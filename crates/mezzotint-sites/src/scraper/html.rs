@@ -1,4 +1,4 @@
-//! The HTML half of scraper.ts: picture links, slides, stated totals, titles and "next" links. Pages are
+//! The HTML half of page reading: picture links, slides, stated totals, titles and "next" links. Pages are
 //! read with html5ever, through `scraper`, matching cheerio (parse5) where the sites' pages lean on it; both follow
 //! the HTML standard, so the trees agree. Where they part, the cheerio side is matched:
 //! - scraper's `Html::select` walks its node arena, not the document, so elements are always found by
@@ -55,7 +55,7 @@ fn load(html: &str) -> Html {
     Html::parse_document(html)
 }
 
-/// scraper.ts's `parse`: noscript fallbacks (which often hold the real `<img>` of a lazy gallery) become
+/// A page parsed: noscript fallbacks (which often hold the real `<img>` of a lazy gallery) become
 /// part of the page, and `<base href>` sets the address links are read against.
 fn parse(html: &str, page_url: &str) -> Page {
     let mut doc = load(html);
@@ -118,7 +118,7 @@ enum Scope<'a> {
     Within(Vec<ElementRef<'a>>),
 }
 
-/// scraper.ts's `select`: what `$(selector)` matched, in document order. `$('')` is an empty selection. A
+/// What `$(selector)` matched, in document order. `$('')` is an empty selection. A
 /// selector cheerio reads but `css` doesn't is an error that says so.
 fn select<'a>(doc: &'a Html, s: &str) -> Result<Vec<ElementRef<'a>>, String> {
     let groups = super::css::translate(s).map_err(|e| {
@@ -219,7 +219,7 @@ fn first_picture(e: ElementRef<'_>) -> Option<ElementRef<'_>> {
     e.select(&PICTURE).next()
 }
 
-/// scraper.ts's `absolute`: an http(s) address from an attribute, read against `base`.
+/// An http(s) address from an attribute, read against `base`.
 fn absolute(raw: Option<&str>, base: &str) -> Option<String> {
     let v = js_trim(raw?);
     if v.is_empty() || v.starts_with("data:") {

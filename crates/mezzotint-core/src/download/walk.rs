@@ -1,5 +1,5 @@
-//! Reading a gallery: its pages, each page's slideshow page, and the pictures numbered as the site numbers them (the
-//! reference's `galleryItems` and `picturesOnPage`, without the browser: pages are read as the site sends them).
+//! Reading a gallery: its pages, each page's slideshow page, and the pictures numbered as the site numbers them
+//! (without a browser: pages are read as the site sends them).
 
 use super::Kind;
 use super::Stop;
@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-/// One picture of a gallery, as a job carries it (the reference's `GalleryItem`, same JSON).
+/// One picture of a gallery, as a job carries it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GalleryItem {
@@ -22,7 +22,7 @@ pub struct GalleryItem {
     pub offset: u32,
     /// The first picture link plus `#offset`.
     pub via: String,
-    /// The gallery's thumbnail (`null` in the reference's JSON when there is none, so it is kept).
+    /// The gallery's thumbnail (`null` in the job's JSON when there is none, so it is kept).
     #[serde(default)]
     pub thumb: Option<String>,
     /// Full-size candidates from the slideshow page, best guess first.
@@ -54,7 +54,7 @@ pub struct GalleryBatch {
     pub notes: Vec<String>,
     /// Something may be off.
     pub warnings: Vec<String>,
-    /// `stop_after_known` ended the walk before the gallery's last page (ours: not in the reference's shape).
+    /// `stop_after_known` ended the walk before the gallery's last page (memory only, not in the job's JSON).
     #[serde(skip)]
     pub stopped_early: bool,
     /// The site definition whose walk read it (its id): a fallback's when the first refused guests.
@@ -103,7 +103,7 @@ pub struct GalleryOptions {
 #[derive(Clone, Debug, PartialEq)]
 pub enum WalkError {
     Net(NetError),
-    /// A page that couldn't be read for pictures, said in the reference's words.
+    /// A page that couldn't be read for pictures, said in plain words.
     Page(String),
     /// A page a site definition asked for that answered badly, in words naming the page, and why typed (site
     /// health's likely cause reads that, never the words).
@@ -175,7 +175,7 @@ async fn read(
 
 /// `galleryItems`, step for step without the browser: picture #i is slide #i, at the slide's own addresses. Without
 /// slides (an empty or blocked slideshow page), a page's thumbnails stand in, fetched at full size on a later try.
-#[allow(clippy::too_many_lines)] // one walk, kept in the reference's order so the two read side by side
+#[allow(clippy::too_many_lines)] // one walk, its steps in order
 pub async fn gallery_items(
     net: &Net,
     page_url: &str,

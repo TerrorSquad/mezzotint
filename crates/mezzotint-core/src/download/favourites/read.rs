@@ -1,6 +1,6 @@
 //! Reading a folder: its pages one at a time through the engine's `Net` (the site's pace, robots.txt, the shared
 //! page lane), each page's new photos read for their gallery before the next page is asked for, and the checks that
-//! stop a read (the reference's `readFavourites`, `walk`, `readPhoto` and `failure`). Only pages are asked for:
+//! stop a read. Only pages are asked for:
 //! never a thumbnail, a picture or a gallery page. Every step is saved, so a stopped read carries on from its page.
 
 use super::state::{TitleWords, Where, save_folder, view};
@@ -31,7 +31,7 @@ pub static MAX_PAGES_NOW: AtomicU32 = AtomicU32::new(MAX_PAGES);
 static PAGE_PARAM: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(?i-u:page|p|pg|start|offset)$").expect("a fixed pattern"));
 
-/// One read of a folder (the reference's `Run`): its view, the folder as known, and what it was started with.
+/// One read of a folder: its view, the folder as known, and what it was started with.
 pub struct Run {
     pub read: FavouritesRead,
     pub state: FolderState,
@@ -120,7 +120,7 @@ fn truthy(s: Option<&str>) -> Option<&str> {
     s.filter(|s| !s.is_empty())
 }
 
-/// The view worked out again, then handed to the engine (the reference's `tell`).
+/// The view worked out again, then handed to the engine.
 fn tell(rc: &ReadCtx<'_>, run: &mut Run) {
     view(&run.state, &mut run.read, &run.where_, &run.words);
     (rc.tell)(run);
@@ -211,7 +211,7 @@ async fn photos_at(
         }
         tried.insert(k.clone());
         let read = read_photo(rc, run, &k, suspects).await;
-        // saved whatever happened (the reference's `finally`); a failed save stops the read
+        // saved whatever happened; a failed save stops the read
         save(rc, run).await?;
         read?;
         tell(rc, run);

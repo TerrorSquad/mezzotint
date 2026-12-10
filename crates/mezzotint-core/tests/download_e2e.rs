@@ -240,9 +240,9 @@ fn near_copies_skipped(keyed: bool) {
             assert_eq!(item.similar.as_ref().unwrap().gallery, big_gallery);
             continue;
         }
-        // The full size is stored converted to WebP, and the next job hashes that file, as the reference does. On
-        // one of these pictures the vendored dHash port lands one bit past the threshold where the reference's
-        // sharp lands on it (7 against 6, within the port's 2-bit tolerance): that one is kept. Anything further
+        // The full size is stored converted to WebP, and the next job hashes that file. On one of these
+        // pictures the dHash lands one bit past the threshold (7 against 6, within dHash's 2-bit tolerance between
+        // resizers): that one is kept. Anything further
         // off is a real miss.
         assert_eq!(item.status, ItemStatus::Saved, "{item:?}");
         let twin = big.items.iter().find(|b| b.item.offset == item.item.offset).unwrap();
@@ -755,7 +755,7 @@ fn picture_hits(r: &Run, seed: &str) -> std::collections::BTreeMap<String, usize
 }
 
 /// A plain download asks for each picture once. The only second request is the size sample a big download takes
-/// before it starts (`sampleSizes`, as the reference: the first `SAMPLE` pictures' headers, for the "this download
+/// before it starts (the first `SAMPLE` pictures' headers, for the "this download
 /// is big" question), and a download under `WORTH_SAMPLING` pictures takes none.
 #[test]
 fn each_picture_requested_once() {

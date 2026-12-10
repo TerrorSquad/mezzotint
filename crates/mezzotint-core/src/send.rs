@@ -100,8 +100,8 @@ pub fn parse_args(args: &[String]) -> Arrival {
     out
 }
 
-/// A `mezzotint://send?urls=<encodeURIComponent(addresses joined by spaces)>` link. Follows the reference's
-/// `urlsFromHash`: the value is percent-decoded (so a `+` stays a `+`), split on whitespace, and only `http(s)`
+/// A `mezzotint://send?urls=<encodeURIComponent(addresses joined by spaces)>` link. Read as the
+/// bookmarklet writes it: the value is percent-decoded (so a `+` stays a `+`), split on whitespace, and only `http(s)`
 /// addresses kept. A link that is too long, for another host or with no `urls` gives nothing and `ignored: 1`.
 #[must_use]
 pub fn parse_send(link: &str) -> Arrival {

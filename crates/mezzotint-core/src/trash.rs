@@ -32,7 +32,7 @@ const PURGING: &str = ".purging-";
 pub const FLOOR_MS: u64 = 1_577_836_800_000;
 
 /// One change to a `deleted.json` at a time, in every gallery, for the window and the engine alike.
-// ponytail: one lock for the whole library, as the reference's one chain
+// ponytail: one lock for the whole library; per-gallery locks if two galleries' writes ever wait on each other
 static ASIDE: Mutex<()> = Mutex::new(());
 
 /// Galleries whose files `move_many` moves at once: each waits mostly on the disk (its `deleted.json` write's
@@ -135,7 +135,7 @@ pub fn parse_trash_dir(dir: &str) -> Option<(u64, &str)> {
     Some((ms.parse().ok()?, name))
 }
 
-/// A record's time: a positive number of ms (the reference writes integers; a float is cut to one).
+/// A record's time: a positive number of ms (Mezzotint writes integers; a float is cut to one).
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn record_ms(v: &Value) -> Option<u64> {
     v.as_u64()
@@ -179,7 +179,7 @@ fn recorded_files(dir: &Path, lib: &OpenLibrary) -> Option<HashSet<String>> {
     )
 }
 
-/// Best effort, as the reference: a failed write doesn't undo a rename. A picture whose time didn't land counts
+/// Best effort: a failed write doesn't undo a rename. A picture whose time didn't land counts
 /// from when the purge next sees it, so nothing goes early.
 fn write_record(dir: &Path, lib: &OpenLibrary, rec: &Map<String, Value>) {
     let json = serde_json::to_vec(rec).expect("JSON values always serialize");

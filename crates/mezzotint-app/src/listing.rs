@@ -1,5 +1,4 @@
-//! The galleries page's order and labels, as the library format's reference implementation has them, and the search
-//! boxes' state. Pure but for `run_search`, so it's tested without a window.
+//! The galleries page's order and labels, and the search boxes' state. Pure but for `run_search`, so it's tested without a window.
 
 use gpui_kit::{AppContext as _, AsyncApp, Context, WeakEntity};
 use mezzotint_core::gallery::GallerySummary;
@@ -45,9 +44,8 @@ pub fn sort_galleries(list: &[GallerySummary], sort: GallerySort) -> Vec<usize> 
         GallerySort::Newest => {}
         GallerySort::Largest => order.sort_by(|&a, &b| list[b].bytes.cmp(&list[a].bytes)),
         GallerySort::Count => order.sort_by(|&a, &b| list[b].count.cmp(&list[a].count)),
-        // The library format's reference implementation uses localeCompare (ICU). Lowercase comparison agrees on
-        // plain ASCII titles; accents, punctuation and titles differing only in case may order differently, a
-        // difference we accept over shipping ICU.
+        // Lowercase comparison, not a locale's collation (ICU): right for plain ASCII titles; accents, punctuation
+        // and titles differing only in case may order oddly, a difference we accept over shipping ICU.
         GallerySort::Name => order.sort_by_cached_key(|&i| (list[i].title.to_lowercase(), list[i].title.clone())),
     }
     order
@@ -194,8 +192,8 @@ fn civil_from_days(z: i64) -> (i64, usize, i64) {
     (yoe + era * 400 + i64::from(m <= 2), usize::try_from(m).unwrap_or(1), d)
 }
 
-/// Seconds since the epoch of `YYYY-MM-DDTHH:MM:SS[.fff](Z|±HH:MM)`, what the reference implementation's
-/// `toISOString` writes.
+/// Seconds since the epoch of `YYYY-MM-DDTHH:MM:SS[.fff](Z|±HH:MM)`, what `gallery.json`'s times hold
+/// (JavaScript's `toISOString` shape).
 fn parse_rfc3339(text: &str) -> Option<i64> {
     let num = |r: std::ops::Range<usize>| -> Option<i64> {
         let part = text.get(r)?;

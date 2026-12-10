@@ -1,4 +1,4 @@
-//! Library writes: `gallery.json` byte for byte as the reference writes it, pictures stored by content, setting
+//! Library writes: `gallery.json` byte for byte as snapshotted, pictures stored by content, setting
 //! aside, the unplugged check and gallery naming.
 #![allow(clippy::unwrap_used)]
 
@@ -186,7 +186,7 @@ fn meta_snapshot() {
     update_meta(&lib, None, "g", update_from(&update)).unwrap();
     let text = std::fs::read_to_string(data.join("images/g/gallery.json")).unwrap();
     insta::assert_snapshot!(text);
-    // read back as the reference's readGalleryMeta reads it, then written again unchanged but for the title's place
+    // read back, then written again unchanged but for the title's place
     let meta = read_meta(&lib, None, "g").unwrap();
     assert_eq!(meta.title.as_deref(), Some("Two pictures"));
     assert_eq!(meta.files.len(), 2);

@@ -1,5 +1,5 @@
-//! Reading a favourites folder or organizer against the local fake site: what it finds equals the reference's own
-//! read, only pages are asked for, a check stops it and keeps what was read, and a stopped read carries on from its
+//! Reading a favourites folder or organizer against the local fake site: what it finds is what the site lists,
+//! only pages are asked for, a check stops it and keeps what was read, and a stopped read carries on from its
 //! page without asking anything twice.
 #![allow(clippy::unwrap_used)]
 

@@ -8,9 +8,9 @@ use crate::util::jsparse::{date_parse, is_js_space, js_number, js_trim};
 
 pub use crate::util::site_of;
 
-/// The name a robots.txt group must contain to be ours (http.ts `UA_TOKEN`).
+/// The name a robots.txt group must contain to be ours.
 pub const UA_TOKEN: &str = "mezzotint";
-/// The longest wait a site can ask for (http.ts `limits.maxBackoffMs`).
+/// The longest wait a site can ask for.
 pub const MAX_BACKOFF_MS: f64 = 60_000.0;
 
 pub struct Robots {
