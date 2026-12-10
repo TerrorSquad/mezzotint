@@ -176,7 +176,7 @@ pub fn picker<V: 'static>(
                 .bg(theme.popover)
                 .text_color(theme.popover_foreground)
                 .shadow_lg()
-                .child(crate::chrome::section_title(heading, cx))
+                .child(crate::chrome::section_title(heading))
                 .child(div().flex().items_center().gap_1().children(swatches).child(none))
                 .test_support(),
         )
@@ -240,7 +240,7 @@ pub fn clear_seen_dialog<V: 'static>(
                 .bg(theme.popover)
                 .text_color(theme.popover_foreground)
                 .shadow_lg()
-                .child(crate::chrome::section_title("Clear what you've seen?", cx))
+                .child(crate::chrome::section_title("Clear what you've seen?"))
                 .child(crate::chrome::text(
                     "Every gallery and picture shows as unseen again, and no gallery remembers where you were. This can't \
                      be undone.",

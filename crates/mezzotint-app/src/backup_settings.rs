@@ -623,7 +623,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(section_title_help("Backup", "backup", cx))
+                .child(section_title_help("Backup", "backup"))
                 .child(boxed_list(None, rows, cx))
                 .children(message.map(|m| {
                     div()

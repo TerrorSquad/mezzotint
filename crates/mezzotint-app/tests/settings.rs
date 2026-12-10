@@ -108,8 +108,8 @@ fn settings_saved(cx: &mut TestAppContext) {
             cx,
         );
     });
-    wait_for_prefs(&data, cx, |p| p.viewer.interval == 10);
-    assert_eq!(view.read_with(cx, |app, _| app.prefs.viewer.interval), 10);
+    wait_for_prefs(&data, cx, |p| p.viewer.interval == 250);
+    assert_eq!(view.read_with(cx, |app, _| app.prefs.viewer.interval), 250);
     assert_eq!(
         saved(&data).appearance.text_size,
         TextSize::Large,
@@ -380,10 +380,6 @@ fn settings_rows_saved(cx: &mut TestAppContext) {
     cx.update(|window, _| {
         assert_eq!(window.find("lock-idle-off").checked(), Some(true), "off by default");
         assert_ne!(window.find("lock-idle-15").disabled(), Some(true));
-        assert!(
-            window.try_find("lock-plain").is_none(),
-            "no note for an encrypted library"
-        );
         assert!(window.try_find("lock-help").is_some(), "the help line");
     });
     click(cx, "lock-idle-15");

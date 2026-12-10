@@ -274,8 +274,7 @@ the **More** menu on **Galleries** to play every gallery. Playing goes full scre
 
 - {key:viewer.faster} make it faster and {key:viewer.slower} slower, {key:viewer.next_transition} changes the \
 transition, {key:viewer.toggle_loop} turns looping on or off.
-- {key:viewer.toggle_shuffle} shuffles, and {key:viewer.next_order} goes through the orders: gallery order, largest file first, highest resolution first, \
-shuffle.
+- {key:viewer.toggle_shuffle} shuffles, or puts the pictures back in gallery order.
 
 The starting speed, transition, loop and order are under **Slideshow**, on the **Viewer & Slideshow** page of \
 **Settings**. Leaving the viewer for \
@@ -283,7 +282,7 @@ another screen (Help with {key:app.help} too) ends the slideshow.
 
 The transition is a crossfade, Ken Burns or none. Ken Burns crossfades between pictures and also moves each picture \
 slowly, zooming in or out a little toward one of its corners, over the whole time it is shown. It applies to a \
-picture at its fitted size that you haven't zoomed yourself, and not in a fast show, a spread or a strip. Pausing \
+picture at its fitted size that you haven't zoomed yourself, and not in a spread or a strip. Pausing \
 holds the picture where it is, and playing again carries on from there. When the system asks for less motion, a \
 Ken Burns show crossfades and doesn't move.
 
@@ -305,8 +304,8 @@ Pictures next to it, grids and the filmstrip show its first frame.
 - {key:viewer.anim_prev} and {key:viewer.anim_next} step one frame back or on (a step pauses it first). The top bar \
 shows which frame you are on while it is paused.
 
-Quick-hide pauses an animation, and coming back doesn't play it again. A fast slideshow shows first frames only; a \
-slower one plays the animation while it is shown. When the system asks for less motion, animations start paused. \
+Quick-hide pauses an animation, and coming back doesn't play it again. A slideshow plays the animation while it is \
+shown. When the system asks for less motion, animations start paused. \
 A very large animation is shown as a still picture.
 
 See [Looking at pictures](help:viewer) and [all the keys](help:keys).",
@@ -346,8 +345,7 @@ doesn't, while a click has them hidden. A double-click still does what it does, 
 
 **Viewer**, on the **Viewer & Slideshow** page of **Settings**, chooses what the **Filmstrip and bars** do (**Fade when \
 idle**, the first choice, which hides the top bar and the filmstrip after a moment and brings them back with the pointer, \
-**Stay**, or **See-through**, which keeps them with a lighter shade until the pointer is over them; with reduced motion \
-they go at once), what happens **At the last picture** (**Stop**, or \
+or **Stay**; with reduced motion they go at once), what happens **At the last picture** (**Stop**, or \
 **Go back to the first**, which the next and previous keys and a spread follow; Home, End and the strip never go round, \
 and a playing show follows **Loop**), what the **Mouse wheel** does (zoom, or next and previous with Ctrl zooming), what \
 a **Double-click** does (actual size, or full screen) and whether **Swipe to change pictures** is on. Where the \
@@ -664,7 +662,7 @@ The viewer always shows the picture itself.",
         keywords: &["lock", "auto-lock", "idle", "sleep", "away", "timeout"],
         body: "\
 An encrypted library can lock itself: on the **Security** page of **Settings**, choose **Lock after** some idle minutes, \
-or turn on **Lock when the computer sleeps**. Both are off at first, and need an encrypted library (see \
+or turn on **Lock when the computer sleeps**. Both are off at first, and show only for an encrypted library (see \
 [encryption](help:encryption)).
 
 A lock closes the library completely and forgets the key, and downloads stop until it opens again, even ones \
@@ -868,7 +866,6 @@ On the **Appearance** page of **Settings**:
 [the accent colour](help:accent-colour).
 - **Text size**: bigger or smaller text. Beside it, the window's zoom, which makes everything bigger or smaller: {key:app.zoom_in} zooms in, {key:app.zoom_out} zooms out and {key:app.zoom_reset} goes back to 100%, from anywhere (also in the View menu and the palette). **Reset zoom** does the same as the last.
 - **Font**: the typeface.
-- **Titles and numbers**: a second typeface for titles, counts and figures. \"Same as the interface\" uses the one above.
 
 On the **Browsing** page, **Density** and **Thumbnail size** give the grids more or less room and bigger or smaller \
 thumbnails, and **Layout** sets how pictures sit in a grid; see [grid layouts](help:grid-layouts).
@@ -1261,8 +1258,8 @@ as an AVIF, is left out and the message says so. Videos come in as they are, wit
 they hold, and a JPEG's IPTC captions stay. Undo sets the new galleries aside; it doesn't put moved files \
 back.
 
-**Import from…**, in the same menu, offers this as \"A folder…\" beside any [plugin](help:plugins) that imports: \
-pick its row, then the folder or file to import from. A plugin sees only what you picked, and never moves or \
+When a [plugin](help:plugins) that imports is installed, that menu has **Import from…** in its place, which offers \
+this as \"A folder…\" beside the plugin's importers: pick its row, then the folder or file to import from. A plugin sees only what you picked, and never moves or \
 removes it.",
         place: Some(Place::Galleries),
         show_me: Some("galleries-more"),
@@ -1618,7 +1615,8 @@ emptied galleries go to the Trash. A very long joined note is cut; the whole one
 In a gallery, pick pictures and choose **Move to new gallery…** to give them a gallery of their own, named as you \
 like; the copies they leave behind wait in the Trash. The new gallery joins no collection.
 
-While a download is still writing to a gallery, these wait: the button says so. {key:edit.undo} takes each back \
+While a download is still writing to a gallery, these wait: they are greyed out in the menu, which says why. \
+{key:edit.undo} takes each back \
 whole.",
         place: Some(Place::Galleries),
         show_me: Some("select"),
@@ -1783,8 +1781,8 @@ read the same format, the one installed first reads it and the other says \"also
 
 A plugin's actions appear at the end of the right-click menus on pictures (in a gallery and in the viewer) or \
 galleries, and in the palette as its name and the action's; they need its Menus permission. One run over the \
-picked pictures undoes in one step. **Import from…** and **Export to…**, in the **More** menu on **Galleries** and \
-in the palette, list the plugins that import (with Changing the library) and export (with Exporting, Reading \
+picked pictures undoes in one step. **Import from…** (in place of Import a folder once a plugin imports) and \
+**Export to…**, in the **More** menu on **Galleries** and in the palette, list the plugins that import (with Changing the library) and export (with Exporting, Reading \
 galleries and Reading pictures).
 
 While a plugin runs, a bar says so with a Stop button, which ends it and keeps nothing it did. A plugin stops by itself, \
@@ -2142,6 +2140,19 @@ stays, and the message says so.",
             "In the viewer, a click on the picture hides the top bar and the filmstrip, and another click brings them \
 back. They also fade by themselves now when you stop moving the pointer: Settings, Viewer, Filmstrip and bars has Stay \
 if you liked them always there.",
+            "Rename…, Merge into… and Move to new gallery… are greyed out while a download is writing to the \
+gallery, and the menu says why, instead of doing nothing.",
+            "Galleries' More menu lists Import once: Import a folder, or Import from… when a plugin that imports \
+is installed.",
+            "Settings, Security no longer shows Lock after and Lock when the computer sleeps for a library that \
+isn't encrypted, where they did nothing.",
+            "The slideshow's orders are gallery order and Shuffle: Largest file first and Highest resolution first \
+are gone, and O with them (S still shuffles). A show saved in one of them plays in gallery order.",
+            "The slideshow's fastest speed is 250 ms a picture: the faster ones flashed by too quickly to see. A \
+show saved faster plays at 250 ms.",
+            "Settings, Appearance no longer has Titles and numbers: titles and counts use the Font you chose.",
+            "Filmstrip and bars has two choices, Fade when idle and Stay: See-through is gone, and a viewer set to it \
+fades.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
             "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
 named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",

@@ -1,0 +1,6 @@
+# seed 12055131226292294088, failed: undo left a change
+# shrunk from 81 steps in 20 replays
+# replay: mise run monkey -- --replay target/qa/monkey-12055131226292294088.walk
+click nav-trash
+click trash-tick-0
+action trash.restore_picked

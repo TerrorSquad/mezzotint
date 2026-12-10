@@ -18,7 +18,7 @@ use crate::look::{self, Look, Metrics, ThumbSize};
 use crate::looks_view::{LookAsk, LookControls, LookResults};
 use crate::order::{PictureSort, sort_pictures};
 use crate::privacy::{Reveal, pointer_watch};
-use crate::regroup_dialogs::{Regroup, RegroupAsk};
+use crate::regroup_dialogs::{IN_USE, Regroup, RegroupAsk};
 use crate::schedule::{OVERSCAN_ROWS, near_to_far};
 use crate::screens;
 use crate::selection::{self, Boxing, Mods, Selection};
@@ -193,6 +193,8 @@ pub struct PicturesView {
     reorder: Option<Reorder>,
     /// Each gallery's first source address (by folder), for a picture with no page of its own; the app fills it.
     pub sources: Arc<HashMap<String, String>>,
+    /// The download engine, when it runs: Move to new gallery waits while a download writes to this gallery.
+    pub downloads: Option<Arc<mezzotint_core::download::queue::Downloads>>,
     /// The single pick's source page, kept for that pick: a render asks several times, and a search through 50k
     /// items each time would cost a frame. Cleared when the list changes.
     source_cache: std::cell::RefCell<Option<(PictureId, Option<String>)>>,
@@ -375,6 +377,7 @@ impl PicturesView {
             boxing: None,
             reorder: None,
             sources: Arc::default(),
+            downloads: None,
             source_cache: std::cell::RefCell::default(),
             focus: cx.focus_handle(),
             cursor: None,
@@ -695,18 +698,32 @@ impl PicturesView {
             }
             "selection.open_source" => self.source_page().is_some(),
             "pictures.like_this" | "pictures.set_cover" | "selection.copy" => self.selected.len() == 1,
-            // not every picture: the gallery would be left empty
-            "pictures.split" => {
-                matches!(self.source, Source::Gallery(_))
-                    && !self.selected.is_empty()
-                    && self.selected.len() < self.items.len()
-            }
+            "pictures.split" => self.can_split() && !self.gallery_in_use(),
             "gallery.edit_note" => self.gallery.is_some(),
             "gallery.export" => matches!(self.source, Source::Gallery(_)) && !self.items.is_empty(),
             "pictures.select" => !self.items.is_empty(),
             "pictures.starred_only" => self.source != Source::Starred,
             _ => false,
         }
+    }
+
+    /// Some pictures of a gallery picked, not every one: the gallery would be left empty.
+    fn can_split(&self) -> bool {
+        matches!(self.source, Source::Gallery(_)) && !self.selected.is_empty() && self.selected.len() < self.items.len()
+    }
+
+    /// A download is writing to the gallery shown.
+    fn gallery_in_use(&self) -> bool {
+        let (Source::Gallery(name), Some(dl)) = (&self.source, &self.downloads) else {
+            return false;
+        };
+        dl.galleries_in_use().contains(name)
+    }
+
+    /// Why the registry action `id` can't act on the picks now, said under its greyed menu row.
+    #[must_use]
+    pub fn blocked(&self, id: &str) -> Option<&'static str> {
+        (id == "pictures.split" && self.can_split() && self.gallery_in_use()).then_some(IN_USE)
     }
 
     /// Asks the app to star (or unstar) every pick, in one write per gallery.
@@ -1917,7 +1934,8 @@ impl PicturesView {
             )
             .context_menu(move |menu, _, cx| {
                 let Some(view) = view.upgrade() else { return menu };
-                actions::menu(menu, PICTURE_MENU, &focus, |id| view.read(cx).available(id), cx)
+                let v = view.read(cx);
+                actions::menu_why(menu, PICTURE_MENU, &focus, |id| v.available(id), |id| v.blocked(id), cx)
             })
             .into_any_element()
     }

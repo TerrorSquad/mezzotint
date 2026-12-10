@@ -3,6 +3,14 @@
 - Date: 2026-12-08
 - Status: Accepted (milestone 21)
 
+## Amended 2026-12-10
+
+- **No fast slideshows.** The speeds under 250 ms are gone (`slideshow::SPEEDS` starts at 250), and with them
+  `FAST_BELOW`, the thumbnails-only race and the first-frames-only rule below: every show waits for the full size and
+  plays an animation while it is shown. A `prefs.json` interval saved below 250 reads as 250.
+- **No See-through bars.** `Bars::SeeThrough`, its lighter scrim (`look::SCRIM_SEE_THROUGH`) and dimmed strip
+  (`viewer::SEE_THROUGH`) are removed: the bars fade when idle or stay. A saved `seeThrough` reads as Fade.
+
 ## Context
 
 Milestone 21 makes the viewer play animated pictures (GIF, animated WebP, APNG), turn and mirror a picture on

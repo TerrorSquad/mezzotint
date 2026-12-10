@@ -1,4 +1,4 @@
-//! Themes from a file, any accent colour and the titles font: a theme file is checked whole (a bad one changes
+//! Themes from a file and any accent colour: a theme file is checked whole (a bad one changes
 //! nothing), kept sealed in `themes.json`, drawn, written back out, and removed; a custom accent keeps its text
 //! readable and survives a restart.
 #![allow(clippy::unwrap_used, clippy::unreadable_literal)]
@@ -430,41 +430,6 @@ fn custom_accent_saved(cx: &mut TestAppContext) {
     let teal = look::accent(Accent::Teal, ThemeMode::Light).0;
     assert_eq!(cx.update(|_, cx| cx.theme().primary), teal);
     assert!(!shows(cx, "accent-hard-to-see"));
-}
-
-/// The titles font is the chosen family while it can be drawn; none, or a missing one, is the interface's.
-#[gpui_kit::test]
-fn title_font_applied(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = library(d.path(), None, &[("alpha", 1)]);
-    let (view, cx) = settings(cx, &data, d.path());
-    assert_eq!(cx.update(|_, cx| mezzotint_app::chrome::title_font(cx)), None);
-    let family = cx.update(|_, cx| mezzotint_app::settings::font_choices(cx.text_system()).get(1).cloned());
-    let Some(family) = family else {
-        eprintln!("SKIPPED title_font_applied: this machine has only one font family");
-        return;
-    };
-    let set = |view: &Entity<MezzotintApp>, f: Option<&str>, cx: &mut VisualTestContext| {
-        view.update(cx, |app, cx| {
-            let look = Look {
-                title_font: f.map(String::from),
-                ..app.prefs.appearance.clone()
-            };
-            app.set_look(look, cx);
-        });
-        frames(cx);
-    };
-    set(&view, Some(&family), cx);
-    assert_eq!(
-        cx.update(|_, cx| mezzotint_app::chrome::title_font(cx)),
-        Some(family.clone())
-    );
-    let interface = cx.update(|_, cx| cx.theme().font_family.clone());
-    assert_ne!(interface, family, "the interface keeps its own");
-    set(&view, Some("No Such Family 4711"), cx);
-    assert_eq!(cx.update(|_, cx| mezzotint_app::chrome::title_font(cx)), None);
-    set(&view, None, cx);
-    assert_eq!(cx.update(|_, cx| mezzotint_app::chrome::title_font(cx)), None);
 }
 
 /// An imported light theme leaves the viewer's dark stage as it is.

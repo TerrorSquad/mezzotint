@@ -10,23 +10,19 @@
     clippy::cast_sign_loss
 )]
 
-use crate::order::{PictureSort, sort_pictures};
 use crate::pictures::Item;
 use crate::zoom::Fit;
-use mezzotint_core::gallery::Picture;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
-/// The reference's `SPEEDS`: ms per picture.
-pub const SPEEDS: [u32; 11] = [10, 25, 50, 100, 250, 500, 1000, 2000, 3000, 5000, 10_000];
-/// Below this many ms per picture a show is "fast": thumbnails, never waiting.
-pub const FAST_BELOW: u32 = 200;
+/// Ms per picture: the reference's `SPEEDS` from 250 ms (its faster ones flashed past too quickly to see).
+pub const SPEEDS: [u32; 7] = [250, 500, 1000, 2000, 3000, 5000, 10_000];
 
-#[must_use]
-pub fn fast(interval: u32) -> bool {
-    interval < FAST_BELOW
+/// A saved interval, at least the fastest speed: one saved below it (10 to 100 ms once) reads as that.
+fn at_least_fastest<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    Ok(u32::deserialize(d)?.max(SPEEDS[0]))
 }
 
 /// The reference's `changeSpeed`: -1 faster, +1 slower. Snaps up to a step first, clamps at the ends.
@@ -46,48 +42,28 @@ pub fn speed_label(ms: u32) -> String {
     }
 }
 
-/// The reference's `ViewerOrder`. An unknown value reads as Gallery.
+/// The slideshow's order. An unknown value reads as Gallery, and so do the reference's "bytes" and "pixels" (Largest
+/// file first and Highest resolution first, no longer offered).
 #[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase", from = "String")]
 pub enum Order {
     #[default]
     Gallery,
-    Bytes,
-    Pixels,
     Shuffle,
 }
 
 impl From<String> for Order {
     fn from(s: String) -> Self {
-        match s.as_str() {
-            "bytes" => Order::Bytes,
-            "pixels" => Order::Pixels,
-            "shuffle" => Order::Shuffle,
-            _ => Order::Gallery,
-        }
+        if s == "shuffle" { Order::Shuffle } else { Order::Gallery }
     }
 }
 
 impl Order {
-    /// The reference's `ORDERS` labels.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Order::Gallery => "Gallery order",
-            Order::Bytes => "Largest file first",
-            Order::Pixels => "Highest resolution first",
             Order::Shuffle => "Shuffle",
-        }
-    }
-
-    /// The reference's `cycleOrder` (O).
-    #[must_use]
-    pub fn next(self) -> Self {
-        match self {
-            Order::Gallery => Order::Bytes,
-            Order::Bytes => Order::Pixels,
-            Order::Pixels => Order::Shuffle,
-            Order::Shuffle => Order::Gallery,
         }
     }
 
@@ -143,9 +119,10 @@ impl Transition {
     }
 }
 
-/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`).
+/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`). Any other word reads as Fade,
+/// "seeThrough" too (always drawn with a lighter shade, no longer offered).
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "String")]
 pub enum Bars {
     /// Stay drawn (they fade only while a show plays or in full screen).
     Stay,
@@ -153,14 +130,19 @@ pub enum Bars {
     /// viewer is for, and a click on it brings the bars back (or sends them away) like a photo app's.
     #[default]
     Fade,
-    /// Always drawn, at `SEE_THROUGH` until the pointer is over them.
-    SeeThrough,
+}
+
+impl From<String> for Bars {
+    fn from(s: String) -> Self {
+        if s == "stay" { Bars::Stay } else { Bars::Fade }
+    }
 }
 
 /// The slideshow settings (`viewer` in `prefs.json`).
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SlidePrefs {
+    #[serde(deserialize_with = "at_least_fastest")]
     pub interval: u32,
     pub transition: Transition,
     #[serde(rename = "loop")]
@@ -201,8 +183,7 @@ pub fn look_ahead(interval: u32, playing: bool) -> usize {
     if !playing {
         return 3;
     }
-    let cap = if fast(interval) { 80 } else { 8 };
-    cap.min(3.max(2000_usize.div_ceil(interval.max(1) as usize)))
+    3.max(2000_usize.div_ceil(interval.max(1) as usize)).min(8)
 }
 
 /// The reference's transition `duration` / `effect`: ms the leaving picture takes to fade.
@@ -212,8 +193,6 @@ pub fn fade_ms(t: Transition, playing: bool, interval: u32, fit: Fit) -> u32 {
         0
     } else if !playing {
         320
-    } else if interval < 150 {
-        0
     } else {
         // in u64: a huge interval can't overflow, and the cap keeps the result in u32
         (u64::from(interval) * 45 / 100).min(800) as u32
@@ -259,11 +238,8 @@ impl Sequence {
     /// Shuffle is a seeded Fisher-Yates permutation with `current` moved first.
     #[must_use]
     pub fn new(items: &[Item], order: Order, current: usize, seed: u64) -> Sequence {
-        let pics: Vec<&Picture> = items.iter().map(|i| &i.1).collect();
         let order = match order {
             Order::Gallery => (0..items.len()).collect(),
-            Order::Bytes => sort_pictures(&pics, PictureSort::Bytes, false),
-            Order::Pixels => sort_pictures(&pics, PictureSort::Pixels, false),
             Order::Shuffle => {
                 let mut v: Vec<usize> = (0..items.len()).collect();
                 let mut rng = StdRng::seed_from_u64(seed);
@@ -375,7 +351,7 @@ impl Clock {
         (self.elapsed_ms / f64::from(interval.max(1))).clamp(0.0, 1.0) as f32
     }
 
-    /// The reference's `tick`, line for line.
+    /// The reference's `tick`, without its fast shows.
     pub fn tick(
         &mut self,
         now: Instant,
@@ -395,25 +371,12 @@ impl Clock {
         if self.elapsed_ms < pace {
             return Tick::Stay;
         }
-        let is_fast = fast(interval);
-        let steps = if is_fast {
-            (self.elapsed_ms / pace).floor() as usize
-        } else {
-            1
-        };
-        let next = upcoming(steps.max(if is_fast { look_ahead(interval, true) } else { 1 }));
-        // saturating: an empty list gives `at` 0 and nothing there
-        let at = steps.min(next.len()).saturating_sub(1);
-        let Some(&to) = next.get(at).or(loop_on.then_some(&current)) else {
+        let next = upcoming(1);
+        let Some(&to) = next.first().or(loop_on.then_some(&current)) else {
             return Tick::Stop;
         };
-        if is_fast {
-            // never wait: one that isn't ready is passed over, and if none is, the current stays a little longer
-            let go = next.get(at..).and_then(|rest| rest.iter().copied().find(|&i| ready(i)));
-            self.elapsed_ms -= steps as f64 * pace;
-            go.map_or(Tick::Stay, Tick::Go)
-        } else if ready(to) || self.elapsed_ms >= pace + f64::from(interval.min(2000)) {
-            // normal speeds wait for the original rather than flash an empty frame, but not for long
+        if ready(to) || self.elapsed_ms >= pace + f64::from(interval.min(2000)) {
+            // wait for the original rather than flash an empty frame, but not for long
             self.elapsed_ms = if self.late { 0.0 } else { self.elapsed_ms - pace };
             self.late = false;
             Tick::Go(to)
@@ -427,52 +390,53 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mezzotint_core::gallery::Picture;
     use proptest::prelude::*;
 
     #[test]
     fn speeds_step_and_snap() {
         assert_eq!(change_speed(3000, -1), 2000);
-        assert_eq!(change_speed(10, -1), 10);
+        assert_eq!(change_speed(250, -1), 250);
+        assert_eq!(change_speed(10, 0), 250, "below the fastest: snapped up to it");
         assert_eq!(change_speed(10_000, 1), 10_000);
         assert_eq!(change_speed(1200, 0), 2000);
         assert_eq!(change_speed(1200, -1), 1000);
         assert_eq!(change_speed(20_000, -1), 5000);
         assert_eq!(speed_label(500), "500 ms");
-        assert_eq!(speed_label(10), "10 ms");
+        assert_eq!(speed_label(250), "250 ms");
         assert_eq!(speed_label(1000), "1 s");
         assert_eq!(speed_label(10_000), "10 s");
     }
 
     #[test]
-    fn fast_below_200() {
-        assert!(fast(100));
-        assert!(!fast(200));
-        assert!(!fast(250));
+    fn old_fast_intervals_read_as_the_fastest() {
+        for (saved, want) in [(10, 250), (100, 250), (250, 250), (500, 500), (3000, 3000)] {
+            let p: SlidePrefs = serde_json::from_value(serde_json::json!({ "interval": saved })).unwrap();
+            assert_eq!(p.interval, want, "{saved}");
+        }
     }
 
     #[test]
     fn look_ahead_table() {
-        assert_eq!(look_ahead(10, true), 80);
         assert_eq!(look_ahead(250, true), 8);
         assert_eq!(look_ahead(1000, true), 3);
         assert_eq!(look_ahead(3000, true), 3);
-        assert_eq!(look_ahead(10, false), 3);
+        assert_eq!(look_ahead(250, false), 3);
     }
 
     #[test]
-    fn orders_cycle_and_shuffle_toggles() {
-        let mut o = Order::Gallery;
-        let seen: Vec<_> = (0..4)
-            .map(|_| {
-                o = o.next();
-                o
-            })
-            .collect();
-        assert_eq!(seen, [Order::Bytes, Order::Pixels, Order::Shuffle, Order::Gallery]);
+    fn shuffle_toggles_and_old_orders_read_as_gallery() {
         assert_eq!(Order::Gallery.toggle_shuffle(), Order::Shuffle);
         assert_eq!(Order::Shuffle.toggle_shuffle(), Order::Gallery);
-        assert_eq!(Order::Bytes.toggle_shuffle(), Order::Shuffle);
-        assert_eq!(Order::Pixels.label(), "Highest resolution first");
+        // prefs.json saved before Largest file first and Highest resolution first went
+        for (saved, want) in [
+            ("bytes", Order::Gallery),
+            ("pixels", Order::Gallery),
+            ("shuffle", Order::Shuffle),
+        ] {
+            let p: SlidePrefs = serde_json::from_value(serde_json::json!({ "order": saved })).unwrap();
+            assert_eq!(p.order, want, "{saved}");
+        }
         assert_eq!(Transition::Fade.next().next().next(), Transition::Fade);
         assert_eq!(Transition::Fade.next(), Transition::KenBurns);
         assert_eq!(
@@ -516,7 +480,7 @@ mod tests {
         let f = Fit::Fit;
         assert_eq!(fade_ms(Transition::None, true, 3000, f), 0);
         assert_eq!(fade_ms(Transition::Fade, true, 3000, Fit::Actual), 0);
-        assert_eq!(fade_ms(Transition::Fade, true, 100, f), 0);
+        assert_eq!(fade_ms(Transition::Fade, true, 250, f), 112);
         assert_eq!(fade_ms(Transition::Fade, true, 1000, f), 450);
         assert_eq!(fade_ms(Transition::Fade, true, 3000, f), 800);
         assert_eq!(fade_ms(Transition::Fade, false, 3000, f), 320);
@@ -549,16 +513,11 @@ mod tests {
             .enumerate()
             .map(|(i, &(b, wh))| item(i, b, wh))
             .collect();
-        let pics: Vec<&Picture> = items.iter().map(|i| &i.1).collect();
         let seq = |o| Sequence::new(&items, o, 0, 1);
         let ids = |s: &Sequence| (0..s.len()).map(|p| s.at(p)).collect::<Vec<_>>();
         assert_eq!(ids(&seq(Order::Gallery)), [0, 1, 2, 3]);
-        assert_eq!(ids(&seq(Order::Bytes)), sort_pictures(&pics, PictureSort::Bytes, false));
-        assert_eq!(
-            ids(&seq(Order::Pixels)),
-            sort_pictures(&pics, PictureSort::Pixels, false)
-        );
-        let s = seq(Order::Bytes);
+        let s = seq(Order::Shuffle);
+        assert_eq!(s.at(0), 0, "the current picture first");
         assert!((0..4).all(|i| s.at(s.pos(i)) == i));
     }
 
@@ -643,26 +602,6 @@ mod tests {
     }
 
     #[test]
-    fn clock_fast_skips_unready() {
-        let (mut c, t0) = (Clock::default(), Instant::now());
-        let ready = |i: usize| i >= 4; // next = 1.., so next[2] = 3 isn't ready and next[3] = 4 is
-        c.tick(t0, 10, 0, &up(0), true, &ready);
-        assert_eq!(c.tick(ms(t0, 35), 10, 0, &up(0), true, &ready), Tick::Go(4));
-        // 5 ms carried: the next 5 ms make a step
-        assert_eq!(c.tick(ms(t0, 39), 10, 4, &up(4), true, &|_| true), Tick::Stay);
-        assert_eq!(c.tick(ms(t0, 40), 10, 4, &up(4), true, &|_| true), Tick::Go(5));
-    }
-
-    #[test]
-    fn clock_fast_none_ready_stays() {
-        let (mut c, t0) = (Clock::default(), Instant::now());
-        c.tick(t0, 10, 0, &up(0), true, &|_| false);
-        assert_eq!(c.tick(ms(t0, 35), 10, 0, &up(0), true, &|_| false), Tick::Stay);
-        // the clock ran on: 5 ms are carried
-        assert_eq!(c.tick(ms(t0, 40), 10, 0, &up(0), true, &|_| true), Tick::Go(1));
-    }
-
-    #[test]
     fn clock_zero_interval_is_one() {
         let (mut c, t0) = (Clock::default(), Instant::now());
         c.start(t0);
@@ -671,8 +610,8 @@ mod tests {
             seen.set(n);
             (1..=n).collect()
         };
-        assert_eq!(c.tick(ms(t0, 5), 0, 0, &up, true, &|_| true), Tick::Go(5));
-        assert_eq!(seen.get(), 80, "5 steps of 1 ms, read ahead as at 1 ms: no huge count");
+        assert_eq!(c.tick(ms(t0, 5), 0, 0, &up, true, &|_| true), Tick::Go(1));
+        assert_eq!(seen.get(), 1, "one step at a time, whatever the time owed");
     }
 
     #[test]

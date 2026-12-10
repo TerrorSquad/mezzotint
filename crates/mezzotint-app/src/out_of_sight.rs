@@ -353,7 +353,7 @@ pub fn prompt(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
                     .shadow_lg()
-                    .child(chrome::section_title("Reveal hidden galleries", cx))
+                    .child(chrome::section_title("Reveal hidden galleries"))
                     .child(chrome::text(
                         "Type the library's passphrase to show its hidden galleries.",
                     ))

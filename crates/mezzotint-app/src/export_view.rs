@@ -289,7 +289,7 @@ impl Render for ExportView {
         } else {
             format!("Export {n} galleries")
         };
-        let mut body: Vec<AnyElement> = vec![chrome::section_title(title, cx).into_any_element()];
+        let mut body: Vec<AnyElement> = vec![chrome::section_title(title).into_any_element()];
         if let Some(p) = &self.plugin {
             body.push(chrome::meta(
                 format!(

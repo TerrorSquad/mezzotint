@@ -152,12 +152,6 @@ pub const ENTRIES: &[Entry] = &[
     entry("Accent", Category::Appearance, "Accent", Only::Always),
     entry("Text size", Category::Appearance, "Text size", Only::Always),
     entry("Font", Category::Appearance, "Font", Only::Always),
-    entry(
-        "Titles and numbers",
-        Category::Appearance,
-        "Titles and numbers",
-        Only::Always,
-    ),
     entry("Density", Category::Browsing, "Density", Only::Always),
     entry("Thumbnail size", Category::Browsing, "Thumbnail size", Only::Always),
     entry("Layout", Category::Browsing, "Layout", Only::Always),
@@ -190,12 +184,12 @@ pub const ENTRIES: &[Entry] = &[
     entry("Recovery key", Category::Security, "security", Only::Encrypted),
     entry("Encryption", Category::Security, "security", Only::Plain),
     entry("Verify the library", Category::Security, "verify-run", Only::Always),
-    entry("Lock after", Category::Security, "Lock after", Only::Always),
+    entry("Lock after", Category::Security, "Lock after", Only::Encrypted),
     entry(
         "Lock when the computer sleeps",
         Category::Security,
         "Lock when the computer sleeps",
-        Only::Always,
+        Only::Encrypted,
     ),
     entry(
         "Lock when the screen locks",
@@ -245,7 +239,7 @@ pub fn category_of(target: &str) -> Category {
         return e.category;
     }
     match target {
-        "lock-help" => Category::Security,
+        "lock-help" | "locking" => Category::Security,
         "search-by-look" => Category::Looks,
         "desktop-section" => Category::Desktop,
         "updates-section" => Category::About,
@@ -277,11 +271,9 @@ pub const NO_SETTING: &str = "No setting has that name";
 
 /// The font list's first entry: the system's own UI font.
 pub const SYSTEM_FONT: &str = "System";
-/// The titles font list's first entry: titles and numbers in the interface's font.
-pub const SAME_FONT: &str = "Same as the interface";
 /// Under the accent when a custom colour reads poorly on the window's background (under 3:1).
 pub const HARD_TO_SEE: &str = "This colour may be hard to see";
-pub const ORDERS: [Order; 4] = [Order::Gallery, Order::Bytes, Order::Pixels, Order::Shuffle];
+pub const ORDERS: [Order; 2] = [Order::Gallery, Order::Shuffle];
 pub const TRANSITIONS: [Transition; 3] = [Transition::Fade, Transition::KenBurns, Transition::None];
 
 pub type Labels = SelectState<Vec<&'static str>>;
@@ -293,8 +285,6 @@ pub struct SettingsState {
     pub order: Entity<Labels>,
     pub transition: Entity<Labels>,
     pub font: Entity<Fonts>,
-    /// **Titles and numbers**: the second font.
-    pub title_font: Entity<Fonts>,
     /// **Custom**: any accent colour.
     pub accent_picker: Entity<ColorPickerState>,
     /// Settings › Downloads: the speed limit's field and the download hours' two selects.
@@ -426,15 +416,12 @@ impl SettingsState {
         let transition =
             cx.new(|cx| SelectState::new(TRANSITIONS.map(Transition::label).to_vec(), transition_at, window, cx));
         let chosen = app.prefs.appearance.font.clone();
-        let title_chosen = app.prefs.appearance.title_font.clone();
-        let fonts_select = |chosen: Option<&str>, first, window: &mut Window, cx: &mut Context<MezzotintApp>| {
-            let (fonts, at) = with_chosen(FONTS.get().cloned().unwrap_or_default(), chosen, first);
+        let font = {
+            let (fonts, at) = with_chosen(FONTS.get().cloned().unwrap_or_default(), chosen.as_deref(), SYSTEM_FONT);
             cx.new(|cx| {
                 SelectState::new(SearchableVec::new(fonts), Some(IndexPath::new(at)), window, cx).searchable(true)
             })
         };
-        let font = fonts_select(chosen.as_deref(), SYSTEM_FONT, window, cx);
-        let title_font = fonts_select(title_chosen.as_deref(), SAME_FONT, window, cx);
         let accent_picker = cx.new(|cx| {
             let state = ColorPickerState::new(window, cx);
             match app.prefs.appearance.accent_custom.as_deref().and_then(look::parse_hex) {
@@ -447,15 +434,11 @@ impl SettingsState {
             // many fonts), so it runs off the UI thread once per process; the select says System until it is done
             let text = cx.text_system().clone();
             let listed = cx.background_spawn(async move { FONTS.get_or_init(|| font_choices(&text)).clone() });
-            let (state, title_state) = (font.downgrade(), title_font.downgrade());
+            let state = font.downgrade();
             cx.spawn_in(window, async move |_, cx| {
                 let listed = listed.await;
                 let _ = state.update_in(cx, |s, window, cx| {
-                    let (fonts, _) = with_chosen(listed.clone(), chosen.as_deref(), SYSTEM_FONT);
-                    s.set_items(SearchableVec::new(fonts), window, cx);
-                });
-                let _ = title_state.update_in(cx, |s, window, cx| {
-                    let (fonts, _) = with_chosen(listed, title_chosen.as_deref(), SAME_FONT);
+                    let (fonts, _) = with_chosen(listed, chosen.as_deref(), SYSTEM_FONT);
                     s.set_items(SearchableVec::new(fonts), window, cx);
                 });
             })
@@ -547,15 +530,6 @@ impl SettingsState {
                     );
                 }
             }),
-            cx.subscribe(
-                &title_font,
-                |app, _, event: &SelectEvent<SearchableVec<SharedString>>, cx| {
-                    if let SelectEvent::Confirm(Some(name)) = event {
-                        let title_font = (name != SAME_FONT).then(|| name.to_string());
-                        app.set_look(with_look(app, |l| l.title_font = title_font), cx);
-                    }
-                },
-            ),
             cx.subscribe(&accent_picker, |app, _, event: &ColorPickerEvent, cx| {
                 if let ColorPickerEvent::Change(Some(c)) = event {
                     let hex = look::to_hex(gpui_kit::Hsla { a: 1., ..*c });
@@ -573,7 +547,6 @@ impl SettingsState {
             order,
             transition,
             font,
-            title_font,
             accent_picker,
             search,
             scroll: ScrollHandle::new(),
@@ -904,19 +877,6 @@ fn appearance(
             ),
             cx,
         ),
-        row(
-            "Titles and numbers",
-            select(
-                "settings-title-font",
-                crate::chrome::select(
-                    "settings-title-font-select",
-                    "Titles and numbers",
-                    Select::new(&state.title_font),
-                )
-                .into_any_element(),
-            ),
-            cx,
-        ),
     ]);
     rows
 }
@@ -1023,9 +983,14 @@ fn privacy(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement
     rows
 }
 
-/// Settings › Security's locking rows: the idle time, sleep and, where the desktop tells, the screen lock.
+/// Settings › Security's locking rows: the idle time and sleep (an encrypted library's only: a plain one has no key
+/// to drop) and, where the desktop tells, the screen lock.
 fn locking(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement> {
-    let mut rows = Vec::from(auto_lock(app, cx));
+    let mut rows = if app.encrypted() {
+        Vec::from(auto_lock(app, cx))
+    } else {
+        Vec::new()
+    };
     // only where the desktop tells (Linux); a plain library is covered instead, so it is never disabled
     if crate::screen_watch::AVAILABLE {
         let screen = Switch::new("lock-screen-toggle")
@@ -1060,10 +1025,9 @@ fn locking(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement
     rows
 }
 
-/// Auto-lock's two rows: the idle time and the sleep switch, disabled for a plain library (it has no key to drop).
+/// Auto-lock's two rows: the idle time and the sleep switch.
 fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement; 2] {
     let a = app.prefs.auto_lock;
-    let encrypted = app.encrypted();
     let mut choices = vec![(None, option("lock-idle-off").label("Off"))];
     choices.extend(IDLE_CHOICES.map(|m| (Some(m), option(&format!("lock-idle-{m}")).label(format!("{m} min")))));
     let idle = segmented(
@@ -1080,11 +1044,9 @@ fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement;
             );
         },
         cx,
-    )
-    .disabled(!encrypted);
+    );
     let sleep = Switch::new("lock-sleep")
         .checked(a.on_sleep)
-        .disabled(!encrypted)
         .accessibility_label("Lock when the computer sleeps")
         .on_click(cx.listener(|app, on: &bool, _, cx| {
             app.set_auto_lock(
@@ -1100,47 +1062,17 @@ fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement;
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(label.test_text(label))
-                            // auto-lock is only for a keyed library, so its topic is linked only there
-                            .when(encrypted && label == "Lock after", |d| d.child(help_link("auto-lock"))),
-                    )
-                    .when(!encrypted, |d| {
-                        d.child(
-                            div()
-                                .id("lock-plain")
-                                .test_support()
-                                .child(crate::chrome::meta("Only for an encrypted library", cx)),
-                        )
-                    }),
+                    .items_center()
+                    .gap_1()
+                    .child(label.test_text(label))
+                    .when(label == "Lock after", |d| d.child(help_link("auto-lock"))),
             )
             .child(control);
         anchor(label, row).into_any_element()
     };
     [
-        // the chosen segment's accent fill would read as active: the whole control is dimmed instead
-        labelled(
-            "Lock after",
-            div()
-                .when(!encrypted, |d| d.opacity(0.5))
-                .child(idle)
-                .into_any_element(),
-            cx,
-        ),
-        // dimmed as the idle segments are, so the two disabled controls read alike
-        labelled(
-            "Lock when the computer sleeps",
-            div()
-                .when(!encrypted, |d| d.opacity(0.5))
-                .child(sleep)
-                .into_any_element(),
-            cx,
-        ),
+        labelled("Lock after", idle.into_any_element(), cx),
+        labelled("Lock when the computer sleeps", sleep.into_any_element(), cx),
     ]
 }
 
@@ -1309,7 +1241,7 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help("Downloads", "speed-and-hours", cx))
+        .child(section_title_help("Downloads", "speed-and-hours"))
         .child(boxed_list(None, rows, cx))
         .children(notes)
         .child(crate::chrome::meta(
@@ -1329,10 +1261,6 @@ fn bars_row(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
         vec![
             (Bars::Fade, option("settings-bars-fade").label("Fade when idle")),
             (Bars::Stay, option("settings-bars-stay").label("Stay")),
-            (
-                Bars::SeeThrough,
-                option("settings-bars-see-through").label("See-through"),
-            ),
         ],
         |app, bars, cx| {
             app.set_slide_prefs(
@@ -1490,7 +1418,7 @@ fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElem
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(section_title_help("Desktop", "run-in-background", cx))
+                .child(section_title_help("Desktop", "run-in-background"))
                 .child(boxed_list(None, rows, cx)),
         )
         .into_any_element(),
@@ -1561,7 +1489,7 @@ fn titled(title: &'static str, topic: &'static str, rows: Vec<AnyElement>, cx: &
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help(title, topic, cx))
+        .child(section_title_help(title, topic))
         .child(boxed_list(None, rows, cx))
         .into_any_element()
 }
@@ -1600,8 +1528,11 @@ fn sections(
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(crate::chrome::section_title("Locking", cx))
-                    .child(boxed_list(None, locking(app, cx), cx))
+                    // the tours' step rings the title: a plain library has no Lock after row
+                    .child(anchor("locking", crate::chrome::section_title("Locking")))
+                    .when_some(Some(locking(app, cx)).filter(|rows| !rows.is_empty()), |d, rows| {
+                        d.child(boxed_list(None, rows, cx))
+                    })
                     .child(div().id("lock-help").test_support().child(crate::chrome::meta(
                         if app.encrypted() { LOCK_NOTE } else { LOCK_NOTE_PLAIN },
                         cx,
@@ -1802,8 +1733,8 @@ mod tests {
             assert_eq!(step_interval(speed_step(s)), s);
         }
         assert_eq!(step_interval(0.), 10_000, "slowest on the left");
-        assert_eq!(step_interval(10.), 10, "fastest on the right");
-        assert_eq!(step_interval(99.), 10, "clamped");
+        assert_eq!(step_interval(6.), 250, "fastest on the right");
+        assert_eq!(step_interval(99.), 250, "clamped");
         assert_eq!(
             speed_step(4000),
             speed_step(5000),

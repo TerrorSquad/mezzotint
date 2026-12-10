@@ -389,7 +389,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     rows.extend(convert_rows(app, &lib, show, window, cx));
     rows.extend(verify_rows(app.verify.clone(), &lib, app.narrowings, cx));
     // the Security page's What does encryption protect? already links the encryption topic: one link per topic
-    let title = crate::chrome::section_title("Security", cx);
+    let title = crate::chrome::section_title("Security");
     Some(
         anchor(
             "security",

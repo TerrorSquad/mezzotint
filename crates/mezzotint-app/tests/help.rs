@@ -64,7 +64,7 @@ fn in_window(cx: &mut VisualTestContext, b: Bounds<Pixels>) -> bool {
 }
 
 /// Topics whose controls only an encrypted library draws: checked on a keyed library.
-const KEYED: &[&str] = &["passphrase", "change-key"];
+const KEYED: &[&str] = &["passphrase", "change-key", "auto-lock"];
 
 /// A library with one gallery, open: keyed (under K1, from `MEZZOTINT_KEY`) or plain.
 fn open_lib<'a>(
@@ -1073,7 +1073,7 @@ fn named_labels_on_screen_keyed(cx: &mut TestAppContext) {
     for t in TOPICS.iter().filter(|t| KEYED.contains(&t.id)) {
         let found = on_screen(&view, cx, &t.place.unwrap().screen());
         for label in help::labels(t.body) {
-            if ELSEWHERE.iter().any(|&(topic, l, _)| topic == t.id && l == label) {
+            if ELSEWHERE.iter().any(|&(topic, l, _)| topic == t.id && l == label) || NOT_HERE.contains(&(t.id, label)) {
                 continue;
             }
             assert!(found.contains(label), "{}: \"{label}\" isn't drawn: {found:?}", t.id);

@@ -3,10 +3,10 @@
 use crate::actions::{AcceptSuggestion, DismissSuggestion};
 use crate::actions::{
     AnimNext, AnimPrev, AnimToggle, CopyShown, CycleFit, Details, Escape, Faster, First, FlipView, Fullscreen, Group,
-    HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextOrder, NextTransition, OpenMenu,
-    OpenSourceShown, PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown,
-    ShowKeys, ShowLocation, Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar,
-    VIEWER, VIEWER_MENU, VIEWER_STRIP, cheat_rows,
+    HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextTransition, OpenMenu, OpenSourceShown,
+    PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown, ShowKeys, ShowLocation,
+    Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar, VIEWER, VIEWER_MENU,
+    VIEWER_STRIP, cheat_rows,
 };
 use crate::animation::{Format, Frames, animated};
 use crate::chrome;
@@ -24,8 +24,7 @@ use crate::schedule::near_to_far;
 use crate::settings::{Labels, ORDERS, TRANSITIONS, speed_step, step_interval};
 use crate::showme;
 use crate::slideshow::{
-    Bars, Clock, Order, Sequence, SlidePrefs, Tick, Transition, fade_alpha, fade_ms, fast, ken_burns, look_ahead,
-    speed_label,
+    Bars, Clock, Order, Sequence, SlidePrefs, Tick, Transition, fade_alpha, fade_ms, ken_burns, look_ahead, speed_label,
 };
 use crate::strip_view::{PAGE, Strip};
 use crate::suggest_view::Offers;
@@ -96,8 +95,6 @@ pub const CLICK_WAIT: Duration = Duration::from_millis(500);
 /// How far the pointer may move between press and release for it to be a click, not a pan (GPUI's own double-click
 /// distance).
 const CLICK_SLOP: Pixels = px(5.0);
-/// The See-through filmstrip's opacity until the pointer is over a bar.
-pub const SEE_THROUGH: f32 = 0.55;
 /// The overlay bars' scrims fade to clear over this height (the top bar's controls sit in its first half).
 const SCRIM: f32 = 96.0;
 const BAR: f32 = 48.0;
@@ -717,18 +714,9 @@ impl Viewer {
         out
     }
 
-    /// Fast shows race on thumbnails, unless the full size is here already.
-    fn kind_for(&self, i: usize) -> Kind {
-        if self.playing && fast(self.prefs.interval) && !self.cache.contains(&(i, Kind::Full)) {
-            Kind::Thumb
-        } else {
-            Kind::Full
-        }
-    }
-
-    /// The slideshow may move to `i`: a video (never decoded), or held at the kind it would be shown at.
+    /// The slideshow may move to `i`: a video (never decoded), or held at full size.
     fn ready(&self, i: usize) -> bool {
-        is_video(&self.items[i].1.file) || self.cache.contains(&(i, self.kind_for(i)))
+        is_video(&self.items[i].1.file) || self.cache.contains(&(i, Kind::Full))
     }
 
     /// What should be decoded, nearest first. Paused: the current picture and its neighbours. Playing: the current
@@ -793,11 +781,10 @@ impl Viewer {
             if is_video(&self.items[j].1.file) {
                 continue;
             }
-            let kind = self.kind_for(j);
-            if j == i && kind == Kind::Full && !self.cache.contains(&(i, Kind::Full)) {
+            if j == i && !self.cache.contains(&(i, Kind::Full)) {
                 out.push((i, Kind::Thumb));
             }
-            out.push((j, kind));
+            out.push((j, Kind::Full));
         }
         out
     }
@@ -1467,7 +1454,6 @@ impl Viewer {
             self.start_ticker(cx);
         }
         self.arm_idle(cx);
-        // a fast show shows first frames only
         self.sync_anim(cx);
         self.load(cx);
         cx.notify();
@@ -1501,15 +1487,13 @@ impl Viewer {
         Some(format!("{} / {}", a.frames.index()? + 1, a.frames.total()))
     }
 
-    /// Animates the picture on screen when its bytes are an animation, unless a fast show plays (it shows first
-    /// frames only); any other animation stops. Starting reads the bytes again and starts the decoder thread, off
+    /// Animates the picture on screen when its bytes are an animation; any other animation stops. Starting reads the bytes again and starts the decoder thread, off
     /// the UI thread.
     fn sync_anim(&mut self, cx: &mut Context<Self>) {
         let index = self.index;
         let want = self.animated.get(&index).copied().filter(|_| {
             // spreads and the strip show stills
-            self.mode == Mode::Single
-                && !(self.anim_failed.contains(&index) || self.playing && fast(self.prefs.interval))
+            self.mode == Mode::Single && !self.anim_failed.contains(&index)
         });
         let here = self.anim.as_ref().is_some_and(|a| a.index == index)
             || self.anim_start.as_ref().is_some_and(|s| s.0 == index);
@@ -1833,7 +1817,7 @@ impl Viewer {
         }
         let fading = self.bars_fading;
         self.arm_idle(cx);
-        if fading || self.prefs.bars == Bars::SeeThrough {
+        if fading {
             cx.notify();
         }
     }
@@ -2081,7 +2065,7 @@ impl Viewer {
     }
 
     /// Ken Burns' scale over fit and offset (fractions of the picture) now, while it applies: playing (or paused
-    /// in a show, held where it was) in a single view at fit, not zoomed by hand, not a fast show, and the system
+    /// in a show, held where it was) in a single view at fit, not zoomed by hand, and the system
     /// not asking for less motion. The picture's own index is the seed, so each picture moves its own way and the
     /// same way each time.
     #[must_use]
@@ -2091,7 +2075,6 @@ impl Viewer {
             && self.mode == Mode::Single
             && self.fit == Fit::Fit
             && !self.zoomed
-            && !fast(self.prefs.interval)
             && !cx.reduce_motion())
         .then(|| ken_burns(self.kb_progress(), self.index as u64))
     }
@@ -2174,8 +2157,6 @@ impl Viewer {
         if let Some(menu) = &mut self.slide_menu {
             menu.stale = true;
         }
-        // into a fast show or out of one
-        self.sync_anim(cx);
         cx.emit(ViewerEvent::Prefs(prefs));
         cx.notify();
     }
@@ -2208,10 +2189,6 @@ impl Viewer {
 
     pub fn toggle_shuffle(&mut self, cx: &mut Context<Self>) {
         self.set_order(self.prefs.order.toggle_shuffle(), cx);
-    }
-
-    pub fn next_order(&mut self, cx: &mut Context<Self>) {
-        self.set_order(self.prefs.order.next(), cx);
     }
 
     /// A note in the top bar for `NOTE_FOR`, in place of any earlier one.
@@ -3025,12 +3002,6 @@ impl Viewer {
         self.bars_generation != 0 && !cx.reduce_motion()
     }
 
-    /// See-through and the pointer is off the bars: the top scrim is lighter and the filmstrip dimmed. The bar's own
-    /// text and icons are never dimmed (they could not hold AA over a bright picture).
-    fn see_through(&self) -> bool {
-        self.prefs.bars == Bars::SeeThrough && !self.over_bar
-    }
-
     /// Fades a bar in, or out over the last `BARS_FADE` before idle.
     fn faded(&self, bar: gpui_kit::Div, id: &'static str, cx: &App) -> AnyElement {
         // the bar's id either way, so its controls keep their place; observed (tests) only while it fades
@@ -3134,14 +3105,7 @@ impl Viewer {
             // a stronger, even scrim under the bar's own 48 px, so its text reads over a bright picture, then the fade
             .bg(linear_gradient(
                 180.,
-                linear_color_stop(
-                    if self.see_through() {
-                        look::SCRIM_SEE_THROUGH
-                    } else {
-                        look::SCRIM_BAR
-                    },
-                    BAR / SCRIM,
-                ),
+                linear_color_stop(look::SCRIM_BAR, BAR / SCRIM),
                 linear_color_stop(look::SCRIM_BOTTOM, 1.),
             ))
             .text_color(look::CHROME_FG)
@@ -3270,7 +3234,6 @@ impl Viewer {
                     .test_support()
                     .occlude()
                     .on_hover(cx.listener(|v, over: &bool, _, cx| v.hover_bar(*over, cx)))
-                    .opacity(if self.see_through() { SEE_THROUGH } else { 1. })
                     .child(strip),
             );
         self.faded(bar, "viewer-bottom-fade", cx)
@@ -3896,7 +3859,6 @@ impl Render for Viewer {
             .on_action(cx.listener(|v, _: &NextTransition, _, cx| v.next_transition(cx)))
             .on_action(cx.listener(|v, _: &ToggleLoop, _, cx| v.toggle_loop(cx)))
             .on_action(cx.listener(|v, _: &ToggleShuffle, _, cx| v.toggle_shuffle(cx)))
-            .on_action(cx.listener(|v, _: &NextOrder, _, cx| v.next_order(cx)))
             .on_action(cx.listener(|v, _: &HideControls, window, cx| v.toggle_controls(window, cx)))
             .on_action(cx.listener(|_, _: &ToggleSidebar, _, cx| cx.emit(ViewerEvent::Sidebar)))
             .on_action(cx.listener(|v, _: &ShowKeys, _, cx| {

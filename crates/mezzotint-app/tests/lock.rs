@@ -282,9 +282,9 @@ fn plain_library_never_locks(cx: &mut TestAppContext) {
     frames(cx);
     cx.update(|window, _| {
         for id in ["lock-idle-off", "lock-idle-15", "lock-sleep"] {
-            assert_eq!(window.find(id).disabled(), Some(true), "{id} is disabled");
+            assert!(window.try_find(id).is_none(), "{id} isn't offered");
         }
-        assert_eq!(window.find_all("lock-plain").len(), 2, "both say why");
+        assert!(window.try_find("lock-help").is_some(), "the note says why");
     });
 }
 

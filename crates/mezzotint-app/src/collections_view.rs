@@ -246,7 +246,7 @@ impl Render for CollectionPicker {
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
                     .shadow_lg()
-                    .child(chrome::section_title("Add to collection", cx))
+                    .child(chrome::section_title("Add to collection"))
                     .child(
                         div()
                             .flex()

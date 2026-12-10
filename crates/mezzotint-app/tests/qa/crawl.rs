@@ -112,7 +112,7 @@ pub(super) fn trash_free(path: &str) -> String {
 }
 
 /// A digest by `trash_free` paths.
-fn trash_free_digest(d: Vec<walk::Entry>) -> Vec<walk::Entry> {
+pub(super) fn trash_free_digest(d: Vec<walk::Entry>) -> Vec<walk::Entry> {
     let mut d: Vec<walk::Entry> = d.into_iter().map(|(p, l, h)| (trash_free(&p), l, h)).collect();
     d.sort();
     d

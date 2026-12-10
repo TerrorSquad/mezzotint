@@ -23,7 +23,7 @@ a test that opens the old shape.
   `tools/lfs-push.sh`: forge's hook stands in for git-lfs's own, and git-lfs is pinned in `mise.toml`) and
   (`tools/pre-push.sh`) skips the tests when HEAD's tree is the one
   `check` stamped; otherwise it runs nextest with the `prepush` profile (`.config/nextest.toml`), which leaves out the
-  slow set (> 20 s alone: `fast_memory_is_flat`, `strip_memory_bounded`, `download_e2e::*`, the reachability walks
+  slow set (> 20 s alone: `strip_memory_bounded`, `download_e2e::*`, the reachability walks
   `qa::reach::nothing_buried_*` at 4-6 minutes each alone, killed at 20; `check` and CI run it).
 - Long loops are one test per case so nextest runs them side by side: `convert::crash_matrix_<owner>::<kind>_<crash>`
   (app; `crash_matrix_is_whole` holds the list), `convert::{resume_at_every_step_encrypt,resume_at_every_step_rotate,
@@ -224,7 +224,8 @@ a test that opens the old shape.
     radius, shadow or unknown key reaches `look::apply`, and a file is refused, never half used, when a colour is
     bad (gradients included). The owner's accent (preset or `accentCustom`), text size and Font go over any theme;
     the viewer, stage and slideshow popover ignore the theme (`look.rs` constants), the stage only gets the lifted
-    accent. The titles font (`appearance.titleFont`) is read once per `apply` and reaches only `chrome::title_font`.
+    accent. Titles use the interface's Font (the titles font, `appearance.titleFont`, went on 2026-12-10; an old
+    `prefs.json` holding it still opens).
   - Built-in themes (M33): `themes::BUILTIN`, three files in `assets/themes/` (Catppuccin, Gruvbox, One Dark Pro) embedded
     with `include_str!`, checked once like an import (a failing one is left out and named, never a panic), ids
     `builtin:<name>`, listed after Mezzotint's own in the Theme select. Not in `themes.json`, not counted in
@@ -263,10 +264,9 @@ a test that opens the old shape.
   - The viewer's ← → (and the side arrows) wrap from the last picture to the first (a spread by spreads) only with
     `viewer.wrap` (`SlidePrefs::wrap`, off by default); Home, End and the strip never wrap, and a playing show follows
     Loop (`loop_on`), not `wrap`.
-  - The filmstrip and top bar follow `viewer.bars` (`SlidePrefs::bars`, Stay by default): Fade adds the window to
-    `auto_hides()` with the same `IDLE_AFTER`, both bars together; See-through keeps them drawn with a lighter top
-    scrim (`look::SCRIM_SEE_THROUGH`, held at AA over white by `contrast.rs`) and the strip at `SEE_THROUGH` until the
-    pointer is on a bar, never dimming text. Under `reduce_motion()` the bars come and go by cut (`bars_animate`).
+  - The filmstrip and top bar follow `viewer.bars` (`SlidePrefs::bars`, Fade by default, or Stay): Fade adds the
+    window to `auto_hides()` with the same `IDLE_AFTER`, both bars together. A saved `seeThrough` (See-through, gone
+    2026-12-10) reads as Fade. Under `reduce_motion()` the bars come and go by cut (`bars_animate`).
   - An animation holds at most `ring_len` frames, counted in the viewer's `Budget`; one decoder thread per
     animation, never one per seek. A canvas over the cap is a still.
   - The viewer's side arrows (`viewer-prev` / `viewer-next`, `Viewer::side_arrows`) show by the stage's `group_hover`

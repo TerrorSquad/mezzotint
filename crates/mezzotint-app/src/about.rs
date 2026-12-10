@@ -255,7 +255,7 @@ pub fn page(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElemen
             .flex_col()
             .gap_3()
             .child(head)
-            .child(chrome::section_title_help("About", "about", cx))
+            .child(chrome::section_title_help("About", "about"))
             .child(
                 div()
                     .flex()
@@ -287,7 +287,7 @@ fn start_over(cx: &mut Context<MezzotintApp>) -> AnyElement {
             .flex()
             .flex_col()
             .gap_2()
-            .child(chrome::section_title_help("Start over", "start-over", cx))
+            .child(chrome::section_title_help("Start over", "start-over"))
             .child(
                 div()
                     .flex()
@@ -380,7 +380,7 @@ fn updates(app: &MezzotintApp, install: &Install, cx: &mut Context<MezzotintApp>
             .flex_col()
             .gap_2()
             // About's `?` covers updates too: a second link to the same topic would share its id
-            .child(chrome::section_title("Updates", cx))
+            .child(chrome::section_title("Updates"))
             .child(body),
     )
     .into_any_element()
@@ -483,7 +483,7 @@ pub fn dialog(
                 .bg(theme.popover)
                 .text_color(theme.popover_foreground)
                 .shadow_lg()
-                .child(chrome::section_title(shown.title(), cx))
+                .child(chrome::section_title(shown.title()))
                 .child(
                     div()
                         .flex_1()

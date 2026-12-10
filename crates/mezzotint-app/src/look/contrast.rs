@@ -85,8 +85,6 @@ pub mod viewer {
     pub const CHROME_MUTED: u32 = 0xa1a1aa;
     /// The top bar's scrim (black at 72 %) over the lightest picture there is, white: the bar's worst case.
     pub const SCRIM_ON_WHITE: u32 = 0x474747;
-    /// The See-through top scrim (black at 60 %) over white, the stage's and the pictures' brightest.
-    pub const SEE_THROUGH_ON_WHITE: u32 = 0x666666;
     pub const BLACK: u32 = 0x000000;
     /// A tile's star chip (black at 50 %) over white, under its white star.
     pub const CHIP_ON_WHITE: u32 = 0x808080;
@@ -104,15 +102,9 @@ pub mod viewer {
         ),
         (
             CHROME_FG,
-            SEE_THROUGH_ON_WHITE,
-            super::TEXT,
-            "chrome text on the See-through scrim over white",
-        ),
-        (
-            CHROME_FG,
             BLACK,
             super::TEXT,
-            "chrome text on the See-through scrim over black",
+            "chrome text on the bar's scrim over black",
         ),
         (CHROME_MUTED, STAGE, super::TEXT, "muted chrome text on the stage"),
         (
@@ -213,15 +205,6 @@ mod tests {
     fn theme_contrast_dark() {
         let bad = failures(&theme("dark"));
         assert!(bad.is_empty(), "Mezzotint Dark under WCAG AA:\n{}", bad.join("\n"));
-    }
-
-    /// The See-through scrim's hex is black at `SCRIM_SEE_THROUGH`'s alpha composed over white.
-    #[test]
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    fn see_through_scrim_composes() {
-        let a = f64::from(crate::look::SCRIM_SEE_THROUGH.a);
-        let c = (255. * (1. - a)).round() as u32;
-        assert_eq!(viewer::SEE_THROUGH_ON_WHITE, c << 16 | c << 8 | c);
     }
 
     /// The viewer is dark in both themes: its chrome reads on the stage, the panel and the bar's scrim over the

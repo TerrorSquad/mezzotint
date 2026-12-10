@@ -5,19 +5,18 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 
 # The slowest tests (> 20 s each) start first, so the suite doesn't end waiting on one started last.
 [[profile.default.overrides]]
-filter = "test(/^convert::(crash_matrix_|resume_at_every_step|old_removed|killed_mid_run)/) | test(fast_memory_is_flat) | test(/^download_e2e::/) | test(too_many_files_refused) | test(strip_memory_bounded) | test(show_me_targets_drawn) | test(grid_scrolls_to_its_place) | test(examples_fresh) | test(/^qa::crawl::crawl_/) | test(=qa::monkey::monkey_ci_seeds) | test(/^qa::reach::nothing_buried_/)"
+filter = "test(/^convert::(crash_matrix_|resume_at_every_step|old_removed|killed_mid_run)/) | test(/^download_e2e::/) | test(too_many_files_refused) | test(strip_memory_bounded) | test(show_me_targets_drawn) | test(grid_scrolls_to_its_place) | test(examples_fresh) | test(/^qa::crawl::crawl_/) | test(=qa::monkey::monkey_ci_seeds) | test(/^qa::reach::nothing_buried_/)"
 priority = 100
 
 [profile.ci]
 retries = 0
 
-# The slow set (> 20 s alone, nothing left to split: fast_memory_is_flat plays 5 seeded slideshows,
-# strip_memory_bounded scrolls a long strip watching memory, download_e2e runs the whole engine on the fake site,
+# The slow set (> 20 s alone, nothing left to split: strip_memory_bounded scrolls a long strip watching memory, download_e2e runs the whole engine on the fake site,
 # the reachability walks qa::reach::nothing_buried_* click breadth-first through the window, 4-6 minutes each alone).
 # The pre-push hook (tools/pre-push.sh) and `mise run quick` (tools/quick.sh) leave it out with the `prepush`
 # profile; `mise run check` and CI run everything.
 [profile.prepush]
-default-filter = "not (test(fast_memory_is_flat) | test(strip_memory_bounded) | test(/^download_e2e::/) | test(/^qa::reach::nothing_buried_/))"
+default-filter = "not (test(strip_memory_bounded) | test(/^download_e2e::/) | test(/^qa::reach::nothing_buried_/))"
 
 # The CLI's hand-off gives each write and the answer 2 s (`instance::TIMEOUT`, a product rule). This test hands off
 # 1.8 MB to a fake window thread; on a machine saturated by parallel builds that thread can be starved past 2 s (it

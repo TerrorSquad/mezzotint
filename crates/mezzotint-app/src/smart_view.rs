@@ -739,7 +739,7 @@ impl Render for SmartDialog {
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
                     .shadow_lg()
-                    .child(chrome::section_title(heading, cx))
+                    .child(chrome::section_title(heading))
                     .child(div().id("smart-name").child(Input::new(&self.name)).test_support())
                     .when(!self.rename_only, |d| d.child(matching).child(rules))
                     .children(problem)

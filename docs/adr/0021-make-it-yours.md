@@ -3,6 +3,12 @@
 - Date: 2026-12-01
 - Status: Accepted
 
+## Amended 2026-12-10
+
+- **No second font.** `appearance.titleFont`, Settings' **Titles and numbers** and `chrome::title_font` are removed:
+  titles, counts and figures use the interface's Font. A `prefs.json` that still holds `titleFont` opens; the key is
+  passed over.
+
 ## Context
 
 ADR 0006 gave Mezzotint two themes of its own (`assets/theme.json`), ten accents set over them and a choice of font.

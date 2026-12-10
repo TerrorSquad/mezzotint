@@ -1899,7 +1899,7 @@ impl DownloadsView {
             .flex_wrap()
             .items_center()
             .gap_2()
-            .child(section_title("Recent", cx))
+            .child(section_title("Recent"))
             .child(div().flex().items_center().gap_1().children(pills))
             .child(div().ml_auto().child(clear))
             .into_any_element()

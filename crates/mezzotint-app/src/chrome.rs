@@ -26,19 +26,12 @@ pub fn keyed_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) 
         .clone()
 }
 
-/// The family Settings' **Titles and numbers** chose, when it can be drawn; none is the interface's own.
-#[must_use]
-pub fn title_font(cx: &App) -> Option<SharedString> {
-    cx.try_global::<look::TitleFont>().and_then(|t| t.0.clone())
-}
-
-/// The Title role: section and panel titles, in the titles font.
-pub fn section_title(text: impl Into<SharedString>, cx: &App) -> Div {
+/// The Title role: section and panel titles.
+pub fn section_title(text: impl Into<SharedString>) -> Div {
     let text = text.into();
     div()
         .text_size(rems(1.125))
         .font_weight(FontWeight::SEMIBOLD)
-        .when_some(title_font(cx), gpui_kit::Styled::font_family)
         // Help's labels test finds it (nothing in the app's own build)
         .child(text.clone().test_text(text))
 }
@@ -59,12 +52,7 @@ pub fn toolbar(
         Some((first, rest)) => (SharedString::from(first.to_string()), Some(format!(" {rest}"))),
         None => (title.clone(), None),
     };
-    let font = title_font(cx);
-    let styled = |d: Div| {
-        d.text_size(rems(1.125))
-            .font_weight(FontWeight::SEMIBOLD)
-            .when_some(font.clone(), gpui_kit::Styled::font_family)
-    };
+    let styled = |d: Div| d.text_size(rems(1.125)).font_weight(FontWeight::SEMIBOLD);
     let mut first_word = styled(div());
     // the last thing to give way: only once the count, the rest of the title and the search are as small as they
     // go, and then only so far that the actions stay in the window (the widest sidebar with Larger text)
@@ -91,7 +79,7 @@ pub fn toolbar(
     });
     let theme = cx.theme();
     let meta = meta.map(|meta| {
-        // the count is a number, so in the titles font too; it shrinks first and hardest (see above)
+        // it shrinks first and hardest (see above)
         let mut count = div()
             .id("toolbar-meta")
             .min_w_0()
@@ -99,7 +87,6 @@ pub fn toolbar(
             .whitespace_nowrap()
             .text_size(rems(0.875))
             .text_color(theme.muted_foreground)
-            .when_some(title_font(cx), gpui_kit::Styled::font_family)
             .child(meta);
         count.style().flex_shrink = Some(1000.);
         count.test_support().into_any_element()
@@ -113,7 +100,7 @@ pub fn picking_toolbar(picked: usize, actions: impl IntoIterator<Item = AnyEleme
     let title = div()
         .id("picking-title")
         .flex_shrink_0()
-        .child(section_title(format!("{picked} selected"), cx))
+        .child(section_title(format!("{picked} selected")))
         .test_support()
         .into_any_element();
     bar_row([title], actions, cx)
@@ -302,12 +289,12 @@ pub fn help_link(topic: &'static str) -> Button {
 
 /// A section title with its `?` beside it.
 #[must_use]
-pub fn section_title_help(title: &'static str, topic: &'static str, cx: &App) -> Div {
+pub fn section_title_help(title: &'static str, topic: &'static str) -> Div {
     div()
         .flex()
         .items_center()
         .gap_1()
-        .child(section_title(title, cx))
+        .child(section_title(title))
         .child(help_link(topic))
 }
 
@@ -509,7 +496,7 @@ pub fn boxed_list(title: Option<&str>, rows: impl IntoIterator<Item = AnyElement
         .flex()
         .flex_col()
         .gap_2()
-        .when_some(title, |d, t| d.child(section_title(t.to_string(), cx)))
+        .when_some(title, |d, t| d.child(section_title(t.to_string())))
         .child(card)
 }
 

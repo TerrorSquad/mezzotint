@@ -92,7 +92,6 @@ fn figure(value: String, words: &'static str, cx: &App) -> AnyElement {
             div()
                 .text_size(rems(1.5))
                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                .when_some(chrome::title_font(cx), gpui_kit::Styled::font_family)
                 .child(chrome::text(value)),
         )
         .child(chrome::meta(words, cx))

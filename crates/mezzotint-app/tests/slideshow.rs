@@ -9,12 +9,11 @@ use common::{env, start};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::order::{PictureSort, sort_pictures};
 use mezzotint_app::pictures::{PicturesView, PlaySource};
 use mezzotint_app::prefs::Prefs;
 use mezzotint_app::preload::Kind;
 use mezzotint_app::slideshow::{Order, Sequence, SlidePrefs, Transition};
-use mezzotint_app::viewer::{NOTE_FOR, Opening, TICK, Viewer};
+use mezzotint_app::viewer::{Opening, TICK, Viewer};
 use mezzotint_core::key::Key;
 use mezzotint_core::library::OpenLibrary;
 use std::path::{Path, PathBuf};
@@ -334,41 +333,6 @@ fn s_shuffles_and_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn o_cycles_orders(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = library(d.path(), None);
-    let (view, cx) = open(cx, &data, d.path(), &[]);
-    let v = viewer_at(&view, 0, cx);
-    keys("o", cx);
-    assert_eq!(v.read_with(cx, |v, _| v.prefs.order), Order::Bytes);
-    let items = v.read_with(cx, |v, _| v.items.clone());
-    let pics: Vec<_> = items.iter().map(|i| &i.1).collect();
-    let bytes = sort_pictures(&pics, PictureSort::Bytes, false);
-    assert_ne!(bytes, (0..6).collect::<Vec<_>>(), "the fixture's sizes differ");
-    let at = bytes.iter().position(|&i| i == 0).unwrap();
-    if let Some(&next) = bytes.get(at + 1) {
-        keys("right", cx);
-        assert_eq!(index(&v, cx), next, "→ follows Largest file first");
-    }
-    assert_eq!(
-        v.read_with(cx, |v, _| v.note().map(str::to_owned)).as_deref(),
-        Some("Order: Largest file first")
-    );
-    assert!(cx.debug_bounds("viewer-note").is_some());
-    cx.executor().advance_clock(NOTE_FOR);
-    frames(cx);
-    assert_eq!(
-        v.read_with(cx, |v, _| v.note().map(str::to_owned)),
-        None,
-        "gone after 2 s"
-    );
-    for want in [Order::Pixels, Order::Shuffle, Order::Gallery] {
-        keys("o", cx);
-        assert_eq!(v.read_with(cx, |v, _| v.prefs.order), want);
-    }
-}
-
-#[gpui_kit::test]
 fn l_and_t_toggle(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None);
@@ -412,14 +376,14 @@ fn slideshow_prefs_come_back(cx: &mut TestAppContext) {
         interval: 500,
         transition: Transition::KenBurns,
         loop_on: false,
-        order: Order::Pixels,
+        order: Order::Shuffle,
         wrap: false,
         bars: mezzotint_app::slideshow::Bars::Fade,
     };
     {
         let (view, cx) = open(cx, &data, d.path(), &[]);
         viewer_at(&view, 0, cx);
-        keys("] ] ] t l o o", cx);
+        keys("] ] ] t l s", cx);
         wait_for_prefs(&data, None, cx, |p| p.viewer == want);
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
@@ -433,12 +397,10 @@ fn slideshow_prefs_come_back(cx: &mut TestAppContext) {
     frames(cx);
     let v = viewer_at(&view, 0, cx);
     assert_eq!(v.read_with(cx, |v, _| v.prefs), want);
-    let items = v.read_with(cx, |v, _| v.items.clone());
-    let pics: Vec<_> = items.iter().map(|i| &i.1).collect();
-    assert_eq!(
-        v.read_with(cx, |v, _| v.sequence()),
-        sort_pictures(&pics, PictureSort::Pixels, false)
-    );
+    let mut seq = v.read_with(cx, |v, _| v.sequence());
+    assert_eq!(seq.first(), Some(&0), "shuffled, the picture opened first");
+    seq.sort_unstable();
+    assert_eq!(seq, (0..6).collect::<Vec<_>>());
 }
 
 /// Runs the fake clock on from `t` to `until` ms, a `TICK` at a time (whole ticks only), rendering a frame after
@@ -535,40 +497,6 @@ fn waits_for_original_then_moves_on(cx: &mut TestAppContext) {
     assert_eq!(index(&v, cx), 1, "a late step starts the pause afresh ({t} ms)");
     play_until(cx, &mut t, 8030, &mut nothing);
     assert_eq!(index(&v, cx), 2, "a full pause after the late step ({t} ms)");
-}
-
-#[gpui_kit::test]
-fn fast_mode_uses_thumbnails(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = common::library(d.path(), None, &[("alpha", 100)]);
-    let (view, cx) = open(cx, &data, d.path(), &[]);
-    let grid = go(&view, Screen::Gallery("alpha".into()), cx);
-    let files = grid.read_with(cx, |g, _| g.items.iter().map(|i| i.1.file.clone()).collect::<Vec<_>>());
-    corrupt(&data, &files[7]);
-    view.update(cx, |app, _| app.prefs.viewer.interval = 10);
-    click(cx, "slideshow");
-    let v = viewer(&view, cx);
-    assert!(v.read_with(cx, |v, _| v.playing && v.prefs.interval == 10));
-    let (mut t, mut moves, mut last) = (0, 0, 0);
-    let mut shown = std::collections::HashSet::new();
-    play_until(cx, &mut t, 1000, &mut |cx| {
-        let (i, kind) = v.read_with(cx, |v, _| (v.index, v.shown_kind()));
-        assert_eq!(kind, Some(Kind::Thumb), "item {i} at a fast pace");
-        assert_ne!(i, 7, "the broken one is passed over");
-        if i != last {
-            moves += 1;
-            last = i;
-        }
-        shown.insert(i);
-    });
-    assert!(moves > 40, "moved on {moves} times in a second");
-    for i in shown {
-        let stem = files[i].split('.').next().unwrap();
-        assert!(
-            data.join("thumbs/alpha").join(format!("{stem}@2x.webp")).exists(),
-            "the 960 px thumbnail of {i}, named as the library names them"
-        );
-    }
 }
 
 #[gpui_kit::test]
@@ -758,21 +686,6 @@ fn memory_is_flat_when_sizes_lie(cx: &mut TestAppContext) {
     assert!(memory_stays_flat(cx, &f) > 30, "the show goes on");
 }
 
-// five executor orders: under some (seeds 1 and 4), a picture coming up was evicted ahead of ones moved past and decoded again
-#[gpui_kit::test(iterations = 5)]
-fn fast_memory_is_flat(cx: &mut TestAppContext) {
-    // 10 ms reads 80 thumbnails ahead; the budget holds 10 pictures' worth of these tall ones
-    let f = Flat {
-        size: (50, 600),
-        count: 100,
-        budget: (200, 10),
-        interval: 10,
-        ms: 1000,
-        lie: false,
-    };
-    assert!(memory_stays_flat(cx, &f) > 30, "races on within the budget");
-}
-
 /// The brief's real size: 300 pictures of 1000 × 1000, a 20-picture, 10 MP budget, three rounds at 250 ms. About a
 /// quarter of an hour of decodes in a debug build, so it runs on demand (`--run-ignored all`).
 #[gpui_kit::test]
@@ -822,15 +735,12 @@ fn fade_crossfades(cx: &mut TestAppContext) {
     assert!(after > mid, "the faded picture reached drop_image");
     assert!(mid >= before);
 
-    for (interval, transition) in [(3000, Transition::None), (100, Transition::Fade)] {
-        set_prefs(&v, cx, interval, transition, true);
-        play(&v, cx);
-        let mut t = 0;
-        play_until(cx, &mut t, 7000, &mut |cx| {
-            assert_eq!(alpha(cx), None, "{interval} ms, {transition:?}: no fade");
-        });
-        v.update(cx, |v, cx| v.set_playing(false, cx));
-    }
+    set_prefs(&v, cx, 3000, Transition::None, true);
+    play(&v, cx);
+    let mut t = 0;
+    play_until(cx, &mut t, 7000, &mut |cx| {
+        assert_eq!(alpha(cx), None, "Transition None: no fade");
+    });
 }
 
 #[gpui_kit::test]
@@ -1053,11 +963,6 @@ fn ken_burns_falls_back(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let (v, cx) = ken_burns_show(cx, d.path());
     let kb = |v: &Entity<Viewer>, cx: &mut VisualTestContext| v.read_with(cx, mezzotint_app::viewer::Viewer::ken_burns);
-    assert!(kb(&v, cx).is_some());
-    // a fast show crossfades
-    set_prefs(&v, cx, 100, Transition::KenBurns, true);
-    assert_eq!(kb(&v, cx), None, "fast");
-    set_prefs(&v, cx, 3000, Transition::KenBurns, true);
     assert!(kb(&v, cx).is_some());
     // zoomed by hand: the person's view wins
     v.update(cx, |v, _| v.zoomed = true);

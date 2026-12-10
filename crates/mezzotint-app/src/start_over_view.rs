@@ -605,18 +605,18 @@ impl Render for StartOverDialog {
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
                     .shadow_lg()
-                    .child(crate::chrome::section_title(title, cx))
+                    .child(crate::chrome::section_title(title))
                     .child(chrome::text(intro))
                     .when(reading, |d| d.child(chrome::meta("Reading what Mezzotint made…", cx)))
                     .when_some(problem, |d, p| {
                         d.child(div().text_color(theme.danger).child(chrome::text(p)))
                     })
                     .when_some(total, |d, t| {
-                        d.child(chrome::section_title(t, cx))
+                        d.child(chrome::section_title(t))
                             .child(list("start-over-goes", goes, cx))
                     })
                     .when(!stays.is_empty(), |d| {
-                        d.child(chrome::section_title("What stays", cx))
+                        d.child(chrome::section_title("What stays"))
                             .child(list("start-over-stays", stays, cx))
                     })
                     .when(!refused.is_empty(), |d| {
