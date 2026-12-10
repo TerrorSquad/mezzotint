@@ -25,7 +25,7 @@ can't be a plugin: the sandbox's 30 s a call is far below a big picture's run.
   read, each a regular file of plain names (no `..`, no dot-file, no symlink) of at most 16 MiB, read to exactly its
   stated size with its CRC checked, as `demo::unpack` holds its entries. tract reads the external weights through a
   resolver that serves only that one name from memory. The zip's entries are deflated, so the `zip` crate's deflate
-  (through the `zlib-rs` backend, already in the build) is turned on; the sample pictures still refuse any
+  (on the backend png already decodes with: naming `zlib-rs` there would switch it for png, tiff and usvg too) is turned on; the sample pictures still refuse any
   compressed entry.
 - **The download only on a click.** Settings › Search by look's **Upscale** section has its own button, with the
   size, the model's name and its licence beside it. Never at start, never by itself, never by the action: without
