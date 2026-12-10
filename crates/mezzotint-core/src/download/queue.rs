@@ -848,6 +848,31 @@ impl Downloads {
         }
     }
 
+    /// Stops every download writing to these galleries and waits (at most `wait`) for each to let go: an Undo of
+    /// galleries just added (a rebuild's, whose Repairs were queued at once) sets them aside, which a download
+    /// writing to them would refuse. Returns whether all let go in time.
+    pub fn stop_galleries(&self, names: &[String], wait: std::time::Duration) -> bool {
+        let writing = |j: &Job| j.name.as_ref().is_some_and(|n| names.contains(n)) && in_use(j);
+        let ids: Vec<String> = lock(&self.inner.jobs)
+            .iter()
+            .filter(|(_, j)| writing(&lock(j)))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &ids {
+            self.inner.act(id, Action::Stop);
+        }
+        let until = std::time::Instant::now() + wait;
+        loop {
+            if !names.iter().any(|n| self.repair_busy(n)) {
+                return true;
+            }
+            if std::time::Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
     /// Why Repair can't start for `gallery` now, from memory only (the menu row asks as it draws): a download
     /// writing to it, queued or waiting on a check or a yes.
     #[must_use]
