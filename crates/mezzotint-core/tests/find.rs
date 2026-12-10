@@ -69,7 +69,7 @@ fn setup_with(settings: &Value) -> T {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
     let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
     T {

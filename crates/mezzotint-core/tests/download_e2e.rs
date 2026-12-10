@@ -78,7 +78,7 @@ fn library(keyed: bool) -> Run {
     }
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), k).unwrap();
     put(
-        "settings.json",
+        "test-downloads.json",
         &json!({ "convertTo": "webp", "stripExif": true, "skipSimilar": 6, "pageDelayMs": 50, "imageDelayMs": 10 }),
     );
     put(
@@ -518,7 +518,7 @@ fn e2e_reference_files_untouched() {
         let r = library(keyed);
         let watched = |r: &Run| -> Vec<(PathBuf, Vec<u8>, SystemTime)> {
             let mut files = vec![
-                r.data.join("settings.json"),
+                r.data.join("test-downloads.json"),
                 r.data.join("profiles.json"),
                 r.data.join("images").join(SEEDED).join("hashes.json"),
                 r.start_dir.join("cookies.txt"),

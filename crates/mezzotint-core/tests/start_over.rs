@@ -51,10 +51,9 @@ fn library() -> (tempfile::TempDir, PathBuf) {
     write(&data.join("images/.trash/1700000000000-old/gallery.json"), b"{}");
     write(&data.join("thumbs/.DS_Store"), b"junk");
     write(&data.join("collections.json"), b"{}");
-    write(&data.join("settings.json"), b"{}");
-    write(&data.join("profiles.json"), b"{}");
-    write(&data.join("cookies.txt"), b"# cookies");
-    write(&data.join("sessions/a.json"), b"{}");
+    write(&data.join("notes.txt"), b"mine");
+    write(&data.join("mine.json"), b"{}");
+    write(&data.join("mine/a.json"), b"{}");
     write(&data.join(".env"), b"MEZZOTINT_KEY=x");
     let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
     lib.sync().unwrap();
@@ -132,7 +131,7 @@ fn plan_lists_only_ours() {
         "{gone:?}"
     );
     let theirs = kept(&p, Why::NotOurs);
-    for f in ["settings.json", "profiles.json", "cookies.txt", "sessions", ".env"] {
+    for f in ["notes.txt", "mine.json", "mine", ".env"] {
         assert!(theirs.contains(&data.join(f)), "{f}: {theirs:?}");
     }
     assert!(p.bytes > 0 && p.bytes == p.remove.iter().map(|e| e.bytes).sum::<u64>());
@@ -207,7 +206,7 @@ fn galleries_option_takes_gallery_shapes_only() {
         ])
     );
     assert!(!data.join("collections.json").exists());
-    assert!(data.join("settings.json").is_file() && data.join("sessions/a.json").is_file());
+    assert!(data.join("notes.txt").is_file() && data.join("mine/a.json").is_file());
 }
 
 #[test]
@@ -949,15 +948,6 @@ fn key_lost_refused_while_converting_or_held() {
     drop(held);
     carry_out(&p, NOW).unwrap();
     assert!(!data.join("key-check").exists());
-}
-
-/// A sealed `settings.json` hides where the galleries are: refused, nothing read or removed.
-#[test]
-fn key_lost_refused_when_settings_sealed() {
-    let (_d, data) = lost();
-    let sealed = mezzotint_core::sealed::seal(b"{}", Key::parse(K1).unwrap().content());
-    write(&data.join("settings.json"), &sealed);
-    assert!(matches!(plan_key_lost(&data, &no_env), Err(StartOverError::Library(_))));
 }
 
 /// A run cut short after the cut (a disk fault) leaves a cut folder the next open finishes, and a second run the

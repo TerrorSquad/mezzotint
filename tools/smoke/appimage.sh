@@ -42,7 +42,6 @@ cp /src/target/appimage/Mezzotint-*-x86_64.AppImage "$work/"
 app=$(ls "$work"/Mezzotint-*-x86_64.AppImage)
 cp -r /src/target/linux-2204/appimage-fixture "$work/lib"
 data=$work/lib/data
-printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$data/settings.json"
 home=$work/home
 mkdir -p "$home/data" "$home/config" "$home/cache" "$home/run"
 chmod 700 "$home/run"

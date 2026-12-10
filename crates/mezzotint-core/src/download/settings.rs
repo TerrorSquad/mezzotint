@@ -1,10 +1,9 @@
-//! The download settings in `settings.json`, read-only (the reference's `Settings`, `settingDefaults`, `setting()`
-//! and `autoRetry()`). Each field is read on its own: a missing or ill-typed value is the default, and a saved
-//! number is never clamped.
+//! The download engine's settings: fixed values, `DownloadSettings::default()`. What Settings › Downloads offers
+//! (the speed limit, the hours, requests a minute, the smallest picture) is Mezzotint's own `prefs.json`
+//! (`own_prefs.rs`). Tests may lay other values over the defaults (`read_settings`, `test-pace` only).
 
 use crate::key::Key;
 use crate::paths::{Library, LibraryError};
-use crate::stored::read_stored_json;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -66,7 +65,7 @@ impl AutoPace {
     }
 }
 
-/// A site's own pace (`SitePace`): yours, and the reference's slow-down in `auto`.
+/// A site's pace: a site definition's hints, and Mezzotint's own slow-down in `auto`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SitePace {
@@ -96,14 +95,36 @@ pub struct DownloadSettings {
     pub confirm_mb: u64,
     pub max_video_mb: u64,
     pub auto_slow_down: bool,
-    /// Favourites folders' word lists (`skipWords`, `onlyWords`): a found gallery whose title has a skip word, or
-    /// none of the only words, starts unticked.
+    /// Favourites folders' word lists: a found gallery whose title has a skip word, or none of the only words,
+    /// starts unticked.
     pub skip_words: Vec<String>,
     pub only_words: Vec<String>,
 }
 
-/// A non-negative number (JSON `5` or `5.5`; a hand-edited fraction is kept as far as it goes, rounded down);
-/// anything else is `None`.
+impl Default for DownloadSettings {
+    fn default() -> Self {
+        DownloadSettings {
+            page_delay_ms: 1000,
+            image_delay_ms: 100,
+            galleries_at_once: 3,
+            galleries_per_site: 1,
+            min_free_mb: 1024,
+            convert_to_webp: false,
+            strip_exif: false,
+            auto_retry: AutoRetry::default(),
+            sites: BTreeMap::new(),
+            skip_similar: 0,
+            confirm_pictures: 500,
+            confirm_mb: 1024,
+            max_video_mb: 2048,
+            auto_slow_down: false,
+            skip_words: Vec::new(),
+            only_words: Vec::new(),
+        }
+    }
+}
+
+/// A non-negative number (JSON `5` or `5.5`, rounded down); anything else is `None`.
 fn num(v: Option<&Value>) -> Option<u64> {
     let v = v?;
     v.as_u64().or_else(|| {
@@ -113,228 +134,162 @@ fn num(v: Option<&Value>) -> Option<u64> {
     })
 }
 
-fn small(v: Option<&Value>) -> Option<u32> {
-    num(v).and_then(|n| u32::try_from(n).ok())
+/// The engine's settings: the defaults. A test build (`test-pace`, which only dev-dependencies turn on) lays the
+/// data folder's `TEST_FILE` over them, so a test can run the engine without its gaps or with a threshold lowered;
+/// a shipped build reads no file here.
+#[allow(clippy::unnecessary_wraps, unused_variables)] // a shipped build reads nothing, so it never fails
+pub fn read_settings(lib: &Library, key: Option<&Key>) -> Result<DownloadSettings, LibraryError> {
+    #[cfg(feature = "test-pace")]
+    return knob::read(lib, key);
+    #[cfg(not(feature = "test-pace"))]
+    Ok(DownloadSettings::default())
 }
 
-fn env_num(env: &impl Fn(&str) -> Option<String>, name: &str, default: u64) -> u64 {
-    env(name).and_then(|s| s.trim().parse().ok()).unwrap_or(default)
-}
+/// The test file's name, in the data folder.
+#[cfg(feature = "test-pace")]
+pub const TEST_FILE: &str = "test-downloads.json";
 
-/// A list of words: anything but a list is empty, and entries that aren't strings (or are blank, which would match
-/// every title) are dropped.
-fn words(v: Option<&Value>) -> Vec<String> {
-    v.and_then(Value::as_array).map_or_default(|a| {
-        a.iter()
-            .filter_map(Value::as_str)
-            .filter(|w| !w.trim().is_empty())
-            .map(str::to_string)
-            .collect()
-    })
-}
-
-fn site_pace(v: &Value) -> SitePace {
-    SitePace {
-        page_delay_ms: num(v.get("pageDelayMs")),
-        image_delay_ms: num(v.get("imageDelayMs")),
-        image_concurrency: num(v.get("imageConcurrency")).and_then(|n| usize::try_from(n).ok()),
-        auto: v.get("auto").filter(|a| a.is_object()).map(AutoPace::lenient),
-    }
-}
-
-fn auto_retry(v: Option<&Value>) -> AutoRetry {
-    let d = AutoRetry::default();
-    let Some(v) = v else { return d };
-    AutoRetry {
-        mode: match v.get("mode").and_then(Value::as_str) {
-            Some("off") => RetryMode::Off,
-            Some("night") => RetryMode::Night,
-            Some("always") => RetryMode::Always,
-            _ => d.mode,
-        },
-        from: small(v.get("from")).unwrap_or(d.from),
-        to: small(v.get("to")).unwrap_or(d.to),
-        every_min: small(v.get("everyMin")).unwrap_or(d.every_min),
-        max_tries: small(v.get("maxTries")).unwrap_or(d.max_tries),
-    }
-}
-
-/// `settings.json` as the downloads use it. Missing or bad JSON gives the defaults (the environment variables
-/// `MEZZOTINT_PAGE_DELAY_MS`, `MEZZOTINT_IMAGE_DELAY_MS` and `MEZZOTINT_MIN_FREE_MB` set three of them); a sealed file that
-/// won't open is an error.
-pub fn read_settings(
-    lib: &Library,
-    key: Option<&Key>,
-    env: &impl Fn(&str) -> Option<String>,
-) -> Result<DownloadSettings, LibraryError> {
-    let raw = read_stored_json(&lib.data_dir.join("settings.json"), key, Value::Null)?;
-    let get = |name: &str| raw.get(name);
-    let count = |name: &str, default: u64| num(get(name)).unwrap_or(default);
-    let flag = |name: &str| get(name).and_then(Value::as_bool).unwrap_or(false);
-    let sites = match get("sites") {
-        Some(Value::Object(m)) => m
-            .iter()
-            .filter(|(_, v)| v.is_object())
-            .map(|(k, v)| (k.clone(), site_pace(v)))
-            .collect(),
-        _ => BTreeMap::new(),
+/// The tests' overlay: each field read on its own, a missing or ill-typed value the default.
+#[cfg(feature = "test-pace")]
+mod knob {
+    use super::{
+        AutoPace, AutoRetry, DownloadSettings, Key, Library, LibraryError, RetryMode, SitePace, TEST_FILE, num,
     };
-    let to_usize = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
-    Ok(DownloadSettings {
-        page_delay_ms: count("pageDelayMs", env_num(env, "MEZZOTINT_PAGE_DELAY_MS", 1000)),
-        image_delay_ms: count("imageDelayMs", env_num(env, "MEZZOTINT_IMAGE_DELAY_MS", 100)),
-        galleries_at_once: to_usize(count("galleriesAtOnce", 3)),
-        galleries_per_site: to_usize(count("galleriesPerSite", 1)),
-        min_free_mb: count("minFreeMB", env_num(env, "MEZZOTINT_MIN_FREE_MB", 1024)),
-        // 'avif' is from before AVIF was dropped: the reference saves WebP for both
-        convert_to_webp: matches!(get("convertTo").and_then(Value::as_str), Some("webp" | "avif")),
-        strip_exif: flag("stripExif"),
-        auto_retry: auto_retry(get("autoRetry")),
-        sites,
-        skip_similar: small(get("skipSimilar")).unwrap_or(0),
-        confirm_pictures: count("confirmPictures", 500),
-        confirm_mb: count("confirmMB", 1024),
-        max_video_mb: count("maxVideoMB", 2048),
-        auto_slow_down: flag("autoSlowDown"),
-        skip_words: words(get("skipWords")),
-        only_words: words(get("onlyWords")),
-    })
+    use crate::stored::read_stored_json;
+    use serde_json::Value;
+
+    fn small(v: Option<&Value>) -> Option<u32> {
+        num(v).and_then(|n| u32::try_from(n).ok())
+    }
+
+    fn words(v: Option<&Value>) -> Vec<String> {
+        v.and_then(Value::as_array).map_or_default(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .filter(|w| !w.trim().is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+    }
+
+    fn site_pace(v: &Value) -> SitePace {
+        SitePace {
+            page_delay_ms: num(v.get("pageDelayMs")),
+            image_delay_ms: num(v.get("imageDelayMs")),
+            image_concurrency: num(v.get("imageConcurrency")).and_then(|n| usize::try_from(n).ok()),
+            auto: v.get("auto").filter(|a| a.is_object()).map(AutoPace::lenient),
+        }
+    }
+
+    fn auto_retry(v: Option<&Value>) -> AutoRetry {
+        let d = AutoRetry::default();
+        let Some(v) = v else { return d };
+        AutoRetry {
+            mode: match v.get("mode").and_then(Value::as_str) {
+                Some("off") => RetryMode::Off,
+                Some("night") => RetryMode::Night,
+                Some("always") => RetryMode::Always,
+                _ => d.mode,
+            },
+            from: small(v.get("from")).unwrap_or(d.from),
+            to: small(v.get("to")).unwrap_or(d.to),
+            every_min: small(v.get("everyMin")).unwrap_or(d.every_min),
+            max_tries: small(v.get("maxTries")).unwrap_or(d.max_tries),
+        }
+    }
+
+    pub(super) fn read(lib: &Library, key: Option<&Key>) -> Result<DownloadSettings, LibraryError> {
+        let raw = read_stored_json(&lib.data_dir.join(TEST_FILE), key, Value::Null)?;
+        let d = DownloadSettings::default();
+        let get = |name: &str| raw.get(name);
+        let count = |name: &str, default: u64| num(get(name)).unwrap_or(default);
+        let flag = |name: &str| get(name).and_then(Value::as_bool).unwrap_or(false);
+        let to_usize = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
+        Ok(DownloadSettings {
+            page_delay_ms: count("pageDelayMs", d.page_delay_ms),
+            image_delay_ms: count("imageDelayMs", d.image_delay_ms),
+            galleries_at_once: to_usize(count("galleriesAtOnce", d.galleries_at_once as u64)),
+            galleries_per_site: to_usize(count("galleriesPerSite", d.galleries_per_site as u64)),
+            min_free_mb: count("minFreeMB", d.min_free_mb),
+            convert_to_webp: get("convertTo").and_then(Value::as_str) == Some("webp"),
+            strip_exif: flag("stripExif"),
+            auto_retry: auto_retry(get("autoRetry")),
+            sites: match get("sites") {
+                Some(Value::Object(m)) => m
+                    .iter()
+                    .filter(|(_, v)| v.is_object())
+                    .map(|(k, v)| (k.clone(), site_pace(v)))
+                    .collect(),
+                _ => d.sites,
+            },
+            skip_similar: small(get("skipSimilar")).unwrap_or(d.skip_similar),
+            confirm_pictures: count("confirmPictures", d.confirm_pictures),
+            confirm_mb: count("confirmMB", d.confirm_mb),
+            max_video_mb: count("maxVideoMB", d.max_video_mb),
+            auto_slow_down: flag("autoSlowDown"),
+            skip_words: words(get("skipWords")),
+            only_words: words(get("onlyWords")),
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AutoPace, DownloadSettings, RetryMode, SitePace, read_settings};
-    use crate::key::Key;
+    use super::{AutoPace, DownloadSettings, RetryMode, SitePace, TEST_FILE, read_settings};
     use crate::paths::Library;
     use crate::stored::write_stored;
-    use serde_json::json;
 
-    const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
-    const K2: &str = "/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+8=";
-
-    fn lib(dir: &std::path::Path, key: Option<&Key>) -> Library {
+    fn read(dir: &std::path::Path, json: Option<&str>) -> DownloadSettings {
         std::fs::create_dir_all(dir.join("images")).unwrap();
-        Library::locate_unlocked(dir.to_path_buf(), &|_: &str| None, key).unwrap()
-    }
-
-    fn read(dir: &std::path::Path, json: Option<&str>, key: Option<&Key>, env: &[(&str, &str)]) -> DownloadSettings {
         if let Some(j) = json {
-            write_stored(&dir.join("settings.json"), j.as_bytes(), key).unwrap();
+            write_stored(&dir.join(TEST_FILE), j.as_bytes(), None).unwrap();
         }
-        let env = |n: &str| env.iter().find(|(k, _)| *k == n).map(|(_, v)| (*v).to_string());
-        read_settings(&lib(dir, key), key, &env).unwrap()
-    }
-
-    const FULL: &str = r#"{"pageDelayMs":2000,"imageDelayMs":250,"galleriesAtOnce":5,"galleriesPerSite":2,
-        "minFreeMB":300,"convertTo":"webp","stripExif":true,
-        "autoRetry":{"mode":"always","from":22,"to":3,"everyMin":15,"maxTries":4},
-        "sites":{"a.com":{"pageDelayMs":3000,"imageConcurrency":2,"auto":{"imageDelayMs":900,"imageConcurrency":1}}},
-        "skipSimilar":6,"confirmPictures":10,"confirmMB":20,"maxVideoMB":30,"autoSlowDown":true}"#;
-
-    #[test]
-    fn settings_read_reference_names() {
-        let k = Key::parse(K1).unwrap();
-        for key in [None, Some(&k)] {
-            let d = tempfile::tempdir().unwrap();
-            let s = read(d.path(), Some(FULL), key, &[]);
-            assert_eq!((s.page_delay_ms, s.image_delay_ms), (2000, 250));
-            assert_eq!((s.galleries_at_once, s.galleries_per_site, s.min_free_mb), (5, 2, 300));
-            assert!(s.convert_to_webp && s.strip_exif && s.auto_slow_down);
-            assert_eq!(
-                (s.auto_retry.mode, s.auto_retry.from, s.auto_retry.to),
-                (RetryMode::Always, 22, 3)
-            );
-            assert_eq!((s.auto_retry.every_min, s.auto_retry.max_tries), (15, 4));
-            assert_eq!(
-                (s.skip_similar, s.confirm_pictures, s.confirm_mb, s.max_video_mb),
-                (6, 10, 20, 30)
-            );
-            assert_eq!(
-                s.sites["a.com"],
-                SitePace {
-                    page_delay_ms: Some(3000),
-                    image_delay_ms: None,
-                    image_concurrency: Some(2),
-                    auto: Some(AutoPace {
-                        page_delay_ms: None,
-                        image_delay_ms: Some(900),
-                        image_concurrency: Some(1)
-                    }),
-                }
-            );
-        }
+        read_settings(
+            &Library::locate_unlocked(dir.to_path_buf(), &|_: &str| None).unwrap(),
+            None,
+        )
+        .unwrap()
     }
 
     #[test]
-    fn settings_defaults_and_env() {
+    fn settings_defaults() {
         let d = tempfile::tempdir().unwrap();
-        let s = read(d.path(), None, None, &[]);
+        let s = read(d.path(), None);
+        assert_eq!(s, DownloadSettings::default());
         assert_eq!((s.page_delay_ms, s.image_delay_ms, s.min_free_mb), (1000, 100, 1024));
         assert_eq!((s.galleries_at_once, s.galleries_per_site, s.skip_similar), (3, 1, 0));
         assert_eq!((s.confirm_pictures, s.confirm_mb, s.max_video_mb), (500, 1024, 2048));
         assert!(!s.convert_to_webp && !s.strip_exif && !s.auto_slow_down && s.sites.is_empty());
         assert_eq!(s.auto_retry, super::AutoRetry::default());
-
-        let s = read(
-            d.path(),
-            None,
-            None,
-            &[("MEZZOTINT_PAGE_DELAY_MS", "5"), ("MEZZOTINT_MIN_FREE_MB", "7")],
-        );
-        assert_eq!((s.page_delay_ms, s.image_delay_ms, s.min_free_mb), (5, 100, 7));
-
-        // wrong types are the defaults, a saved value beats the environment, nothing is clamped
-        let bad = r#"{"pageDelayMs":"slow","imageDelayMs":5,"galleriesAtOnce":99,"convertTo":"png","stripExif":"yes",
-            "autoRetry":{"mode":7,"from":"x","everyMin":5},"sites":[1],"skipSimilar":-1}"#;
-        let s = read(
-            d.path(),
-            Some(bad),
-            None,
-            &[("MEZZOTINT_PAGE_DELAY_MS", "5"), ("MEZZOTINT_IMAGE_DELAY_MS", "9")],
-        );
-        assert_eq!((s.page_delay_ms, s.image_delay_ms, s.galleries_at_once), (5, 5, 99));
-        assert!(!s.convert_to_webp && !s.strip_exif && s.sites.is_empty() && s.skip_similar == 0);
-        assert_eq!(
-            (s.auto_retry.mode, s.auto_retry.from, s.auto_retry.every_min),
-            (RetryMode::Night, 1, 5)
-        );
-
-        let s = read(d.path(), Some(r#"{"convertTo":"avif"}"#), None, &[]);
-        assert!(s.convert_to_webp, "avif means WebP");
-        let s = read(d.path(), Some(r#"{"pageDelayMs":1500.7,"minFreeMB":-3}"#), None, &[]);
-        assert_eq!(
-            (s.page_delay_ms, s.min_free_mb),
-            (1500, 1024),
-            "a fraction rounds down, a negative is the default"
-        );
-        let s = read(d.path(), Some("{nope"), None, &[]);
-        assert_eq!(s.page_delay_ms, 1000, "bad JSON is the defaults");
     }
 
     #[test]
-    fn settings_words_lenient() {
+    fn test_file_lays_over_defaults() {
         let d = tempfile::tempdir().unwrap();
         let s = read(
             d.path(),
-            Some(r#"{"skipWords":["a",3,null,"b c","","  "],"onlyWords":"beach"}"#),
-            None,
-            &[],
+            Some(
+                r#"{"pageDelayMs":0,"convertTo":"webp","autoRetry":{"mode":"always","from":22},
+                "sites":{"a.com":{"pageDelayMs":3000,"auto":{"imageConcurrency":1}}},"skipWords":["a",3,""]}"#,
+            ),
         );
-        assert_eq!(s.skip_words, ["a", "b c"]);
-        assert!(s.only_words.is_empty(), "a string in place of the list is empty");
-        let s = read(d.path(), Some(r#"{"onlyWords":["x"]}"#), None, &[]);
-        assert_eq!(s.skip_words.len(), 0);
-        assert_eq!(s.only_words, ["x"]);
-    }
-
-    #[test]
-    fn settings_sealed_wrong_key_is_error() {
-        let d = tempfile::tempdir().unwrap();
-        let (k1, k2) = (Key::parse(K1).unwrap(), Key::parse(K2).unwrap());
-        write_stored(&d.path().join("settings.json"), FULL.as_bytes(), Some(&k1)).unwrap();
-        let l = lib(d.path(), Some(&k1));
-        assert!(read_settings(&l, Some(&k2), &|_: &str| None).is_err());
-        assert!(read_settings(&l, None, &|_: &str| None).is_err());
-        assert_eq!(serde_json::to_string(&json!(AutoPace::default())).unwrap(), "{}");
+        assert_eq!((s.page_delay_ms, s.image_delay_ms), (0, 100));
+        assert!(s.convert_to_webp);
+        assert_eq!(
+            (s.auto_retry.mode, s.auto_retry.from, s.auto_retry.to),
+            (RetryMode::Always, 22, 6)
+        );
+        assert_eq!(
+            s.sites["a.com"],
+            SitePace {
+                page_delay_ms: Some(3000),
+                auto: Some(AutoPace {
+                    image_concurrency: Some(1),
+                    ..AutoPace::default()
+                }),
+                ..SitePace::default()
+            }
+        );
+        assert_eq!(s.skip_words, ["a"]);
     }
 }

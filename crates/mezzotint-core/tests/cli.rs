@@ -353,7 +353,12 @@ fn site_library(prefs: Option<&Value>) -> (tokio::runtime::Runtime, mezzotint_fa
     let site = rt.block_on(mezzotint_fake_site::start("127.0.0.1"));
     let lib = Lib::empty();
     let settings = json!({ "pageDelayMs": 50, "imageDelayMs": 10 });
-    write_stored(&lib.data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(
+        &lib.data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        None,
+    )
+    .unwrap();
     if let Some(p) = prefs {
         std::fs::create_dir_all(lib.data.join("stillroom")).unwrap();
         std::fs::write(lib.data.join("stillroom/prefs.json"), p.to_string()).unwrap();
@@ -855,7 +860,12 @@ fn cli_hand_off_no_answer() {
 fn cli_download_confirm_and_reasons() {
     let (_rt, site, lib) = site_library(None);
     let settings = json!({ "pageDelayMs": 50, "imageDelayMs": 10, "confirmPictures": 2 });
-    write_stored(&lib.data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(
+        &lib.data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        None,
+    )
+    .unwrap();
     let big = site.url("/g/big-3-400-0");
     let r = lib.cli(&["--json", "download", &big], &[PRIVATE], None);
     assert_eq!(r.code, 1, "{}", r.err);
@@ -864,7 +874,12 @@ fn cli_download_confirm_and_reasons() {
     assert!(row["reason"].is_string(), "{row}");
     // a row that is done has no reason
     let small = json!({ "pageDelayMs": 50, "imageDelayMs": 10, "galleriesPerSite": 1 });
-    write_stored(&lib.data.join("settings.json"), small.to_string().as_bytes(), None).unwrap();
+    write_stored(
+        &lib.data.join("test-downloads.json"),
+        small.to_string().as_bytes(),
+        None,
+    )
+    .unwrap();
     let r = lib.cli(&["--json", "download", &site.url("/g/fine-1-400-0")], &[PRIVATE], None);
     assert_eq!(r.code, 0, "{}", r.out);
     assert_eq!(r.json()["jobs"][0]["reason"], Value::Null);

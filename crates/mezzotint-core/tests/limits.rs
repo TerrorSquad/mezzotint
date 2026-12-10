@@ -132,13 +132,13 @@ fn net(data: &std::path::Path, start_dir: &std::path::Path) -> Net {
 
 fn net_with(data: &std::path::Path, start_dir: &std::path::Path, timeouts: Timeouts) -> Net {
     write_stored(
-        &data.join("settings.json"),
+        &data.join("test-downloads.json"),
         json!({ "pageDelayMs": 0, "imageDelayMs": 0 }).to_string().as_bytes(),
         None,
     )
     .unwrap();
     let lib = OpenLibrary::open(data.to_path_buf(), &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     Net::new(NetConfig {
         allow: |_| true,
         timeouts,
@@ -403,7 +403,7 @@ fn engine(settings: &Value) -> E {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
     let dl = Downloads::start(lib, env, d.path().to_path_buf()).unwrap();

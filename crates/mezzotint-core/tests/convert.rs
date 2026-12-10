@@ -997,64 +997,54 @@ fn e_display_names(names: &[String]) -> bool {
     names.iter().any(|n| msg.contains(n.as_str()))
 }
 
-/// The galleries folder Settings or the environment names is the one converted, never `<data>/images`.
+/// The galleries folder the environment names is the one converted, never `<data>/images`.
 #[test]
 fn custom_folders_converted() {
-    for by_env in [true, false] {
-        let (d, data, _) = library("plain");
-        let pics = d.path().join("elsewhere");
-        std::fs::rename(data.join("images"), &pics).unwrap();
-        std::fs::create_dir(data.join("images")).unwrap();
-        let thumbs = d.path().join("thumbs-elsewhere");
-        std::fs::rename(data.join("thumbs"), &thumbs).unwrap();
-        let (pics_s, thumbs_s) = (pics.to_str().unwrap().to_string(), thumbs.to_str().unwrap().to_string());
-        if !by_env {
-            write_stored(
-                &data.join("settings.json"),
-                json!({ "imagesDir": pics_s }).to_string().as_bytes(),
-                None,
-            )
-            .unwrap();
-        }
-        let env = move |n: &str| match n {
-            "MEZZOTINT_IMAGES_DIR" if by_env => Some(pics_s.clone()),
-            "THUMBS_DIR" => Some(thumbs_s.clone()),
-            _ => None,
-        };
-        let asked = std::sync::Mutex::new(Vec::new());
-        let new = k(K2);
-        begin_with(&data, &env, Kind::Encrypt, None, &new, &|p| {
-            asked.lock().unwrap().push(p.to_path_buf());
-            Ok(u64::MAX)
-        })
-        .unwrap();
-        assert_eq!(
-            *asked.lock().unwrap(),
-            std::slice::from_ref(&pics),
-            "free space on the galleries' drive"
-        );
-        assert_eq!(
-            resume(&data, &env, None, &new, &Progress::default()).unwrap(),
-            Done::Finished
-        );
-        let mut files = Vec::new();
-        all_files(&pics, &pics, &mut files);
-        assert!(files.len() > 10);
-        for f in files {
-            assert!(
-                std::fs::read(pics.join(&f)).unwrap().starts_with(SEALED_MAGIC),
-                "{f} is plain"
-            );
-        }
+    let (d, data, _) = library("plain");
+    let pics = d.path().join("elsewhere");
+    std::fs::rename(data.join("images"), &pics).unwrap();
+    std::fs::create_dir(data.join("images")).unwrap();
+    let thumbs = d.path().join("thumbs-elsewhere");
+    std::fs::rename(data.join("thumbs"), &thumbs).unwrap();
+    let (pics_s, thumbs_s) = (pics.to_str().unwrap().to_string(), thumbs.to_str().unwrap().to_string());
+    let env = move |n: &str| match n {
+        "MEZZOTINT_IMAGES_DIR" => Some(pics_s.clone()),
+        "THUMBS_DIR" => Some(thumbs_s.clone()),
+        _ => None,
+    };
+    let asked = std::sync::Mutex::new(Vec::new());
+    let new = k(K2);
+    begin_with(&data, &env, Kind::Encrypt, None, &new, &|p| {
+        asked.lock().unwrap().push(p.to_path_buf());
+        Ok(u64::MAX)
+    })
+    .unwrap();
+    assert_eq!(
+        *asked.lock().unwrap(),
+        std::slice::from_ref(&pics),
+        "free space on the galleries' drive"
+    );
+    assert_eq!(
+        resume(&data, &env, None, &new, &Progress::default()).unwrap(),
+        Done::Finished
+    );
+    let mut files = Vec::new();
+    all_files(&pics, &pics, &mut files);
+    assert!(files.len() > 10);
+    for f in files {
         assert!(
-            std::fs::read_dir(&thumbs).unwrap().next().is_none(),
-            "the custom thumbnails emptied"
-        );
-        assert!(
-            std::fs::read_dir(data.join("images")).unwrap().next().is_none(),
-            "the default folder untouched"
+            std::fs::read(pics.join(&f)).unwrap().starts_with(SEALED_MAGIC),
+            "{f} is plain"
         );
     }
+    assert!(
+        std::fs::read_dir(&thumbs).unwrap().next().is_none(),
+        "the custom thumbnails emptied"
+    );
+    assert!(
+        std::fs::read_dir(data.join("images")).unwrap().next().is_none(),
+        "the default folder untouched"
+    );
 }
 
 #[test]

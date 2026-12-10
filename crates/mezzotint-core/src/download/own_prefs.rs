@@ -21,7 +21,7 @@ pub const PICTURES_PER_MINUTE: RangeInclusive<u32> = 1..=6000;
 /// Settings › Downloads and Pause everything: the speed limit (whole KB/s, none for no limit), the download hours
 /// (`[from, to]`, whole hours by the local clock; none for any time) and `pause_all`, which holds every download,
 /// read and subscription check until it is turned off. `pages_per_minute` and `pictures_per_minute` cap how many
-/// requests of each kind go to one server a minute (none for no limit). Mezzotint's own, never `settings.json`.
+/// requests of each kind go to one server a minute (none for no limit).
 #[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DownloadPrefs {

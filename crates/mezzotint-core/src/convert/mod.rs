@@ -362,7 +362,7 @@ pub fn resume(
         if key_state(data_dir, old) != before {
             return Err(ConvertError::KeyMismatch);
         }
-        let images = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k), old)?.images_dir;
+        let images = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k))?.images_dir;
         if !gallery::new_key_fits(&images, &j, new) {
             return Err(ConvertError::KeyMismatch);
         }
@@ -377,7 +377,7 @@ pub fn resume(
         (Kind::Rotate, KeyState::Ok) => old,
         _ => return Err(ConvertError::Locked),
     };
-    let lib = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k), old)?;
+    let lib = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k))?;
     lib.assert_available()?;
     if thumbs_overlap(&lib) {
         return Err(ConvertError::ThumbsOverlap);

@@ -42,7 +42,7 @@ fn net(settings: &Value, allow: fn(IpAddr) -> bool) -> N {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     std::fs::create_dir_all(data.join("sessions")).unwrap();
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let session = json!({ "site": "127.0.0.1", "savedAt": "2026-01-01T00:00:00.000Z", "mode": "cookies",
         "userAgent": "SessionBrowser/1.0",
         "cookies": [{ "name": "sid", "value": "OWNERSESSION", "domain": "127.0.0.1", "path": "/", "expires": -1,
@@ -54,7 +54,7 @@ fn net(settings: &Value, allow: fn(IpAddr) -> bool) -> N {
     )
     .unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     let net = Net::new(NetConfig {
         allow,
@@ -243,7 +243,7 @@ fn engine() -> E {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0, "minFreeMB": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
     let dl = Downloads::start(lib, env, d.path().to_path_buf()).unwrap();

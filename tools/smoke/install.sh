@@ -16,7 +16,6 @@ trap 'rm -rf "$work"' EXIT
 cargo build -q -p mezzotint-app --release
 cargo build -q -p mezzotint-fake-site --example serve
 SMOKE_FIXTURE="$work" cargo test -q -p mezzotint-app --test smoke -- --ignored make_fixture >/dev/null
-printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$work/data/settings.json"
 
 lvp=${LVP_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}
 [ -f "$lvp" ] || lvp=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)

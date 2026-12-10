@@ -57,7 +57,12 @@ fn env(s: Setup) -> Env {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    write_stored(&data.join("settings.json"), s.settings.to_string().as_bytes(), None).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        s.settings.to_string().as_bytes(),
+        None,
+    )
+    .unwrap();
     if let Some((ua, cookie)) = s.session {
         std::fs::create_dir_all(data.join("sessions")).unwrap();
         let doc = json!({ "site": "127.0.0.1", "savedAt": "2026-01-01T00:00:00.000Z", "mode": "cookies",
@@ -65,7 +70,7 @@ fn env(s: Setup) -> Env {
         write_stored(&data.join("sessions/127.0.0.1.json"), doc.to_string().as_bytes(), None).unwrap();
     }
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     let net = Net::new(NetConfig {
         allow: s.allow,

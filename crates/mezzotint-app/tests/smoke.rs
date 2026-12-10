@@ -1101,7 +1101,7 @@ fn downloads_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1195,7 +1195,7 @@ fn sites_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let profiles = r#"{ "example.com": { "selector": "a.big" } }"#;
     mezzotint_core::stored::write_stored(&data.join("profiles.json"), profiles.as_bytes(), None).unwrap();
     let sites = data.join("stillroom/sites");
@@ -1273,7 +1273,7 @@ fn site_health_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1344,7 +1344,7 @@ fn site_editor_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1420,7 +1420,7 @@ fn watching_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1467,7 +1467,7 @@ fn find_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "skipWords": ["Second"] }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -2322,7 +2322,7 @@ fn downloads_paused_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()

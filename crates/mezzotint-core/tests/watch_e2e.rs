@@ -65,7 +65,12 @@ fn setup(keyed: bool) -> W {
         std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
     }
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1, "skipWords": ["Second"] });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), k.as_ref()).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        k.as_ref(),
+    )
+    .unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap());
     let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
     W {
@@ -402,7 +407,12 @@ fn listing_queues_only_new_galleries() {
     assert!(w.job_urls().is_empty(), "the baseline queued {:?}", w.job_urls());
     assert_eq!(w.sub(&id).last_new, Some(0));
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1, "skipWords": ["More 1"] });
-    write_stored(&w.data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(
+        &w.data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        None,
+    )
+    .unwrap();
     w.site.set(|k| k.grow.organizer = 2);
     w.check(&id);
     assert_eq!(

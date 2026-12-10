@@ -1,8 +1,7 @@
 //! Where the library is. Finds folders; creates nothing (but finishes a Start over cut short: `start_over.rs`).
 
 use crate::key::{Key, KeyState, key_state};
-use crate::stored::{StoredError, read_stored_json};
-use serde_json::Value;
+use crate::stored::StoredError;
 use std::path::{Path, PathBuf};
 
 #[derive(thiserror::Error, Debug)]
@@ -138,28 +137,19 @@ impl Library {
         // a Start over cut short is finished first (`start_over::finish_interrupted`), before the key check: what it
         // keeps (passphrase.json) may be what opens the library
         crate::start_over::finish_interrupted(&data_dir)?;
-        // before settings.json: a locked library is a key problem, not a file one
         unlocked_at(&data_dir, key)?;
-        Self::locate_unlocked(data_dir, env, key)
+        Self::locate_unlocked(data_dir, env)
     }
 
-    /// `locate` once the key is known to open the library (or there is no encryption).
+    /// `locate` once the key is known to open the library (or there is no encryption): where its folders are.
     pub(crate) fn locate_unlocked(
         data_dir: PathBuf,
         env: &impl Fn(&str) -> Option<String>,
-        key: Option<&Key>,
     ) -> Result<Library, LibraryError> {
         if !data_dir.is_dir() {
             return Err(LibraryError::NotFound(data_dir));
         }
-        let settings: Value = read_stored_json(&data_dir.join("settings.json"), key, Value::Null)?;
-        let picked = settings
-            .get("imagesDir")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty());
-        let custom = var(env, "MEZZOTINT_IMAGES_DIR")
-            .or_else(|| var(env, "IMAGES_DIR"))
-            .or_else(|| picked.map(PathBuf::from));
+        let custom = var(env, "MEZZOTINT_IMAGES_DIR").or_else(|| var(env, "IMAGES_DIR"));
         let images_dir = match custom {
             Some(p) if p.is_dir() => p,
             Some(p) => return Err(LibraryError::Unplugged(p)),

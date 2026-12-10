@@ -144,7 +144,7 @@ pub enum StartOverError {
     Overlap,
     #[error("{}", io_words(.0))]
     Io(#[from] std::io::Error),
-    /// The library's folders couldn't be worked out without the key (a sealed `settings.json`).
+    /// The library's folders couldn't be found (a custom galleries folder unplugged).
     #[error("{0}")]
     Library(#[from] LibraryError),
 }
@@ -173,11 +173,10 @@ fn planned(lib: &Library, key: Option<&Key>, options: Options, busy: bool) -> Re
 
 /// What Start over would remove with the key lost (`KEY_LOST`), read with no key: a gallery-shaped folder is one
 /// whose `gallery.json` (a file, not a link) is sealed (`STILLRM1`) or, plain, parses; nothing sealed is opened.
-/// Refused like `plan` (a conversion, another process, overlapping folders, a link where it would remove); a sealed
-/// `settings.json` refuses it too, since where the galleries are can't be read then. The window offers it only on
-/// Key needed when nothing opened the library at start, never after a lock.
+/// Refused like `plan` (a conversion, another process, overlapping folders, a link where it would remove). The
+/// window offers it only on Key needed when nothing opened the library at start, never after a lock.
 pub fn plan_key_lost(data_dir: &Path, env: &impl Fn(&str) -> Option<String>) -> Result<Plan, StartOverError> {
-    let lib = Library::locate_unlocked(data_dir.to_path_buf(), env, None)?;
+    let lib = Library::locate_unlocked(data_dir.to_path_buf(), env)?;
     let shaped = |dir: &Path| {
         let file = dir.join("gallery.json");
         std::fs::symlink_metadata(&file).is_ok_and(|m| m.is_file())
@@ -279,7 +278,7 @@ fn survey(
         }
     }
 
-    // anything else in the data folder: settings.json, profiles.json, sessions/, cookies.txt, a .env, the owner's own
+    // anything else in the data folder: a .env, the owner's own files
     let named = [
         own.clone(),
         images.clone(),

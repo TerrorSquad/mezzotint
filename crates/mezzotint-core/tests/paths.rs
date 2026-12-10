@@ -2,7 +2,6 @@
 use mezzotint_core::key::{Key, KeyState};
 use mezzotint_core::paths::*;
 use mezzotint_core::sealed::seal;
-use mezzotint_core::stored::write_stored;
 use std::collections::HashMap;
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -38,21 +37,6 @@ fn defaults_create_nothing() {
 }
 
 #[test]
-fn locate_reads_sealed_settings() {
-    let d = tempfile::tempdir().unwrap();
-    let pics = tempfile::tempdir().unwrap();
-    let key = Key::parse(K1).unwrap();
-    let json = format!(r#"{{"imagesDir":{:?}}}"#, pics.path().to_str().unwrap());
-    write_stored(&d.path().join("settings.json"), json.as_bytes(), Some(&key)).unwrap();
-    let lib = Library::locate(d.path().to_path_buf(), &env(&[]), Some(&key)).unwrap();
-    assert_eq!(lib.images_dir, pics.path());
-    assert!(matches!(
-        Library::locate(d.path().to_path_buf(), &env(&[]), None),
-        Err(LibraryError::Stored(_))
-    ));
-}
-
-#[test]
 fn env_images_dir_wins_and_thumbs_dir_is_honoured() {
     let d = tempfile::tempdir().unwrap();
     let pics = tempfile::tempdir().unwrap();
@@ -79,12 +63,6 @@ fn missing_images_dir_is_not_created() {
     let gone = d.path().join("unplugged");
     let e = env(&[("IMAGES_DIR", gone.to_str().unwrap())]);
     assert!(matches!(Library::locate(d.path().to_path_buf(), &e, None), Err(LibraryError::Unplugged(p)) if p == gone));
-    let json = format!(r#"{{"imagesDir":{:?}}}"#, gone.to_str().unwrap());
-    std::fs::write(d.path().join("settings.json"), json).unwrap();
-    assert!(matches!(
-        Library::locate(d.path().to_path_buf(), &env(&[]), None),
-        Err(LibraryError::Unplugged(_))
-    ));
     assert!(!gone.exists());
 }
 
@@ -105,7 +83,7 @@ fn missing_data_dir_is_an_error_and_not_created() {
 }
 
 #[test]
-fn locked_library_is_reported_before_settings_are_read() {
+fn locked_library_is_reported() {
     let d = tempfile::tempdir().unwrap();
     let (k1, k2) = (Key::parse(K1).unwrap(), Key::parse(K2).unwrap());
     std::fs::write(
@@ -113,7 +91,6 @@ fn locked_library_is_reported_before_settings_are_read() {
         seal(b"stillroom-key-check-v1", k1.content()),
     )
     .unwrap();
-    write_stored(&d.path().join("settings.json"), b"{}", Some(&k1)).unwrap();
     let at = |key| Library::locate(d.path().to_path_buf(), &env(&[]), key);
     assert!(matches!(at(None), Err(LibraryError::Locked(KeyState::Missing))));
     assert!(matches!(at(Some(&k2)), Err(LibraryError::Locked(KeyState::Wrong))));

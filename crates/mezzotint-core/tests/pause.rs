@@ -52,7 +52,7 @@ fn engine_with(settings: &serde_json::Value, prefs: Option<&serde_json::Value>) 
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     if let Some(p) = prefs {
         std::fs::create_dir_all(data.join("stillroom")).unwrap();
         std::fs::write(data.join("stillroom/prefs.json"), p.to_string()).unwrap();

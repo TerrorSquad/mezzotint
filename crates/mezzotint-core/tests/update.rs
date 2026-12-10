@@ -410,7 +410,7 @@ fn net() -> mezzotint_core::download::net::Net {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = mezzotint_core::download::settings::read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = mezzotint_core::download::settings::read_settings(lib.paths(), None).unwrap();
     let jar = Arc::new(mezzotint_core::download::cookies::load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     Net::new(NetConfig {
         allow: |ip| ip.is_loopback(),

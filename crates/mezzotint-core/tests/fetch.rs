@@ -53,7 +53,7 @@ struct Env {
 }
 
 /// A temp library (sealed with `key`), the fake site, tiny gaps, retries 10 ms apart; `settings` adds to
-/// `settings.json`.
+/// the test settings (`test-downloads.json`).
 async fn env_with(settings: &Value, key: Option<&str>) -> Env {
     RETRY_DELAY_MS.store(10, Ordering::Relaxed);
     let site = start("127.0.0.1").await;
@@ -69,9 +69,14 @@ async fn env_with(settings: &Value, key: Option<&str>) -> Env {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), key.as_ref()).unwrap();
-    let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, parse()).unwrap());
-    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), key.as_ref(), &no_env).unwrap()));
+    write_stored(
+        &data.join("test-downloads.json"),
+        s.to_string().as_bytes(),
+        key.as_ref(),
+    )
+    .unwrap();
+    let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
+    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), key.as_ref()).unwrap()));
     let own_pace = Arc::new(Mutex::new(BTreeMap::new()));
     let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     let net = Net::new(NetConfig {
@@ -954,4 +959,10 @@ async fn smallest_stops_reading_a_small_picture() {
     assert_eq!(e.hits(big), 1, "the same request carried on");
     assert_eq!(e.files("g"), [saved]);
     assert!(e.pieces().is_empty());
+}
+
+/// The environment naming the galleries folder a test's settings give as `imagesDir`, if any.
+fn images_env(settings: &Value) -> impl Fn(&str) -> Option<String> + use<> {
+    let images = settings.get("imagesDir").and_then(Value::as_str).map(String::from);
+    move |k: &str| images.clone().filter(|_| k == "MEZZOTINT_IMAGES_DIR")
 }

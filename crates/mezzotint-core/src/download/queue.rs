@@ -649,7 +649,7 @@ impl Downloads {
             .enable_all()
             .build()?;
         let env_fn = |k: &str| env(k);
-        let settings = Arc::new(RwLock::new(read_settings(lib.paths(), lib.key(), &env_fn)?));
+        let settings = Arc::new(RwLock::new(read_settings(lib.paths(), lib.key())?));
         // before anything is written: a segment that won't open stops the start
         let archive = Arc::new(Mutex::new(Archive::open(&lib)?));
         let own_pace = Arc::new(Mutex::new(load_own_pace(&lib)));
@@ -1008,7 +1008,7 @@ impl Downloads {
         self.inner.ctx.net.request_gaps()
     }
 
-    /// The night window automatic retries run in (`settings.json` `autoRetry`), `None` when they aren't held to it.
+    /// The night window automatic retries run in (`AutoRetry`), `None` when they aren't held to it.
     /// Settings says so when the download hours never meet it. In memory: fine on the UI thread.
     #[must_use]
     pub fn retry_window(&self) -> Option<(u32, u32)> {
@@ -1159,7 +1159,7 @@ impl Downloads {
         lock(&self.inner.subs).clone()
     }
 
-    /// The night window night-only subscriptions keep to (`settings.json` `autoRetry.from`/`to`, hours): memory only.
+    /// The night window night-only subscriptions keep to (`AutoRetry::from`/`to`, hours): memory only.
     #[must_use]
     pub fn night_window(&self) -> (u32, u32) {
         let r = self.inner.settings().auto_retry;
@@ -1636,10 +1636,11 @@ impl Inner {
         self.ctx.settings.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// `settings.json` read again, as the reference reads it fresh; the lanes see a new pace on their next request.
+    /// The settings read again at each job start (a test may change them meanwhile); the lanes see a new pace on
+    /// their next request.
     fn fresh_settings(&self) -> Result<DownloadSettings, LibraryError> {
         let lib = &self.ctx.lib;
-        let s = read_settings(lib.paths(), lib.key(), &|k: &str| (self.env)(k))?;
+        let s = read_settings(lib.paths(), lib.key())?;
         *self.ctx.settings.write().unwrap_or_else(PoisonError::into_inner) = s.clone();
         Ok(s)
     }

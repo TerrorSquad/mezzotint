@@ -242,9 +242,9 @@ fn net(d: &tempfile::TempDir) -> Net {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0 });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     let jar = Arc::new(load_jar(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     Net::new(NetConfig {
         allow: local_only,

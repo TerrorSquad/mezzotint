@@ -434,7 +434,11 @@ fn trashing_a_gallery_stops_its_night_retry(cx: &mut TestAppContext) {
     let site = rt.block_on(mezzotint_fake_site::start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1)]);
-    std::fs::write(data.join("settings.json"), r#"{"pageDelayMs":0,"imageDelayMs":0}"#).unwrap();
+    std::fs::write(
+        data.join("test-downloads.json"),
+        r#"{"pageDelayMs":0,"imageDelayMs":0}"#,
+    )
+    .unwrap();
     let vars = env(
         d.path(),
         &[

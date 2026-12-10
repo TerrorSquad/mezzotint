@@ -652,7 +652,12 @@ fn engine() -> Engine {
     let key = k(K1);
     std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", key.content())).unwrap();
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1 });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), Some(&key)).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        Some(&key),
+    )
+    .unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, Some(key)).unwrap());
     let bus = Arc::new(Bus::new());
     lib.set_rules_bus(Some(bus.clone()));

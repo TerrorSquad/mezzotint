@@ -17,7 +17,7 @@ fn settings(convert: bool, strip: bool) -> DownloadSettings {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("images")).unwrap();
     let lib = Library::locate(dir.path().to_path_buf(), &|_| None, None).unwrap();
-    let mut s = read_settings(&lib, None, &|_| None).unwrap();
+    let mut s = read_settings(&lib, None).unwrap();
     s.convert_to_webp = convert;
     s.strip_exif = strip;
     s

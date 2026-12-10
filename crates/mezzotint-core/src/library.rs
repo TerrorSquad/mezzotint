@@ -86,7 +86,7 @@ impl OpenLibrary {
         refuse_locked(&data_dir, state)?;
         let key_unused = state == KeyState::Off && key.is_some();
         let key = if key_unused { None } else { key };
-        let lib = Library::locate_unlocked(data_dir, env, key.as_ref())?;
+        let lib = Library::locate_unlocked(data_dir, env)?;
         let index = Mutex::new(Index::open_unlocked(&lib, key.as_ref())?);
         crate::regroup::clear_staging_now(&lib.images_dir);
         let lib = OpenLibrary {

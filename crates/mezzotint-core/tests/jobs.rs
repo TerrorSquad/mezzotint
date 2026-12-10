@@ -25,10 +25,6 @@ use std::time::{Duration, Instant};
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-fn no_env(_: &str) -> Option<String> {
-    None
-}
-
 /// The engine's environment: the fake site is on the loopback, which the guard lets through only with this.
 fn env() -> Env {
     Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()))
@@ -47,7 +43,7 @@ struct T {
 }
 
 /// A temp library (sealed with `key`), the fake site on 127.0.0.1, tiny gaps and retries; `settings` adds to
-/// `settings.json`.
+/// the test settings (`test-downloads.json`).
 fn setup_with(settings: &Value, key: Option<&str>) -> T {
     RETRY_DELAY_MS.store(10, Ordering::Relaxed);
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -67,7 +63,7 @@ fn setup_with(settings: &Value, key: Option<&str>) -> T {
         std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
     }
     write_settings(&data, key.as_ref(), settings);
-    let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, parse()).unwrap());
+    let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
     let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
     T {
         dl: Some(dl),
@@ -90,7 +86,7 @@ fn write_settings(data: &Path, key: Option<&Key>, settings: &Value) {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), key).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), key).unwrap();
 }
 
 impl T {
@@ -792,4 +788,10 @@ fn reason_words_plain() {
     assert_eq!(plain_error("No longer there (HTTP 404)"), "No longer there (HTTP 404)");
     assert_eq!(plain_error("The page didn't load"), "The page didn't load");
     assert_eq!(status_words(403), "the site refused it");
+}
+
+/// The environment naming the galleries folder a test's settings give as `imagesDir`, if any.
+fn images_env(settings: &Value) -> impl Fn(&str) -> Option<String> + use<> {
+    let images = settings.get("imagesDir").and_then(Value::as_str).map(String::from);
+    move |k: &str| images.clone().filter(|_| k == "MEZZOTINT_IMAGES_DIR")
 }

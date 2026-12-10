@@ -228,7 +228,7 @@ fn engine(keyed: bool, defs: &[(&str, &str)], hooked: bool) -> E {
     }
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), key.as_ref()).unwrap();
     put(
-        "settings.json",
+        "test-downloads.json",
         &json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0 }),
     );
     put("profiles.json", &json!({}));
@@ -503,13 +503,13 @@ fn net() -> (tempfile::TempDir, Net) {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     write_stored(
-        &data.join("settings.json"),
+        &data.join("test-downloads.json"),
         json!({ "pageDelayMs": 0 }).to_string().as_bytes(),
         None,
     )
     .unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     let jar = Arc::new(load_jar(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     let net = Net::new(NetConfig {
         allow: |ip| ip == IpAddr::V4(Ipv4Addr::LOCALHOST),

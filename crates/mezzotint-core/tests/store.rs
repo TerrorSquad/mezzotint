@@ -401,9 +401,9 @@ fn unplugged_never_recreated() {
     let dir = data(d.path(), None);
     let custom = d.path().join("drive/galleries");
     std::fs::create_dir_all(&custom).unwrap();
-    let settings = json!({ "imagesDir": custom });
-    write_stored(&dir.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
-    let lib = open(&dir, None);
+    let at = custom.to_str().unwrap().to_string();
+    let env = move |k: &str| (k == "MEZZOTINT_IMAGES_DIR").then(|| at.clone());
+    let lib = OpenLibrary::open(dir.clone(), &env, None).unwrap();
     assert_eq!(lib.paths().images_dir, custom);
     std::fs::remove_dir(&custom).unwrap(); // unplugged after it was opened
     let unplugged = |e: &LibraryError| matches!(e, LibraryError::Unplugged(p) if *p == custom);

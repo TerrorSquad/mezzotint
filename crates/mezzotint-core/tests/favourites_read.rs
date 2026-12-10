@@ -49,7 +49,7 @@ struct Env {
     site: Site,
 }
 
-/// A temp library, the fake site (slow photos 300 ms), pages 20 ms apart; `settings` adds to `settings.json`.
+/// A temp library, the fake site (slow photos 300 ms), pages 20 ms apart; `settings` adds to the test settings.
 async fn env_with(settings: &Value) -> Env {
     let site = start("127.0.0.1").await;
     site.set(|k| k.photo_delay = Duration::from_millis(300));
@@ -60,9 +60,9 @@ async fn env_with(settings: &Value) -> Env {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
-    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), None, &no_env).unwrap()));
+    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), None).unwrap()));
     let own_pace = Arc::new(Mutex::new(BTreeMap::new()));
     let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
     let net = Net::new(NetConfig {

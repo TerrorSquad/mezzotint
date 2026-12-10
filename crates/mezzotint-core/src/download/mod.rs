@@ -1,4 +1,4 @@
-//! Downloading: the engine's pure rules and shared types. Settings and pace come from `settings.json` and
+//! Downloading: the engine's pure rules and shared types. Settings and pace come from `settings.rs`'s defaults and
 //! `prefs.json`; the night window is a pure function of a clock the caller passes.
 
 pub mod archive;

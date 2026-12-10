@@ -85,7 +85,7 @@ fn engine() -> E {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), None).unwrap();
     put(
-        "settings.json",
+        "test-downloads.json",
         &json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0 }),
     );
     put("profiles.json", &json!({}));

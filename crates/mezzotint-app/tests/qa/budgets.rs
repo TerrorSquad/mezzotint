@@ -87,7 +87,11 @@ fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
         "library-plain"
     };
     copy_tree(&Path::new(FIXTURES).join(src), &data);
-    std::fs::write(data.join("settings.json"), r#"{"pageDelayMs":50,"imageDelayMs":10}"#).unwrap();
+    std::fs::write(
+        data.join("test-downloads.json"),
+        r#"{"pageDelayMs":50,"imageDelayMs":10}"#,
+    )
+    .unwrap();
     if name == "copies" {
         // plain, with a gallery of two near copies for the Duplicates screen
         copy_tree(

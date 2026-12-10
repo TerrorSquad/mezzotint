@@ -545,7 +545,7 @@ pub const MAX_PICTURE_BYTES: usize = 128 << 20;
 impl OpenLibrary {
     /// The import's preparation: EXIF always taken out, nothing converted.
     fn import_settings(&self) -> Result<DownloadSettings, LibraryError> {
-        let mut settings = read_settings(self.paths(), self.key(), &|_| None)?;
+        let mut settings = read_settings(self.paths(), self.key())?;
         settings.strip_exif = true;
         settings.convert_to_webp = false;
         Ok(settings)

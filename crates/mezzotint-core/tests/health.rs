@@ -146,7 +146,7 @@ fn four_jobs() -> (tempfile::TempDir, Arc<OpenLibrary>, String) {
     let lib = Arc::new(library(d.path(), None));
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "skipSimilar": 0 });
     write_stored(
-        &lib.paths().data_dir.join("settings.json"),
+        &lib.paths().data_dir.join("test-downloads.json"),
         s.to_string().as_bytes(),
         None,
     )
@@ -247,7 +247,7 @@ css = "img.full"
 
 fn net(dir: &Path) -> Net {
     let lib = library(dir, None);
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     let jar = Arc::new(load(&lib, &no_env, dir, 1_700_000_000_000.0).unwrap());
     Net::new(NetConfig {
         allow: |_: IpAddr| false,
@@ -374,7 +374,7 @@ fn no_health_after_closing() {
     let lib = Arc::new(library(d.path(), None));
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0 });
     write_stored(
-        &lib.paths().data_dir.join("settings.json"),
+        &lib.paths().data_dir.join("test-downloads.json"),
         s.to_string().as_bytes(),
         None,
     )

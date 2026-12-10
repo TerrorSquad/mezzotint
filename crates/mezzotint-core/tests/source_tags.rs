@@ -76,7 +76,12 @@ fn engine(key: Option<&str>) -> E {
         std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
     }
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0, "minFreeMB": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), parsed.as_ref()).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        s.to_string().as_bytes(),
+        parsed.as_ref(),
+    )
+    .unwrap();
     let dir = data.join("stillroom").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("tagged.toml"), DEF).unwrap();

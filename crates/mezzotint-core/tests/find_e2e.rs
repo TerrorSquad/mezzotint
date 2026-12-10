@@ -75,7 +75,7 @@ fn library(keyed: bool) -> Run {
     let settings = json!({ "convertTo": "webp", "stripExif": true, "skipSimilar": 6, "pageDelayMs": 50,
                            "imageDelayMs": 10, "skipWords": ["Second"] });
     write_stored(
-        &data.join("settings.json"),
+        &data.join("test-downloads.json"),
         settings.to_string().as_bytes(),
         key.as_ref(),
     )

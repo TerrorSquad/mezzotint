@@ -124,7 +124,7 @@ pub fn save(lib: &OpenLibrary, subs: &[Subscription]) -> Result<(), LibraryError
 
 /// When to check next after `after`: the interval (at least `MIN_HOURS`) doubled per failure in a row (up to 5),
 /// capped at 7 days, then jittered ×0.9 to ×1.1 by `r` in `[0, 1)`. With `night_only`, moved into the owner's night
-/// window (`settings.json` `autoRetry.from`/`to`).
+/// window (`AutoRetry::from`/`to`).
 #[must_use]
 pub fn next_check(after: &ZonedDateTime, s: &Subscription, window: &AutoRetry, r: f64) -> ZonedDateTime {
     // clamped before the shift: a huge interval shifted left would lose its bits (down to 0 h)

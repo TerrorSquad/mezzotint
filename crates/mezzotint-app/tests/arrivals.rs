@@ -45,7 +45,7 @@ fn fixture(key: Option<&str>) -> Fixture {
     let data = common::library(d.path(), key, &[]);
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
     let k = key.map(|k| Key::parse(k).unwrap());
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), k.as_ref()).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), k.as_ref()).unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 

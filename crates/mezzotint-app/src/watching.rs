@@ -182,7 +182,7 @@ pub struct WatchingView {
     pub subs: Vec<Subscription>,
     /// Gallery titles by address, from the download list.
     titles: HashMap<String, String>,
-    /// The night window (`settings.json` `autoRetry.from`/`to`).
+    /// The night window (`AutoRetry::from`/`to`).
     window: (u32, u32),
     /// The last Remove, until the next action here.
     pub undo: Option<Removed>,

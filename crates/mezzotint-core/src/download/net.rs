@@ -340,7 +340,7 @@ pub struct NetConfig {
     /// `is_public`, or `allow_from_env`'s answer; tests let their own fake site through.
     pub allow: fn(IpAddr) -> bool,
     pub timeouts: Timeouts,
-    /// `settings.json`, re-read by the engine at each job start; lanes see a new pace on their next request.
+    /// The settings, read again by the engine at each job start; lanes see a new pace on their next request.
     pub settings: Arc<RwLock<DownloadSettings>>,
     /// Mezzotint's own slow-downs (`prefs.json`).
     pub own_pace: Arc<Mutex<BTreeMap<String, AutoPace>>>,

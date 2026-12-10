@@ -50,8 +50,6 @@ smoke_key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
 smoke_pass='a smoke passphrase'
 mkdir -p "$work/keyed"
 SMOKE_FIXTURE="$work/keyed" SMOKE_KEY="$smoke_key" SMOKE_PASS="$smoke_pass" cargo test -q -p mezzotint-app --test smoke -- --ignored make_keyed_fixture >/dev/null
-# tiny gaps for the download step (the reference's defaults are seconds a request)
-printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$work/data/settings.json"
 # the fake site, for the Downloads step: it prints its address first
 "$tgt"/debug/examples/serve >"$work/site.txt" &
 site_pid=$!

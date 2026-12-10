@@ -51,7 +51,12 @@ fn fixture(key: Option<&str>) -> Fixture {
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "confirmMB": 0,
                            "sites": { "127.0.0.1": { "imageConcurrency": 1 } } });
     let k = key.map(|k| Key::parse(k).unwrap());
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), k.as_ref()).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        k.as_ref(),
+    )
+    .unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 
