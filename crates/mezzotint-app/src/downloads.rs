@@ -9,6 +9,7 @@ use crate::arrivals::{ArrivalsEvent, ArrivalsView};
 use crate::bookmarklet::{DEFAULT_PATTERN, bookmarklet_code, capped};
 use crate::chrome::{self, boxed_list, icon_button, list_row, section_title};
 use crate::find::{FindEvent, FindView, noun};
+use crate::find_many::{FindsView, MAX_FOLDERS, find_label, over_cap};
 use crate::listing::{plural, relative_time, size_label};
 use crate::look::{self, Metrics};
 use crate::out_of_sight::{Ask, HIDDEN_GALLERY, Sight, job_key};
@@ -99,6 +100,8 @@ pub struct DownloadsView {
     /// The Find panel, beside the job list, while a folder's galleries are being looked through.
     pub find: Option<Entity<FindView>>,
     find_watch: Option<Subscription>,
+    /// The Find panel for several folders at once, in place of `find` (one or the other is open).
+    pub finds: Option<Entity<FindsView>>,
     /// Addresses a page sent, above the box, waiting for a click.
     pub arrivals: Entity<ArrivalsView>,
     /// The "Sites" section under the box.
@@ -498,6 +501,18 @@ pub fn split_addresses(text: &str) -> (Vec<String>, Vec<String>) {
     (take, keep)
 }
 
+/// The box's list addresses (favourites folders, organizers, tag lists), each once, in the order typed.
+#[must_use]
+pub fn box_lists(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for u in split_addresses(text).0 {
+        if list_page_of(&u).is_some() && !out.contains(&u) {
+            out.push(u);
+        }
+    }
+    out
+}
+
 /// The box's text with `url` back at its top (a "Find its galleries" that found nothing).
 fn put_back(text: &str, url: &str) -> String {
     if text.trim().is_empty() {
@@ -874,6 +889,7 @@ impl DownloadsView {
         let sites_watch = cx.observe(&sites, |_, _, cx| cx.notify());
         let arrivals_watch = cx.subscribe(&arrivals, |v, _, e: &ArrivalsEvent, cx| match e {
             ArrivalsEvent::Find(url) => v.open_find(url.clone(), FindHow::default(), cx),
+            ArrivalsEvent::FindAll(urls) => v.open_finds(urls.clone(), cx),
             ArrivalsEvent::Queued => v.refresh(cx),
             ArrivalsEvent::Watch(url) => v.watch_listing(url.clone(), cx),
         });
@@ -898,6 +914,7 @@ impl DownloadsView {
             _watching_watch: watching_watch,
             find: None,
             find_watch: None,
+            finds: None,
             arrivals,
             sites,
             _sites_watch: sites_watch,
@@ -952,6 +969,11 @@ impl DownloadsView {
             let _ = this.update(cx, |v, cx| {
                 if let Some(find) = &v.find {
                     find.update(cx, FindView::reload);
+                }
+                if let Some(finds) = &v.finds {
+                    for f in finds.read(cx).folders.clone() {
+                        f.update(cx, FindView::reload);
+                    }
                 }
             });
         })
@@ -1112,14 +1134,21 @@ impl DownloadsView {
 
     /// The open Find panel's galleries already in the library, by address.
     fn found_in_library(&self, cx: &App) -> Vec<String> {
-        let Some(find) = &self.find else { return Vec::new() };
-        find.read(cx).read.as_ref().map_or_else(Vec::new, |r| {
-            r.galleries
-                .iter()
-                .filter(|g| g.known == Some(Known::Library))
-                .map(|g| g.url.clone())
-                .collect()
-        })
+        let mut panels: Vec<Entity<FindView>> = self.find.iter().cloned().collect();
+        if let Some(finds) = &self.finds {
+            panels.extend(finds.read(cx).folders.iter().cloned());
+        }
+        panels
+            .iter()
+            .filter_map(|p| p.read(cx).read.clone())
+            .flat_map(|r| {
+                r.galleries
+                    .iter()
+                    .filter(|g| g.known == Some(Known::Library))
+                    .map(|g| g.url.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     /// What the library shows changed (a reveal, safe mode, a hide): every row hides until it is looked at again.
@@ -1223,6 +1252,12 @@ impl DownloadsView {
         });
         if let Some(find) = &self.find {
             find.update(cx, |f, cx| {
+                f.sight.clone_from(&sight);
+                cx.notify();
+            });
+        }
+        if let Some(finds) = &self.finds {
+            finds.update(cx, |f, cx| {
                 f.sight = sight;
                 cx.notify();
             });
@@ -1279,14 +1314,15 @@ impl DownloadsView {
         });
     }
 
-    /// What the button does with the box as it is: "Find its galleries" when a line is a list page.
+    /// What the button does with the box as it is: "Find its galleries" when a line is a list page, "Find galleries
+    /// in 3 folders" when several are; the plain gallery addresses beside them wait for the next press.
     #[must_use]
-    pub fn add_label(&self, cx: &gpui_kit::App) -> &'static str {
-        let (urls, _) = split_addresses(&self.input.read(cx).value());
-        if urls.iter().any(|u| list_page_of(u).is_some()) {
-            "Find its galleries"
-        } else {
-            "Download"
+    pub fn add_label(&self, cx: &gpui_kit::App) -> String {
+        let lists = box_lists(&self.input.read(cx).value());
+        match lists.len() {
+            0 => "Download".into(),
+            1 => "Find its galleries".into(),
+            _ => find_label(&lists),
         }
     }
 
@@ -1425,6 +1461,7 @@ impl DownloadsView {
     pub fn open_find(&mut self, url: String, how: FindHow, cx: &mut Context<Self>) {
         self.undo = None;
         self.notice = None;
+        self.finds = None;
         let dl = self.downloads.clone();
         let find = cx.new(|cx| FindView::open(dl, url, how, cx));
         find.update(cx, |f, _| f.sight.clone_from(&self.sight));
@@ -1451,18 +1488,59 @@ impl DownloadsView {
         cx.notify();
     }
 
+    /// The Find panel for several folders (at most `MAX_FOLDERS`), in place of any shown: a read of each, ticked
+    /// across all of them, one Download.
+    pub fn open_finds(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
+        self.undo = None;
+        self.notice = None;
+        self.find = None;
+        let dl = self.downloads.clone();
+        let finds = cx.new(|cx| FindsView::open(dl, urls, cx));
+        finds.update(cx, |f, _| f.sight.clone_from(&self.sight));
+        self.find_watch = Some(cx.subscribe(&finds, |v, _, e: &FindEvent, cx| {
+            match e {
+                FindEvent::Closed => {
+                    v.finds = None;
+                    v.find_watch = None;
+                }
+                FindEvent::Queued { notice, problems } => {
+                    v.finds = None;
+                    v.find_watch = None;
+                    v.notice = (!notice.is_empty()).then(|| notice.clone());
+                    v.problem.clone_from(problems);
+                    v.refresh(cx);
+                }
+                FindEvent::Ended => v.refresh_folders(cx),
+                // only a one-folder panel watches or forgets
+                FindEvent::Watched | FindEvent::Forget { .. } => {}
+            }
+            cx.notify();
+        }));
+        self.finds = Some(finds);
+        cx.notify();
+    }
+
     /// The button: with a list page in the box, its first opens the Find panel and leaves the box (the other lines
     /// wait for the next press); else every address goes to the engine.
     pub fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.input.read(cx).value().to_string();
-        let (urls, _) = split_addresses(&text);
-        let Some(list) = urls.into_iter().find(|u| list_page_of(u).is_some()) else {
+        let mut lists = box_lists(&text);
+        if lists.is_empty() {
             return self.download(window, cx);
-        };
-        let rest = without_first(&text, &list);
+        }
+        let left = lists.len().saturating_sub(MAX_FOLDERS);
+        lists.truncate(MAX_FOLDERS);
+        let rest = lists.iter().fold(text, |t, l| without_first(&t, l));
         self.set_box(rest, window, cx);
-        self.problem = None;
-        self.open_find(list, FindHow::default(), cx);
+        self.problem = (left > 0).then(|| over_cap(left));
+        if lists.len() == 1 {
+            let list = lists.remove(0);
+            self.open_find(list, FindHow::default(), cx);
+        } else {
+            self.open_finds(lists, cx);
+        }
+        // the cap's line stays under the box: opening a panel clears only the notice
+        cx.notify();
     }
 
     /// A paste into the box: more than one address, or addresses in other text, leaves the box (as it was before the
@@ -2503,9 +2581,10 @@ impl Render for DownloadsView {
                     .children(watch_hint)
                     .children(read_before),
             );
-        let find = self
-            .find
-            .clone()
+        // one folder's panel or several folders' (one or the other)
+        let panel = (self.find.clone().map(IntoElement::into_any_element))
+            .or_else(|| self.finds.clone().map(IntoElement::into_any_element));
+        let find = panel
             // 28 rem at the default text size, held in pixels as the text grows (down to 22 rem) so Downloads beside it
             // keeps its room
             .map(|f| {

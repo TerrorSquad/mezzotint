@@ -4,6 +4,7 @@
 //! (galleries) or Find its galleries (a list page, which isn't read until then).
 
 use crate::chrome::{self, list_row, section_title};
+use crate::find_many::{MAX_FOLDERS, find_label, over_cap};
 use crate::look::{self, Metrics};
 use crate::send::{Arrival, MAX_ADDRESSES, is_list_page};
 use gpui_kit::assets::IconName;
@@ -39,6 +40,8 @@ pub struct ArrivedRow {
 pub enum ArrivalsEvent {
     /// "Find its galleries" on a list page: the Downloads screen opens its Find panel.
     Find(String),
+    /// "Find galleries in 3 folders": the Downloads screen opens one Find panel on all of them.
+    FindAll(Vec<String>),
     /// Ticked galleries went to the engine: the job list reads its snapshot again.
     Queued,
     /// "Watch this page" after a listing read: the Downloads screen watches it as a listing.
@@ -217,6 +220,32 @@ impl ArrivalsView {
         cx.notify();
     }
 
+    /// The list pages waiting, in order.
+    #[must_use]
+    pub fn lists(&self) -> Vec<String> {
+        self.rows
+            .iter()
+            .filter(|r| r.list_page)
+            .map(|r| r.url.clone())
+            .collect()
+    }
+
+    /// "Find galleries in N folders": the list pages (at most `MAX_FOLDERS`, the rest stay with a line saying so)
+    /// leave the panel, and the Downloads screen opens one Find panel on them (the reads start there).
+    pub fn find_all(&mut self, cx: &mut Context<Self>) {
+        let mut lists = self.lists();
+        if lists.len() < 2 {
+            return;
+        }
+        let left = lists.len().saturating_sub(MAX_FOLDERS);
+        lists.truncate(MAX_FOLDERS);
+        self.rows.retain(|r| !lists.contains(&r.url));
+        self.settle();
+        self.problem = (left > 0).then(|| over_cap(left));
+        cx.emit(ArrivalsEvent::FindAll(lists));
+        cx.notify();
+    }
+
     /// "Download": the ticked galleries go to the engine off the UI thread and leave the panel; what it refuses is
     /// shown in the panel, as the box below does.
     pub fn download(&mut self, cx: &mut Context<Self>) {
@@ -328,6 +357,15 @@ impl Render for ArrivalsView {
         .track_scroll(&self.scroll)
         .h(px(height));
         let ticked = self.ticked();
+        let lists = self.lists();
+        // two list pages or more: one Find reads them all
+        let find_all = (lists.len() > 1).then(|| {
+            Button::new("arrived-find-all")
+                .icon(IconName::Search)
+                .label(find_label(&lists))
+                .outline()
+                .on_click(cx.listener(|v, _, _, cx| v.find_all(cx)))
+        });
         let theme = cx.theme();
         let hints: Vec<AnyElement> = lines.map(|l| chrome::meta(l, cx)).collect();
         div()
@@ -380,6 +418,7 @@ impl Render for ArrivalsView {
                             .ghost()
                             .on_click(cx.listener(|v, _, _, cx| v.dismiss(cx))),
                     )
+                    .children(find_all)
                     .child(
                         Button::new("arrived-download")
                             .icon(IconName::Download)

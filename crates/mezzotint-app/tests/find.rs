@@ -842,3 +842,157 @@ fn find_empty_says_what_to_paste(cx: &mut TestAppContext) {
     assert_eq!(urls(&p, cx), Vec::<String>::new());
     assert!(cx.update(|window, _| window.try_find("find-empty").is_some()));
 }
+
+// --- several folders at once ------------------------------------------------------------------------------------
+
+use mezzotint_app::find_many::{Entry, FindsView, MAX_FOLDERS, over_cap};
+
+/// Folder 5's galleries are 5-8, folder 6's 6-9: three listed by both.
+const FOLDER6: &str = "/showfavorites.php?userid=6&folderid=1";
+
+fn panels(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<Entity<FindsView>> {
+    screen(view, cx).read_with(cx, |v, _| v.finds.clone())
+}
+
+/// Waits in real time until every folder's engine view holds `f`, then lets the panels' timers take them.
+fn wait_all(
+    view: &Entity<MezzotintApp>,
+    cx: &mut VisualTestContext,
+    p: &Entity<FindsView>,
+    f: impl Fn(&FavouritesRead) -> bool,
+) {
+    let engine = dl(view, cx);
+    let ids: Vec<String> = p.read_with(cx, |p, cx| {
+        p.folders
+            .iter()
+            .map(|f| f.read(cx).read.as_ref().unwrap().id.clone())
+            .collect()
+    });
+    until("every read", || ids.iter().all(|id| f(&engine.find_view(id).unwrap())));
+    cx.executor().advance_clock(POLL);
+    cx.run_until_parked();
+    frame(cx);
+}
+
+fn box_text(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> String {
+    screen(view, cx).read_with(cx, |v, cx| v.input.read(cx).value().to_string())
+}
+
+/// Two folders and a gallery in the box: one panel with a row per folder and one list, a gallery both folders list
+/// shown once; ticks across both, and Download queues the ticked ones once each. The gallery waits in the box.
+#[gpui_kit::test]
+fn several_folders_one_panel(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let gallery = f.site.url("/g/a-2-800-0");
+    paste(
+        &view,
+        cx,
+        &format!("{}\n{}\n{gallery}", f.site.url(FOLDER), f.site.url(FOLDER6)),
+    );
+    let label = screen(&view, cx).read_with(cx, DownloadsView::add_label);
+    assert_eq!(label, "Find galleries in 2 folders");
+    click(cx, "download-add");
+    frame(cx);
+    assert!(panel(&view, cx).is_none(), "not the one-folder panel");
+    let p = panels(&view, cx).expect("the panel opened");
+    assert_eq!(p.read_with(cx, |p, _| p.folders.len()), 2);
+    assert_eq!(box_text(&view, cx), gallery, "the gallery waits for the next press");
+    wait_all(&view, cx, &p, |r| r.finished);
+    let listed = p.read_with(cx, FindsView::gallery_urls);
+    let gal = |n: u32| f.site.url(&format!("/gallery/{n}"));
+    assert_eq!(listed, (5..=9).map(gal).collect::<Vec<_>>(), "each once, in order");
+    let headings = p.read_with(cx, |p, _| {
+        p.entries.iter().filter(|e| matches!(e, Entry::Folder(_))).count()
+    });
+    assert_eq!(headings, 2, "a heading per folder");
+    assert!(
+        cx.debug_bounds("finds-heading-1").is_some(),
+        "the second folder's heading is drawn"
+    );
+    assert_eq!(p.read_with(cx, |p, _| p.ticked.len()), 5, "all ticked");
+    assert!(dl(&view, cx).snapshot().is_empty(), "nothing downloads until Download");
+    // one from each folder unticked: the rows are the combined list's (the second folder's heading at 5)
+    let at = |p: &Entity<FindsView>, cx: &mut VisualTestContext, url: String| {
+        p.read_with(cx, |p, cx| {
+            let reads: Vec<_> = p.folders.iter().map(|f| f.read(cx).read.clone().unwrap()).collect();
+            p.entries
+                .iter()
+                .position(|e| matches!(*e, Entry::Gallery(i, j) if reads[i].galleries[j].url == url))
+                .unwrap()
+        })
+    };
+    let (five, nine) = (at(&p, cx, gal(5)), at(&p, cx, gal(9)));
+    click(cx, ("find-row", five));
+    click(cx, ("find-tick", nine));
+    assert_eq!(p.read_with(cx, |p, _| p.ticked.len()), 3);
+    click(cx, "find-download");
+    frame(cx);
+    let engine = dl(&view, cx);
+    until("queued", || engine.snapshot().len() == 3);
+    let mut queued: Vec<String> = engine.snapshot().into_iter().map(|s| s.url).collect();
+    queued.sort();
+    assert_eq!(queued, [gal(6), gal(7), gal(8)], "the union, once each");
+    assert!(panels(&view, cx).is_none(), "the panel closed");
+    assert!(engine.wait_idle(Duration::from_secs(20)));
+}
+
+/// Stop all stops every folder's read; what was read stays.
+#[gpui_kit::test]
+fn stop_all_stops_every_folder(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let slow2 = "/showfavorites.php?userid=10&folderid=slow";
+    paste(&view, cx, &format!("{}\n{}", f.site.url(SLOW), f.site.url(slow2)));
+    click(cx, "download-add");
+    frame(cx);
+    let p = panels(&view, cx).expect("the panel opened");
+    assert!(p.read_with(cx, FindsView::running));
+    click(cx, "find-stop");
+    wait_all(&view, cx, &p, |r| r.finished);
+    let stopped = p.read_with(cx, |p, cx| {
+        p.folders
+            .iter()
+            .map(|f| f.read(cx).read.as_ref().unwrap().cancelled)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(stopped, [true, true]);
+    assert!(!p.read_with(cx, FindsView::running));
+    // each row offers Carry on
+    cx.update(TestWindowExt::render_frame);
+    for i in 0..2usize {
+        assert!(
+            cx.update(|window, _| window.try_find(("finds-carry-on", i)).is_some()),
+            "row {i} carries on"
+        );
+    }
+}
+
+/// More list addresses than one Find reads: the first `MAX_FOLDERS` are read, the rest stay in the box, counted.
+#[gpui_kit::test]
+fn find_reads_at_most_twenty_folders(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let all: Vec<String> = (1..=MAX_FOLDERS + 2)
+        .map(|n| f.site.url(&format!("/showfavorites.php?userid={n}&folderid=slow")))
+        .collect();
+    paste(&view, cx, &all.join("\n"));
+    assert_eq!(
+        screen(&view, cx).read_with(cx, DownloadsView::add_label),
+        format!("Find galleries in {MAX_FOLDERS} folders")
+    );
+    click(cx, "download-add");
+    frame(cx);
+    let p = panels(&view, cx).expect("the panel opened");
+    let read: Vec<String> = p.read_with(cx, |p, cx| p.folders.iter().map(|f| f.read(cx).url.clone()).collect());
+    assert_eq!(read, all[..MAX_FOLDERS]);
+    assert_eq!(
+        box_text(&view, cx),
+        all[MAX_FOLDERS..].join("\n"),
+        "the rest wait in the box"
+    );
+    let problem = screen(&view, cx).read_with(cx, |v, _| v.problem.clone());
+    assert_eq!(problem, Some(over_cap(2)));
+    click(cx, "find-stop");
+    wait_all(&view, cx, &p, |r| r.finished);
+}
