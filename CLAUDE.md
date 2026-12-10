@@ -175,7 +175,9 @@ opens the old shape.
   Watching section), `lock.rs` (auto-lock's rules, pure: when it applies, the idle maths, `unlock_sources`, the one
   policy for where a key may come from) and `unlock.rs` (the presence-checked keychain item, macOS only; ADR 0008).
 - On the desktop (M23, ADR 0022): core `download/own_prefs.rs` (the engine's part of `prefs.json`, `downloads`: the
-  limits and `pauseAll`; the window and the CLI read it alike) and `instance.rs` / `send.rs` (the CLI's hand-off);
+  limits, `pauseAll` and the rest of Settings › Downloads, laid over the engine's built-in `DownloadSettings` by
+  `DownloadPrefs::over`, clamped so none asks a site faster than the built-in gaps or more than four pictures at
+  once; the window and the CLI read it alike) and `instance.rs` / `send.rs` (the CLI's hand-off);
   `bin/mezzotint-cli.rs` and `docs/cli.md` (`tests/cli_docs.rs` checks the page against the commands). App: `tray.rs`
   (a pure menu over `TrayState`, counts and flags only, and two backends: `ksni` on its own thread on Linux,
   `tray-icon` on macOS), `background.rs` (`keep_running`, `desktop.json`, start at login), `dock.rs` (the overall
