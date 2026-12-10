@@ -168,6 +168,10 @@ pub async fn read_favourites(rc: &ReadCtx<'_>, run: &mut Run) {
                 _ => None,
             };
             if let Some((url, again)) = check {
+                run.hard.log(|| crate::download::log::Step::Check {
+                    url: crate::download::log::kept(&url),
+                    words: e.to_string(),
+                });
                 let site = site_of(&url).unwrap_or_default();
                 error = format!("{error}. Seen on {url}. {CHECK_ADVICE}");
                 // as a download's check does, when "Slow down a site by itself" is on; an emptied folder said once

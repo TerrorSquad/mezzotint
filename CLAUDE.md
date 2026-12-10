@@ -138,7 +138,9 @@ opens the old shape.
   (the engine's fixed settings, per-site pace, the night window: pure, clock and random passed in), `cookies.rs` (the jar),
   `net.rs` (the only file naming reqwest: lanes, robots, Retry-After, the private-network guard), `walk.rs` (the page
   walk), `fetch.rs` (one picture), `prepare.rs`/`store.rs`/`meta.rs` (what lands on disk), `similar.rs`
-  (skipSimilar), `job.rs`/`merge.rs` (jobs). `archive.rs` (the download archive: digests of every picture address
+  (skipSimilar), `job.rs`/`merge.rs` (jobs), `log.rs` (the Log's steps: one `Step` per point, recorded through
+  `Stop::log`, never a header, cookie, body or anything a plugin returns; a job's last 500 in its file, the session's
+  last 5000 in memory, gone at lock, close and quit; `report` swaps every address for a placeholder). `archive.rs` (the download archive: digests of every picture address
   saved, sealed segment files in `<data>/mezzotint/archive/`, the one-time import from `gallery.json`, compaction),
   `watch.rs` (subscriptions: `<data>/mezzotint/subscriptions.json`, the pure scheduling maths, what a check does).
   `tests/download_e2e.rs` runs the whole engine on the fake site; `tests/watch_e2e.rs` the subscriptions.
@@ -574,7 +576,10 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
-  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too).
+  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too; `history.json`, every address worked with (galleries, folders, organizers,
+  listings, watched pages) and its outcome, sealed, at most 100,000, kept after its gallery goes, cleared only by
+  **Clear history…** or Start over, backed up, not in the rebuild file: ADR 0035, `download/history.rs`; a job file
+  under `jobs/` also holds its last 500 log steps, `log`: `download/log.rs`).
 - Format identifiers (ADR 0010): sealed files start `MZTSEAL1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
   labels `mezzotint/content|names|db` (`key.rs`), a file's key from `mezzotint/file`; `key-check` holds
   `mezzotint-key-check-v1` (`key::CHECK_TEXT`); the passphrase wrap's associated data is `mezzotint-passphrase-v1`

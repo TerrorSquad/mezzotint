@@ -60,5 +60,16 @@ expression: "serde_json::to_string_pretty(&shown).unwrap()"
   "notes": [],
   "warnings": [],
   "createdAt": "[createdAt]",
-  "updatedAt": "[updatedAt]"
+  "updatedAt": "[updatedAt]",
+  "log": [
+    "asked",
+    "asked",
+    "asked",
+    "asked",
+    "asked",
+    "began",
+    "ended",
+    "received",
+    "received"
+  ]
 }

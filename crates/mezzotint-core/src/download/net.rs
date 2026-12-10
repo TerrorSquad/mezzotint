@@ -7,6 +7,7 @@
 
 pub use super::UA;
 use super::cookies::Jar;
+use super::log::{Hold, Step, kept};
 use super::pace::{LIMITS, Pace, hours_wait, lane_gap};
 use super::settings::{AutoPace, DownloadSettings, SitePace};
 use super::{Kind, Stop};
@@ -360,6 +361,8 @@ pub struct Response {
     body: reqwest::Response,
     idle: Duration,
     limit: Arc<RateLimit>,
+    /// How long the speed limit has held this body back so far (the log's `Received`).
+    pub limited: Duration,
 }
 
 /// The speed limit: one token bucket every lane's bodies draw from, so the whole engine reads no faster than the
@@ -451,7 +454,9 @@ impl Response {
                 Err(_) => Err(NetError::Timeout { phase: "idle" }),
                 Ok(Ok(Some(c))) => {
                     // the speed limit, paid after the bytes came: the idle clock never counts it
+                    let held = tokio::time::Instant::now();
                     self.limit.take(c.len(), stop).await?;
+                    self.limited += held.elapsed();
                     Ok(Some(c))
                 }
                 Ok(r) => r.map_err(net_error),
@@ -735,15 +740,28 @@ impl Net {
     /// Waits for the download hours and Pause everything when `stop` obeys them. Woken by a change of either; looks
     /// at the clock again at least each minute (a suspend, a clock change), so it never sleeps past the start.
     async fn wait_hours(&self, stop: &Stop) -> Result<(), NetError> {
+        // what held it first, and since when: the log's `Held`, once it goes on (or is stopped)
+        let mut held: Option<(Hold, Instant)> = None;
+        let logged = |held: Option<(Hold, Instant)>| {
+            if let Some((why, since)) = held {
+                let ms = u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX);
+                stop.log(|| Step::Held { why, ms });
+            }
+        };
         loop {
             let changed = self.0.hours_changed.notified();
             tokio::pin!(changed);
             changed.as_mut().enable();
             let Some(wait) = self.hold(stop) else {
+                logged(held);
                 return Ok(());
             };
+            held.get_or_insert_with(|| (if self.paused() { Hold::Paused } else { Hold::Hours }, Instant::now()));
             tokio::select! {
-                () = stop.stopped() => return Err(NetError::Stopped),
+                () = stop.stopped() => {
+                    logged(held);
+                    return Err(NetError::Stopped);
+                }
                 () = changed => {}
                 () = tokio::time::sleep(wait.min(Duration::from_secs(60))) => {}
             }
@@ -985,6 +1003,7 @@ impl Net {
                     _ => None,
                 };
                 if literal.is_some_and(|ip| !(self.0.cfg.allow)(ip)) {
+                    stop.log(|| Step::PrivateNetwork { url: kept(&current) });
                     return Err(private_network(u.host_str().unwrap_or("")));
                 }
                 let mut headers = HeaderMap::new();
@@ -1009,7 +1028,13 @@ impl Net {
                     .headers(headers)
                     .send()
                     .await
-                    .map_err(net_error)?;
+                    .map_err(net_error)
+                    .inspect_err(|e| {
+                        // the guarded resolver's refusal is the only `Blocked` reqwest hands back
+                        if matches!(e, NetError::Blocked(..)) {
+                            stop.log(|| Step::PrivateNetwork { url: kept(&current) });
+                        }
+                    })?;
                 let set: Vec<String> = res
                     .headers()
                     .get_all(SET_COOKIE)
@@ -1033,10 +1058,16 @@ impl Net {
                         body: res,
                         idle: self.0.cfg.timeouts.idle,
                         limit: self.0.limit.clone(),
+                        limited: Duration::ZERO,
                     });
                 };
                 drop(res);
-                current = u.join(&location).map_err(|_| invalid_url())?.to_string();
+                let next = u.join(&location).map_err(|_| invalid_url())?.to_string();
+                stop.log(|| Step::Redirected {
+                    url: kept(&current),
+                    to: kept(&next),
+                });
+                current = next;
             }
             Err(NetError::TooManyRedirects)
         };
@@ -1184,6 +1215,7 @@ impl Net {
             let robots = self.robots_for(&u, stop).await?;
             if let Some(r) = robots.get() {
                 if !robots_allows(r, url).unwrap_or(true) {
+                    stop.log(|| Step::Robots { url: kept(url) });
                     return Err(NetError::Blocked(
                         "robots.txt asks scrapers to stay away from this page".into(),
                         Refusal::Robots,
@@ -1204,16 +1236,31 @@ impl Net {
         let mut attempt = 0;
         loop {
             attempt += 1;
+            let queued = Instant::now();
+            let mut waited = 0;
             let res = self
                 .in_lane((&host, &site), kind, delay, stop, || {
+                    waited = u64::try_from(queued.elapsed().as_millis()).unwrap_or(u64::MAX);
                     self.guarded(url, &init, picture, hops, pinned, stop)
                 })
                 .await?;
+            stop.log(|| Step::Asked {
+                url: kept(url),
+                picture: kind == Kind::Image,
+                status: res.status,
+                waited_ms: waited,
+            });
             if matches!(res.status, 429 | 503) && attempt <= LIMITS.retries {
                 let header = res.headers.get(RETRY_AFTER).and_then(|v| v.to_str().ok());
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let wait = retry_after_ms(header, attempt, now_ms()) as u64;
+                let status = res.status;
                 drop(res);
+                stop.log(|| Step::SlowedDown {
+                    url: kept(url),
+                    status,
+                    wait_ms: wait,
+                });
                 self.slow_down(&host, wait);
                 continue;
             }

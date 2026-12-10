@@ -178,6 +178,31 @@ fn show_me_targets_drawn_keyed(cx: &mut TestAppContext) {
 /// Each must still be a label of its topic, so this list can't outlive the text.
 const ELSEWHERE: &[(&str, &str, &str)] = &[
     (
+        "log",
+        "Show log",
+        "a download's row on Downloads (show_log_filters_to_one_download, tests/log.rs)",
+    ),
+    (
+        "history",
+        "Download again",
+        "a History row, with addresses listed (rows_search_and_filters, tests/history.rs)",
+    ),
+    (
+        "history",
+        "Find again",
+        "a History row of a folder (rows_search_and_filters, tests/history.rs)",
+    ),
+    (
+        "history",
+        "Open",
+        "a History row whose gallery is in the library (rows_search_and_filters, tests/history.rs)",
+    ),
+    (
+        "history",
+        "Clear all",
+        "the Clear history… dialog (clear_asks_first, tests/history.rs)",
+    ),
+    (
         "sign-ins",
         "Forget",
         "Settings › Sign-ins, on a site's row once the jar holds one (empty_import_list_and_forget, tests/sign_ins.rs)",

@@ -201,6 +201,13 @@ impl EventEmitter<PatternChanged> for DownloadsView {}
 pub struct OpenJobGallery(pub String);
 impl EventEmitter<OpenJobGallery> for DownloadsView {}
 
+/// A job row's **Show log**: the Log, on that download's steps (its id, and its name as the row shows it).
+pub struct ShowJobLog {
+    pub id: String,
+    pub title: String,
+}
+impl EventEmitter<ShowJobLog> for DownloadsView {}
+
 /// Needs attention's **Open Sign-ins**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
 pub struct OpenSignIns;
 impl EventEmitter<OpenSignIns> for DownloadsView {}
@@ -1698,6 +1705,27 @@ impl DownloadsView {
         });
     }
 
+    /// History's **Download again** or **Find again**: the address goes through the box as if pasted there and
+    /// Download (or Find its galleries) pressed; what the box held waits there again after.
+    pub fn again(&mut self, url: String, find: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let held = self.input.read(cx).value().to_string();
+        self.set_box(url, window, cx);
+        if find {
+            self.find_galleries(window, cx);
+        } else {
+            self.download(window, cx);
+        }
+        if !held.trim().is_empty() {
+            let left = self.input.read(cx).value().to_string();
+            let text = if left.trim().is_empty() {
+                held
+            } else {
+                format!("{left}\n{held}")
+            };
+            self.set_box(text, window, cx);
+        }
+    }
+
     /// "Download": the addresses go to the engine; what isn't one stays in the box and is reported under it.
     pub fn download(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.input.read(cx).value().to_string();
@@ -2004,6 +2032,23 @@ impl DownloadsView {
                     .small()
                     .disabled(watched)
                     .on_click(cx.listener(move |v, _, _, cx| v.watch(url.clone(), cx)))
+                    .into_any_element(),
+            );
+        }
+        // a gallery out of sight: its steps would say nothing but "Hidden gallery"
+        if !hidden {
+            let (id, title) = (s.id.clone(), title_shown_as(s, looked, false));
+            buttons.push(
+                chrome::button(("job-log", i), crate::qa::Kind::Button)
+                    .label("Show log")
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(ShowJobLog {
+                            id: id.clone(),
+                            title: title.clone(),
+                        });
+                    }))
                     .into_any_element(),
             );
         }
@@ -2557,6 +2602,7 @@ impl Render for DownloadsView {
         let paste = crate::showme::anchor("downloads-box", self.paste_box(cx));
         let send = self.send_button(cx);
         let retry = self.retry_button();
+        let (history, log) = (history_button(), log_button());
         let attention = self.attention(cx);
         let jobs = div()
             .flex_1()
@@ -2564,7 +2610,7 @@ impl Render for DownloadsView {
             .h_full()
             .flex()
             .flex_col()
-            .child(chrome::toolbar("Downloads", None, [retry, send], cx))
+            .child(chrome::toolbar("Downloads", None, [history, log, retry, send], cx))
             .children(paused)
             .children(attention)
             .child(
@@ -2691,6 +2737,30 @@ fn paste_parts<'a>(
         format!("{}{}", after.get(..start)?, after.get(new_end..)?)
     };
     Some((inserted, before))
+}
+
+/// The toolbar's **History** (ADR 0035): every address worked with.
+fn history_button() -> AnyElement {
+    crate::showme::anchor(
+        "downloads-history",
+        chrome::action_button("downloads-history", "app.go_history")
+            .label("History")
+            .outline()
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::GoHistory), cx)),
+    )
+    .into_any_element()
+}
+
+/// The toolbar's **Log**: what each download and Find read did.
+fn log_button() -> AnyElement {
+    crate::showme::anchor(
+        "downloads-log",
+        chrome::action_button("downloads-log", "app.go_log")
+            .label("Log")
+            .outline()
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::GoLog), cx)),
+    )
+    .into_any_element()
 }
 
 #[cfg(test)]

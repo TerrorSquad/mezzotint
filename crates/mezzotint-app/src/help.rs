@@ -13,6 +13,8 @@ pub enum Place {
     Downloads,
     Settings,
     Trash,
+    History,
+    Log,
     Duplicates,
     Rules,
     /// The Plugins screen (only in a build with the plugin host).
@@ -31,6 +33,8 @@ impl Place {
             Place::Downloads => Screen::Downloads,
             Place::Settings => Screen::Settings,
             Place::Trash => Screen::Trash,
+            Place::History => Screen::History,
+            Place::Log => Screen::Log,
             Place::Duplicates => Screen::Duplicates,
             Place::Rules => Screen::Rules,
             #[cfg(feature = "plugins")]
@@ -1119,6 +1123,63 @@ everything listed. Mezzotint asks first, naming how many galleries and pictures 
 the disk at once, and that can't be undone. [Repair](help:repair) never fetches a picture deleted here again.",
         place: Some(Place::Trash),
         show_me: Some("trash-restore-all"),
+        tour: None,
+    },
+    Topic {
+        id: "history",
+        title: "History of addresses",
+        keywords: &[
+            "history", "addresses", "again", "before", "past", "earlier", "clear", "forget", "downloaded", "found",
+            "watched", "log",
+        ],
+        body: "\
+**History**, on the Downloads toolbar (or in the command palette), lists every address you worked with, newest \
+first: galleries you downloaded, favourites folders, organizers and listings you found galleries on, and pages you \
+watched. Each row says what it was, when, and how it went: how many pictures it downloaded or galleries it found, why \
+it failed, or that it was stopped or removed. An address stays listed after its gallery is gone or its download \
+removed, until you clear it; working on it again moves it to the top.
+
+Type in the search to find a site or an address, and pick a kind or an outcome to see only those. **Download again** \
+on a row puts its address through the Downloads box, as if you pasted it and pressed Download; a favourites folder, \
+organizer or listing has **Find again** instead. **Open** shows the gallery an address became, while it is in the \
+library.
+
+A row whose gallery is hidden reads Hidden gallery, with no address, until you reveal hidden galleries; in Safe mode \
+only rows of galleries marked safe show their address.
+
+**Clear history…** asks first. **Clear all** removes every address; to clear one site, type its name in the search \
+first and the dialog offers that site alone. The addresses leave the disk at once (sealed with the library's key \
+when it is encrypted); galleries and downloads stay, and this can't be undone.",
+        place: Some(Place::History),
+        show_me: Some("history-clear"),
+        tour: None,
+    },
+    Topic {
+        id: "log",
+        title: "The log of downloads",
+        keywords: &[
+            "log", "steps", "debug", "bug", "report", "problem", "why", "failed", "slow", "waited", "answered",
+            "status", "redirect", "robots", "captcha", "check", "copy",
+        ],
+        body: "\
+**Log**, on the Downloads toolbar (or in the command palette), lists what each download and Find read did, a step \
+at a time, newest first: the pages and pictures it asked for and how the site answered, how long it waited for its \
+turn, a site that asked it to slow down and how long it then waited, a redirect, the bytes a picture came with, a \
+picture too small to keep, one already in the library or in the download archive, robots.txt keeping a page out, \
+the download hours or a pause holding it, and the check that stopped a read.
+
+**Show log** on a download's row shows that download's steps alone: its last 500, kept with the download even after \
+you quit. Otherwise the Log shows this session's steps across every download, until Mezzotint locks, closes or \
+quits; they are never written anywhere else.
+
+Pick a site to see only its steps, and **Problems only** to see only what went wrong. **Copy for a bug report** \
+copies the steps shown as text with every address replaced: each site becomes site-1, site-2 and so on, each part of \
+an address p1, p2 and so on (the same part, the same name), and the rest of an address is left out. No cookie, no \
+request header and nothing a site plugin returned is ever in the log; a download a site plugin reads says only that.
+
+A step of a hidden gallery's download reads Hidden gallery, with no address, until you reveal hidden galleries.",
+        place: Some(Place::Log),
+        show_me: Some("log-copy"),
         tour: None,
     },
     Topic {
@@ -2229,6 +2290,17 @@ pub struct WhatsNew {
 
 /// Newest first, one entry per date, in plain words. Keyed by date, not version: the version is picked at release.
 pub static WHATS_NEW: &[WhatsNew] = &[
+    WhatsNew {
+        date: "2026-12-10",
+        lines: &[
+            "History, on the Downloads toolbar, lists every address you downloaded, found galleries on or \
+watched, newest first, with how it went, even after its gallery is gone. Search it, pick a kind or an outcome, \
+download or find an address again, or clear it all or one site's.",
+            "Log, beside History, shows what each download and Find read did, a step at a time: what was asked \
+for, how the site answered and what it waited for. Show log on a download shows its steps alone, and Copy for a bug \
+report copies them with every address replaced.",
+        ],
+    },
     WhatsNew {
         date: "2026-12-09",
         lines: &[

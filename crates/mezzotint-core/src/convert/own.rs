@@ -36,6 +36,8 @@ pub const FOLDER_REFS: &[(&str, &[&str])] = &[
     ("mezzotint/places.json", &["galleries", "*key"]),
     // `{"galleries":{"<folder>":{"sort","size","layout"}}}`: each gallery's own view
     ("mezzotint/views.json", &["galleries", "*key"]),
+    // `{"v":1,"entries":[{"url","kind","at","outcome","gallery"}]}`: the gallery an address became (ADR 0035)
+    ("mezzotint/history.json", &["entries", "*", "gallery"]),
 ];
 
 /// Files under `<data>/mezzotint/` left as they are: the index (dropped), the models, partial downloads (emptied),
@@ -71,6 +73,8 @@ const OWN_FILES: &[&str] = &[
     // automation rules (ADR 0025)
     "rules.json",
     "site-health.json",
+    // every address worked with (ADR 0035)
+    "history.json",
     "themes.json",
     "views.json",
     // the rebuild file's folder, salt and derived key (ADR 0031)

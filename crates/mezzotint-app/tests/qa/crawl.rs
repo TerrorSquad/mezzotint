@@ -1176,6 +1176,8 @@ pub(super) fn settings_routes() -> Vec<Route> {
 pub(super) fn downloads_routes() -> Vec<Route> {
     vec![
         route("downloads", |w| w.go(Screen::Downloads)),
+        route("history", |w| w.go(Screen::History)),
+        route("log", |w| w.go(Screen::Log)),
         route("download details", download_details),
         route("find several folders", find_folders),
         route("site editor", |w| w.go(Screen::SiteEditor(None))),
@@ -1417,6 +1419,11 @@ const DIALOG_NEEDS_NO_ROUTE: &[(&str, &str)] = &[
         "acts on one Trash row from its Delete now… button, crawled on the trash route; its dialog is Empty the \
          Trash's (the empty trash route)",
     ),
+    (
+        "history.clear",
+        "asks only with addresses listed, and the crawl library's history is empty; tests/history.rs opens it and \
+         answers each way",
+    ),
 ];
 
 fn crawl_group(cx: &mut TestAppContext, group: &str, key: Option<&str>, routes: &[Route]) {
@@ -1450,6 +1457,8 @@ fn routes_cover_every_screen() {
             Screen::Settings => "settings appearance",
             Screen::Help(_) => "help",
             Screen::Trash => "trash",
+            Screen::History => "history",
+            Screen::Log => "log",
             Screen::Looks(_) => "looks",
             Screen::Duplicates => "duplicates",
             Screen::Import => "import",
@@ -1480,6 +1489,8 @@ fn routes_cover_every_screen() {
         Screen::Settings,
         Screen::Help(None),
         Screen::Trash,
+        Screen::History,
+        Screen::Log,
         Screen::Duplicates,
         Screen::Import,
         Screen::Collection(String::new()),

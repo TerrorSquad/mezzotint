@@ -16,10 +16,12 @@ use super::favourites::state::{
 use super::favourites::{FavouritesRead, FindHow, FolderState, FolderSummary, KEEP};
 use super::fetch::{Ctx, JobRun, download_item, probe, purge_partials, slow_site};
 use super::health;
+use super::history::{self, History, Outcome};
 use super::job::{
     Confirm, Estimate, FailReason, FailedPicture, ItemStatus, Job, JobItem, JobStatus, JobSummary, SAMPLE, estimate_of,
     failed_pictures, iso, iso_now, job_id, load_jobs, remove_job_file, summarize, write_job,
 };
+use super::log::{self, Line, Step};
 use super::merge::{identities, merge_batch, seed_from_gallery};
 use super::meta::{FileRecord, MetaUpdate, file_entry, read_meta, source_entry, update_meta};
 use super::net::{HostGrants, Net, NetConfig, NetError, PluginNetError, PluginPage, Refusal, Timeouts, allow_from_env};
@@ -298,7 +300,11 @@ fn walk_failed(e: WalkError, stop: &Stop) -> StopWhy {
         return why;
     }
     match e {
-        WalkError::Net(NetError::BotCheck { url, kind, .. }) => {
+        WalkError::Net(NetError::BotCheck { url, kind, message, .. }) => {
+            stop.log(|| Step::Check {
+                url: log::kept(&url),
+                words: message,
+            });
             let why = StopWhy::BotCheck { url, kind };
             stop.stop(why.clone());
             stop.reason().unwrap_or(why)
@@ -341,6 +347,46 @@ fn publish_ended(lib: &OpenLibrary, job: &Job, name: &str, new_gallery: bool) {
         lib.publish(Event::DownloadDone {
             gallery: name.to_string(),
         });
+    }
+}
+
+/// How a Find read went, for the history: none while it runs.
+fn read_outcome(v: &FavouritesRead) -> Option<Outcome> {
+    if !v.finished {
+        return None;
+    }
+    Some(if let Some(why) = &v.error {
+        Outcome::Failed { why: why.clone() }
+    } else if v.check.is_some() {
+        Outcome::Failed {
+            why: "The site showed a check".into(),
+        }
+    } else if v.cancelled {
+        Outcome::Stopped
+    } else {
+        Outcome::Found {
+            galleries: u32::try_from(v.galleries.len()).unwrap_or(u32::MAX),
+        }
+    })
+}
+
+/// How a run ended, for the history: none when a shutdown cut it off (it is queued again).
+fn job_outcome(job: &Job) -> Option<Outcome> {
+    match job.status {
+        JobStatus::Done => Some(Outcome::Downloaded {
+            pictures: u32::try_from(
+                job.items
+                    .iter()
+                    .filter(|i| i.file.is_some() && matches!(i.status, ItemStatus::Saved | ItemStatus::Duplicate))
+                    .count(),
+            )
+            .unwrap_or(u32::MAX),
+        }),
+        JobStatus::Failed => Some(Outcome::Failed {
+            why: job.error.clone().unwrap_or_default(),
+        }),
+        JobStatus::Stopped => Some(Outcome::Stopped),
+        JobStatus::Queued | JobStatus::Running => None,
     }
 }
 
@@ -595,6 +641,12 @@ struct Inner {
     sites: RwLock<Registry>,
     /// The site plugins (ADR 0025), set by the app at open; the CLI sets none, so it never runs a plugin.
     site_hook: RwLock<Option<Arc<dyn SiteHook>>>,
+    /// The history (ADR 0035): changed only through `note`, written a moment later or at shutdown.
+    history: Mutex<History>,
+    history_soon: AtomicBool,
+    /// The session's log: every download's and read's steps, the last `log::SESSION`, in memory only (gone with the
+    /// engine: a lock, a close, quit).
+    log: Mutex<std::collections::VecDeque<log::Line>>,
 }
 
 /// Holds a folder's start slot; let go on drop.
@@ -647,6 +699,7 @@ impl Downloads {
         let archive = Arc::new(Mutex::new(Archive::open(&lib)?));
         let own_pace = Arc::new(Mutex::new(load_own_pace(&lib)));
         let jar = Arc::new(Jar::load(&lib)?);
+        let history = History::open(&lib)?;
         let net = {
             let _in = runtime.enter();
             Net::new(NetConfig {
@@ -720,6 +773,9 @@ impl Downloads {
             import_skipped: AtomicUsize::new(0),
             sites: RwLock::new(sites::load(&lib_for_sites)),
             site_hook: RwLock::new(None),
+            history: Mutex::new(history),
+            history_soon: AtomicBool::new(false),
+            log: Mutex::default(),
         });
         // reads gallery.json files only, so it takes seconds even on a big library; jobs wait for it
         let me = inner.clone();
@@ -1439,16 +1495,29 @@ impl Downloads {
     /// A listing's gallery addresses, by its definition's `[listing]`: pages only. Blocks, as `test_site`.
     pub fn read_listing(&self, url: &str) -> Result<Vec<String>, String> {
         let url = url.trim().to_string();
+        let kind = history::Kind::List;
+        let now = clock_ms();
+        self.inner.note(|h| h.record(kind, &url, None, Outcome::Queued, now));
+        let u = url.clone();
+        let id = format!("listing-{now}");
         // Find its galleries on a listing: a Find read, which Pause everything stops and refuses
-        self.waited_read(true, async move |inner, stop| {
+        let got = self.waited_read(true, async move |inner, stop| {
             Ok(inner
-                .read_listing(&url, &stop, None)
+                .read_listing(&id, &u, &stop, None)
                 .await
                 .map_err(|e| e.to_string())?
                 .into_iter()
                 .map(|(u, _)| u)
-                .collect())
-        })
+                .collect::<Vec<String>>())
+        });
+        let o = match &got {
+            Ok(found) => Outcome::Found {
+                galleries: u32::try_from(found.len()).unwrap_or(u32::MAX),
+            },
+            Err(why) => Outcome::Failed { why: why.clone() },
+        };
+        self.inner.note(|h| h.settle(kind, &url, None, o));
+        got
     }
 
     /// Runs a read the caller waits for as a task on the engine's runtime, its stop known to `shutdown`: a lock ends
@@ -1600,6 +1669,60 @@ impl Downloads {
         self.inner.watch_due(now);
     }
 
+    /// The history's rows the window may show, newest first (ADR 0035): an entry whose gallery is out of sight has
+    /// no address. Reads the index: off the UI thread.
+    pub fn history(&self) -> Result<Vec<history::Row>, LibraryError> {
+        // a copy, so a long read of the marks doesn't hold the engine's recording
+        let entries: Vec<history::Entry> = lock(&self.inner.history).entries().cloned().collect();
+        history::rows(&self.inner.ctx.lib, entries.iter())
+    }
+
+    /// The log's lines the window may show, newest first: one download's (its job file's last steps, or the
+    /// session's when it is gone from the list), or the session's. A line whose gallery is out of sight now is hidden.
+    /// Reads the index: off the UI thread.
+    pub fn log(&self, job: Option<&str>) -> Result<Vec<log::Row>, LibraryError> {
+        let jobs: HashMap<String, Option<String>> = lock(&self.inner.jobs)
+            .iter()
+            .map(|(id, j)| (id.clone(), lock(j).name.clone()))
+            .collect();
+        let gallery_of = |l: &Line| {
+            l.job
+                .as_ref()
+                .and_then(|id| jobs.get(id).cloned().flatten())
+                .or_else(|| l.gallery.clone())
+        };
+        let own: Option<Vec<Line>> = job.and_then(|id| {
+            let j = self.inner.job(id)?;
+            let j = lock(&j);
+            Some(
+                j.log
+                    .iter()
+                    .map(|l| Line {
+                        job: Some(id.to_string()),
+                        gallery: j.name.clone(),
+                        ..l.clone()
+                    })
+                    .collect(),
+            )
+        });
+        let lines: Vec<Line> = match own {
+            Some(own) => own,
+            None => lock(&self.inner.log)
+                .iter()
+                .filter(|l| job.is_none_or(|id| l.job.as_deref() == Some(id)))
+                .cloned()
+                .collect(),
+        };
+        log::rows(&self.inner.ctx.lib, lines.iter(), gallery_of)
+    }
+
+    /// Clears the history, or one site's entries (a `site_of` key), and writes it now: the addresses leave the disk
+    /// at once.
+    pub fn clear_history(&self, site: Option<&str>) {
+        lock(&self.inner.history).clear(site);
+        self.inner.save_history();
+    }
+
     /// Stops the running jobs so they resume on the next start (saved as queued), writes every job and the cookie
     /// jar, and shuts the runtime down. Called by `Drop`; a second call does nothing.
     pub fn shutdown(&self) {
@@ -1648,6 +1771,9 @@ impl Downloads {
         let _ = lock(&inner.archive).compact(&inner.ctx.lib);
         let _ = inner.jar.save(&inner.ctx.lib);
         let _ = watch::save(&inner.ctx.lib, &lock(&inner.subs));
+        inner.save_history();
+        // the session's log is memory only: a lock or a close lets it go with the engine
+        lock(&inner.log).clear();
         if Handle::try_current().is_ok() {
             runtime.shutdown_background();
         } else {
@@ -1742,6 +1868,60 @@ impl Inner {
             let _ = remove_job_file(&self.ctx.lib, id);
         }
         lock(&self.writers).remove(id);
+    }
+
+    /// The one way the history changes: in memory now, on disk `SAVE_EVERY` later (one write for a paste of many
+    /// addresses), or at shutdown.
+    fn note(self: &Arc<Self>, f: impl FnOnce(&mut History)) {
+        f(&mut lock(&self.history));
+        if self.closing.load(Ordering::SeqCst) || self.history_soon.swap(true, Ordering::SeqCst) {
+            return; // shutdown writes it, or a write is on its way
+        }
+        let me = self.clone();
+        self.handle.spawn(async move {
+            tokio::time::sleep(SAVE_EVERY).await;
+            let _ = tokio::task::spawn_blocking(move || me.save_history()).await;
+        });
+    }
+
+    /// Where a download's (`job`) or a Find read's steps go: its job file's last `log::PER_JOB` and the session's
+    /// last `log::SESSION`. Holds the engine weakly: a stop kept in the engine's own lists must not keep it alive.
+    fn recorder(self: &Arc<Self>, id: String, job: Option<Shared>) -> log::Recorder {
+        let me = Arc::downgrade(self);
+        Arc::new(move |step: Step| {
+            let Some(me) = me.upgrade() else {
+                return;
+            };
+            let at = clock_ms();
+            // the job's lock, then the session's, never both: a step is recorded with neither held by the caller
+            let gallery = job.as_ref().and_then(|j| {
+                let mut j = lock(j);
+                let line = Line {
+                    at,
+                    step: step.clone(),
+                    job: None,
+                    gallery: None,
+                };
+                log::push(&mut j.log, line, log::PER_JOB);
+                j.name.clone()
+            });
+            let line = Line {
+                at,
+                step,
+                job: Some(id.clone()),
+                gallery,
+            };
+            log::push(&mut lock(&me.log), line, log::SESSION);
+        })
+    }
+
+    fn save_history(&self) {
+        self.history_soon.store(false, Ordering::SeqCst);
+        let mut h = lock(&self.history);
+        if h.dirty() {
+            // ponytail: a failed write (a full disk) is tried again with the next change or at shutdown
+            let _ = h.save(&self.ctx.lib);
+        }
     }
 
     /// Sites with a bot check nobody got past yet: their other downloads wait (`pausedSites`).
@@ -1845,6 +2025,7 @@ impl Inner {
                 let run = tokio::spawn({
                     let me = me.clone();
                     let (id, job) = (id.clone(), job.clone());
+                    let stop = stop.logged(me.recorder(id.clone(), Some(job.clone())));
                     async move { me.run_job(&id, job, stop).await }
                 });
                 if run.await.is_err() {
@@ -1922,7 +2103,7 @@ impl Inner {
             })
         };
         if let Some(job) = existing {
-            let (id, before) = {
+            let (id, before, url, name) = {
                 let mut j = lock(&job);
                 // a repair goes into its own gallery: a download of this address into another one isn't it
                 if into.is_some_and(|g| j.name.as_deref().is_some_and(|n| n != g)) {
@@ -1961,12 +2142,15 @@ impl Inner {
                     j.error = None;
                     j.complete = false;
                 }
-                (j.id.clone(), before)
+                (j.id.clone(), before, j.url.clone(), j.name.clone())
             };
             if self.closing.load(Ordering::SeqCst) {
                 return Err(CLOSING.into());
             }
             self.save_now(&id);
+            if into.is_none() {
+                self.note_added(&url, name.as_deref());
+            }
             return Ok(AddedJob {
                 id,
                 existed: true,
@@ -2011,6 +2195,7 @@ impl Inner {
             source_tags: Vec::new(),
             created_at: now.clone(),
             updated_at: now,
+            log: std::collections::VecDeque::new(),
             rest: serde_json::Map::new(),
         };
         // a page already in the library goes into its gallery, which says what it has already
@@ -2024,17 +2209,27 @@ impl Inner {
         }
         // shutdown's last save may be done (it sets `closing` first, then lists the jobs): a job added now would be
         // written after it, so it is taken back
+        let name = job.name.clone();
         lock(&self.jobs).insert(id.clone(), Arc::new(Mutex::new(job)));
         if self.closing.load(Ordering::SeqCst) {
             lock(&self.jobs).remove(&id);
             return Err(CLOSING.into());
         }
         self.save_now(&id);
+        if into.is_none() {
+            self.note_added(url, name.as_deref());
+        }
         Ok(AddedJob {
             id,
             existed: false,
             before: None,
         })
+    }
+
+    /// A download added (by the owner, or a subscription's check): on the history, queued. A Repair isn't.
+    fn note_added(self: &Arc<Self>, url: &str, gallery: Option<&str>) {
+        let now = clock_ms();
+        self.note(|h| h.record(history::Kind::Gallery, url, gallery, Outcome::Queued, now));
     }
 
     fn act(self: &Arc<Self>, id: &str, a: Action) -> bool {
@@ -2108,6 +2303,14 @@ impl Inner {
             Action::Remove => {
                 if let Some(stop) = &running {
                     stop.stop(StopWhy::Remove);
+                }
+                // a download that hadn't ended reads Removed on the history; a done or failed one keeps how it went
+                let (url, status) = {
+                    let j = lock(&job);
+                    (j.url.clone(), j.status)
+                };
+                if matches!(status, JobStatus::Queued | JobStatus::Running | JobStatus::Stopped) {
+                    self.note(|h| h.settle(history::Kind::Gallery, &url, None, Outcome::Removed));
                 }
                 self.drop_job(id);
                 self.run_queue();
@@ -2213,6 +2416,7 @@ impl Inner {
             .is_none_or(|n| !self.ctx.lib.paths().images_dir.join(n).exists())
     }
 
+    #[allow(clippy::too_many_lines)] // a run's steps in order, start to end: one reads easier than pieces
     async fn run_job(self: &Arc<Self>, id: &str, job: Arc<Mutex<Job>>, stop: Stop) {
         let mut run = JobRun::shared(job.clone());
         run.archive = Some(self.archive.clone());
@@ -2236,6 +2440,8 @@ impl Inner {
         let owned = id.to_string();
         let _ = off(move || me.save_now(&owned)).await;
         let new_gallery = self.gallery_is_new(&job);
+        let began = lock(&job).url.clone();
+        stop.log(|| Step::Began { url: log::kept(&began) });
 
         match self.job_definition(&job, &stop).await {
             Ok(Some(def)) => {
@@ -2246,6 +2452,13 @@ impl Inner {
             Ok(None) => {}
             Err(why) => defined = Err(why),
         }
+        // a site plugin reads it: the addresses it asks for and returns are the plugin's, never logged
+        let plugin = run.site().is_some_and(|d| self.plugin_by_id(&d.id).is_some());
+        if plugin {
+            stop.log(|| Step::Plugin);
+        }
+        let logged = stop.clone();
+        let stop = if plugin { stop.unlogged() } else { stop };
         let outcome = match defined {
             Ok(()) => self.walk_and_download(id, &run, &stop).await,
             Err(why) => Err(why),
@@ -2303,6 +2516,15 @@ impl Inner {
             }
             j.clone()
         };
+        if let Some(o) = job_outcome(&snapshot) {
+            logged.log(|| Step::Ended {
+                why: match &o {
+                    Outcome::Failed { why } => Some(super::job::plain_error(why)),
+                    _ => None,
+                },
+            });
+            self.note(|h| h.settle(history::Kind::Gallery, &snapshot.url, snapshot.name.as_deref(), o));
+        }
         let lib = self.ctx.lib.clone();
         let jar = self.jar.clone();
         let archive = self.archive.clone();
@@ -2830,7 +3052,14 @@ impl Inner {
         let kind = list_page_of(url).ok_or_else(|| format!("Not a favourites folder or organizer: {url}"))?;
         let key = folder_id(url, kind)?;
         let _claim = self.claim(&key);
-        self.begin(url, kind, &key, how)
+        let v = self.begin(url, kind, &key, how)?;
+        // a read still running (or held by a check) answers with its view: only a new read is noted
+        if !v.finished || v.error.is_some() {
+            let (k, now) = (history::Kind::of_list_page(kind.what), clock_ms());
+            let o = read_outcome(&v);
+            self.note(|h| h.record(k, url, None, o.unwrap_or(Outcome::Queued), now));
+        }
+        Ok(v)
     }
 
     /// `begin`: the folder's last read answered when it still runs or the site stopped it (unless told to go on);
@@ -2917,6 +3146,20 @@ impl Inner {
     }
 
     fn spawn_read(self: &Arc<Self>, mut run: Run, fr: Arc<FindRun>) {
+        let to = self.recorder(fr.id.clone(), None);
+        run.stop = run.stop.logged(to.clone());
+        run.hard = run.hard.logged(to);
+        run.hard.log(|| Step::Began {
+            url: log::kept(&run.url),
+        });
+        let logged = run.hard.clone();
+        let ended = move |v: &FavouritesRead| {
+            if v.finished {
+                logged.log(|| Step::Ended {
+                    why: v.error.clone().filter(|_| !v.cancelled),
+                });
+            }
+        };
         let me = self.clone();
         self.handle.spawn(async move {
             let task = tokio::spawn({
@@ -2935,6 +3178,10 @@ impl Inner {
                 lock(&me.finds).cache.insert(fr.key.clone(), state);
                 // the read's end on its site's health (a listing check's read too): stopped by the owner, nothing
                 let v = fr.view();
+                ended(&v);
+                if let Some(o) = read_outcome(&v) {
+                    me.note(|h| h.settle(history::Kind::of_list_page(v.what), &v.url, None, o));
+                }
                 // a read that failed on the library (a save) isn't the site's failure
                 if let Some(o) = health::find_outcome(&v) {
                     me.note_health(site(&v.url), o).await;
@@ -2946,6 +3193,11 @@ impl Inner {
                     v.finished = true;
                     v.error = Some("The read stopped on an internal error".into());
                 });
+                let v = fr.view();
+                ended(&v);
+                if let Some(o) = read_outcome(&v) {
+                    me.note(|h| h.settle(history::Kind::of_list_page(v.what), &v.url, None, o));
+                }
             }
             let pause = END_PAUSE_MS.load(Ordering::Relaxed);
             if pause > 0 {
@@ -3031,7 +3283,13 @@ impl Inner {
         let _ = watch::save(&self.ctx.lib, subs);
     }
 
-    fn watch(&self, url: &str, every_hours: u32, night_only: bool, as_listing: bool) -> Result<String, String> {
+    fn watch(
+        self: &Arc<Self>,
+        url: &str,
+        every_hours: u32,
+        night_only: bool,
+        as_listing: bool,
+    ) -> Result<String, String> {
         if self.closing.load(Ordering::SeqCst) {
             return Err(CLOSING_TRY.into());
         }
@@ -3072,6 +3330,9 @@ impl Inner {
             });
         }
         self.save_subs(&subs);
+        drop(subs);
+        let now = clock_ms();
+        self.note(|h| h.record(history::Kind::Subscription, url, None, Outcome::Watching, now));
         Ok(id)
     }
 
@@ -3094,7 +3355,7 @@ impl Inner {
         Ok(id)
     }
 
-    fn watch_act(&self, id: &str, a: WatchAction) -> bool {
+    fn watch_act(self: &Arc<Self>, id: &str, a: WatchAction) -> bool {
         if self.closing.load(Ordering::SeqCst) {
             return false;
         }
@@ -3102,6 +3363,10 @@ impl Inner {
         let Some(at) = subs.iter().position(|s| s.id == id) else {
             return false;
         };
+        if a == WatchAction::Remove {
+            let url = subs[at].url.clone();
+            self.note(|h| h.settle(history::Kind::Subscription, &url, None, Outcome::Removed));
+        }
         let window = self.settings().auto_retry;
         watch::apply(&mut subs, at, a);
         match a {
@@ -3667,14 +3932,43 @@ impl Inner {
         .await;
     }
 
+    /// A listing's galleries, its steps in the Log under `id` (the subscription's, or the read's own).
     async fn read_listing(
+        self: &Arc<Self>,
+        id: &str,
+        url: &str,
+        stop: &Stop,
+        seen: Option<&HashSet<String>>,
+    ) -> Result<Vec<(String, Option<String>)>, WalkError> {
+        let stop = &stop.logged(self.recorder(id.to_string(), None));
+        stop.log(|| Step::Began { url: log::kept(url) });
+        let got = self.read_listing_logged(url, stop, seen).await;
+        if let Err(WalkError::Net(NetError::BotCheck { url, message, .. })) = &got {
+            stop.log(|| Step::Check {
+                url: log::kept(url),
+                words: message.clone(),
+            });
+        }
+        stop.log(|| Step::Ended {
+            why: got
+                .as_ref()
+                .err()
+                .filter(|_| !stop.is_stopped())
+                .map(ToString::to_string),
+        });
+        got
+    }
+
+    async fn read_listing_logged(
         self: &Arc<Self>,
         url: &str,
         stop: &Stop,
         seen: Option<&HashSet<String>>,
     ) -> Result<Vec<(String, Option<String>)>, WalkError> {
         if let Some(p) = self.plugin_read(url) {
-            let got = hook::listing(&self.ctx.net, &p, url, stop).await;
+            // nothing a plugin returns is logged: only that a plugin read it
+            stop.log(|| Step::Plugin);
+            let got = hook::listing(&self.ctx.net, &p, url, &stop.unlogged()).await;
             if let Some(o) = health::walk_outcome(&got).filter(|_| !stop.is_stopped()) {
                 self.note_health(site(url), o).await;
             }
@@ -3725,7 +4019,7 @@ impl Inner {
                 .iter()
                 .find(|s| s.id == sid)
                 .and_then(|s| s.seen.as_ref().map(|v| v.iter().cloned().collect()));
-            let found = me.read_listing(&url, &stop, seen.as_ref()).await;
+            let found = me.read_listing(&sid, &url, &stop, seen.as_ref()).await;
             let me2 = me.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 let me = me2;

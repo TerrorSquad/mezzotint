@@ -6,7 +6,9 @@ pub mod cookies;
 pub mod favourites;
 pub mod fetch;
 pub mod health;
+pub mod history;
 pub mod job;
+pub mod log;
 pub mod merge;
 pub mod meta;
 pub mod net;
@@ -57,8 +59,10 @@ pub enum StopWhy {
 /// everything (`Net::set_paused`): a download job's and a subscription check's do; the owner's own reads (Find, a
 /// Test) don't (Pause everything stops and refuses Find reads in the engine instead). A plugin's own `net.get` outside
 /// a download (a picture action's, a rule's) waits while everything is paused but not for the hours.
+///
+/// A download's or a Find read's stop also carries where its steps go (`log`); every other stop records nothing.
 #[derive(Clone, Default)]
-pub struct Stop(Arc<(Mutex<Option<StopWhy>>, Notify)>, Holds);
+pub struct Stop(Arc<(Mutex<Option<StopWhy>>, Notify)>, Holds, Option<log::Recorder>);
 
 /// What a stop signal's requests wait for.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -78,14 +82,33 @@ impl Stop {
     /// A stop signal whose requests wait for the download hours and while everything is paused.
     #[must_use]
     pub fn held_to_hours() -> Stop {
-        Stop(Arc::default(), Holds::PauseAndHours)
+        Stop(Arc::default(), Holds::PauseAndHours, None)
     }
 
     /// A stop signal whose requests wait while everything is paused, but not for the download hours: a plugin's
     /// `net.get` the owner set off now (a picture action, a rule's plugin action).
     #[must_use]
     pub fn held_to_pause() -> Stop {
-        Stop(Arc::default(), Holds::Pause)
+        Stop(Arc::default(), Holds::Pause, None)
+    }
+
+    /// The same stop signal, its steps going to `to` (`log`).
+    #[must_use]
+    pub fn logged(&self, to: log::Recorder) -> Stop {
+        Stop(self.0.clone(), self.1, Some(to))
+    }
+
+    /// The same stop signal, recording nothing: a site plugin's read, whose steps are what the plugin asked for.
+    #[must_use]
+    pub fn unlogged(&self) -> Stop {
+        Stop(self.0.clone(), self.1, None)
+    }
+
+    /// The one way a step is recorded: made only when this stop records.
+    pub fn log(&self, step: impl FnOnce() -> log::Step) {
+        if let Some(to) = &self.2 {
+            to(step());
+        }
     }
 
     #[must_use]

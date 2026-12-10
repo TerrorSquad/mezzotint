@@ -327,6 +327,10 @@ pub struct Job {
     pub source_tags: Vec<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// What its runs did, a step at a time: the last `log::PER_JOB` (the Log screen's **Show log**). Mezzotint's own
+    /// job file only, sealed with a key as the job is.
+    #[serde(default, skip_serializing_if = "std::collections::VecDeque::is_empty")]
+    pub log: std::collections::VecDeque<super::log::Line>,
     #[serde(flatten)]
     pub rest: Map<String, Value>,
 }
