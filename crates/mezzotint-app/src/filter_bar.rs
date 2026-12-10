@@ -1,7 +1,7 @@
 //! The filter bar: a row of chips under a grid's toolbar, each editing one field of the search's query through
 //! `Query::set` and writing the canonical text back into the box. The text stays the one source of truth: a chip
 //! reads its value from the query, so typing and clicking are one path. Also the inline name field that saves a
-//! search (`SaveSearch`, which the app turns into an `Edit::Searches`).
+//! search as a smart folder (`SaveSearch`, which the app turns into an `Edit::SmartFolders`).
 
 use crate::chrome;
 use gpui_kit::TestSupportExt as _;
@@ -15,9 +15,10 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Styled as _, Subscription, WeakEntity, Window, div, rems,
 };
+use mezzotint_core::collections::MAX_NAME;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::query::{Clause, Cmp, Field, Query, Shape, Term};
-use mezzotint_core::searches::{MAX_NAME, MAX_SEARCHES, Place};
+use mezzotint_core::smart::{MAX_SMART, Place};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -278,7 +279,7 @@ pub fn filter_bar(
         .into_any_element()
 }
 
-/// Save beside a search: a search was named and saved here (its canonical text, where it runs).
+/// Save beside a search: a search was named and saved here as a smart folder (its canonical text, where it runs).
 pub struct SaveSearch {
     pub name: String,
     pub query: String,
@@ -296,7 +297,7 @@ pub struct FilterUi {
     /// The name field while a search is being saved, its Enter watch, and the search's text when Save was pressed
     /// (what is saved, even if the box changes meanwhile).
     pub naming: Option<(Entity<InputState>, Subscription, String)>,
-    /// How many searches are saved, as the app last said; none until it knows (Save waits for it).
+    /// How many smart folders there are, as the app last said; none until it knows (Save waits for it).
     pub saved: Option<usize>,
 }
 
@@ -323,8 +324,8 @@ impl FilterUi {
     #[must_use]
     pub fn save_blocked(&self, valid: bool) -> Option<&'static str> {
         match self.saved {
-            None => Some("Saved searches are still loading"),
-            Some(n) if n >= MAX_SEARCHES => Some("You can keep 100 searches"),
+            None => Some("Smart folders are still loading"),
+            Some(n) if n >= MAX_SMART => Some("You can keep 100 smart folders"),
             _ if !valid => Some("Type a search to save it"),
             _ => None,
         }
@@ -415,5 +416,5 @@ pub fn save_button(blocked: Option<&'static str>) -> Button {
         .compact()
         .flex_shrink_0()
         .disabled(blocked.is_some())
-        .tooltip(blocked.unwrap_or("Save this search in the sidebar"))
+        .tooltip(blocked.unwrap_or("Save this search as a smart folder in the sidebar"))
 }

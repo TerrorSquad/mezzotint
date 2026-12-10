@@ -245,6 +245,7 @@ fn hide_and_reveal_flow(cx: &mut TestAppContext) {
         name: "Rated".into(),
         matches: Match::All,
         query: "rating>=1".into(),
+        place: mezzotint_core::smart::Place::Galleries,
     };
     view.update(cx, |a, cx| a.apply_edit(Edit::SmartFolders(vec![folder]), cx));
     frames(cx);

@@ -5,7 +5,7 @@ use crate::actions::{
     OpenHelp, OpenSettings, Palette as PaletteAction, PlayAll, Quit, Redo, SelectPictures, ShowKeys, ShowMe,
     ShowPictures, StarredOnly, StartSelect, ToggleBlur, ZoomIn, ZoomOut, ZoomReset,
 };
-use crate::actions::{DeleteSearch, RenameSearch, RunSearch, SimilarColour, ToggleFilter};
+use crate::actions::{SimilarColour, ToggleFilter};
 use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
@@ -52,7 +52,6 @@ use crate::viewer::{Opening, Viewer, ViewerEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
@@ -75,9 +74,8 @@ use mezzotint_core::looks::LookSearch;
 use mezzotint_core::looks::duplicates::Picture;
 use mezzotint_core::paths::{LibraryError, remember_data_dir, remembered_data_dir};
 use mezzotint_core::places::{Place as Spot, PlaceWriter};
-use mezzotint_core::searches::{self, MAX_NAME, MAX_SEARCHES, Place as SearchPlace, SavedSearch};
 use mezzotint_core::seen::SeenWriter;
-use mezzotint_core::smart::SmartFolder;
+use mezzotint_core::smart::{MAX_SMART, Place as SmartPlace, SmartFolder};
 use mezzotint_core::surprise;
 use std::cell::Cell;
 use std::fmt::Write as _;
@@ -386,18 +384,8 @@ pub struct MezzotintApp {
     /// New edits, undos and redos asked for while one runs, run in turn after it: one edit at a time. An undo
     /// pressed during a long set-aside waits for it and then takes it back, rather than doing nothing.
     queued: Vec<(Step, Option<(String, Edit)>)>,
-    /// The open library's saved searches, read off the UI thread once its galleries grid is made; none until then
-    /// and with no library (nothing of them is read or drawn before unlock). Changed at once when an edit is asked
-    /// for, so a second edit builds on the first; set to what was written when it lands, and read again from the
-    /// file when it fails.
-    pub searches: Option<Vec<SavedSearch>>,
-    /// Counts the reads of the saved searches (and every change made in memory): only the newest read may land,
-    /// so a slow read from before an undo can't bring the undone list back.
-    searches_read: u64,
-    /// A saved Starred search's text, for the Starred grid about to be made.
+    /// A Starred smart folder's text, for the Starred grid about to be made.
     pending_query: Option<String>,
-    /// The saved search being renamed in the sidebar (its id), its name field and that field's Enter watch.
-    pub renaming: Option<(String, Entity<InputState>, Subscription)>,
     /// The Trash screen, made when it opens and let go when it closes.
     pub trash: Option<Entity<TrashView>>,
     trash_watch: Option<Subscription>,
@@ -443,7 +431,7 @@ pub struct MezzotintApp {
     pub looks: Option<LooksHandle>,
     /// The look search running now (its Stop), and whether it says "Searching…" with a Stop button meanwhile.
     pub looking: Option<(Stop, bool)>,
-    /// The open library's collections, read off the UI thread with its galleries grid (as the saved searches are);
+    /// The open library's collections, read off the UI thread with its galleries grid (as the smart folders are);
     /// none before and with no library. Changed at once when an edit is asked for, read again when edits land.
     pub collections: Option<Vec<mezzotint_core::collections::Collection>>,
     /// Counts reads of the collections: only the newest may land (a test counts them too).
@@ -668,13 +656,24 @@ fn start_screen(lib: &OpenLibrary, want: StartScreen) -> Option<Screen> {
             .collections()
             .is_ok_and(|l| l.iter().any(|c| c.id == id))
             .then_some(Screen::Collection(id)),
-        StartScreen::Smart { id } => lib
-            .smart_folders()
-            .is_ok_and(|l| l.iter().any(|c| c.id == id))
-            .then_some(Screen::SmartFolder(id)),
+        // a pictures folder opens on its grid with its text (a Starred one on Starred, its text left out)
+        StartScreen::Smart { id } => {
+            lib.smart_folders()
+                .ok()?
+                .into_iter()
+                .find(|f| f.id == id)
+                .map(|f| match f.place {
+                    SmartPlace::Galleries => Screen::SmartFolder(id),
+                    SmartPlace::Pictures => Screen::Search(f.query),
+                    SmartPlace::Starred => Screen::Starred,
+                })
+        }
         StartScreen::Galleries | StartScreen::Last => None,
     }
 }
+
+/// The Save beside a search's label (its toast and undo entry); its failure reads "Couldn't save the search".
+const SAVED_AS_SMART: &str = "Saved the search as a smart folder";
 
 /// How often the tray and the Dock read the app's state.
 const TRAY_EVERY: Duration = Duration::from_secs(1);
@@ -1206,10 +1205,7 @@ impl MezzotintApp {
             undo: Undo::default(),
             toast: None,
             queued: Vec::new(),
-            searches: None,
-            searches_read: 0,
             pending_query: None,
-            renaming: None,
             trash: None,
             trash_watch: None,
             duplicates: None,
@@ -1416,7 +1412,6 @@ impl MezzotintApp {
         self.sheet_return = None;
         self.help = None;
         self.restore_focus = None;
-        self.renaming = None;
         self.colour_picker = None;
         self.clear_seen_ask = false;
         self.delete_now_ask = None;
@@ -2747,9 +2742,7 @@ impl MezzotintApp {
     fn retire_grid(&mut self, cx: &mut App) {
         self.open_gallery.clear();
         // they belong to the library let go
-        self.searches = None;
         self.pending_query = None;
-        self.renaming = None;
         self.collections = None;
         self.collection_naming = None;
         self.collection_picker = None;
@@ -3070,7 +3063,7 @@ impl MezzotintApp {
             self.pictures = Some(grid);
         }
         if let Some(grid) = &self.pictures {
-            let saved = self.searches.as_ref().map(Vec::len);
+            let saved = self.smart_folders.as_ref().map(Vec::len);
             grid.update(cx, |g, _| g.ui.saved = saved);
         }
         self.pictures.clone()
@@ -3150,7 +3143,6 @@ impl MezzotintApp {
                 }),
             ];
             self.galleries = Some(grid);
-            self.load_searches(cx);
             self.load_collections(cx);
             self.load_smart_folders(cx);
             self.load_tag_groups(cx);
@@ -3158,7 +3150,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             // galleries a download writes to can't be set aside
             let dl = self.downloads.clone();
-            let saved = self.searches.as_ref().map(Vec::len);
+            let saved = self.smart_folders.as_ref().map(Vec::len);
             let only = collections_view::shown(&self.screen, self.collections.as_deref());
             let smart = smart_view::shown(&self.screen, self.smart_folders.as_deref());
             grid.update(cx, |g, cx| {
@@ -3603,7 +3595,7 @@ impl MezzotintApp {
         }
         // only an open library's galleries, and only from memory
         let list = self.galleries.as_ref().map(|g| g.read(cx).list.clone());
-        let saved = self.searches.clone();
+        let saved = self.smart_folders.clone();
         let library = self.library.as_ref().map(|_| {
             (
                 list.as_deref().unwrap_or_default(),
@@ -4150,8 +4142,8 @@ impl MezzotintApp {
                 window.dispatch_action(Box::new(ShowMe { topic }), cx);
             }
             PaletteEntry::Gallery { name, .. } => self.go(Screen::Gallery(name.clone()), cx),
-            PaletteEntry::Search { id, .. } => {
-                let action = RunSearch { id: id.clone() };
+            PaletteEntry::Smart { id, .. } => {
+                let action = actions::OpenSmartFolder { id: id.clone() };
                 window.dispatch_action(Box::new(action), cx);
             }
             #[cfg(feature = "plugins")]
@@ -4423,7 +4415,7 @@ impl MezzotintApp {
         self.apply_edit_as(label, edit, cx);
     }
 
-    /// `apply_edit` with the toast's and the undo entry's words given ("Saved search").
+    /// `apply_edit` with the toast's and the undo entry's words given ("Made a smart folder").
     pub fn apply_edit_as(&mut self, label: String, edit: Edit, cx: &mut Context<Self>) {
         if self.screen == Screen::Converting {
             return;
@@ -4537,11 +4529,10 @@ impl MezzotintApp {
     }
 
     /// An edit that didn't run: its undo entry stays to try again, and a list in memory that went ahead of its file
-    /// (saved searches, smart folders, tag groups) is read again, the waiting edits of that kind dropped: they were
+    /// (smart folders, tag groups, rules) is read again, the waiting edits of that kind dropped: they were
     /// built on the failed list, so they would write the failed change after all.
     fn edit_failed(&mut self, step: Step, label: String, edit: Edit, e: &LibraryError, cx: &mut Context<Self>) {
         let leaves = undo::leaves(&edit);
-        let searches = leaves.iter().any(|e| matches!(e, Edit::Searches(_)));
         if leaves.iter().any(|e| matches!(e, Edit::SmartFolders(_))) {
             self.queued
                 .retain(|(_, e)| !matches!(e, Some((_, Edit::SmartFolders(_)))));
@@ -4563,17 +4554,14 @@ impl MezzotintApp {
             Step::Undo => self.undo.redone(label.clone(), edit),
             Step::Redo => self.undo.undone(label.clone(), edit),
         }
-        let what = if searches {
-            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::Searches(_)))));
-            self.load_searches(cx);
+        let mut what = if label == SAVED_AS_SMART {
             "save the search".to_string()
         } else {
-            let mut what = label;
-            if let Some(first) = what.get(..1) {
-                what.replace_range(..1, &first.to_lowercase());
-            }
-            what
+            label
         };
+        if let Some(first) = what.get(..1) {
+            what.replace_range(..1, &first.to_lowercase());
+        }
         self.show_toast(format!("Couldn't {what}: {}", edit_problem(e)), false, cx);
     }
 
@@ -4639,22 +4627,6 @@ impl MezzotintApp {
             }
         }
         self.follow_set_aside(&applied_undo, cx);
-        let written = leaves.iter().rev().find_map(|e| match e {
-            Edit::Searches(list) => Some(list),
-            _ => None,
-        });
-        let saved = written.is_some();
-        // the list as the file has it now (an undo wrote the list before), unless a search edit still waits: the
-        // list in memory already holds that one, and it lands next
-        let waiting = self
-            .queued
-            .iter()
-            .any(|(_, e)| matches!(e, Some((_, Edit::Searches(_)))));
-        if let Some(list) = written
-            && !waiting
-        {
-            self.set_searches(searches::tidy(list.iter().cloned()));
-        }
         self.collections_after(&leaves, cx);
         if leaves.iter().any(|e| matches!(e, Edit::Hide(_) | Edit::Safe(_))) {
             // what shows changed: every screen that lists galleries (the grids below too) and the engine's rows; a
@@ -4670,12 +4642,12 @@ impl MezzotintApp {
             });
             self.sight_changed(narrowed, cx);
         }
-        // a saved search's change touches no gallery or picture: the grids stay as they are
-        if !leaves.iter().all(|e| matches!(e, Edit::Searches(_))) {
-            let sync = leaves.iter().any(|e| matches!(e, Edit::RestoreGalleries(_)));
-            if let Some(grid) = &self.galleries {
-                grid.update(cx, |g, cx| g.refresh(sync, cx));
-            }
+        let sync = leaves.iter().any(|e| matches!(e, Edit::RestoreGalleries(_)));
+        if let Some(grid) = &self.galleries {
+            grid.update(cx, |g, cx| g.refresh(sync, cx));
+        }
+        // a smart folder's change touches no picture: those grids stay as they are (a Save there keeps its place)
+        if !leaves.iter().all(|e| matches!(e, Edit::SmartFolders(_))) {
             if let Some(grid) = &self.pictures {
                 grid.update(cx, PicturesView::load);
             }
@@ -4686,7 +4658,7 @@ impl MezzotintApp {
                 viewer.update(cx, Viewer::reload_tags);
             }
         }
-        self.show_toast(text, (set_aside || saved) && step == Step::New, cx);
+        self.show_toast(text, set_aside && step == Step::New, cx);
     }
 
     /// Pictures set aside (`undo`, the edit's undo, restores them) leave the viewer; the Duplicates list drops their
@@ -4713,158 +4685,51 @@ impl MezzotintApp {
         }
     }
 
-    /// Reads the saved searches off the UI thread, returning the read's number (see `searches_landed`).
-    pub fn load_searches(&mut self, cx: &mut Context<Self>) -> u64 {
-        self.searches_read += 1;
-        let read = self.searches_read;
-        let Some(lib) = self.library.clone() else { return read };
-        let generation = self.generation;
-        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
-            let got = cx.background_spawn(async move { lib.searches() }).await;
-            let _ = this.update(cx, |app, cx| {
-                if generation == app.generation && app.library.is_some() {
-                    app.searches_landed(read, got, cx);
-                }
-            });
-        })
-        .detach();
-        read
-    }
-
-    /// A read of the saved searches landed: kept only when it is the newest (an older one read the file before a
-    /// later change). A sealed file that won't open leaves them unknown (Save waits, the list isn't drawn) and says
-    /// so in the toast, never in a log.
-    pub fn searches_landed(&mut self, read: u64, got: Result<Vec<SavedSearch>, LibraryError>, cx: &mut Context<Self>) {
-        if read != self.searches_read {
-            return;
-        }
-        match got {
-            Ok(list) => self.searches = Some(list),
-            Err(e) => {
-                self.searches = None;
-                self.show_toast(
-                    format!("Couldn't read the saved searches: {}", edit_problem(&e)),
-                    false,
-                    cx,
-                );
-            }
-        }
-        cx.notify();
-    }
-
-    /// The saved searches as known now; a read still on its way is older, so it won't land.
-    fn set_searches(&mut self, list: Vec<SavedSearch>) {
-        self.searches_read += 1;
-        self.searches = Some(list);
-    }
-
-    /// Replaces the saved searches with `list` through an edit (so it undoes), and shows it at once.
-    fn change_searches(&mut self, label: &str, list: Vec<SavedSearch>, cx: &mut Context<Self>) {
-        self.set_searches(list.clone());
-        self.apply_edit_as(label.into(), Edit::Searches(list), cx);
-        cx.notify();
-    }
-
-    /// Save beside a search: adds it to the list, at most `MAX_SEARCHES`.
+    /// Save beside a search: a smart folder at the search's place, Match all, at most `MAX_SMART`.
     pub fn save_search(&mut self, save: &SaveSearch, cx: &mut Context<Self>) {
         // unknown (not read yet, or unreadable) is never taken for empty: that would replace the file's list
-        let Some(mut list) = self.searches.clone() else { return };
-        if list.len() >= MAX_SEARCHES {
+        let Some(mut list) = self.smart_folders.clone() else {
+            return;
+        };
+        if list.len() >= MAX_SMART {
             return;
         }
-        list.push(SavedSearch {
-            id: searches::new_id(&list),
-            name: save.name.chars().take(MAX_NAME).collect(),
+        let taken: Vec<&str> = list.iter().map(|f| f.id.as_str()).collect();
+        list.push(SmartFolder {
+            id: mezzotint_core::smart::new_id(&taken),
+            name: smart_view::clean_name(&save.name).unwrap_or_else(|| "Smart folder".into()),
+            matches: mezzotint_core::smart::Match::All,
             query: save.query.clone(),
             place: save.place,
         });
-        self.change_searches("Saved search", list, cx);
+        self.change_smart_folders(SAVED_AS_SMART.into(), list, cx);
     }
 
-    /// A saved search (`searches.run`): its place, its query in the box. A query that no longer reads shows its
-    /// error line there.
-    pub fn run_saved(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(s) = self.searches.iter().flatten().find(|s| s.id == id).cloned() else {
+    /// `smart.open`: a galleries folder's screen; a pictures or Starred one is that grid with its text in the box. A
+    /// text that no longer reads shows its error line there.
+    pub fn open_smart(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(f) = self.smart_folders.iter().flatten().find(|f| f.id == id).cloned() else {
             return;
         };
-        match s.place {
-            SearchPlace::Galleries => {
-                self.go(Screen::Galleries, cx);
-                if let Some(grid) = &self.galleries {
-                    grid.update(cx, |g, cx| g.set_search(&s.query, window, cx));
-                }
-            }
+        match f.place {
+            SmartPlace::Galleries => self.go(Screen::SmartFolder(f.id), cx),
             // already on its screen: the text goes back in the box (going there again would do nothing)
-            SearchPlace::Pictures if self.screen == Screen::Search(s.query.clone()) => {
+            SmartPlace::Pictures if self.screen == Screen::Search(f.query.clone()) => {
                 if let Some(grid) = &self.pictures {
-                    grid.update(cx, |g, cx| g.set_search(&s.query, cx));
+                    grid.update(cx, |g, cx| g.set_search(&f.query, cx));
                 }
             }
-            SearchPlace::Pictures => self.go(Screen::Search(s.query), cx),
-            SearchPlace::Starred => {
+            SmartPlace::Pictures => self.go(Screen::Search(f.query), cx),
+            SmartPlace::Starred => {
                 self.go(Screen::Starred, cx);
                 match &self.pictures {
                     Some(grid) if grid.read(cx).source == Source::Starred => {
-                        grid.update(cx, |g, cx| g.set_search(&s.query, cx));
+                        grid.update(cx, |g, cx| g.set_search(&f.query, cx));
                     }
                     // the grid is made on the next frame
-                    _ => self.pending_query = Some(s.query),
+                    _ => self.pending_query = Some(f.query),
                 }
             }
-        }
-    }
-
-    /// Rename on a saved search's menu: its row becomes a name field; Enter keeps the new name.
-    pub fn start_rename(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(s) = self.searches.iter().flatten().find(|s| s.id == id) else {
-            return;
-        };
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(s.name.clone()));
-        // after the right-click menu that asked for it has closed and put the keyboard back where it was, so the
-        // field keeps it (a Blur would end the rename at once)
-        let field = input.downgrade();
-        window.defer(cx, move |window, cx| {
-            let _ = field.update(cx, |i, cx| i.focus(window, cx));
-        });
-        let watch = cx.subscribe(
-            &input,
-            |app, _, e: &gpui_kit::component::input::InputEvent, cx| match e {
-                gpui_kit::component::input::InputEvent::PressEnter { .. } => app.finish_rename(true, cx),
-                gpui_kit::component::input::InputEvent::Blur => app.finish_rename(false, cx),
-                _ => {}
-            },
-        );
-        self.renaming = Some((id.to_string(), input, watch));
-        cx.notify();
-    }
-
-    /// Ends a rename: kept (`keep`, a name that isn't empty and changed) or dropped.
-    pub fn finish_rename(&mut self, keep: bool, cx: &mut Context<Self>) {
-        let Some((id, input, _)) = self.renaming.take() else {
-            return;
-        };
-        // the field is gone: the root takes the keyboard, so the next key (Undo) reaches it
-        self.refocus = true;
-        let name: String = input.read(cx).value().trim().chars().take(MAX_NAME).collect();
-        cx.notify();
-        let Some(mut list) = self.searches.clone() else { return };
-        let Some(s) = list.iter_mut().find(|s| s.id == id) else {
-            return;
-        };
-        if !keep || name.is_empty() || name == s.name {
-            return;
-        }
-        s.name = name;
-        self.change_searches("Renamed saved search", list, cx);
-    }
-
-    /// Delete on a saved search's menu (it undoes).
-    pub fn delete_saved(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(mut list) = self.searches.clone() else { return };
-        let before = list.len();
-        list.retain(|s| s.id != id);
-        if list.len() != before {
-            self.change_searches("Deleted saved search", list, cx);
         }
     }
 
@@ -6790,7 +6655,6 @@ impl MezzotintApp {
                     )
                     .into_any_element(),
                 ),
-                "searches" => self.saved_searches(window, cx),
                 "collections" => collections_view::section(self, window, cx),
                 "smart" => smart_view::section(self, window, cx),
                 _ => None,
@@ -6869,7 +6733,7 @@ impl MezzotintApp {
                     cx,
                 ),
             ))
-            // the rows and the saved searches, collections and smart folders, in the owner's order, scrolling
+            // the rows and the collections and smart folders, in the owner's order, scrolling
             // inside the room above the footer
             .child(
                 div()
@@ -6921,93 +6785,6 @@ impl MezzotintApp {
 }
 
 impl MezzotintApp {
-    /// The sidebar's Saved searches section (only with some saved), filling the room above the footer and
-    /// scrolling inside it; else an empty spacer. Drawn only with a library open (the sidebar is), never under the
-    /// cover (the root draws only the cover then).
-    fn saved_searches(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
-        let list = self.searches.as_deref().unwrap_or_default();
-        if self.library.is_none() || list.is_empty() {
-            return None;
-        }
-        let theme = cx.theme();
-        let (hover, ring) = (theme.sidebar_accent, theme.ring);
-        let folded = self.prefs.sidebar.is_collapsed("searches");
-        let height = look::current(cx).metrics().nav_row;
-        let root = self.focus.clone();
-        let rows = list.iter().enumerate().map(|(i, s)| {
-            let id = SharedString::from(format!("saved-search-{i}"));
-            if let Some((_, input, _)) = self.renaming.as_ref().filter(|(r, _, _)| *r == s.id) {
-                return div()
-                    .id(id)
-                    .h(height)
-                    .flex()
-                    .items_center()
-                    // the field passes its Esc on: it ends the rename, the name as it was
-                    .on_action(cx.listener(|app, _: &gpui_kit::component::input::Escape, _, cx| {
-                        app.finish_rename(false, cx);
-                    }))
-                    .child(gpui_kit::component::input::Input::new(input).small())
-                    .into_any_element();
-            }
-            let focus = chrome::keyed_focus(id.clone(), window, cx);
-            let (run, menu_id, root) = (s.id.clone(), s.id.clone(), root.clone());
-            let (rename, delete) = (s.id.clone(), s.id.clone());
-            div()
-                .id(id)
-                .test_support()
-                .track_focus(&focus)
-                .tab_index(0)
-                // the row's own keys (the menu's actions, bound in this context) act on this row
-                .key_context(actions::SAVED_SEARCH)
-                .on_action(cx.listener(move |app, a: &RenameSearch, window, cx| {
-                    let id = if a.id.is_empty() { &rename } else { &a.id };
-                    app.start_rename(id, window, cx);
-                }))
-                .on_action(cx.listener(move |app, a: &DeleteSearch, _, cx| {
-                    let id = if a.id.is_empty() { &delete } else { &a.id };
-                    app.delete_saved(id, cx);
-                }))
-                .border_1()
-                .border_color(gpui_kit::transparent_black())
-                .focus_visible(move |st| st.border_color(ring))
-                .role(Role::Button)
-                .aria_label(s.name.clone())
-                .flex()
-                .items_center()
-                .gap_2()
-                .px_2()
-                .h(height)
-                .rounded(chrome::NAV_RADIUS)
-                .hover(move |st| st.bg(hover))
-                .on_click(move |_, window, cx| {
-                    window.dispatch_action(Box::new(RunSearch { id: run.clone() }), cx);
-                })
-                .child(Icon::new(IconName::Search).small())
-                .child(div().flex_1().min_w_0().truncate().child(s.name.clone()))
-                .context_menu(move |menu, _, _| actions::search_menu(menu, &menu_id, &root))
-                .into_any_element()
-        });
-        let rows: Vec<_> = rows.collect();
-        let section = div()
-            .id("saved-searches")
-            .test_support()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .pt_3()
-            // a small muted heading, so it reads as a group of the nav rows rather than a screen's section
-            .child(customise::heading(
-                "searches",
-                "Saved searches",
-                folded,
-                None,
-                cx.listener(|app, _, _, cx| app.toggle_section("searches", cx)),
-                cx,
-            ))
-            .children((!folded).then_some(rows).into_iter().flatten());
-        Some(section.into_any_element())
-    }
-
     /// More's Find this colour on Galleries: the colour picked beside its search.
     fn colour_actions(
         root: Stateful<gpui_kit::Div>,
@@ -7063,7 +6840,7 @@ impl MezzotintApp {
         }))
         .when(self.smart_folders.is_some(), |r| {
             r.on_action(Self::held(cx, |app, a: &actions::OpenSmartFolder, _, cx| {
-                app.go(Screen::SmartFolder(a.id.clone()), cx);
+                app.open_smart(&a.id, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::NewSmartFolder, window, cx| {
                 app.open_smart_dialog(None, false, window, cx);
@@ -7337,15 +7114,6 @@ impl MezzotintApp {
             .when(self.undo.can_redo(), |r| {
                 r.on_action(Self::held(cx, |app, _: &Redo, _, cx| app.redo_last(cx)))
             })
-            .on_action(Self::held(cx, |app, a: &RunSearch, window, cx| {
-                app.run_saved(&a.id, window, cx);
-            }))
-            .on_action(Self::held(cx, |app, a: &RenameSearch, window, cx| {
-                app.start_rename(&a.id, window, cx);
-            }))
-            .on_action(Self::held(cx, |app, a: &DeleteSearch, _, cx| {
-                app.delete_saved(&a.id, cx);
-            }))
             .on_action(Self::held(cx, |app, a: &ShowMe, _, cx| {
                 if let Some(t) = help::topic(&a.topic)
                     && let (Some(place), Some(id)) = (t.place, t.show_me)
@@ -8274,7 +8042,6 @@ impl MezzotintApp {
             (self.collection_picker.is_some(), "collection-picker"),
             (self.smart_dialog.is_some(), "smart-folder"),
             (self.regroup.is_some(), "regroup"),
-            (self.renaming.is_some(), "rename-search"),
             (self.tag_group_naming.is_some(), "tag-group-name"),
             (self.export.is_some(), "export"),
             (self.colour_picker.is_some(), "colour-picker"),

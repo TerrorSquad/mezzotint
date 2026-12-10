@@ -4,7 +4,7 @@
 use crate::actions::ActionDef;
 use crate::help::{self, Place};
 use mezzotint_core::gallery::GallerySummary;
-use mezzotint_core::searches::SavedSearch;
+use mezzotint_core::smart::SmartFolder;
 
 pub const LIMIT: usize = 50;
 
@@ -52,18 +52,6 @@ pub const NOT_LISTED: &[(&str, &str)] = &[
         "handled only once a check found a newer release; the banner and About show its button",
     ),
     (
-        "searches.run",
-        "runs one saved search, listed in the palette by its name instead",
-    ),
-    (
-        "searches.rename",
-        "acts on one saved search by its id, from its sidebar row",
-    ),
-    (
-        "searches.delete",
-        "acts on one saved search by its id, from its sidebar row",
-    ),
-    (
         "collections.open",
         "opens one collection by its id, from its sidebar row",
     ),
@@ -76,7 +64,10 @@ pub const NOT_LISTED: &[(&str, &str)] = &[
         "collections.delete",
         "acts on one collection by its id, from its sidebar row",
     ),
-    ("smart.open", "opens one smart folder by its id, from its sidebar row"),
+    (
+        "smart.open",
+        "opens one smart folder by its id, from its sidebar row; listed in the palette by its name instead",
+    ),
     (
         "smart.rename",
         "acts on one smart folder by its id, from its sidebar row",
@@ -137,8 +128,8 @@ pub enum Entry {
         name: String,
         title: String,
     },
-    /// A saved search: Enter runs it (`searches.run`).
-    Search {
+    /// A smart folder: Enter opens it (`smart.open`).
+    Smart {
         id: String,
         name: String,
     },
@@ -160,7 +151,7 @@ impl Entry {
             Entry::Topic(t) => t.title.to_string(),
             Entry::Setting(t) => format!("Settings: {}", t.title),
             Entry::Gallery { title, .. } => title.clone(),
-            Entry::Search { name, .. } => name.clone(),
+            Entry::Smart { name, .. } => name.clone(),
             Entry::Plugin { text, .. } => text.clone(),
         }
     }
@@ -182,10 +173,10 @@ impl Entry {
 }
 
 /// The palette's entries: `available` actions, every help topic, the Settings sections, and the open library's
-/// galleries and saved searches. `library` is `None` until a library is open, so nothing of it is listed before then.
+/// galleries and smart folders. `library` is `None` until a library is open, so nothing of it is listed before then.
 #[must_use]
-pub fn entries(available: &[&'static ActionDef], library: Option<(&[GallerySummary], &[SavedSearch])>) -> Vec<Entry> {
-    let (galleries, searches) = library.unzip();
+pub fn entries(available: &[&'static ActionDef], library: Option<(&[GallerySummary], &[SmartFolder])>) -> Vec<Entry> {
+    let (galleries, smart) = library.unzip();
     let actions = available.iter().filter(|d| !not_listed(d.id)).map(|d| Entry::Action(d));
     let topics = help::TOPICS.iter().map(Entry::Topic);
     let settings = help::TOPICS
@@ -196,7 +187,7 @@ pub fn entries(available: &[&'static ActionDef], library: Option<(&[GallerySumma
         name: g.name.clone(),
         title: g.title.clone(),
     });
-    let searches = searches.into_iter().flatten().map(|s| Entry::Search {
+    let smart = smart.into_iter().flatten().map(|s| Entry::Smart {
         id: s.id.clone(),
         name: s.name.clone(),
     });
@@ -204,7 +195,7 @@ pub fn entries(available: &[&'static ActionDef], library: Option<(&[GallerySumma
         .chain(topics)
         .chain(settings)
         .chain(galleries)
-        .chain(searches)
+        .chain(smart)
         .collect()
 }
 
@@ -251,7 +242,7 @@ pub fn score(query: &str, text: &str) -> Option<u32> {
 }
 
 /// Indexes into `entries`, best first (ties in list order), at most `limit`. Empty query: actions in table order
-/// with the `RISKY` ones last among them, then topics, then settings; no galleries or saved searches.
+/// with the `RISKY` ones last among them, then topics, then settings; no galleries or smart folders.
 #[must_use]
 pub fn rank(query: &str, entries: &[Entry], limit: usize) -> Vec<usize> {
     if query.trim().is_empty() {
@@ -260,7 +251,7 @@ pub fn rank(query: &str, entries: &[Entry], limit: usize) -> Vec<usize> {
             Entry::Action(_) | Entry::Plugin { .. } => Some(0),
             Entry::Topic(_) => Some(2),
             Entry::Setting(_) => Some(3),
-            Entry::Gallery { .. } | Entry::Search { .. } => None,
+            Entry::Gallery { .. } | Entry::Smart { .. } => None,
         };
         let mut shown: Vec<(u8, usize)> = entries
             .iter()
@@ -341,7 +332,7 @@ mod tests {
                 Entry::Action(_) | Entry::Plugin { .. } => 0,
                 Entry::Topic(_) => 1,
                 Entry::Setting(_) => 2,
-                Entry::Gallery { .. } | Entry::Search { .. } => 3,
+                Entry::Gallery { .. } | Entry::Smart { .. } => 3,
             })
             .collect();
         assert!(kinds.is_sorted(), "actions, then topics, then settings");

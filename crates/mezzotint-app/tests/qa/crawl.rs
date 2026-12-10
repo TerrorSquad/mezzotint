@@ -377,6 +377,7 @@ impl World<'_> {
                 name: "Small".into(),
                 matches: Match::All,
                 query: "pictures:<3".into(),
+                place: mezzotint_core::smart::Place::Galleries,
             }]),
             Edit::Rules(vec![Rule {
                 id: "rule0000".into(),

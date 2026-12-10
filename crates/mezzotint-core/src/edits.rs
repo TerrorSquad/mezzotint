@@ -5,7 +5,6 @@
 use crate::gallery::{gallery_name, picture_name, write_stars};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
-use crate::searches::SavedSearch;
 use crate::trash::parse_trash_dir;
 use indexmap::IndexMap;
 use std::collections::HashSet;
@@ -21,8 +20,6 @@ pub enum Edit {
     TrashGalleries(Vec<String>),
     /// `.trash` entries.
     RestoreGalleries(Vec<String>),
-    /// The saved searches list, replaced whole (`searches.json` `searches`); its undo is the list before.
-    Searches(Vec<SavedSearch>),
     /// Several edits as one action (the Trash screen's Restore all: pictures and galleries), undone as one.
     Batch(Vec<Edit>),
     // The organising files (`organise.rs`, ADR 0014): each list is the whole new value, each undo the whole old one.
@@ -164,8 +161,7 @@ impl Edit {
             Edit::Hide(v) | Edit::Safe(v) => v.len(),
             Edit::AddPictures { pictures, .. } => pictures.len(),
             // one list replaced, however long
-            Edit::Searches(_)
-            | Edit::Note(..)
+            Edit::Note(..)
             | Edit::Cover(..)
             | Edit::Order(..)
             | Edit::Title(..)
@@ -215,7 +211,6 @@ impl Edit {
                 .find(|n| parse_trash_dir(n).is_none())
                 .map_or(Ok(()), |_| bad("gallery")),
             Edit::Batch(parts) => parts.iter().try_for_each(Edit::check),
-            Edit::Searches(_) => Ok(()),
             Edit::Collections(v) => {
                 if v.iter().all(|c| crate::collections::collection_id(&c.id)) {
                     Ok(())
@@ -434,7 +429,6 @@ impl OpenLibrary {
             Edit::Traces { gallery, traces, add } => return self.apply_traces(gallery, traces, *add),
             Edit::Link { gallery, twin, files } => return self.link(gallery, twin, files, now_ms),
             Edit::Unlink { gallery, twin, files } => return self.unlink(gallery, twin, files),
-            Edit::Searches(list) => return self.apply_searches(list),
             Edit::Tags(_)
             | Edit::PictureTags(_)
             | Edit::Note(..)
@@ -464,16 +458,6 @@ impl OpenLibrary {
             skipped: edit.len().saturating_sub(done),
             already,
             stopped,
-        })
-    }
-
-    fn apply_searches(&self, list: &[SavedSearch]) -> Result<Applied, LibraryError> {
-        Ok(Applied {
-            undo: Edit::Searches(self.replace_searches(list)?),
-            done: 1,
-            skipped: 0,
-            already: 0,
-            stopped: None,
         })
     }
 

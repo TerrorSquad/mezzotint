@@ -131,7 +131,7 @@ saved.",
 - Type in **Search galleries** to show only the galleries whose title, tags, sources or note hold those words, or \
 search with fields such as `site:example.org` or `w>2000` (see [searching with fields](help:search-syntax)). \
 {key:galleries.search} puts the cursor there. **Filter** beside it opens [the filter bar](help:filter), and \
-**Save** keeps the search in the sidebar (see [saved searches](help:saved-searches)).
+**Save** keeps the search in the sidebar as a [smart folder](help:smart-folders).
 - The sort beside it orders the cards: **Newest**, **Largest**, **Most pictures** or **Name**.
 - **More** (the … button) holds **Play all**, which plays a slideshow of every gallery (see \
 [slideshows](help:slideshow)) and **Show pictures**.
@@ -201,26 +201,6 @@ reads again, so nothing you typed is lost.
 - Site lists the library's sites, the one with the most galleries first.",
         place: Some(Place::Galleries),
         show_me: Some("filter-toggle"),
-        tour: None,
-    },
-    Topic {
-        id: "saved-searches",
-        title: "Saved searches",
-        keywords: &["save", "saved", "search", "keep", "sidebar", "rename", "delete", "bookmark"],
-        body: "\
-**Save**, beside the search on **Galleries**, on **Starred** and in a search across the library, keeps the \
-search: give it a name (it starts as the search itself) and press Enter. It then shows in the sidebar under \
-Saved searches, below Trash; one click opens it where you saved it, with its search in the box. \
-{key:app.palette} finds it by name too.
-
-- Right-click a saved search to rename or delete it, or tab to it and press {key:searches.rename} to rename it \
-or {key:searches.delete} to delete it; Esc leaves a new name unsaved. Saving, renaming and deleting undo with \
-{key:edit.undo}.
-- You can keep 100 searches. A saved search that no longer reads opens with the line that says what is wrong.
-- Saved searches belong to the library: with a key they are encrypted with it, and they show only while the \
-library is open.",
-        place: Some(Place::Galleries),
-        show_me: Some("search-save"),
         tour: None,
     },
     Topic {
@@ -1353,8 +1333,8 @@ your order mixes them, the labels step aside.
 A hidden screen is still in the palette, and under its key if it has one. If you hide Downloads, a small Downloads button with a \
 count still shows at the foot of the sidebar while something downloads.
 
-Drag the sidebar's right edge to make it wider or narrower, and double-click the edge to reset it. Saved searches, \
-Collections and Smart folders fold up when you click their headings, and stay folded.
+Drag the sidebar's right edge to make it wider or narrower, and double-click the edge to reset it. Collections \
+and Smart folders fold up when you click their headings, and stay folded.
 
 To give the screen the whole window, fold the sidebar away with the button at its top right, \
 {key:app.toggle_sidebar}, or Fold the sidebar in the View menu. It stays folded, on every screen and the next time \
@@ -1656,19 +1636,29 @@ group leaves its tags on your galleries. {key:edit.undo} takes any change back."
     Topic {
         id: "smart-folders",
         title: "Smart folders",
-        keywords: &["smart", "folder", "rules", "automatic", "match", "any", "all", "sidebar"],
+        keywords: &[
+            "smart", "folder", "rules", "automatic", "match", "any", "all", "sidebar", "save", "saved", "search", "keep",
+            "bookmark",
+        ],
         body: "\
 A smart folder fills itself: it shows the galleries its rules match now, so a gallery you rate or label later \
 joins it by itself. They are listed in the sidebar under **Smart folders**; the + beside it makes a new one.
+
+**Save**, beside the search on **Galleries**, on **Starred** and in a search across the library, makes one from \
+the search: give it a name (it starts as the search itself) and press Enter. One click on it opens it where you \
+saved it: a search across the library or on **Starred** opens there, with its search in the box.
 
 - Each rule is a field (a tag, a site, the size, the rating, the colour label, the date added, a note, unseen), \
 how to compare and a value. **Add a rule** adds another.
 - **Match all** shows the galleries every rule fits, **Match any** those any rule fits.
 - **Edit as text** shows the rules as a search (see [searching with fields](help:search-syntax)), to write what \
 the rows can't.
-- Right-click a smart folder in the sidebar to rename it, edit its rules or delete it; its galleries stay.
+- Right-click a smart folder in the sidebar to rename it, edit its rules or delete it; its galleries stay. Or tab \
+to it and press {key:smart.rename} to rename it or {key:smart.delete} to delete it.
+- You can keep 100 smart folders. One whose search no longer reads opens saying what is wrong.
 
-{key:edit.undo} takes any of it back. With a key smart folders are encrypted with the library.",
+{key:edit.undo} takes any of it back. With a key smart folders are encrypted with the library, and they show only \
+while it is open.",
         place: Some(Place::Galleries),
         show_me: Some("smart-new"),
         tour: None,
@@ -2098,6 +2088,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Saved searches are smart folders now: Save beside a search makes a smart folder, and the searches you \
+saved are in the sidebar under Smart folders, each opening where you saved it.",
             "Statistics moved to Settings, as its own page: open it there or from the palette. Galleries' More \
 menu no longer lists it.",
             "Plugins no longer shows a Directory tab: the plugin directory isn't open yet, and the tab only said so. \

@@ -90,11 +90,11 @@ fn sections_table() {
             "nav.duplicates",
             "smart",
             "nav.trash",
-            "searches",
             "collections"
         ]
     );
-    // a save from before Import was a row: Import comes in under Downloads, and the groups keep their labels
+    // a save from before Import was a row (and with Saved searches, which became smart folders): Import comes in
+    // under Downloads, "searches" is read as not there, and the groups keep their labels
     let before = SidebarPrefs {
         order: strings(&[
             "nav.starred",
@@ -105,9 +105,12 @@ fn sections_table() {
             "collections",
             "smart",
         ]),
+        hidden: strings(&["searches"]),
+        collapsed: strings(&["searches"]),
         ..SidebarPrefs::default()
     };
     assert_eq!(sections(&before), SECTIONS);
+    assert!(!SECTIONS.contains(&"searches") && before.shows("smart") && !before.is_collapsed("smart"));
     assert!(group_labels(&sections(&before)).is_some());
     // the width is kept inside its range when read
     let wide = SidebarPrefs {
@@ -524,7 +527,6 @@ fn sidebar_flow(cx: &mut TestAppContext) {
             "nav.duplicates",
             "nav.downloads",
             "nav.import",
-            "searches",
             "collections",
             "smart"
         ]
@@ -750,7 +752,7 @@ fn group_labels_follow_the_order() {
     let default = sections(&SidebarPrefs::default());
     assert_eq!(
         group_labels(&default),
-        Some(vec![None, Some("Get"), None, Some("Tidy"), None, None, None, None]),
+        Some(vec![None, Some("Get"), None, Some("Tidy"), None, None, None]),
         "Starred under Library, which is drawn over Galleries"
     );
     // Trash above Duplicates and Starred hidden: still whole groups
@@ -761,7 +763,7 @@ fn group_labels_follow_the_order() {
     // Tidy split by Downloads, Get above Starred, a row below a list: no labels
     assert_eq!(group_labels(&["nav.trash", "nav.downloads", "nav.duplicates"]), None);
     assert_eq!(group_labels(&["nav.downloads", "nav.starred"]), None);
-    assert_eq!(group_labels(&["nav.starred", "searches", "nav.trash"]), None);
+    assert_eq!(group_labels(&["nav.starred", "collections", "nav.trash"]), None);
 }
 
 /// Import is a sidebar row under Get (M31 decision 4): it opens the Import screen, as Import a folder does, and

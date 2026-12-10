@@ -478,7 +478,7 @@ fn merge_keyboard(cx: &mut TestAppContext) {
     assert_eq!(targets, ["beta", "delta", "gamma"]);
 }
 
-/// F2 renames what has the keyboard: with no pick on Galleries it does nothing (never a saved search's rename), and
+/// F2 renames what has the keyboard: with no pick on Galleries it does nothing (never a smart folder's rename), and
 /// in the Galleries search box it doesn't open Rename for the gallery picked behind it.
 #[gpui_kit::test]
 fn f2_scoped(cx: &mut TestAppContext) {
@@ -486,7 +486,8 @@ fn f2_scoped(cx: &mut TestAppContext) {
     let data = library(d.path(), None, &[("alpha", 1), ("beta", 1)]);
     let (view, cx) = open(cx, &data, d.path());
     let g = grid(&view, cx);
-    let nothing = |cx: &mut VisualTestContext| view.read_with(cx, |a, _| a.regroup.is_none() && a.renaming.is_none());
+    let nothing =
+        |cx: &mut VisualTestContext| view.read_with(cx, |a, _| a.regroup.is_none() && a.smart_dialog.is_none());
     keys(cx, "f2");
     assert!(nothing(cx), "no pick: nothing");
     let c = card(&g, cx, "alpha");

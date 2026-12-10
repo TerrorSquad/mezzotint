@@ -1,20 +1,20 @@
-//! Saved searches: `<data>/stillroom/searches.json` `searches` (sealed with a key), changed only through
-//! `Edit::Searches`, so saving, renaming and deleting one undo.
+//! Saved searches (M14) became smart folders on 2026-12-10 (ADR 0017's amendment): `<data>/stillroom/searches.json`
+//! `searches` (sealed with a key) is now only read, once, at open (`fold_searches`), and emptied after its entries are
+//! smart folders. Nothing else reads or writes it.
 
+use crate::collections::collection_id;
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::query::MAX_QUERY;
+use crate::smart::{MAX_SMART, Match, Place, SmartFolder, new_id, tidy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub(crate) const FILE: &str = "searches.json";
-pub const MAX_SEARCHES: usize = 100;
-/// In characters.
-pub const MAX_NAME: usize = 60;
-const ID_CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
 
+/// An entry of `searches.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SavedSearch {
+pub(crate) struct SavedSearch {
     pub id: String,
     pub name: String,
     /// The query's canonical text.
@@ -22,77 +22,70 @@ pub struct SavedSearch {
     pub place: Place,
 }
 
-/// Where a saved search runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Place {
-    Galleries,
-    /// Every picture of the library.
-    Pictures,
-    Starred,
-}
-
-/// A fresh id: 8 characters of a-z0-9, not in `taken`.
-#[must_use]
-pub fn new_id(taken: &[SavedSearch]) -> String {
-    loop {
-        let id: String = (0..8)
-            .map(|_| char::from(ID_CHARS[rand::random_range(0..ID_CHARS.len())]))
-            .collect();
-        if !taken.iter().any(|s| s.id == id) {
-            return id;
-        }
-    }
-}
-
-/// Names trimmed and cut to `MAX_NAME` characters, queries cut to `MAX_QUERY`, an id seen before dropped, at most
-/// `MAX_SEARCHES` kept.
-pub fn tidy(list: impl IntoIterator<Item = SavedSearch>) -> Vec<SavedSearch> {
+/// A `searches.json` value's list, entry by entry: one that doesn't read is dropped, an id seen before too, queries
+/// cut to `MAX_QUERY` (as the search box parsed them).
+fn from_file(v: &Value) -> Vec<SavedSearch> {
     let mut ids = std::collections::HashSet::new();
-    list.into_iter()
+    let entries = v
+        .get("searches")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    entries
+        .iter()
+        .filter_map(|e| SavedSearch::deserialize(e).ok())
         .filter(|s| ids.insert(s.id.clone()))
-        .take(MAX_SEARCHES)
         .map(|mut s| {
             s.query = s.query.chars().take(MAX_QUERY).collect();
-            s.name = s
-                .name
-                .trim()
-                .chars()
-                .take(MAX_NAME)
-                .collect::<String>()
-                .trim_end()
-                .to_string();
             s
         })
         .collect()
 }
 
-/// A `searches.json` value's list, entry by entry: one that doesn't read is dropped.
-pub(crate) fn from_file(v: &Value) -> Vec<SavedSearch> {
-    let entries = v
-        .get("searches")
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
-    tidy(entries.iter().filter_map(|e| SavedSearch::deserialize(e).ok()))
-}
-
 impl OpenLibrary {
-    /// `searches.json`'s `searches`, read entry by entry: a bad entry is dropped, names trimmed and cut to 60
-    /// characters, at most 100 kept; missing or not JSON is empty; a sealed file that won't open is an error.
-    pub fn searches(&self) -> Result<Vec<SavedSearch>, LibraryError> {
-        Ok(from_file(&self.read_own_json(FILE, Value::Null)?))
-    }
-
-    /// Replaces the list (only the `searches` key), returning the list before as read back (tidied): undoing restores
-    /// that tidied list, not the file's raw bytes.
-    pub(crate) fn replace_searches(&self, list: &[SavedSearch]) -> Result<Vec<SavedSearch>, LibraryError> {
-        let mut before = Vec::new();
-        let list = serde_json::to_value(tidy(list.iter().cloned())).map_err(std::io::Error::other)?;
-        self.update_own_json(FILE, |v| {
-            before = from_file(v);
-            v["searches"] = list;
-        })?;
-        Ok(before)
+    /// Moves the saved searches into the smart folders, Match all, each at its place (its id kept when free and in a
+    /// smart folder's form, else a fresh one); then `searches.json` keeps only what didn't fit under `MAX_SMART` (an
+    /// empty list once all did: the file is never removed). A search already there as a folder (the same name, text
+    /// and place) is left out, so a run cut short between the two writes never makes a folder twice. A format
+    /// upgrade at open, not an edit: it has no undo step. Both files are written as their own writers write them
+    /// (sealed with a key, atomic).
+    pub(crate) fn fold_searches(&self) -> Result<(), LibraryError> {
+        let searches = from_file(&self.read_own_json(FILE, Value::Null)?);
+        if searches.is_empty() {
+            return Ok(());
+        }
+        let mut folders = self.smart_folders()?;
+        let mut left = Vec::new();
+        for s in searches {
+            let taken: Vec<&str> = folders.iter().map(|f| f.id.as_str()).collect();
+            let id = if collection_id(&s.id) && !taken.contains(&s.id.as_str()) {
+                s.id.clone()
+            } else {
+                new_id(&taken)
+            };
+            // as the file will hold it (the name trimmed and cut), so it compares with what a cut-short run wrote
+            let f = tidy([SmartFolder {
+                id,
+                name: s.name.clone(),
+                matches: Match::All,
+                query: s.query.clone(),
+                place: s.place,
+            }])
+            .remove(0);
+            if folders
+                .iter()
+                .any(|o| o.name == f.name && o.query == f.query && o.place == f.place)
+            {
+                continue;
+            }
+            if folders.len() >= MAX_SMART {
+                left.push(s);
+            } else {
+                folders.push(f);
+            }
+        }
+        self.apply_smart(&folders)?;
+        let left = serde_json::to_value(left).map_err(std::io::Error::other)?;
+        self.update_own_json(FILE, |v| v["searches"] = left)
     }
 }
 
@@ -100,14 +93,15 @@ impl OpenLibrary {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
-    use crate::edits::Edit;
     use crate::key::Key;
     use crate::sealed::is_sealed;
     use serde_json::json;
 
     const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-    fn library(keyed: bool) -> (tempfile::TempDir, OpenLibrary) {
+    /// A copy of the fixture library with `searches` and `folders` written as an older Mezzotint left them, then
+    /// opened.
+    fn library(keyed: bool, searches: &Value, folders: &Value) -> (tempfile::TempDir, OpenLibrary) {
         let d = tempfile::tempdir().unwrap();
         let data = d.path().join("data");
         let name = if keyed { "keyed" } else { "plain" };
@@ -116,6 +110,12 @@ mod tests {
             &data,
         );
         let key = keyed.then(|| Key::parse(K1).unwrap());
+        let own = data.join("stillroom");
+        std::fs::create_dir_all(&own).unwrap();
+        for (file, v) in [(FILE, searches), (crate::smart::FILE, folders)] {
+            let bytes = serde_json::to_vec(v).unwrap();
+            crate::stored::write_stored(&own.join(file), &bytes, key.as_ref()).unwrap();
+        }
         let lib = OpenLibrary::open(data, &|_| None, key).unwrap();
         (d, lib)
     }
@@ -132,98 +132,104 @@ mod tests {
         }
     }
 
-    fn entry(i: usize) -> Value {
-        json!({"id": format!("id{i:06}"), "name": format!("  search {i} "), "query": "w>10", "place": "galleries"})
+    fn left(lib: &OpenLibrary) -> Vec<SavedSearch> {
+        from_file(&lib.read_own_json(FILE, Value::Null).unwrap())
     }
 
-    fn lenient(keyed: bool) {
-        let (_d, lib) = library(keyed);
-        assert!(lib.searches().unwrap().is_empty(), "missing is empty");
-        let mut list = vec![
-            json!({"id": "x", "name": "no place", "query": "a"}),
-            json!(7),
-            json!({"id": "long", "name": "é".repeat(200), "query": "c".repeat(900), "place": "starred"}),
-            json!({"id": "long", "name": "the same id again", "query": "dogs", "place": "galleries"}),
-        ];
-        list.extend((0..120).map(entry));
-        lib.update_own_json(FILE, |v| {
-            v["searches"] = Value::Array(list);
-            v["other"] = json!({"kept": true});
-        })
-        .unwrap();
-        let got = lib.searches().unwrap();
-        assert_eq!(got.len(), MAX_SEARCHES);
-        assert_eq!(got[0].name, "é".repeat(MAX_NAME));
-        assert_eq!(got[0].place, Place::Starred);
-        assert_eq!(got[0].query, "c".repeat(MAX_QUERY), "cut to what the box parses");
-        assert!(
-            got.iter().filter(|s| s.id == "long").count() == 1,
-            "an id once: the first"
+    fn old_files() -> (Value, Value) {
+        let searches = json!({"searches": [
+            {"id": "abcd1234", "name": "Big", "query": "w>1000", "place": "galleries"},
+            {"id": "BAD id", "name": "Mine", "query": "starred", "place": "pictures"},
+            {"id": "aaaaaaaa", "name": "Taken id", "query": "rating>=4", "place": "starred"},
+            {"id": "x", "name": "no place", "query": "a"},
+        ], "other": 1});
+        // a folder from before places: no `place`
+        let folders = json!({"folders": [{"id": "aaaaaaaa", "name": "Red", "matches": "any", "query": "label:red"}]});
+        (searches, folders)
+    }
+
+    fn merges(keyed: bool) {
+        let (searches, folders) = old_files();
+        let (_d, lib) = library(keyed, &searches, &folders);
+        let got = lib.smart_folders().unwrap();
+        let shape: Vec<_> = got
+            .iter()
+            .map(|f| (f.name.as_str(), f.query.as_str(), f.place, f.matches))
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                ("Red", "label:red", Place::Galleries, Match::Any),
+                ("Big", "w>1000", Place::Galleries, Match::All),
+                ("Mine", "starred", Place::Pictures, Match::All),
+                ("Taken id", "rating>=4", Place::Starred, Match::All),
+            ],
+            "the old folder reads as galleries; an entry that doesn't read was never a search"
         );
-        assert_eq!(got[1].name, "search 0");
-        assert_eq!(got[99].id, "id000098");
-
-        let path = lib.paths().own_dir.join(FILE);
-        let raw = std::fs::read(&path).unwrap();
-        assert_eq!(is_sealed(&raw), keyed);
-        if keyed {
-            assert!(!raw.windows(6).any(|w| w == b"search"), "names never plain on disk");
+        assert_eq!(got[1].id, "abcd1234", "the id kept");
+        assert!(collection_id(&got[2].id) && collection_id(&got[3].id) && got[3].id != "aaaaaaaa");
+        assert_eq!(left(&lib), Vec::new());
+        let raw = lib.read_own_json(FILE, Value::Null).unwrap();
+        assert_eq!(raw["other"], json!(1), "emptied, its other keys kept");
+        for file in [FILE, crate::smart::FILE] {
+            let bytes = std::fs::read(lib.paths().own_dir.join(file)).unwrap();
+            assert_eq!(is_sealed(&bytes), keyed, "{file}");
         }
-        lib.replace_searches(&got[..2]).unwrap();
-        let v: Value = lib.read_own_json(FILE, Value::Null).unwrap();
-        assert_eq!(v["other"], json!({"kept": true}), "other keys survive a write");
-        assert_eq!(lib.searches().unwrap(), got[..2].to_vec());
-        assert_eq!(is_sealed(&std::fs::read(&path).unwrap()), keyed);
+
+        // again (a second open): nothing changes
+        let before = std::fs::read(lib.paths().own_dir.join(crate::smart::FILE)).unwrap();
+        lib.fold_searches().unwrap();
+        assert_eq!(
+            std::fs::read(lib.paths().own_dir.join(crate::smart::FILE)).unwrap(),
+            before
+        );
+        // cut short after the folders were written: the searches back in the file make no second folder
+        lib.update_own_json(FILE, |v| v["searches"] = searches["searches"].clone())
+            .unwrap();
+        lib.fold_searches().unwrap();
+        assert_eq!(lib.smart_folders().unwrap(), got);
+        assert_eq!(left(&lib), Vec::new());
     }
 
     #[test]
-    fn searches_lenient() {
-        lenient(false);
-        let (_d, lib) = library(false);
-        std::fs::write(lib.paths().own_dir.join(FILE), b"not json").unwrap();
-        assert!(lib.searches().unwrap().is_empty(), "not JSON is empty");
+    fn searches_fold_into_smart() {
+        merges(false);
     }
 
     #[test]
-    fn searches_sealed() {
-        lenient(true);
-        let (_d, lib) = library(true);
-        // sealed under another key: an error, never an empty list that a write would then replace
-        let other = Key::parse("AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
-        crate::stored::write_stored(&lib.paths().own_dir.join(FILE), b"{}", Some(&other)).unwrap();
-        assert!(lib.searches().is_err());
+    fn searches_fold_into_smart_sealed() {
+        merges(true);
     }
 
     #[test]
-    fn searches_edit_undoes() {
-        for keyed in [false, true] {
-            let (_d, lib) = library(keyed);
-            let start = tidy((0..3).map(|i| SavedSearch::deserialize(entry(i)).unwrap()));
-            lib.replace_searches(&start).unwrap();
-            let path = lib.paths().own_dir.join(FILE);
-            let before: Value = lib.read_own_json(FILE, Value::Null).unwrap();
-            let mut next = start.clone();
-            next.remove(1);
-            next.push(SavedSearch {
-                id: new_id(&next),
-                name: "New".into(),
-                query: "-starred".into(),
-                place: Place::Pictures,
-            });
-            let applied = lib.apply(&Edit::Searches(next.clone()), 0).unwrap();
-            assert_eq!(lib.searches().unwrap(), next);
-            assert_eq!(applied.undo, Edit::Searches(start));
-            lib.apply(&applied.undo, 0).unwrap();
-            let after: Value = lib.read_own_json(FILE, Value::Null).unwrap();
-            assert_eq!(after, before);
-            assert_eq!(is_sealed(&std::fs::read(&path).unwrap()), keyed);
-        }
+    fn searches_fold_keeps_what_doesnt_fit() {
+        let folders: Vec<Value> = (0..MAX_SMART - 1)
+            .map(|i| json!({"id": format!("f{i:07}"), "name": format!("F{i}"), "matches": "all", "query": ""}))
+            .collect();
+        let searches = json!({"searches": [
+            {"id": "s0000001", "name": "One", "query": "a", "place": "galleries"},
+            {"id": "s0000002", "name": "Two", "query": "b", "place": "pictures"},
+        ]});
+        let (_d, lib) = library(false, &searches, &json!({ "folders": folders }));
+        let got = lib.smart_folders().unwrap();
+        assert_eq!(got.len(), MAX_SMART);
+        assert_eq!(got.last().unwrap().name, "One");
+        let rest = left(&lib);
+        assert_eq!(rest.len(), 1, "what didn't fit stays a saved search, never lost");
+        assert_eq!(rest[0].name, "Two");
+        // a folder deleted later: the next open takes it in
+        lib.apply_smart(&got[1..]).unwrap();
+        lib.fold_searches().unwrap();
+        assert_eq!(lib.smart_folders().unwrap().last().unwrap().name, "Two");
+        assert_eq!(left(&lib), Vec::new());
     }
 
     #[test]
-    fn new_ids() {
-        let id = new_id(&[]);
-        assert_eq!(id.len(), 8);
-        assert!(id.bytes().all(|b| ID_CHARS.contains(&b)));
+    fn searches_fold_nothing_writes_nothing() {
+        let (_d, lib) = library(false, &json!({"searches": []}), &json!({"folders": []}));
+        let path = lib.paths().own_dir.join(crate::smart::FILE);
+        std::fs::remove_file(&path).unwrap();
+        lib.fold_searches().unwrap();
+        assert!(!path.exists(), "no saved searches: no smart-folders.json made");
     }
 }

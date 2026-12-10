@@ -220,7 +220,6 @@ fn diary_records_no_text(cx: &mut TestAppContext) {
         "collection-name",
         "collection-picker",
         "regroup",
-        "rename-search",
         "tag-group-name",
         "export",
         "colour-picker",

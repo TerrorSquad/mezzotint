@@ -49,7 +49,7 @@ use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::looks::LookSearch;
 use mezzotint_core::query::{Clause, Field, Term};
 use mezzotint_core::query_sql::PictureScope;
-use mezzotint_core::searches::Place;
+use mezzotint_core::smart::Place;
 use mezzotint_core::views::GalleryView;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;

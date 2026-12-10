@@ -10,7 +10,7 @@ use mezzotint_core::labels::{Colour, Rated, TagGroup};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::query::parse;
 use mezzotint_core::sealed::is_sealed;
-use mezzotint_core::smart::{MAX_SMART, Match, SmartFolder};
+use mezzotint_core::smart::{MAX_SMART, Match, Place, SmartFolder};
 use mezzotint_core::stored::write_stored;
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -41,6 +41,7 @@ fn folder(id: &str, name: &str, matches: Match, query: &str) -> SmartFolder {
         name: name.into(),
         matches,
         query: query.into(),
+        place: Place::Galleries,
     }
 }
 

@@ -1,9 +1,11 @@
 //! Smart folders on screen (ADR 0017): the sidebar's Smart folders section (drawn only with a library open), and
 //! the rule dialog. A folder is a search's text plus Match all or any; the dialog's rule rows are clauses of that
 //! text (field, operator, value), and **Edit as text** shows the text itself. Every change is one
-//! `Edit::SmartFolders` with the whole new list, so it undoes; the list and rule maths here are pure.
+//! `Edit::SmartFolders` with the whole new list, so it undoes; the list and rule maths here are pure. A folder made
+//! by a search's Save (`MezzotintApp::save_search`) keeps that search's place: all pictures and Starred open their
+//! grid with the text in the box (`MezzotintApp::open_smart`), so the dialog offers Match any only for galleries.
 
-use crate::actions::{self, NewSmartFolder, OpenSmartFolder};
+use crate::actions::{self, DeleteSmartFolder, NewSmartFolder, OpenSmartFolder, RenameSmartFolder};
 use crate::app::{MezzotintApp, Screen};
 use crate::chrome;
 use crate::look;
@@ -20,9 +22,9 @@ use gpui_kit::{
     IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, Window, div, rems,
 };
+use mezzotint_core::collections::MAX_NAME;
 use mezzotint_core::query::{Clause, Cmp, Term, colour_word, parse};
-use mezzotint_core::searches::MAX_NAME;
-use mezzotint_core::smart::{MAX_SMART, Match, SmartFolder, new_id};
+use mezzotint_core::smart::{MAX_SMART, Match, Place, SmartFolder, new_id};
 use std::collections::HashSet;
 
 /// What one rule row asks about: each is one clause of the folder's text.
@@ -279,6 +281,7 @@ pub fn shown(screen: &Screen, list: Option<&[SmartFolder]>) -> Option<SmartFolde
                 name: "Smart folder".into(),
                 matches: Match::Any,
                 query: String::new(),
+                place: Place::Galleries,
             }),
     )
 }
@@ -318,6 +321,8 @@ pub struct SmartDialog {
     pub id: Option<String>,
     /// Rename: the name only.
     pub rename_only: bool,
+    /// Where the folder runs: only the galleries' join by Match any (a picture grid's box joins by AND).
+    pub place: Place,
     pub name: Entity<InputState>,
     pub matches: Match,
     pub rows: Vec<RuleRow>,
@@ -366,6 +371,7 @@ impl SmartDialog {
             list,
             id,
             rename_only,
+            place: folder.as_ref().map_or(Place::Galleries, |f| f.place),
             name,
             matches: folder.as_ref().map_or(Match::All, |f| f.matches),
             rows: Vec::new(),
@@ -576,11 +582,13 @@ impl SmartDialog {
             (Some(_), true) => "Renamed the smart folder",
             (Some(_), false) => "Changed the smart folder's rules",
         };
+        // the place stays where Save made it (a new folder is the galleries')
         let folder = SmartFolder {
             id,
             name,
             matches,
             query,
+            place: self.place,
         };
         cx.emit(SmartClosed(Some((words.to_string(), folder))));
     }
@@ -601,12 +609,15 @@ impl SmartDialog {
                 .on_click(cx.listener(move |v, _, _, cx| v.set_matches(m, cx)));
             if self.matches == m { b.primary() } else { b.outline() }
         };
+        let galleries = self.place == Place::Galleries;
         div()
             .id("smart-match")
             .flex()
             .gap_1()
-            .child(choice("smart-match-all", "Match all", Match::All, cx))
-            .child(choice("smart-match-any", "Match any", Match::Any, cx))
+            .when(galleries, |d| {
+                d.child(choice("smart-match-all", "Match all", Match::All, cx))
+                    .child(choice("smart-match-any", "Match any", Match::Any, cx))
+            })
             .child(div().flex_1())
             .child(
                 Button::new("smart-as-text")
@@ -778,15 +789,31 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     let mut rows = Vec::new();
     for (i, f) in list.iter().enumerate() {
         let id = SharedString::from(format!("smart-{i}"));
-        let current = app.screen == Screen::SmartFolder(f.id.clone());
+        let current = match f.place {
+            Place::Galleries => app.screen == Screen::SmartFolder(f.id.clone()),
+            Place::Pictures => app.screen == Screen::Search(f.query.clone()),
+            // Starred with its text in the box is Starred still
+            Place::Starred => false,
+        };
         let focus = chrome::keyed_focus(id.clone(), window, cx);
         let (open, menu_id, root) = (f.id.clone(), f.id.clone(), app.root_focus());
+        let (rename, delete) = (f.id.clone(), f.id.clone());
         rows.push(
             div()
                 .id(id)
                 .test_support()
                 .track_focus(&focus)
                 .tab_index(0)
+                // the row's own keys (the menu's actions, bound in this context) act on this row
+                .key_context(actions::SMART_FOLDER)
+                .on_action(cx.listener(move |app, a: &RenameSmartFolder, window, cx| {
+                    let id = if a.id.is_empty() { &rename } else { &a.id };
+                    app.open_smart_dialog(Some(id.clone()), true, window, cx);
+                }))
+                .on_action(cx.listener(move |app, a: &DeleteSmartFolder, _, cx| {
+                    let id = if a.id.is_empty() { &delete } else { &a.id };
+                    app.delete_smart_folder(id, cx);
+                }))
                 .border_1()
                 .border_color(gpui_kit::transparent_black())
                 .focus_visible(move |st| st.border_color(ring))
@@ -928,6 +955,7 @@ mod tests {
             name: name.into(),
             matches: Match::All,
             query: String::new(),
+            place: mezzotint_core::smart::Place::Galleries,
         };
         let list = vec![f("aaaaaaaa", "Best")];
         assert!(with_folder(&list, f("aaaaaaaa", "Best")).is_none(), "nothing changes");

@@ -7,13 +7,12 @@
 pub mod events;
 pub mod plan;
 
-use crate::collections::collection_id;
+use crate::collections::{MAX_NAME, collection_id};
 use crate::edits::{Applied, Edit};
 use crate::labels::{Colour, replace_entries};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::query::{MAX_QUERY, parse};
-use crate::searches::MAX_NAME;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;

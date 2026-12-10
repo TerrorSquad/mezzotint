@@ -13,7 +13,7 @@ use mezzotint_core::ports::port_util::site_of;
 use mezzotint_core::query::{Clause, Cmp, Query, Shape, Term, parse, shape_of};
 use mezzotint_core::query_sql::PictureScope;
 use mezzotint_core::seen::SeenWriter;
-use mezzotint_core::smart::{Match, SmartFolder};
+use mezzotint_core::smart::{Match, Place, SmartFolder};
 use mezzotint_core::stored::write_stored;
 use proptest::prelude::*;
 use serde_json::json;
@@ -499,7 +499,7 @@ proptest! {
         for q in &queries {
             prop_assert_eq!(lib.galleries_matching(q, &now).unwrap(), oracle_galleries(&lib, q, &now, false), "{}", q);
             for matches in [Match::All, Match::Any] {
-                let f = SmartFolder { id: "smart001".into(), name: "s".into(), matches, query: q.to_string() };
+                let f = SmartFolder { id: "smart001".into(), name: "s".into(), matches, query: q.to_string(), place: Place::Galleries };
                 prop_assert_eq!(
                     lib.smart_galleries(&f, &now).unwrap(),
                     oracle_galleries(&lib, q, &now, matches == Match::Any),
@@ -578,6 +578,7 @@ fn hostile_values_bound() {
                 name: h.into(),
                 matches: Match::Any,
                 query: format!("{quoted} label:red rating>=4 -unseen"),
+                place: Place::Galleries,
             };
             assert!(
                 lib.smart_galleries(&f, &now).unwrap().is_empty(),
