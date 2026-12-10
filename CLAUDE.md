@@ -394,8 +394,8 @@ a test that opens the old shape.
   where saved files and pages expect them (`js.rs`, `utf16.rs`). Its own lints (not the workspace's pedantic set).
   mezzotint-core names it only in `src/ports.rs`.
 - `crates/mezzotint-plugins` (ADR 0023, docs/plugins.md): the plugin host, behind mezzotint-app's default-on
-  `plugins` feature; core and the CLI never depend on it (wasmtime-free). `wit/` (package `stillroom:plugin@0.1.0`,
-  an interface per hook and per permission), `manifest.rs` (the `stillroom-plugin` custom section, pure),
+  `plugins` feature; core and the CLI never depend on it (wasmtime-free). `wit/` (package `mezzotint:plugin@0.1.0`,
+  an interface per hook and per permission), `manifest.rs` (the `mezzotint-plugin` custom section, pure),
   `permission.rs`, `runtime.rs` (wasmtime, limits, one fresh store per call, `stop_all`), `grants.rs`
   (`plugins.json` and `plugins/<id>.wasm`), `caps/` (one file per permission: library, pictures, write, import,
   export) and `host.rs` (`PluginHost`, one per open library: `call`, `stop_all`, `refuse`, `offered`), and the
