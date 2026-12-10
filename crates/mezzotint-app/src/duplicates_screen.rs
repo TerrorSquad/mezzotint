@@ -267,6 +267,18 @@ impl DuplicatesView {
         self.current().map(|(i, _, _)| &self.pairs[i])
     }
 
+    /// Where the toolbar says you are: "Pair 3 of 2,000"; nothing once every pair is decided.
+    #[must_use]
+    pub fn where_text(&self) -> Option<String> {
+        self.current().map(|(_, at, of)| {
+            format!(
+                "Pair {} of {}",
+                crate::looks_view::thousands(at),
+                crate::looks_view::thousands(of)
+            )
+        })
+    }
+
     /// Pairs not decided yet.
     #[must_use]
     pub fn undecided(&self) -> usize {
@@ -578,12 +590,32 @@ impl DuplicatesView {
             meta.push(size_label(s.bytes));
         }
         meta.push(kind(file));
+        // the picture's own shape (the thumbnail's, else the listed size), so its box hugs it and the details sit
+        // right under it: a box filling the height left them far below a wide picture (review 2026-12-10)
+        #[allow(clippy::cast_precision_loss)] // picture sides are far below f32's exact range
+        let ratio = self
+            .shown_image(at)
+            .map(|i| {
+                let s = i.size(0);
+                (s.width.0 as f32, s.height.0 as f32)
+            })
+            .or_else(|| side.and_then(|s| s.pixels).map(|(w, h)| (w as f32, h as f32)))
+            .filter(|(w, h)| *w > 0. && *h > 0.)
+            .map_or(4. / 3., |(w, h)| w / h);
+        let details = if at == 0 {
+            "duplicate-left-details"
+        } else {
+            "duplicate-right-details"
+        };
         div()
             .id(id)
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
+            .min_h_0()
+            // picture and details as one block, in the middle of the height
+            .justify_center()
             .gap_2()
             .child(
                 div()
@@ -592,7 +624,9 @@ impl DuplicatesView {
                     } else {
                         "duplicate-right-picture"
                     })
-                    .flex_1()
+                    .w_full()
+                    .aspect_ratio(ratio)
+                    .flex_shrink(1.)
                     .min_h_0()
                     .rounded(theme.radius_lg)
                     .bg(theme.secondary)
@@ -602,57 +636,59 @@ impl DuplicatesView {
                             cx.notify();
                         }
                     }))
-                    .child(media),
+                    .child(media)
+                    .test_support(),
             )
             .child(
                 div()
+                    .id(details)
                     .flex()
-                    .items_center()
+                    .flex_col()
+                    .flex_shrink_0()
                     .gap_2()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .child(chrome::text(side.map_or_default(|s| s.title.clone()))),
-                    )
-                    .when(big == Some(at), |d| {
-                        d.child(
-                            div()
-                                .flex_shrink_0()
-                                .px_1()
-                                .rounded(theme.radius)
-                                .bg(theme.accent)
-                                .text_color(theme.accent_foreground)
-                                .text_size(rems(0.75))
-                                .child("Bigger"),
-                        )
-                    }),
+                    .child(Self::title_row(at, big, side, cx))
+                    .child(chrome::meta(meta.join(" \u{b7} "), cx))
+                    .test_support(),
             )
-            .child(chrome::meta(meta.join(" \u{b7} "), cx))
             .test_support()
             .into_any_element()
     }
 
-    /// The pair's five choices, on the toolbar: each with its key beside its name, so the keys are learnt from the
-    /// buttons. They act on the pair on show while it is undecided (or kept both, or not the same).
-    fn choices(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// A side's gallery title, and "Bigger" on the bigger one.
+    fn title_row(at: usize, big: Option<usize>, side: Option<&Side>, cx: &Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .min_w_0()
+            .child(
+                div()
+                    .truncate()
+                    .child(chrome::text(side.map_or_default(|s| s.title.clone()))),
+            )
+            .when(big == Some(at), |d| {
+                d.child(
+                    div()
+                        .flex_shrink_0()
+                        .px_1()
+                        .rounded(theme.radius)
+                        .bg(theme.accent)
+                        .text_color(theme.accent_foreground)
+                        .text_size(rems(0.75))
+                        .child("Bigger"),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// The pair's five choices, on the toolbar. They act on the pair on show while it is undecided (or kept both, or not the same).
+    fn choices(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let live = self.can_decide();
-        let key_muted = cx.theme().muted_foreground;
+        // each key is in its button's tooltip (the registry's, with the key bound now) and in Help: beside the name
+        // too, the bar no longer fit 1024 px at Larger text with the count
         let choice = |id: &'static str, label: &'static str, action: &'static str| {
-            let key = crate::actions::keys_for(action, window);
-            chrome::action_button(id, action)
-                .label(label)
-                .disabled(!live)
-                .when_some(key.split_whitespace().next().map(crate::actions::key_name), |b, key| {
-                    b.child(
-                        div()
-                            .id(SharedString::from(format!("{id}-key")))
-                            .text_size(rems(0.75))
-                            .text_color(key_muted)
-                            .child(crate::chrome::text(key))
-                            .test_support(),
-                    )
-                })
+            chrome::action_button(id, action).label(label).disabled(!live)
         };
         vec![
             crate::showme::anchor(
@@ -698,7 +734,16 @@ impl DuplicatesView {
         let side = rems(STRIP_THUMB).to_pixels(window.rem_size()).as_f32();
         self.strip.update(cx, |t, cx| t.want(wanted, side, window, cx));
         let theme = cx.theme();
-        let (active, hover, ring, muted) = (theme.list_active, theme.sidebar_accent, theme.ring, theme.secondary);
+        // the current row in the accent, as a picked card's ring: a tinted fill and a whole border (the neutral
+        // `list_active` alone was lost among the thumbnails, review 2026-12-10), the border full strength while the
+        // strip has the keyboard
+        let (active, edge, hover, ring, muted) = (
+            theme.primary.opacity(0.14),
+            theme.primary.opacity(0.5),
+            theme.sidebar_accent,
+            theme.ring,
+            theme.secondary,
+        );
         let (muted_fg, radius) = (theme.muted_foreground, theme.radius);
         let focused = self.strip_focus.is_focused(window);
         let selected = self.current().map(|(i, _, _)| i);
@@ -742,10 +787,13 @@ impl DuplicatesView {
                     .gap_2()
                     .p_1()
                     .rounded(radius)
-                    .border_1()
+                    .border_2()
                     .border_color(gpui_kit::transparent_black())
-                    .when(current, |d| d.bg(active).font_weight(FontWeight::MEDIUM))
-                    .when(current && focused, |d| d.border_color(ring))
+                    .when(current, |d| {
+                        d.bg(active)
+                            .border_color(if focused { ring } else { edge })
+                            .font_weight(FontWeight::MEDIUM)
+                    })
                     .when(!current, |d| d.hover(move |s| s.bg(hover)))
                     .child(thumb(&p.a, cx))
                     .child(thumb(&p.b, cx))
@@ -813,9 +861,8 @@ impl DuplicatesView {
 
     /// The toolbar: the title, which pair of how many, the pair's choices once listed, then Find duplicates (Stop
     /// while it runs).
-    fn toolbar(&self, listed: bool, window: &Window, cx: &mut Context<Self>) -> gpui_kit::Div {
+    fn toolbar(&self, listed: bool, cx: &mut Context<Self>) -> gpui_kit::Div {
         let running = matches!(self.finding, Finding::Running(_));
-        let current = self.current();
         let action = if running {
             Button::new("duplicates-stop")
                 .label("Stop")
@@ -824,6 +871,11 @@ impl DuplicatesView {
                     v.stop();
                     cx.notify();
                 }))
+        } else if listed {
+            // the pair's choices fill the bar: finding again is the same command, by its icon (its name the tooltip)
+            chrome::icon_button("duplicates-find", IconName::Search, "Find duplicates")
+                .outline()
+                .on_click(cx.listener(|v, _, _, cx| v.find(cx)))
         } else {
             Button::new("duplicates-find")
                 .icon(IconName::Search)
@@ -831,14 +883,8 @@ impl DuplicatesView {
                 .outline()
                 .on_click(cx.listener(|v, _, _, cx| v.find(cx)))
         };
-        let meta = listed.then(|| {
-            let of = crate::looks_view::thousands(self.pairs.len());
-            SharedString::from(match current {
-                Some((_, at, _)) => format!("Pair {} of {of}", crate::looks_view::thousands(at)),
-                None => format!("{of} pairs"),
-            })
-        });
-        let mut actions = if listed { self.choices(window, cx) } else { Vec::new() };
+        let meta = self.where_text().filter(|_| listed).map(SharedString::from);
+        let mut actions = if listed { self.choices(cx) } else { Vec::new() };
         actions.push(crate::showme::anchor("duplicates-find", action).into_any_element());
         chrome::toolbar("Duplicates", meta, actions, cx)
     }
@@ -893,7 +939,7 @@ impl DuplicatesView {
 }
 
 impl Render for DuplicatesView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.read_sides(cx);
         // a Keep, Not the same, a move or a find changed the pair: the compare view was of the pair before
         if let Some(c) = &self.compare
@@ -904,7 +950,7 @@ impl Render for DuplicatesView {
         let running = matches!(self.finding, Finding::Running(_));
         let current = self.current();
         let listed = !running && !self.pairs.is_empty() && matches!(self.finding, Finding::Done);
-        let toolbar = self.toolbar(listed, window, cx);
+        let toolbar = self.toolbar(listed, cx);
         let centred = |el: AnyElement| {
             div()
                 .id("duplicates-state")

@@ -512,6 +512,18 @@ fn toast_clears_the_details(cx: &mut TestAppContext) {
                     !side.intersects(&toast),
                     "{w}x{h}: the toast {toast:?} over {id} {side:?}"
                 );
+                // the details directly under their picture, not far below it at the area's foot
+                let picture = window.find(format!("{id}-picture")).bounds();
+                let details = window.find(format!("{id}-details")).bounds();
+                assert!(
+                    picture.size.height > gpui_kit::px(40.),
+                    "{w}x{h}: {id}'s picture {picture:?}"
+                );
+                let gap = details.top() - picture.bottom();
+                assert!(
+                    gap >= gpui_kit::px(0.) && gap <= window.rem_size(),
+                    "{w}x{h}: {id}'s details {details:?} {gap:?} under its picture {picture:?}"
+                );
             }
             let strip = window.try_find("duplicates-strip").expect("the strip").bounds();
             assert!(
@@ -520,4 +532,66 @@ fn toast_clears_the_details(cx: &mut TestAppContext) {
             );
         });
     }
+}
+
+/// The toolbar says where you are ("Pair 1 of 3") whole in the smallest window, and at Larger text, where the count
+/// gives way first (as every toolbar's does), keeps every choice whole and on screen.
+#[gpui_kit::test]
+fn toolbar_fits_at_larger_text(cx: &mut TestAppContext) {
+    use mezzotint_app::look::{self, Look, TextSize};
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let meta = screen_view(&view, cx).read_with(cx, |d, _| d.where_text());
+    assert_eq!(meta.as_deref(), Some("Pair 1 of 3"));
+    for (w, h) in [(1024., 700.), (1280., 800.)] {
+        cx.simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(h)));
+        frames(cx);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let rem = window.rem_size();
+            let meta = window.find("toolbar-meta").bounds();
+            let keep = window.find("duplicate-keep-left").bounds();
+            // whole, with room to spare for "Pair 1 of 2,000" (three more characters, under 2 rem)
+            assert!(meta.size.width >= rem * 4., "{w}x{h}: the count cut short: {meta:?}");
+            assert!(
+                keep.left() - meta.right() >= rem * 3.,
+                "{w}x{h}: no room for a longer count: {meta:?} beside {keep:?}"
+            );
+        });
+    }
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1024.), gpui_kit::px(700.)));
+    cx.update(|window, cx| {
+        let look = Look {
+            text_size: TextSize::Larger,
+            ..Look::default()
+        };
+        look::apply(look, window.appearance(), cx);
+    });
+    frames(cx);
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        let width = window.viewport_size().width;
+        let rem = window.rem_size();
+        for id in [
+            "duplicate-keep-left",
+            "duplicate-keep-right",
+            "duplicate-keep-both",
+            "duplicate-not-same",
+            "duplicate-compare",
+            "duplicates-find",
+        ] {
+            let b = window.find(id).bounds();
+            assert!(
+                b.left() >= gpui_kit::px(0.) && b.right() <= width,
+                "{id} off screen: {b:?} in {width:?}"
+            );
+            // Find duplicates is an icon once the pairs are listed
+            let least = if id == "duplicates-find" { rem * 1.5 } else { rem * 3. };
+            assert!(b.size.width > least, "{id} squeezed: {b:?}");
+        }
+    });
 }

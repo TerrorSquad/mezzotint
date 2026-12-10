@@ -1456,12 +1456,13 @@ To find copies of the same picture, open **Duplicates** in the sidebar: see [dup
         keywords: &["duplicate", "copies", "same picture", "near copy", "keep", "dedupe", "twin"],
         body: "\
 **Duplicates** in the sidebar finds near copies: the same picture resized, saved again or kept in two galleries. \
-Press **Find duplicates**; **Stop** ends it early. The pairs are listed in the strip on the left, each with two \
-small thumbnails and how alike they are; the one picked shows large beside it. Click a row, or press \
+Press **Find duplicates** (its search icon finds again once pairs are listed); **Stop** ends it early. The pairs \
+are listed in the strip on the left, each with two small thumbnails and how alike they are; the one picked shows \
+large beside it. Click a row, or press \
 {key:duplicates.prev} and {key:duplicates.next}, to go from pair to pair. Under each picture are its gallery, size in \
 pixels, file size and type, and the bigger one is marked.
 
-The choices are on the toolbar, each with its key beside its name:
+The choices are on the toolbar; pointing at one shows its key:
 
 - **Keep left** ({key:duplicates.keep_left}) or **Keep right** ({key:duplicates.keep_right}) sets the other \
 aside from the gallery named under it: it waits in [the Trash](help:trash) for 30 days, and {key:edit.undo} brings \
