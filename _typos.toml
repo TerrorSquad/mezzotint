@@ -1,9 +1,10 @@
 # typos (crate-ci/typos): spelling in code, Help text and docs. Run by `mise run check` and CI.
 [files]
-# Upstream data (the CLIP tokenizer, the public suffix list, the generated third-party licence texts) and snapshots
-# full of ids and hashes.
+# Upstream data (the CLIP tokenizer, the public suffix list, the generated third-party licence texts), snapshots
+# full of ids and hashes, and the changelog Release Please writes from commit subjects and hashes.
 extend-exclude = [
   "*.snap",
+  "CHANGELOG.md",
   "crates/mezzotint-core/tests/fixtures/",
   "crates/mezzotint-core/src/download/sites/psl.dat",
   "crates/mezzotint-app/assets/third-party.txt",
