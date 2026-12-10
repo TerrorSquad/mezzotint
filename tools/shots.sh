@@ -139,7 +139,6 @@ shot() { away; sleep "${2:-3}"; import -window root "$out/$1-$theme$suffix.png";
 nav_galleries=(70 49)
 nav_downloads=(70 148)
 nav_settings=(181 853)
-nav_help=(150 853)
 nav_duplicates=(70 247)
 settings_security=(250 250) # Settings' Security page in its list on the left
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
@@ -188,9 +187,6 @@ for theme in light dark; do
   # Security, from Settings' list of pages
   at "${settings_security[@]}"
   shot security 2
-  # Help from the sidebar's ?, at its first topic
-  at "${nav_help[@]}"
-  shot help 2
   at "${nav_downloads[@]}"
   shot downloads 3
   # Pause everything from the palette: the banner and "Paused (everything)" on the rows; the same entry resumes, so
