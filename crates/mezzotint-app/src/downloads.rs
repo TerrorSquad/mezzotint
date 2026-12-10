@@ -140,6 +140,8 @@ pub struct DownloadsView {
     /// What Needs attention shows, and the sidebar's badge counts: worked out again at most once a second.
     pub problems: Problems,
     problems_at: Option<Instant>,
+    /// One count owed for when the second is up: a change landed inside it.
+    recount_later: Option<Task<()>>,
     /// Recent lists only one group's rows, from Needs attention's **Show**; Esc or **Show all** ends it.
     pub only: Option<Only>,
     /// The jobs' keyboard while `only` holds: Esc shows them all again.
@@ -938,6 +940,7 @@ impl DownloadsView {
             details_focus: cx.focus_handle(),
             problems: Problems::default(),
             problems_at: None,
+            recount_later: None,
             only: None,
             only_focus: cx.focus_handle(),
         };
@@ -1082,17 +1085,28 @@ impl DownloadsView {
         cx.notify();
     }
 
-    /// Needs attention's groups from the rows as they are, unless they were worked out under `PROBLEMS_EVERY` ago
-    /// (`force` skips the wait: an owner's own action, a read the timer won't follow).
+    /// Needs attention's groups from the rows as they are, at most once a second (`force` skips the wait: an
+    /// owner's own action, a read the timer won't follow). A change inside the second is counted when the second is
+    /// up, never dropped; the first problem after a calm count shows at once.
     pub fn recount(&mut self, force: bool, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
-        if !force
-            && self
-                .problems_at
-                .is_some_and(|t| now.saturating_duration_since(t) < PROBLEMS_EVERY)
-        {
+        let wait = self.problems_at.map_or(Duration::ZERO, |t| {
+            PROBLEMS_EVERY.saturating_sub(now.saturating_duration_since(t))
+        });
+        if !force && !wait.is_zero() && self.problems.count > 0 {
+            if self.recount_later.is_none() {
+                self.recount_later = Some(cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(wait).await;
+                    this.update(cx, |v, cx| {
+                        v.recount_later = None;
+                        v.recount(true, cx);
+                    })
+                    .ok();
+                }));
+            }
             return;
         }
+        self.recount_later = None;
         self.problems_at = Some(now);
         self.problems = Problems::of(&self.rows, &self.downloads.watches());
         // a group that emptied (its rows retried, removed or done) no longer narrows the list

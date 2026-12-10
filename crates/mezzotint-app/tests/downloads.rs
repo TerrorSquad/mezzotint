@@ -1248,6 +1248,35 @@ fn needs_attention_once_a_second(cx: &mut TestAppContext) {
     assert!(!shown(cx, "needs-attention"));
 }
 
+/// A job that turns Failed just after a count shows within the second with nothing else happening: the change
+/// waits for the second to be up, it is never dropped. The first problem after a calm count shows at once.
+#[gpui_kit::test]
+fn needs_attention_change_inside_the_second_lands(cx: &mut TestAppContext) {
+    use mezzotint_app::downloads::PROBLEMS_EVERY;
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let count = |cx: &mut VisualTestContext| screen(&view, cx).read_with(cx, |v, _| v.problems.count);
+    paste(&view, cx, &f.site.url("/g/fine-2-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert!(!shown(cx, "needs-attention"), "all fine, counted");
+    // the shown screen polls, so none of these reads is forced
+    paste(&view, cx, &f.site.url("/g/broken-3-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert!(shown(cx, "needs-attention"), "the first problem shows at once");
+    assert!(shown(cx, "downloads-problems-badge"));
+    assert_eq!(count(cx), 1);
+    paste(&view, cx, &f.site.url("/g/broken-2-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert_eq!(count(cx), 1, "within the second");
+    cx.executor().advance_clock(PROBLEMS_EVERY);
+    cx.run_until_parked();
+    frame(cx);
+    assert_eq!(count(cx), 2, "counted when the second is up");
+}
+
 /// Show narrows Recent to that group's rows; Esc, or Show all, lists them all again.
 #[gpui_kit::test]
 fn needs_attention_show(cx: &mut TestAppContext) {
@@ -1309,9 +1338,6 @@ fn retry_all_from_strip_and_toolbar(cx: &mut TestAppContext) {
     paste(&view, cx, &f.site.url("/g/broken-3-800-0"));
     click(cx, "download-add");
     idle(&view, cx);
-    // the strip counts again on the screen's next read a second on
-    cx.executor().advance_clock(mezzotint_app::downloads::PROBLEMS_EVERY);
-    frame(cx);
     assert!(painted(cx).iter().any(|t| t == "1 picture failed"));
     assert!(available(cx));
     let hits = || f.site.hits_to("/p/broken-1-800-0.png").len();
