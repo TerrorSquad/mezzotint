@@ -1749,7 +1749,7 @@ fn auto_lock(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> [AnyElement;
                     .items_center()
                     .gap_1()
                     .child(label.test_text(label))
-                    .when(label == "Lock after", |d| d.child(help_link("encryption"))),
+                    .when(label == "Lock after", |d| d.child(help_link("auto-lock", "encryption"))),
             )
             .child(control);
         anchor(label, row).into_any_element()

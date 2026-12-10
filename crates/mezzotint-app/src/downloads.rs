@@ -1924,7 +1924,7 @@ impl DownloadsView {
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(chrome::text(title)),
                         )
-                        .child(chrome::help_link("downloading"))
+                        .child(chrome::help_link("download-details", "downloading"))
                         .child(
                             icon_button("download-details-close", IconName::Close, "Close details")
                                 .on_click(cx.listener(|v, _, _, cx| v.close_details(cx))),
@@ -2414,7 +2414,7 @@ impl DownloadsView {
                 .items_center()
                 .gap_1()
                 .child(chrome::meta(WATCH_HINT, cx))
-                .child(chrome::help_link("watching"))
+                .child(chrome::help_link("watch-hint", "watching"))
                 .into_any_element()
         })
     }
@@ -2499,7 +2499,7 @@ impl DownloadsView {
                                     cx.notify();
                                 })),
                         ))
-                        .child(chrome::help_link("downloading")),
+                        .child(chrome::help_link("archive", "downloading")),
                 )
                 .child(crate::showme::anchor(
                     "open-address-list",

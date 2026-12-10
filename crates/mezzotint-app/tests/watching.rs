@@ -275,7 +275,7 @@ fn watch_hint_after_a_finished_download(cx: &mut TestAppContext) {
     assert!(labels_now(cx).contains(&mezzotint_app::downloads::WATCH_HINT.to_string()));
     assert!(labels_now(cx).contains(&"Watch".to_string()));
     let page = mezzotint_app::site::url("watching");
-    click(cx, "help-watching");
+    click(cx, "help-watch-hint");
     assert_eq!(cx.opened_url(), page, "the guide's page, in the browser");
     click(cx, ("job-watch", 0usize));
     assert!(shown(cx, "watching") && !shown(cx, "watch-hint"), "the section instead");

@@ -907,7 +907,7 @@ impl SitesSection {
             .items_center()
             .gap_1()
             .child(section_title(HEALTH_TITLE))
-            .child(chrome::help_link("sites"));
+            .child(chrome::help_link("site-health", "sites"));
         // the heading stays before the first download, so its `?` has somewhere to sit
         let body = if self.health.is_empty() {
             chrome::meta(HEALTH_EMPTY, cx).into_any_element()
@@ -1142,7 +1142,7 @@ impl Render for SitesSection {
                             .test_support(),
                     ))
                     // beside the toggle, not in it: a click on the ? opens Help, not the section
-                    .child(chrome::help_link("sites")),
+                    .child(chrome::help_link("sites", "sites")),
             )
             .when(self.open, |d| d.child(self.body(cx)))
             .test_support()

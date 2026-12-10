@@ -532,7 +532,7 @@ impl Render for WatchingView {
                     .items_center()
                     .gap_1()
                     .child(section_title(format!("Watching ({})", self.subs.len())))
-                    .child(crate::chrome::help_link("watching")),
+                    .child(crate::chrome::help_link("watching", "watching")),
             )
             .when(!rows.is_empty(), |d| {
                 // one card, as "Read before"'s: it scrolls past `ROWS_SHOWN` rows

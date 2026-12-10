@@ -676,11 +676,11 @@ fn help_links_open_the_guide(cx: &mut TestAppContext) {
     click(cx, "box-options");
     frames(cx);
     assert_eq!(
-        cx.update(|window, _| window.find("help-downloading").label().map(str::to_string))
+        cx.update(|window, _| window.find("help-archive").label().map(str::to_string))
             .as_deref(),
         Some("Guide: Downloading")
     );
-    click(cx, "help-downloading");
+    click(cx, "help-archive");
     assert_eq!(cx.opened_url(), mezzotint_app::site::url("downloading"));
     assert_eq!(screen(&view, cx), Screen::Downloads, "the window stays where it was");
     // Settings › Security's, below its rows

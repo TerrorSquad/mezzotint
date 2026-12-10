@@ -131,7 +131,7 @@ mod tests {
         let listed: BTreeSet<String> = GUIDE.iter().map(|p| (*p).to_owned()).collect();
         assert_eq!(listed, files, "GUIDE and docs/guide/ differ");
         let call = regex::Regex::new(
-            r#"(?:help_link|learn_more|open_help)\(\s*"([^"]*)"|(?:section_title_help|titled)\(\s*"[^"]*",\s*"([^"]*)""#,
+            r#"(?:learn_more|open_help)\(\s*"([^"]*)"|(?:help_link|section_title_help|titled)\(\s*"[^"]*",\s*"([^"]*)""#,
         )
         .unwrap();
         let mut named = 0;

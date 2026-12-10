@@ -271,19 +271,20 @@ pub fn open_help(page: &'static str) -> impl Fn(&ClickEvent, &mut Window, &mut A
     }
 }
 
-/// The small `?` beside a tricky control, opening its guide page; named "Guide: <page>".
+/// The small `?` beside a tricky control, opening its guide page; named "Guide: <page>", its id `help-<name>`.
 #[must_use]
-pub fn help_link(page: &'static str) -> Button {
+pub fn help_link(name: &str, page: &'static str) -> Button {
     let words = page.replace('-', " ");
-    let name = format!("Guide: {}{}", words[..1].to_uppercase(), &words[1..]);
-    let id = ElementId::from(SharedString::from(format!("help-{page}")));
+    let label = format!("Guide: {}{}", words[..1].to_uppercase(), &words[1..]);
+    // named for its place, not its page: two `?` on one screen may open the same page
+    let id = ElementId::from(SharedString::from(format!("help-{name}")));
     crate::qa::note(&id, crate::qa::Kind::Link, Some("app.open_help"));
     Button::new(id)
         .icon(gpui_kit::assets::IconName::CircleQuestionMark)
         .ghost()
         .xsmall()
-        .tooltip(name.clone())
-        .accessibility_label(name)
+        .tooltip(label.clone())
+        .accessibility_label(label)
         .on_click(open_help(page))
 }
 
@@ -295,7 +296,7 @@ pub fn section_title_help(title: &'static str, page: &'static str) -> Div {
         .items_center()
         .gap_1()
         .child(section_title(title))
-        .child(help_link(page))
+        .child(help_link(&title.to_lowercase().replace(' ', "-"), page))
 }
 
 /// What an empty screen says: an icon, a title, what the screen is for, then the one next step (and a Learn more, to the guide).
