@@ -1,6 +1,7 @@
 //! The log: steps recorded by the engine at each point on the fake site (a 429 with Retry-After, a redirect, a picture
-//! too small, an archive hit, a check that stops a read, a robots.txt refusal), a download's last `PER_JOB` in its
-//! sealed job file, no cookie value in any step, and the session's ring let go when the engine stops.
+//! too small, an archive hit, a check that stops a read, a robots.txt refusal, a listing read and a watched listing's
+//! check), a download's last `PER_JOB` in its sealed job file, no cookie value in any step, and the session's ring let
+//! go when the engine stops.
 #![allow(clippy::unwrap_used)]
 
 use mezzotint_core::download::log::{self, Line, PER_JOB, Row, SESSION, Step};
@@ -267,4 +268,57 @@ fn session_ring_bounded() {
     }
     assert_eq!(ring.len(), SESSION);
     assert_eq!(ring.front().map(|l| l.at), Some(7));
+}
+
+/// A listing read (Find its galleries on a listing) logs its page steps; a watched listing's check logs its own under
+/// the subscription, and a check page that stops it logs the sign it found.
+#[test]
+fn listing_reads_and_checks_logged() {
+    use mezzotint_core::download::queue::WatchAction;
+    let e = engine(false, None);
+    let albums = e.site.url("/albums");
+    e.dl.read_listing(&albums).unwrap();
+    let rows = e.dl.log(None).unwrap();
+    let listing: Vec<&Step> = rows.iter().rev().map(|r| &r.step).collect();
+    assert!(
+        matches!(listing[0], Step::Began { url } if *url == albums),
+        "{}",
+        texts(&rows)
+    );
+    assert!(
+        listing
+            .iter()
+            .any(|s| matches!(s, Step::Asked { url, status: 200, picture: false, .. } if *url == albums)),
+        "{}",
+        texts(&rows)
+    );
+    assert!(
+        matches!(listing.last(), Some(Step::Ended { why: None })),
+        "{}",
+        texts(&rows)
+    );
+    // a watched listing behind a check: its check stops at the check page, and says so under the subscription
+    let id = e.dl.watch_listing(&e.site.url("/b/w-2-800-0"), 24, false).unwrap();
+    let checked = |dl: &Downloads| dl.watches().into_iter().find(|s| s.id == id).unwrap().last_checked;
+    assert!(e.dl.watch_act(&id, WatchAction::CheckNow));
+    std::thread::sleep(Duration::from_millis(2));
+    e.dl.watch_due(&jiff::ZonedDateTime::now());
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while checked(&e.dl).is_none() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let rows = e.dl.log(Some(&id)).unwrap();
+    assert!(rows.iter().all(|r| r.job.as_deref() == Some(id.as_str())));
+    assert!(
+        matches!(rows.last().map(|r| &r.step), Some(Step::Began { .. })),
+        "{}",
+        texts(&rows)
+    );
+    assert!(
+        rows.iter()
+            .any(|r| matches!(&r.step, Step::Check { words, .. } if !words.is_empty())),
+        "{}",
+        texts(&rows)
+    );
+    assert!(matches!(rows[0].step, Step::Ended { why: Some(_) }), "{}", texts(&rows));
 }

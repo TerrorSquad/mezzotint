@@ -1499,10 +1499,11 @@ impl Downloads {
         let now = clock_ms();
         self.inner.note(|h| h.record(kind, &url, None, Outcome::Queued, now));
         let u = url.clone();
+        let id = format!("listing-{now}");
         // Find its galleries on a listing: a Find read, which Pause everything stops and refuses
         let got = self.waited_read(true, async move |inner, stop| {
             Ok(inner
-                .read_listing(&u, &stop, None)
+                .read_listing(&id, &u, &stop, None)
                 .await
                 .map_err(|e| e.to_string())?
                 .into_iter()
@@ -3931,14 +3932,43 @@ impl Inner {
         .await;
     }
 
+    /// A listing's galleries, its steps in the Log under `id` (the subscription's, or the read's own).
     async fn read_listing(
+        self: &Arc<Self>,
+        id: &str,
+        url: &str,
+        stop: &Stop,
+        seen: Option<&HashSet<String>>,
+    ) -> Result<Vec<(String, Option<String>)>, WalkError> {
+        let stop = &stop.logged(self.recorder(id.to_string(), None));
+        stop.log(|| Step::Began { url: log::kept(url) });
+        let got = self.read_listing_logged(url, stop, seen).await;
+        if let Err(WalkError::Net(NetError::BotCheck { url, message, .. })) = &got {
+            stop.log(|| Step::Check {
+                url: log::kept(url),
+                words: message.clone(),
+            });
+        }
+        stop.log(|| Step::Ended {
+            why: got
+                .as_ref()
+                .err()
+                .filter(|_| !stop.is_stopped())
+                .map(ToString::to_string),
+        });
+        got
+    }
+
+    async fn read_listing_logged(
         self: &Arc<Self>,
         url: &str,
         stop: &Stop,
         seen: Option<&HashSet<String>>,
     ) -> Result<Vec<(String, Option<String>)>, WalkError> {
         if let Some(p) = self.plugin_read(url) {
-            let got = hook::listing(&self.ctx.net, &p, url, stop).await;
+            // nothing a plugin returns is logged: only that a plugin read it
+            stop.log(|| Step::Plugin);
+            let got = hook::listing(&self.ctx.net, &p, url, &stop.unlogged()).await;
             if let Some(o) = health::walk_outcome(&got).filter(|_| !stop.is_stopped()) {
                 self.note_health(site(url), o).await;
             }
@@ -3989,7 +4019,7 @@ impl Inner {
                 .iter()
                 .find(|s| s.id == sid)
                 .and_then(|s| s.seen.as_ref().map(|v| v.iter().cloned().collect()));
-            let found = me.read_listing(&url, &stop, seen.as_ref()).await;
+            let found = me.read_listing(&sid, &url, &stop, seen.as_ref()).await;
             let me2 = me.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 let me = me2;
