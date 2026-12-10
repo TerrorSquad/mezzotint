@@ -934,6 +934,37 @@ fn ken_burns_moves_on_clock(cx: &mut TestAppContext) {
     assert!(s2 > held.unwrap().0, "it moves on from where it was");
 }
 
+/// Ken Burns aims at what stands out: a skin-toned blob low on the left of grey pictures pulls the first picture's
+/// pan left and down, where with no focus it would go to its seed's corner (up and left), and further with the clock.
+#[gpui_kit::test]
+fn ken_burns_aims_at_the_focus(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library_painted(d.path(), None, &[("alpha", 3)], &|_, _| {
+        image::RgbImage::from_fn(64, 48, |x, y| {
+            let (dx, dy) = (f64::from(x) - 13.0, f64::from(y) - 36.0);
+            if dx.hypot(dy) < 8.0 {
+                image::Rgb([224, 172, 140])
+            } else {
+                image::Rgb([128, 128, 128])
+            }
+        })
+    });
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    let v = viewer_at(&view, 0, cx);
+    set_prefs(&v, cx, 3000, Transition::KenBurns, true);
+    play(&v, cx);
+    let (fx, fy) = v.read_with(cx, |v, _| v.focus_at(0)).expect("worked out once playing");
+    assert!((fx - 0.2).abs() < 0.07 && (fy - 0.75).abs() < 0.07, "{fx} {fy}");
+    let kb = |cx: &mut VisualTestContext| v.read_with(cx, Viewer::ken_burns).unwrap();
+    let mut t = 0;
+    play_until(cx, &mut t, 1000, &mut nothing);
+    let (_, (dx1, dy1)) = kb(cx);
+    play_until(cx, &mut t, 2500, &mut nothing);
+    let (_, (dx2, dy2)) = kb(cx);
+    assert!(dx1 > 0.0 && dy1 < 0.0, "toward the focus: {dx1} {dy1}");
+    assert!(dx2 > dx1 && dy2 < dy1, "further with the clock: {dx2} {dy2}");
+}
+
 /// The slide changes: the leaving picture fades out where Ken Burns had put it on the frame before, not at fit.
 #[gpui_kit::test]
 fn ken_burns_leaving_keeps_its_place(cx: &mut TestAppContext) {
