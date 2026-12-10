@@ -63,6 +63,7 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
         ScreenKind::Plugins => &["plugins"],
         ScreenKind::Trash => &["trash"],
         ScreenKind::History => &["history"],
+        ScreenKind::Log => &["log"],
     }
 }
 
@@ -937,7 +938,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "trash picked",
         ],
     ),
-    ("downloads", &["downloads", "history", "site editor open"]),
+    ("downloads", &["downloads", "history", "log", "site editor open"]),
     ("settings", &["settings appearance"]),
     ("picking", &["galleries picking", "marked picked"]),
     (

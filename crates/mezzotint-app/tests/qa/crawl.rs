@@ -1177,6 +1177,7 @@ pub(super) fn downloads_routes() -> Vec<Route> {
     vec![
         route("downloads", |w| w.go(Screen::Downloads)),
         route("history", |w| w.go(Screen::History)),
+        route("log", |w| w.go(Screen::Log)),
         route("download details", download_details),
         route("find several folders", find_folders),
         route("site editor", |w| w.go(Screen::SiteEditor(None))),
@@ -1457,6 +1458,7 @@ fn routes_cover_every_screen() {
             Screen::Help(_) => "help",
             Screen::Trash => "trash",
             Screen::History => "history",
+            Screen::Log => "log",
             Screen::Looks(_) => "looks",
             Screen::Duplicates => "duplicates",
             Screen::Import => "import",
@@ -1488,6 +1490,7 @@ fn routes_cover_every_screen() {
         Screen::Help(None),
         Screen::Trash,
         Screen::History,
+        Screen::Log,
         Screen::Duplicates,
         Screen::Import,
         Screen::Collection(String::new()),

@@ -49,6 +49,7 @@ pub fn screen_name(screen: &Screen) -> &'static str {
         Screen::Help(_) => "help",
         Screen::Trash => "trash",
         Screen::History => "history",
+        Screen::Log => "log",
         Screen::Looks(_) => "looks",
         Screen::Duplicates => "duplicates",
         Screen::Converting => "converting",

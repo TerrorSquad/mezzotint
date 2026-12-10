@@ -14,6 +14,7 @@ pub enum Place {
     Settings,
     Trash,
     History,
+    Log,
     Duplicates,
     Rules,
     /// The Plugins screen (only in a build with the plugin host).
@@ -33,6 +34,7 @@ impl Place {
             Place::Settings => Screen::Settings,
             Place::Trash => Screen::Trash,
             Place::History => Screen::History,
+            Place::Log => Screen::Log,
             Place::Duplicates => Screen::Duplicates,
             Place::Rules => Screen::Rules,
             #[cfg(feature = "plugins")]
@@ -1153,6 +1155,34 @@ when it is encrypted); galleries and downloads stay, and this can't be undone.",
         tour: None,
     },
     Topic {
+        id: "log",
+        title: "The log of downloads",
+        keywords: &[
+            "log", "steps", "debug", "bug", "report", "problem", "why", "failed", "slow", "waited", "answered",
+            "status", "redirect", "robots", "captcha", "check", "copy",
+        ],
+        body: "\
+**Log**, on the Downloads toolbar (or in the command palette), lists what each download and Find read did, a step \
+at a time, newest first: the pages and pictures it asked for and how the site answered, how long it waited for its \
+turn, a site that asked it to slow down and how long it then waited, a redirect, the bytes a picture came with, a \
+picture too small to keep, one already in the library or in the download archive, robots.txt keeping a page out, \
+the download hours or a pause holding it, and the check that stopped a read.
+
+**Show log** on a download's row shows that download's steps alone: its last 500, kept with the download even after \
+you quit. Otherwise the Log shows this session's steps across every download, until Mezzotint locks, closes or \
+quits; they are never written anywhere else.
+
+Pick a site to see only its steps, and **Problems only** to see only what went wrong. **Copy for a bug report** \
+copies the steps shown as text with every address replaced: each site becomes site-1, site-2 and so on, each part of \
+an address p1, p2 and so on (the same part, the same name), and the rest of an address is left out. No cookie, no \
+request header and nothing a site plugin returned is ever in the log; a download a site plugin reads says only that.
+
+A step of a hidden gallery's download reads Hidden gallery, with no address, until you reveal hidden galleries.",
+        place: Some(Place::Log),
+        show_me: Some("log-copy"),
+        tour: None,
+    },
+    Topic {
         id: "palette",
         title: "Finding anything by typing",
         keywords: &["palette", "command", "find", "search", "type", "anything", "jump", "go to"],
@@ -2266,6 +2296,9 @@ pub static WHATS_NEW: &[WhatsNew] = &[
             "History, on the Downloads toolbar, lists every address you downloaded, found galleries on or \
 watched, newest first, with how it went, even after its gallery is gone. Search it, pick a kind or an outcome, \
 download or find an address again, or clear it all or one site's.",
+            "Log, beside History, shows what each download and Find read did, a step at a time: what was asked \
+for, how the site answered and what it waited for. Show log on a download shows its steps alone, and Copy for a bug \
+report copies them with every address replaced.",
         ],
     },
     WhatsNew {

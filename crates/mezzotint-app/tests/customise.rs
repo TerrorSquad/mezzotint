@@ -275,7 +275,8 @@ fn all_on_screen(cx: &mut VisualTestContext, ids: &[String]) {
     });
 }
 
-/// With the most buttons each bar takes, of the widest candidates, the bars still fit 1024 px at Larger text.
+/// With the most buttons each bar takes, of the widest candidates, the bars still fit 1024 px at Larger text; and
+/// Downloads' and the Log's fixed bars with the widest sidebar.
 #[gpui_kit::test]
 fn toolbar_fits_full(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -344,6 +345,14 @@ fn toolbar_fits_full(cx: &mut TestAppContext) {
     view.update(cx, |app, cx| app.go(Screen::Galleries, cx));
     frames(cx);
     all_on_screen(cx, &["select".into(), "galleries-more".into()]);
+    // Downloads' bar (History, Log, Retry all, Send to Mezzotint) and the Log's (a site, Problems only, Copy)
+    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
+    frames(cx);
+    let ids = ["downloads-history", "downloads-log", "downloads-retry-all", "send-help"];
+    all_on_screen(cx, &ids.map(String::from));
+    view.update(cx, |app, cx| app.go(Screen::Log, cx));
+    frames(cx);
+    all_on_screen(cx, &["log-site", "log-problems", "log-copy"].map(String::from));
     view.update(cx, |app, cx| app.go(Screen::Gallery("alpha".into()), cx));
     frames(cx);
     all_on_screen(cx, &gallery_ids);

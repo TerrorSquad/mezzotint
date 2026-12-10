@@ -64,7 +64,11 @@ icon_assets!(
         Menu,
         PanelLeftClose,
         PanelLeftOpen,
-        Clock
+        Clock,
+        File,
+        Hourglass,
+        SkipForward,
+        ScrollText
     ]
 );
 
@@ -72,6 +76,11 @@ icon_assets!(
 /// for theirs too (the checkbox's tick, the key field's eye).
 pub const USED: &[&str] = &[
     "icons/clock.svg",
+    "icons/file.svg",
+    "icons/hourglass.svg",
+    "icons/skip-forward.svg",
+    "icons/scroll-text.svg",
+    "icons/triangle-alert.svg",
     "icons/heart.svg",
     "icons/check.svg",
     "icons/grip-vertical.svg",

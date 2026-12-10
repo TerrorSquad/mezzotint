@@ -45,6 +45,7 @@ pub mod instance;
 pub mod keys_settings;
 pub mod listing;
 pub mod lock;
+pub mod log_view;
 pub mod look;
 pub mod looks_settings;
 pub mod looks_view;

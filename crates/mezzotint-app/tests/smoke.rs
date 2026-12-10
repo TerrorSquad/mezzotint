@@ -2255,6 +2255,64 @@ fn history_empty_screenshots() {
     shot.twins("history-empty");
 }
 
+/// The Log on one download's steps (a job row's Show log), a step of each kind: `log.png`, light and dark. Its job
+/// file is written before the library opens, with fixed hosts and a fixed past time, so the pixels hold.
+#[test]
+fn log_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    // 2026-03-04 14:00 UTC, a second apart
+    let at = |n: u64| 1_772_632_800_000 + n * 1000;
+    let page = "https://photos.example.org/g/beta";
+    let pic = |n: u32| format!("https://cdn.example.org/beta/{n}.jpg");
+    let steps = serde_json::json!([
+        { "s": "began", "url": page },
+        { "s": "asked", "url": page, "picture": false, "status": 200, "waitedMs": 0 },
+        { "s": "asked", "url": pic(1), "picture": true, "status": 200, "waitedMs": 2100 },
+        { "s": "received", "url": pic(1), "bytes": 1_843_200, "limitedMs": 0 },
+        { "s": "asked", "url": pic(2), "picture": true, "status": 429, "waitedMs": 1900 },
+        { "s": "slowed-down", "url": pic(2), "status": 429, "waitMs": 30_000 },
+        { "s": "redirected", "url": pic(2), "to": "https://media.example.net/b/2.jpg" },
+        { "s": "asked", "url": "https://media.example.net/b/2.jpg", "picture": true, "status": 200, "waitedMs": 0 },
+        { "s": "too-small", "url": "https://media.example.net/b/2.jpg", "width": 320, "height": 240 },
+        { "s": "in-archive", "url": pic(3) },
+        { "s": "in-library", "url": pic(4) },
+        { "s": "held", "why": "hours", "ms": 120_000 },
+        { "s": "failed", "url": pic(5), "why": "The site answered 404 Not found", "again": false },
+        { "s": "ended", "why": null },
+    ]);
+    let log: Vec<serde_json::Value> = (0u64..)
+        .zip(steps.as_array().unwrap())
+        .map(|(n, step)| serde_json::json!({ "at": at(n), "step": step }))
+        .collect();
+    let job = serde_json::json!({
+        "id": "0a1b2c3d4e5f", "url": page, "selector": "#gallery", "slideshowSelector": "#slideshow",
+        "name": "beta", "status": "done", "error": null, "stated": 3, "items": [], "createdAt": "t",
+        "updatedAt": "t", "log": log,
+    });
+    std::fs::create_dir_all(data.join("mezzotint/jobs")).unwrap();
+    std::fs::write(data.join("mezzotint/jobs/0a1b2c3d4e5f.json"), job.to_string()).unwrap();
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.show_log(Some(("0a1b2c3d4e5f".into(), "beta".into())), cx));
+    shot.frames();
+    shot.twins("log");
+}
+
+/// The Log with nothing in it yet: `log-empty.png`, light and dark.
+#[test]
+fn log_empty_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::Log, cx));
+    shot.frames();
+    shot.twins("log-empty");
+}
+
 /// The Rules screen with two rules (one off), then the rule editor on the first: `rules.png` and `rule-editor.png`,
 /// light and dark.
 #[test]

@@ -201,6 +201,13 @@ impl EventEmitter<PatternChanged> for DownloadsView {}
 pub struct OpenJobGallery(pub String);
 impl EventEmitter<OpenJobGallery> for DownloadsView {}
 
+/// A job row's **Show log**: the Log, on that download's steps (its id, and its name as the row shows it).
+pub struct ShowJobLog {
+    pub id: String,
+    pub title: String,
+}
+impl EventEmitter<ShowJobLog> for DownloadsView {}
+
 /// Needs attention's **Open Sign-ins**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
 pub struct OpenSignIns;
 impl EventEmitter<OpenSignIns> for DownloadsView {}
@@ -2028,6 +2035,23 @@ impl DownloadsView {
                     .into_any_element(),
             );
         }
+        // a gallery out of sight: its steps would say nothing but "Hidden gallery"
+        if !hidden {
+            let (id, title) = (s.id.clone(), title_shown_as(s, looked, false));
+            buttons.push(
+                chrome::button(("job-log", i), crate::qa::Kind::Button)
+                    .label("Show log")
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(ShowJobLog {
+                            id: id.clone(),
+                            title: title.clone(),
+                        });
+                    }))
+                    .into_any_element(),
+            );
+        }
         let id = s.id.clone();
         buttons.push(
             icon_button(("job-remove", i), IconName::Close, "Remove from list")
@@ -2578,7 +2602,7 @@ impl Render for DownloadsView {
         let paste = crate::showme::anchor("downloads-box", self.paste_box(cx));
         let send = self.send_button(cx);
         let retry = self.retry_button();
-        let history = history_button();
+        let (history, log) = (history_button(), log_button());
         let attention = self.attention(cx);
         let jobs = div()
             .flex_1()
@@ -2586,7 +2610,7 @@ impl Render for DownloadsView {
             .h_full()
             .flex()
             .flex_col()
-            .child(chrome::toolbar("Downloads", None, [history, retry, send], cx))
+            .child(chrome::toolbar("Downloads", None, [history, log, retry, send], cx))
             .children(paused)
             .children(attention)
             .child(
@@ -2723,6 +2747,18 @@ fn history_button() -> AnyElement {
             .label("History")
             .outline()
             .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::GoHistory), cx)),
+    )
+    .into_any_element()
+}
+
+/// The toolbar's **Log**: what each download and Find read did.
+fn log_button() -> AnyElement {
+    crate::showme::anchor(
+        "downloads-log",
+        chrome::action_button("downloads-log", "app.go_log")
+            .label("Log")
+            .outline()
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::GoLog), cx)),
     )
     .into_any_element()
 }

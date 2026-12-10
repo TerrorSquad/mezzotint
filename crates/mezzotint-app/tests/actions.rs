@@ -159,6 +159,8 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
                 && !a.id.starts_with("trash.")
                 // Clear history… needs History with something in it (tests/history.rs)
                 && !a.id.starts_with("history.")
+                // Copy for a bug report needs the Log with steps in it (tests/log.rs)
+                && !a.id.starts_with("log.")
                 // the update check's need it open in this build and a newer release (tests/about.rs)
                 && !["about.check_updates", "about.release_notes"].contains(&a.id)
                 // Lock now needs an encrypted library (tests/onboarding.rs locks one)

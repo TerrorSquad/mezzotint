@@ -37,6 +37,7 @@ mod keys;
 mod labels;
 mod layouts;
 mod lock;
+mod log;
 mod looks;
 mod onboarding;
 mod organise;

@@ -54,6 +54,8 @@ app.palette
 app.go_trash
 app.go_history
 history.clear
+app.go_log
+log.copy
 edit.undo
 edit.redo
 galleries.select_all
