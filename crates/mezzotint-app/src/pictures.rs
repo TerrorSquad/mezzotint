@@ -231,6 +231,7 @@ impl EventEmitter<TagAsk> for PicturesView {}
 impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
 impl EventEmitter<crate::faces_view::BlurAsk> for PicturesView {}
+impl EventEmitter<crate::upscale_view::UpscaleAsk> for PicturesView {}
 
 /// Size or Layout chosen outside a gallery: the defaults (Settings › Appearance) change.
 pub struct DefaultView {
@@ -699,7 +700,7 @@ impl PicturesView {
             }
             "selection.open_source" => self.source_page().is_some(),
             "pictures.like_this" | "pictures.set_cover" | "selection.copy" => self.selected.len() == 1,
-            "pictures.blur_faces" => {
+            "pictures.blur_faces" | "pictures.upscale" => {
                 self.selected.len() == 1 && self.selected.keys().all(|(_, f)| !mezzotint_core::gallery::is_video(f))
             }
             "pictures.split" => self.can_split() && !self.gallery_in_use(),
@@ -788,16 +789,30 @@ impl PicturesView {
         }
     }
 
+    /// The one picked picture, for Blur faces and Upscale.
+    fn picked_ask(&self) -> Option<crate::faces_view::BlurAsk> {
+        if self.selected.len() != 1 {
+            return None;
+        }
+        let (g, f) = self.selected.keys().next()?;
+        Some(crate::faces_view::BlurAsk {
+            gallery: g.clone(),
+            file: f.clone(),
+            image: None,
+        })
+    }
+
     /// Asks the app to blur the faces in the one picked picture (`pictures.blur_faces`).
     pub fn blur_faces_selected(&mut self, cx: &mut Context<Self>) {
-        if self.selected.len() == 1
-            && let Some((g, f)) = self.selected.keys().next()
-        {
-            cx.emit(crate::faces_view::BlurAsk {
-                gallery: g.clone(),
-                file: f.clone(),
-                image: None,
-            });
+        if let Some(ask) = self.picked_ask() {
+            cx.emit(ask);
+        }
+    }
+
+    /// Asks the app for Upscale's dialog over the one picked picture (`pictures.upscale`).
+    pub fn upscale_selected(&mut self, cx: &mut Context<Self>) {
+        if let Some(ask) = self.picked_ask() {
+            cx.emit(crate::upscale_view::UpscaleAsk(ask));
         }
     }
 
@@ -2430,6 +2445,7 @@ impl Render for PicturesView {
                     .on_action(cx.listener(|v, _: &SetCoverSelected, _, cx| v.set_cover_selected(cx)))
                     .on_action(cx.listener(|v, _: &CopySelected, _, cx| v.copy_selected(cx)))
                     .on_action(cx.listener(|v, _: &crate::actions::BlurFacesSelected, _, cx| v.blur_faces_selected(cx)))
+                    .on_action(cx.listener(|v, _: &crate::actions::UpscaleSelected, _, cx| v.upscale_selected(cx)))
             })
             .when(self.available("selection.tag"), |d| {
                 d.on_action(cx.listener(|v, _: &TagSelected, _, cx| v.tag_selected(cx)))

@@ -77,6 +77,7 @@ mod thumbs;
 mod tours;
 mod trash;
 mod tray;
+mod upscale;
 mod viewer;
 mod watching;
 mod zoom;

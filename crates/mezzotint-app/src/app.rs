@@ -575,6 +575,8 @@ pub struct MezzotintApp {
         mezzotint_core::download::Stop,
     )>,
     pub(crate) face_problem: Option<String>,
+    /// Upscale's dialog, its run and the model's download (`upscale_view`): let go with the library.
+    pub upscale: crate::upscale_view::State,
     /// The picture Copy picture put on the clipboard last, while it may still be there.
     copied: Option<Copied>,
     /// Copies made this session, never reset (a lock or another library's open neither): `Copied::count`.
@@ -1325,6 +1327,7 @@ impl MezzotintApp {
             blurring: None,
             face_fetch: None,
             face_problem: None,
+            upscale: crate::upscale_view::State::default(),
             copied: None,
             copies: 0,
             clear_drawn: None,
@@ -2889,13 +2892,24 @@ impl MezzotintApp {
             }),
             cx.subscribe(&viewer, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
             cx.subscribe(&viewer, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
+            cx.subscribe_in(
+                &viewer,
+                window,
+                |app, _, ask: &crate::upscale_view::UpscaleAsk, window, cx| {
+                    app.ask_upscale(ask.clone(), window, cx);
+                },
+            ),
             // a slideshow playing pauses the look indexer
-            cx.observe(&viewer, |app, _, cx| app.sync_looks_pause(cx)),
+            cx.observe(&viewer, |app, _, cx| {
+                app.sync_looks_pause(cx);
+                app.upscale_yields_to_show(cx);
+            }),
         ];
         let focus = viewer.read(cx).focus.clone();
         focus.focus(window, cx);
         self.viewer = Some(viewer);
         self.sync_looks_pause(cx);
+        self.upscale_yields_to_show(cx);
         cx.notify();
     }
 
@@ -3067,6 +3081,13 @@ impl MezzotintApp {
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
+                cx.subscribe_in(
+                    &grid,
+                    window,
+                    |app, _, ask: &crate::upscale_view::UpscaleAsk, window, cx| {
+                        app.ask_upscale(ask.clone(), window, cx);
+                    },
+                ),
                 cx.subscribe_in(&grid, window, |app, _, TagAsk(target), window, cx| {
                     app.open_tags(target.clone(), window, cx);
                 }),
@@ -3421,6 +3442,7 @@ impl MezzotintApp {
             || self.palette.is_some()
             || self.tag_editor.is_some()
             || self.regroup.is_some()
+            || self.upscale.dialog_open()
             || self.smart_dialog.is_some()
             || self.colour_picker.is_some()
             || self.clear_seen_ask
@@ -5639,6 +5661,7 @@ impl MezzotintApp {
             }
             // what was opened under the wider view may name a gallery now out of sight: it goes (an export stops)
             self.regroup = None;
+            self.upscale.drop_work();
             self.tag_editor = None;
             self.tag_watch = None;
             self.collection_picker = None;
@@ -5835,6 +5858,7 @@ impl MezzotintApp {
             self.open_first = None;
             self.continue_at = None;
             self.blurring = None;
+            self.upscale.drop_work();
             self.colour_picker = None;
             self.clear_seen_ask = false;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
@@ -6331,6 +6355,7 @@ impl MezzotintApp {
         // a picture of the library let go leaves the clipboard (if it is still ours), and one on its way never lands
         self.copying = None;
         self.blurring = None;
+        self.upscale.retire();
         if let Some((_, stop)) = self.face_fetch.take() {
             stop.stop(mezzotint_core::download::StopWhy::Stop);
         }
@@ -8113,21 +8138,13 @@ impl MezzotintApp {
         notices.extend(self.verify_banner(cx));
         notices.extend(self.update_banner(cx));
         notices.extend(self.searching_row(cx));
+        notices.extend(crate::upscale_view::banner(self, cx));
         #[cfg(feature = "plugins")]
         notices.extend(self.plugin_banner(cx));
         // the toast floats over the screen, bottom centre, so it never moves the layout (the tile under the pointer
         // stays put as it comes and goes: M31 decision 1, the owner's note)
-        let toast = self.toast_slot(cx).map(|t| {
-            div()
-                .absolute()
-                .bottom(rems(1.5))
-                .left_0()
-                .right_0()
-                .flex()
-                .justify_center()
-                .px_4()
-                .child(t)
-        });
+        let toast = self.toast_slot(cx).map(Self::toast_at_foot);
+        let pill = crate::upscale_view::viewer_pill(self, cx);
         // min_w_0: the column takes the width left by the sidebar, never its content's, so a toolbar too wide for it
         // shrinks instead of pushing its buttons out of the window; and the screen takes the height the notices
         // leave (min_h_0), so a short window still scrolls its list into view rather than out of the window
@@ -8139,7 +8156,21 @@ impl MezzotintApp {
             .min_w_0()
             .children(notices)
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
+            .children(pill)
             .children(toast)
+    }
+
+    /// The toast floating at the foot of what it is drawn over, centred.
+    fn toast_at_foot(t: gpui_kit::AnyElement) -> gpui_kit::Div {
+        div()
+            .absolute()
+            .bottom(rems(1.5))
+            .left_0()
+            .right_0()
+            .flex()
+            .justify_center()
+            .px_4()
+            .child(t)
     }
 
     /// Whether the viewer is what the screen shows now.
@@ -8266,6 +8297,7 @@ impl MezzotintApp {
             (self.collection_picker.is_some(), "collection-picker"),
             (self.smart_dialog.is_some(), "smart-folder"),
             (self.regroup.is_some(), "regroup"),
+            (self.upscale.dialog_open(), "upscale"),
             (self.tag_group_naming.is_some(), "tag-group-name"),
             (self.export.is_some(), "export"),
             (self.colour_picker.is_some(), "colour-picker"),
@@ -8475,6 +8507,7 @@ impl MezzotintApp {
             .chain(self.palette_overlay(window, cx))
             .chain(self.tag_editor.clone().map(IntoElement::into_any_element))
             .chain(self.regroup.as_ref().map(|(d, _)| d.clone().into_any_element()))
+            .chain(crate::upscale_view::dialog(self, cx))
             .chain(self.smart_dialog.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))
@@ -8494,7 +8527,16 @@ impl MezzotintApp {
             );
         // a full-screen viewer is drawn alone
         if self.library.is_none() || (self.viewer.is_some() && window.is_fullscreen()) {
-            return root.relative().child(body).children(sheet).into_any_element();
+            // a full-screen viewer still shows an upscale's progress and the toast its result leaves
+            let pill = crate::upscale_view::viewer_pill(self, cx);
+            let toast = self.toast_slot(cx).map(Self::toast_at_foot);
+            return root
+                .relative()
+                .child(body)
+                .children(pill)
+                .children(toast)
+                .children(sheet)
+                .into_any_element();
         }
         let column = self.column(body, window, cx);
         // the viewer is immersive: the light sidebar folds away while it shows, unless the owner brought it back

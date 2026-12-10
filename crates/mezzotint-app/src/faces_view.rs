@@ -44,7 +44,7 @@ enum Blurred {
 }
 
 /// The picture's pixels: the viewer's BGRA frame read across, else the file decoded upright.
-fn pixels(ask: &BlurAsk, lib: &mezzotint_core::library::OpenLibrary) -> Result<image::RgbaImage, String> {
+pub(crate) fn pixels(ask: &BlurAsk, lib: &mezzotint_core::library::OpenLibrary) -> Result<image::RgbaImage, String> {
     if let Some(image) = &ask.image {
         let (w, h) = crate::viewer::image_size(image);
         let mut bytes = image.as_bytes(0).ok_or("The picture isn't loaded")?.to_vec();

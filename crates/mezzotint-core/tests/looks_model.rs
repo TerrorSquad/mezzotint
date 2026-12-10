@@ -429,3 +429,32 @@ fn real_face_model_runs() {
     assert_eq!(finder.find(&blank).unwrap(), Vec::new());
     eprintln!("one picture: {:?}", t.elapsed());
 }
+
+/// The real upscale model, when `MEZZOTINT_UPSCALE_MODEL` names its zip (tests fetch nothing; without it this checks
+/// nothing): it loads in tract from the zip, its digest holds, and a small picture comes out four times as big and
+/// not all one colour.
+#[test]
+fn real_upscale_model_runs() {
+    use mezzotint_core::looks::upscale::{DIR, FILES, Upscaler};
+    use std::sync::atomic::{AtomicBool, AtomicUsize};
+    let Ok(file) = std::env::var("MEZZOTINT_UPSCALE_MODEL") else {
+        return;
+    };
+    let own = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(own.path().join(DIR)).unwrap();
+    std::fs::copy(file, own.path().join(DIR).join(FILES[0].name)).unwrap();
+    let up = Upscaler::load(own.path()).unwrap();
+    let img = image::RgbaImage::from_fn(60, 40, |x, y| {
+        let on = (x / 6 + y / 6) % 2 == 0;
+        image::Rgba(if on { [230, 40, 30, 255] } else { [20, 30, 200, 255] })
+    });
+    let t = std::time::Instant::now();
+    let out = up
+        .upscale(&img, 4, &AtomicBool::new(false), &AtomicUsize::new(0))
+        .unwrap()
+        .unwrap();
+    eprintln!("one tile: {:?}", t.elapsed());
+    assert_eq!(out.dimensions(), (240, 160));
+    let first = *out.get_pixel(0, 0);
+    assert!(out.pixels().any(|p| *p != first), "not all one colour");
+}

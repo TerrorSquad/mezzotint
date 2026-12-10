@@ -11,6 +11,7 @@ pub mod faces;
 pub mod model;
 pub mod suggest;
 pub mod tokenizer;
+pub mod upscale;
 
 use crate::download::Stop;
 use crate::download::similar::{NearIndex, NearPicture, near_index};

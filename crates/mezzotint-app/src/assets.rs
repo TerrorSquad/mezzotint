@@ -17,6 +17,7 @@ icon_assets!(
         Shuffle,
         Timer,
         Maximize2,
+        ImageUpscale,
         Minimize2,
         Keyboard,
         ImageOff,

@@ -95,7 +95,7 @@ tract-onnx = "=0.23.11"
 # the passphrase's key derivation (ADR 0016): Argon2id, no password-hash strings, its buffers zeroized
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 # gallery exports as ZIP and CBZ (export.rs): stored entries only, pictures are compressed already
-zip = { version = "9.9.0", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 # picture metadata (meta_read.rs, ADR 0024): EXIF, read only; pure Rust, BSD-2-Clause
 kamadak-exif = "0.6.2"
 # PNG text chunks (meta_read.rs): the version image already brings in, header and ancillary chunks only
