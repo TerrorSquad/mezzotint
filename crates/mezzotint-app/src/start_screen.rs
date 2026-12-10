@@ -288,7 +288,7 @@ pub fn render(state: &StartState, window: &mut Window, cx: &mut Context<Mezzotin
             div().min_h_full().flex().items_center().justify_center().p_6().child(
                 div()
                     .id("startup-card")
-                    .w(rems(38.))
+                    .w(rems(42.))
                     .max_w_full()
                     .flex()
                     .flex_col()
