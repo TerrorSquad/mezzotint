@@ -335,6 +335,21 @@ const ELSEWHERE: &[(&str, &str, &str)] = &[
     ),
     (
         "downloading",
+        "Open Sign-ins",
+        "Downloads, while a site asked for a check (needs_attention_groups, tests/downloads.rs)",
+    ),
+    (
+        "downloading",
+        "Show",
+        "Downloads, while a download found no pictures (needs_attention_show, tests/downloads.rs)",
+    ),
+    (
+        "downloading",
+        "Show all",
+        "Downloads, after Needs attention's Show (needs_attention_show, tests/downloads.rs)",
+    ),
+    (
+        "downloading",
         "Clear finished",
         "Downloads, once a download has a row (recent_filters_and_clear_finished, finished_row_shows_the_gallery_title, tests/downloads.rs)",
     ),

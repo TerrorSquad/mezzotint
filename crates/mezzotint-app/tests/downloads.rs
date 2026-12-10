@@ -1095,3 +1095,335 @@ fn running_before_the_count_is_known() {
     s.counts.saved = 1;
     assert_eq!(status_line(&s), "Downloading · 1 of 4 saved");
 }
+
+fn painted(cx: &mut VisualTestContext) -> Vec<String> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        gpui_kit::base::test_support::texts(window)
+            .iter()
+            .map(|t| t.text().to_string())
+            .collect()
+    })
+}
+
+fn shown(cx: &mut VisualTestContext, id: &'static str) -> bool {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).is_some()
+    })
+}
+
+/// One made-up row of each kind Needs attention groups, and one running that it leaves out.
+fn problem_rows() -> Vec<JobSummary> {
+    use mezzotint_core::download::job::{Ask, FailReason};
+    let failed = |id: &str, reason: Option<FailReason>| JobSummary {
+        reason,
+        ..job(id, JobStatus::Failed)
+    };
+    let checked = |id: &str| JobSummary {
+        bot_check: Some(format!("https://a.example/b/{id}")),
+        ..failed(id, Some(FailReason::Blocked))
+    };
+    vec![
+        checked("c1"),
+        checked("c2"),
+        JobSummary {
+            counts: Counts::default(),
+            ..failed("empty", None)
+        },
+        JobSummary {
+            counts: Counts {
+                failed: 2,
+                total: 4,
+                ..Counts::default()
+            },
+            ..failed("gone", Some(FailReason::Missing))
+        },
+        JobSummary {
+            counts: Counts {
+                saved: 1,
+                failed: 3,
+                total: 4,
+                ..Counts::default()
+            },
+            ..job("part", JobStatus::Done)
+        },
+        failed("full", Some(FailReason::DiskFull)),
+        JobSummary {
+            confirm: Some(Ask {
+                pictures: 30,
+                bytes: None,
+            }),
+            ..job("big", JobStatus::Stopped)
+        },
+        job("going", JobStatus::Running),
+    ]
+}
+
+/// The screen showing `rows` (the engine left idle, so nothing replaces them), Needs attention counted at once.
+fn seed(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, rows: Vec<JobSummary>) {
+    screen(view, cx).update(cx, |v, cx| {
+        v.rows = rows;
+        v.recount(true, cx);
+    });
+    frame(cx);
+}
+
+/// Needs attention groups what needs the owner, counts only (no site, no title), each line with what to do; the
+/// sidebar's badge counts the downloads in it. Nothing while all is fine, and no badge under the cover.
+#[gpui_kit::test]
+fn needs_attention_groups(cx: &mut TestAppContext) {
+    use mezzotint_app::downloads::Problems;
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    assert!(!shown(cx, "needs-attention"), "nothing wrong, no strip");
+    assert!(!shown(cx, "downloads-problems-badge"));
+    seed(&view, cx, problem_rows());
+    let p = screen(&view, cx).read_with(cx, |v, _| v.problems.clone());
+    assert_eq!(
+        p,
+        Problems {
+            check_sites: 1,
+            no_pictures: 1,
+            failed_downloads: 1,
+            failed_pictures: 5,
+            disk_full: 1,
+            folder_missing: 0,
+            asks: 1,
+            count: 7,
+        }
+    );
+    let texts = painted(cx);
+    for line in [
+        "1 site asked for a check",
+        "1 download found no pictures",
+        "1 download and 5 pictures failed",
+        "The disk is full: 1 download waits until there is room",
+        "1 download waits for your yes",
+    ] {
+        assert!(texts.iter().any(|t| t == line), "{line}: {texts:?}");
+    }
+    assert!(!texts.iter().any(|t| t.contains("a.example")), "no site named");
+    for id in [
+        "attention-sign-ins",
+        "attention-show-empty",
+        "attention-retry-all",
+        "attention-show-asks",
+    ] {
+        assert!(shown(cx, id), "{id}");
+    }
+    assert!(shown(cx, "downloads-problems-badge"));
+    assert_eq!(view.read_with(cx, MezzotintApp::downloads_problems), 7);
+    assert!(
+        view.read_with(cx, MezzotintApp::downloads_label)
+            .ends_with("7 need attention")
+    );
+
+    view.update(cx, MezzotintApp::cover);
+    frame(cx);
+    assert_eq!(
+        view.read_with(cx, MezzotintApp::downloads_problems),
+        0,
+        "nothing under the cover"
+    );
+    assert!(!shown(cx, "downloads-problems-badge"));
+}
+
+/// The badge and the strip are worked out at most once a second; an owner's own action counts at once.
+#[gpui_kit::test]
+fn needs_attention_once_a_second(cx: &mut TestAppContext) {
+    use mezzotint_app::downloads::PROBLEMS_EVERY;
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    seed(&view, cx, problem_rows());
+    let v = screen(&view, cx);
+    v.update(cx, |v, cx| {
+        v.rows.clear();
+        v.recount(false, cx);
+    });
+    assert_eq!(v.read_with(cx, |v, _| v.problems.count), 7, "not yet");
+    cx.executor().advance_clock(PROBLEMS_EVERY);
+    v.update(cx, |v, cx| v.recount(false, cx));
+    assert_eq!(v.read_with(cx, |v, _| v.problems.count), 0);
+    assert!(!shown(cx, "needs-attention"));
+}
+
+/// A job that turns Failed just after a count shows within the second with nothing else happening: the change
+/// waits for the second to be up, it is never dropped. The first problem after a calm count shows at once.
+#[gpui_kit::test]
+fn needs_attention_change_inside_the_second_lands(cx: &mut TestAppContext) {
+    use mezzotint_app::downloads::PROBLEMS_EVERY;
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let count = |cx: &mut VisualTestContext| screen(&view, cx).read_with(cx, |v, _| v.problems.count);
+    paste(&view, cx, &f.site.url("/g/fine-2-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert!(!shown(cx, "needs-attention"), "all fine, counted");
+    // the shown screen polls, so none of these reads is forced
+    paste(&view, cx, &f.site.url("/g/broken-3-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert!(shown(cx, "needs-attention"), "the first problem shows at once");
+    assert!(shown(cx, "downloads-problems-badge"));
+    assert_eq!(count(cx), 1);
+    paste(&view, cx, &f.site.url("/g/broken-2-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert_eq!(count(cx), 1, "within the second");
+    cx.executor().advance_clock(PROBLEMS_EVERY);
+    cx.run_until_parked();
+    frame(cx);
+    assert_eq!(count(cx), 2, "counted when the second is up");
+}
+
+/// Show narrows Recent to that group's rows; Esc, or Show all, lists them all again.
+#[gpui_kit::test]
+fn needs_attention_show(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    seed(&view, cx, problem_rows());
+    let v = screen(&view, cx);
+    let shown_ids = |cx: &mut VisualTestContext| {
+        v.read_with(cx, |v, _| {
+            v.shown_rows()
+                .into_iter()
+                .map(|i| v.rows[i].id.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    click(cx, "attention-show-empty");
+    assert_eq!(shown_ids(cx), ["empty"]);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(shown_ids(cx).len(), 8, "Esc shows them all");
+    click(cx, "attention-show-asks");
+    assert_eq!(shown_ids(cx), ["big"]);
+    click(cx, "jobs-show-all");
+    assert_eq!(shown_ids(cx).len(), 8);
+    assert!(!shown(cx, "jobs-show-all"));
+}
+
+/// Open Sign-ins goes to Settings › Sign-ins.
+#[gpui_kit::test]
+fn needs_attention_opens_sign_ins(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    seed(&view, cx, problem_rows());
+    click(cx, "attention-sign-ins");
+    let (screen_now, page) = view.read_with(cx, |a, _| (a.screen.clone(), a.settings_category));
+    assert_eq!(screen_now, Screen::Settings);
+    assert_eq!(page, mezzotint_app::settings::Category::SignIns);
+}
+
+/// Retry all, from the strip and from the toolbar, asks for the failed picture again and says so; with nothing to
+/// retry the toolbar's button is disabled, the palette leaves it out and the strip is gone.
+#[gpui_kit::test]
+fn retry_all_from_strip_and_toolbar(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let available = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            mezzotint_app::actions::available(window, cx)
+                .iter()
+                .any(|d| d.id == "downloads.retry_all")
+        })
+    };
+    paste(&view, cx, &f.site.url("/g/fine-2-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert!(!shown(cx, "needs-attention"), "all fine");
+    assert!(!available(cx), "nothing to retry");
+    assert!(!screen(&view, cx).read_with(cx, |v, _| v.can_retry()));
+
+    paste(&view, cx, &f.site.url("/g/broken-3-800-0"));
+    click(cx, "download-add");
+    idle(&view, cx);
+    assert!(painted(cx).iter().any(|t| t == "1 picture failed"));
+    assert!(available(cx));
+    let hits = || f.site.hits_to("/p/broken-1-800-0.png").len();
+    let before = hits();
+    click(cx, "attention-retry-all");
+    idle(&view, cx);
+    assert!(hits() > before, "asked again");
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some("Retrying 1 download"));
+    let before = hits();
+    click(cx, "downloads-retry-all");
+    idle(&view, cx);
+    assert!(hits() > before, "the toolbar's too");
+}
+
+/// A wheel over the box with more addresses than it shows scrolls the box, never the screen around it; a box whose
+/// lines all show leaves the wheel to the screen.
+#[gpui_kit::test]
+fn wheel_over_the_box_scrolls_only_the_box(cx: &mut TestAppContext) {
+    use gpui_kit::{ScrollDelta, ScrollEvent, point, px};
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    // a column taller than the window, so it can scroll at all
+    seed(
+        &view,
+        cx,
+        (0..30).map(|i| job(&format!("r{i}"), JobStatus::Done)).collect(),
+    );
+    let v = screen(&view, cx);
+    let sites = v.read_with(cx, |v, _| v.sites.clone());
+    if !sites.read_with(cx, |s, _| s.open) {
+        sites.update(cx, mezzotint_app::sites::SitesSection::toggle);
+    }
+    // a box whose lines all show leaves the wheel to the screen
+    paste(&view, cx, "https://example.org/g/1");
+    frame(cx);
+    let column = v.read_with(cx, |v, _| v.column_scroll.clone());
+    let (before, over) = (column.offset(), cx.debug_bounds("downloads-box-text").unwrap().center());
+    cx.simulate_event(ScrollEvent {
+        position: over,
+        delta: ScrollDelta::Lines(point(0., -3.)),
+        ..Default::default()
+    });
+    frame(cx);
+    assert_ne!(column.offset(), before, "a short box doesn't hold the wheel");
+    column.set_offset(point(px(0.), px(0.)));
+    let lines: Vec<String> = (0..40).map(|i| format!("https://example.org/g/{i}")).collect();
+    paste(&view, cx, &lines.join("\n"));
+    frame(cx);
+    let column = v.read_with(cx, |v, _| v.column_scroll.clone());
+    assert!(column.max_offset().y > px(0.), "the column scrolls");
+    let input = v.read_with(cx, |v, _| v.input.clone());
+    // the box has the keyboard, as after a paste
+    cx.update(|window, cx| input.update(cx, |s, cx| s.focus(window, cx)));
+    frame(cx);
+    let box_offset = |cx: &mut VisualTestContext| input.read_with(cx, |s, _| s.scroll_offset());
+    let at = cx.debug_bounds("downloads-box-text").unwrap().center();
+    let column_before = column.offset();
+    let wheel = |cx: &mut VisualTestContext, delta: ScrollDelta| {
+        let before = box_offset(cx);
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta,
+            ..Default::default()
+        });
+        frame(cx);
+        assert_eq!(column.offset(), column_before, "the screen didn't scroll ({delta:?})");
+        box_offset(cx) != before
+    };
+    // up at the box's top, then down past its end, by a mouse wheel's lines and a trackpad's pixels
+    assert!(!wheel(cx, ScrollDelta::Lines(point(0., 3.))));
+    assert!(
+        wheel(cx, ScrollDelta::Pixels(point(px(0.), px(-60.)))),
+        "the box scrolled"
+    );
+    for _ in 0..20 {
+        wheel(cx, ScrollDelta::Lines(point(0., -3.)));
+    }
+    assert!(!wheel(cx, ScrollDelta::Lines(point(0., -3.))), "at its end");
+    // beside the box the screen scrolls as ever (the wheel reaches it here at all)
+    let below = cx.debug_bounds("downloads-box-text").unwrap().bottom_left() + point(px(4.), px(20.));
+    cx.simulate_event(ScrollEvent {
+        position: below,
+        delta: ScrollDelta::Lines(point(0., -3.)),
+        ..Default::default()
+    });
+    frame(cx);
+    assert_ne!(column.offset(), column_before, "the screen scrolls under the box");
+}

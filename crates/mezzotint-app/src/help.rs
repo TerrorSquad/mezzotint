@@ -428,6 +428,14 @@ the most common one. **Details** on the row lists each picture that didn't arriv
 status code after it, such as \"Not found on the site (HTTP 404)\". Pictures smaller than the smallest picture you \
 chose in Settings are counted as \"too small\" and listed in **Details** with their size.
 
+When something needs you, a strip above the downloads says what, one line for each kind of problem, in counts \
+only: sites that asked for a check (**Open Sign-ins** adds your sign-in for them), downloads that found no \
+pictures (**Show** lists only those; Esc or **Show all** lists every download again), failed downloads and \
+pictures, a full disk or a missing library folder, and big downloads waiting for your yes. The **Downloads** row \
+in the sidebar counts them in a small badge, never while the window is covered or locked. **Retry all**, in the \
+toolbar and on the strip, tries every failed download and picture again at the usual pace; downloads waiting on \
+their site's check are left until you get past it.
+
 To hold everything at once, see [pausing everything](help:pause-everything). To send a page from your browser instead of pasting, see [Send to Mezzotint](help:send-to-mezzotint). To cap how \
 fast downloads go, or choose the hours they run, see [speed and hours](help:speed-and-hours). Download only what \
 you have the right to save.",
@@ -468,7 +476,15 @@ and shows what a folder's and an organizer's addresses look like: check the addr
 
 A folder read before stays listed under **Read before**, to read again or forget: Forget is behind the ⋯ button \
 beside Read again. A gallery whose title has one of your skip words starts unticked and says which word. If \
-the site shows a check, reading stops, and you can carry on later.",
+the site shows a check, reading stops, and you can carry on later. Pages with no pictures at the end of a folder are \
+its end, not a check: some sites offer more pages than there are.
+
+To read several folders at once, put their addresses in the box, one per line, and press the button, which then \
+says how many folders it finds galleries in; several pasted together arrive above the box, with a button to find \
+the galleries of them all. Each folder gets its own row with how its read goes, and its galleries are listed under \
+its address in one list, a gallery two folders share only once. Tick across all of them and press **Download** \
+once. Folders on different sites are read at the same time; folders on one site take turns, at that site's usual \
+pace. Up to 20 folders are read at a time; the rest wait for the next press.",
         place: Some(Place::Downloads),
         show_me: Some("downloads-box"),
         tour: None,
@@ -2216,6 +2232,16 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Find galleries reads several favourites folders or organizers at once: a row for each, their galleries \
+in one list to tick, and one Download, a gallery two folders share downloading once.",
+            "Downloads says what needs you in a strip at the top, in counts: sites that asked for a check, downloads \
+that found no pictures, failed pictures, a full disk. The sidebar's Downloads row counts them in a small badge.",
+            "Retry all, on Downloads and in the command palette, tries every failed download and picture again; \
+downloads waiting on their site's check are left.",
+            "Finding a folder's galleries no longer stops at a check when the site offers more pages than the \
+folder has: empty pages at the end are the folder's end.",
+            "A new folder or organizer address always shows its own galleries, never those of another one read \
+before that differs only by a name or a setting in its address.",
             "A library made by an earlier version of Mezzotint doesn't open in this one: export what you want to keep \
 with the earlier version first, then add it to a new library.",
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \

@@ -445,3 +445,31 @@ fn arrival_keeps_typing_focus(cx: &mut TestAppContext) {
     frame(cx);
     assert!(!focused(cx), "a real move takes the keyboard back");
 }
+
+/// Two list pages arrived: nothing is read until **Find galleries in 2 folders**, which opens one Find panel on both;
+/// a gallery that came with them stays in the panel for Download.
+#[gpui_kit::test]
+fn list_pages_find_together(cx: &mut TestAppContext) {
+    let f = fixture(None);
+    let (view, cx) = open(cx, &f);
+    let (a, b) = (f.site.url(FOLDER), f.site.url("/showfavorites.php?userid=6&folderid=1"));
+    let gallery = f.site.url("/g/a-2-800-0");
+    receive(&view, cx, &[a.clone(), gallery.clone(), b.clone()]);
+    std::thread::sleep(Duration::from_millis(200));
+    cx.run_until_parked();
+    assert!(f.site.hits().is_empty(), "nothing read until asked");
+    click(cx, "arrived-find-all");
+    frame(cx);
+    let finds = view.read_with(cx, |app, cx| {
+        app.downloads_view.as_ref().unwrap().read(cx).finds.clone()
+    });
+    let urls = finds.expect("one Find panel").read_with(cx, |p, cx| {
+        p.folders.iter().map(|f| f.read(cx).url.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(urls, [a, b]);
+    assert_eq!(
+        rows(&view, cx),
+        [(gallery, true, false)],
+        "the gallery waits for Download"
+    );
+}

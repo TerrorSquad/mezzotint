@@ -792,3 +792,38 @@ fn images_env(settings: &Value) -> impl Fn(&str) -> Option<String> + use<> {
     let images = settings.get("imagesDir").and_then(Value::as_str).map(String::from);
     move |k: &str| images.clone().filter(|_| k == "MEZZOTINT_IMAGES_DIR")
 }
+
+/// Retry all does each download's Retry for every one with something to try again (a failed download, a done one
+/// with a failed picture) and leaves the one waiting on its site's check, counting both.
+#[test]
+fn retry_all_leaves_check_held() {
+    let t = setup(&json!({}));
+    let broken = t.add("/g/broken-3-800-0");
+    let failed = t.add("/nothing-here");
+    let done = t.add("/g/fine-2-800-0");
+    t.idle();
+    let checked = t.add("/b/a-2-800-0");
+    t.idle();
+    assert_eq!(t.summary(&broken).counts.failed, 1);
+    assert_eq!(t.summary(&failed).status, JobStatus::Failed);
+    assert!(t.summary(&checked).bot_check.is_some(), "{:?}", t.summary(&checked));
+    // held, so the retried ones stay queued where the test can see them
+    t.dl().set_paused_all(true);
+    let got = t.dl().retry_all();
+    assert_eq!((got.retried, got.held), (2, 1));
+    assert_eq!(t.summary(&broken).status, JobStatus::Queued);
+    let item = t.dl().job(&broken).unwrap().items[1].clone();
+    assert_eq!(item.status, ItemStatus::Pending, "the failed picture reset");
+    assert_eq!(t.summary(&failed).status, JobStatus::Queued);
+    assert_eq!(t.summary(&done).status, JobStatus::Done, "nothing to retry");
+    let held = t.summary(&checked);
+    assert_eq!(
+        (held.status, held.bot_check.is_some()),
+        (JobStatus::Failed, true),
+        "left"
+    );
+    // the engine's own hold stays: on the site that showed the check, the retried ones wait for it
+    t.dl().set_paused_all(false);
+    t.idle();
+    assert_eq!(t.summary(&failed).status, JobStatus::Queued, "its site waits");
+}

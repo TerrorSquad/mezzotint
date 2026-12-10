@@ -79,19 +79,31 @@ pub fn list_page_named(what: &str) -> Option<&'static ListPage> {
     LIST_PAGES.iter().find(|p| p.what == what)
 }
 
-/// `listIdOf`: what names one list of its kind: its tag, the numbers in its path, its query parameters'
-/// values. `Err("Invalid URL")` as JS.
+/// The query parameters that page a list (any case): never part of which list it is.
+pub const PAGING: &[&str] = &["page", "p", "pg", "start", "offset"];
+
+/// What names one list of its kind: its tag, its whole path (a trailing slash dropped) and every query parameter
+/// but the paging ones, sorted. Two addresses differing anywhere else are two lists. `Err("Invalid URL")`.
 pub fn list_id_of(url: &str, kind: &ListPage) -> Result<Vec<String>, String> {
     let u = parse(url)?;
     let mut id: Vec<String> = Vec::new();
     if !kind.tag.is_empty() {
         id.push(kind.tag.to_string());
     }
-    if let Some(c) = kind.path.captures(u.path()) {
-        // every group of these patterns takes part in a match, so none is JS's undefined
-        id.extend(c.iter().skip(1).map(|m| m.map_or("", |m| m.as_str()).to_string()));
-    }
-    id.extend(kind.needs.iter().map(|k| query_get(&u, k).unwrap_or_default()));
+    let path = u.path();
+    id.push(
+        path.strip_suffix('/')
+            .filter(|p| !p.is_empty())
+            .unwrap_or(path)
+            .to_string(),
+    );
+    let mut query: Vec<String> = u
+        .query_pairs()
+        .filter(|(k, _)| !PAGING.iter().any(|p| k.eq_ignore_ascii_case(p)))
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect();
+    query.sort();
+    id.extend(query);
     Ok(id)
 }
 
@@ -126,8 +138,21 @@ mod tests {
         assert!(list_page_of("https://a.example/showfavorites.php?userid=&folderid=2").is_none());
         let o = list_page_of("https://a.example/ORGANIZER/12/name/").unwrap();
         assert_eq!(
-            list_id_of("https://a.example/organizer/12/x", o).unwrap(),
-            ["organizer", "12"]
+            list_id_of("https://a.example/organizer/12/x/?page=2", o).unwrap(),
+            ["organizer", "/organizer/12/x"]
+        );
+        // every parameter but the paging ones, sorted: a page 2 is the same list, another parameter another
+        assert_eq!(
+            list_id_of(
+                "https://a.example/showfavorites.php?folderid=2&Page=3&userid=1&start=9",
+                f
+            )
+            .unwrap(),
+            ["/showfavorites.php", "folderid=2", "userid=1"]
+        );
+        assert_ne!(
+            list_id_of("https://a.example/showfavorites.php?userid=1&folderid=2&list=9", f),
+            list_id_of("https://a.example/showfavorites.php?userid=1&folderid=2", f)
         );
         assert_eq!(
             list_label_of("https://a.example/organizer/12", o).unwrap(),

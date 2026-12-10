@@ -138,7 +138,7 @@ fn element_json(e: ElementRef, img: &Selector) -> Value {
 fn bot_check(url: &str, body: &str) -> Option<WalkError> {
     captcha_sign(body).map(|sign| {
         WalkError::Net(NetError::BotCheck {
-            message: format!("The site showed a captcha (found {sign}, and no pictures)"),
+            message: format!("The site showed a captcha and no pictures. Found {sign}"),
             url: url.to_string(),
             kind: Kind::Page,
             refused: false,

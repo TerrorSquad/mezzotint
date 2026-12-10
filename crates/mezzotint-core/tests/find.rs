@@ -47,7 +47,7 @@ struct T {
     dl: Option<Arc<Downloads>>,
     lib: Arc<OpenLibrary>,
     site: Site,
-    _rt: tokio::runtime::Runtime,
+    rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
 }
 
@@ -73,7 +73,7 @@ fn setup_with(settings: &Value) -> T {
         dl: Some(dl),
         lib,
         site,
-        _rt: rt,
+        rt,
         _d: d,
     }
 }
@@ -161,6 +161,38 @@ fn find_twice_answers_same_read() {
     t.finished(&a.id);
     assert_eq!(t.count(&slow(3)), 1);
     assert_eq!(t.count(&format!("{}&page=2", slow(3))), 1);
+}
+
+/// Two links of one kind that differ only in a query parameter the kind doesn't name are two lists: the second
+/// gets its own read and file, never the first's galleries (while it runs, or after).
+#[test]
+fn another_list_shows_its_own_galleries() {
+    let t = setup();
+    let other = "/showfavorites.php?userid=5&folderid=1&list=9";
+    let a = t.finished(&t.find(FOLDER, GO).id);
+    let b = t.find(other, GO);
+    assert_ne!(a.id, b.id, "a new read");
+    assert_eq!(b.url, t.url(other));
+    assert!(b.galleries.is_empty(), "the other list's galleries shown: {b:?}");
+    let b = t.finished(&b.id);
+    let five = t.url("/gallery/5");
+    assert!(b.galleries.iter().all(|g| g.url != five), "{b:?}");
+    assert_eq!(b.galleries.len(), 4, "{b:?}");
+    assert_ne!(t.file(FOLDER), t.file(other));
+    // the first is still there as it was read
+    let again = t.finished(&t.find(FOLDER, GO).id);
+    assert!(again.galleries.iter().any(|g| g.url == five), "{again:?}");
+}
+
+/// A page-2 address of a folder is the same folder as its first page.
+#[test]
+fn page_two_is_the_same_folder() {
+    let t = setup();
+    let a = t.find(&slow(4), GO);
+    let b = t.find(&format!("{}&page=2", slow(4)), GO);
+    assert_eq!(a.id, b.id);
+    assert_eq!(t.file(&slow(4)), t.file(&format!("{}&p=2", slow(4))));
+    t.finished(&a.id);
 }
 
 #[test]
@@ -548,4 +580,73 @@ fn second_read_again_after_the_window_forgets() {
         t.dl().forget_folder(&t.url(FOLDER)),
         "a legitimate second Read again, later"
     );
+}
+
+/// The page requests one site answered, with when each arrived (robots.txt left out).
+fn page_hits(site: &Site) -> Vec<(String, Instant)> {
+    site.hits()
+        .into_iter()
+        .filter(|h| !h.path_and_query.starts_with("/p/") && h.path_and_query != "/robots.txt")
+        .map(|h| (h.path_and_query, h.at))
+        .collect()
+}
+
+/// When a site's first and last slow photo page arrived.
+fn photo_span(site: &Site) -> (Instant, Instant) {
+    let at: Vec<Instant> = page_hits(site)
+        .into_iter()
+        .filter(|(p, _)| p.contains("?slow=1"))
+        .map(|(_, at)| at)
+        .collect();
+    (*at.iter().min().unwrap(), *at.iter().max().unwrap())
+}
+
+/// Several folders at once (the Find panel's several rows): folders on two sites read side by side, each on its own
+/// site's page lane.
+#[test]
+fn folders_on_two_sites_read_side_by_side() {
+    let t = setup();
+    let other = t.rt.block_on(start("localhost"));
+    other.set(|k| k.photo_delay = Duration::from_millis(300));
+    let a = t.find(&slow(11), GO);
+    let b = t.dl().find(&other.url(&slow(12)), GO).unwrap();
+    let (va, vb) = (t.finished(&a.id), t.finished(&b.id));
+    assert_eq!((va.galleries.len(), vb.galleries.len()), (4, 4), "{va:?} {vb:?}");
+    let ((a0, a1), (b0, b1)) = (photo_span(&t.site), photo_span(&other));
+    assert!(
+        a0 < b1 && b0 < a1,
+        "one site waited for the other: a {a0:?}..{a1:?}, b {b0:?}..{b1:?}"
+    );
+}
+
+/// Two folders on one site take turns on its page lane: never two page requests on their way at once, and each
+/// folder's state saved under its own file.
+#[test]
+fn folders_on_one_site_take_turns() {
+    let t = setup();
+    let a = t.find(&slow(13), GO);
+    let b = t.find(&slow(14), GO);
+    assert_ne!(a.id, b.id, "a read each");
+    let (va, vb) = (t.finished(&a.id), t.finished(&b.id));
+    assert_eq!((va.galleries.len(), vb.galleries.len()), (4, 4), "{va:?} {vb:?}");
+    let pages = page_hits(&t.site);
+    let photos: Vec<Instant> = pages
+        .iter()
+        .filter(|(p, _)| p.contains("?slow=1"))
+        .map(|(_, at)| *at)
+        .collect();
+    assert_eq!(photos.len(), 10, "{pages:?}");
+    // a photo page takes 300 ms to answer: no other page is asked for meanwhile
+    for &at in &photos {
+        let during: Vec<&String> = pages
+            .iter()
+            .filter(|(_, other)| *other > at && *other < at + Duration::from_millis(250))
+            .map(|(p, _)| p)
+            .collect();
+        assert!(during.is_empty(), "asked while a photo page was on its way: {during:?}");
+    }
+    assert_eq!(t.site.max_in_flight(), 1, "one request at a time");
+    let (fa, fb) = (t.file(&slow(13)), t.file(&slow(14)));
+    assert_ne!(fa, fb);
+    assert!(fa.is_file() && fb.is_file(), "{fa:?} {fb:?}");
 }

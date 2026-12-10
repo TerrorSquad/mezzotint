@@ -9,6 +9,7 @@ use crate::arrivals::{ArrivalsEvent, ArrivalsView};
 use crate::bookmarklet::{DEFAULT_PATTERN, bookmarklet_code, capped};
 use crate::chrome::{self, boxed_list, icon_button, list_row, section_title};
 use crate::find::{FindEvent, FindView, noun};
+use crate::find_many::{FindsView, MAX_FOLDERS, find_label, over_cap};
 use crate::listing::{plural, relative_time, size_label};
 use crate::look::{self, Metrics};
 use crate::out_of_sight::{Ask, HIDDEN_GALLERY, Sight, job_key};
@@ -29,8 +30,9 @@ use gpui_kit::{
     WeakEntity, Window, div, px, relative, rems, uniform_list,
 };
 use mezzotint_core::download::favourites::{FindHow, FolderSummary, Known};
-use mezzotint_core::download::job::{Counts, FailedPicture, JobStatus, JobSummary, plain_error};
-use mezzotint_core::download::queue::{Action, AddOptions, Downloads};
+use mezzotint_core::download::job::{Counts, FailReason, FailedPicture, JobStatus, JobSummary, plain_error, retryable};
+use mezzotint_core::download::queue::{Action, AddOptions, Downloads, RetriedAll};
+use mezzotint_core::download::watch::Subscription as Watched;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::ports::list_pages::list_page_of;
 use mezzotint_core::send::is_list_page;
@@ -38,13 +40,15 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 /// How often the screen reads the engine's snapshot while it is shown.
 pub const POLL: Duration = Duration::from_millis(500);
 /// How often it reads it off screen while something is running or queued: the sidebar count and the galleries grid
 /// keep up, and nothing is read once all is idle.
 pub const SLOW_POLL: Duration = Duration::from_secs(2);
+/// The addresses box grows to this many lines, then scrolls.
+const BOX_LINES: usize = 8;
 /// "Read before" shows this many rows before it scrolls.
 const FOLDER_ROWS_SHOWN: usize = 4;
 const CARRY_ON: FindHow = FindHow {
@@ -96,6 +100,8 @@ pub struct DownloadsView {
     /// The Find panel, beside the job list, while a folder's galleries are being looked through.
     pub find: Option<Entity<FindView>>,
     find_watch: Option<Subscription>,
+    /// The Find panel for several folders at once, in place of `find` (one or the other is open).
+    pub finds: Option<Entity<FindsView>>,
     /// Addresses a page sent, above the box, waiting for a click.
     pub arrivals: Entity<ArrivalsView>,
     /// The "Sites" section under the box.
@@ -131,6 +137,15 @@ pub struct DownloadsView {
     pub details: Option<Details>,
     /// The Details list's keyboard: Esc closes it.
     pub details_focus: FocusHandle,
+    /// What Needs attention shows, and the sidebar's badge counts: worked out again at most once a second.
+    pub problems: Problems,
+    problems_at: Option<Instant>,
+    /// One count owed for when the second is up: a change landed inside it.
+    recount_later: Option<Task<()>>,
+    /// Recent lists only one group's rows, from Needs attention's **Show**; Esc or **Show all** ends it.
+    pub only: Option<Only>,
+    /// The jobs' keyboard while `only` holds: Esc shows them all again.
+    only_focus: FocusHandle,
 }
 
 /// A download's Details (its row's **Details**): the pictures that didn't arrive and why, as the engine listed them
@@ -185,6 +200,188 @@ impl EventEmitter<PatternChanged> for DownloadsView {}
 /// A finished download's Open: the gallery (its folder name) to show.
 pub struct OpenJobGallery(pub String);
 impl EventEmitter<OpenJobGallery> for DownloadsView {}
+
+/// Needs attention's **Open Sign-ins**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
+pub struct OpenSignIns;
+impl EventEmitter<OpenSignIns> for DownloadsView {}
+
+/// How often Needs attention and the sidebar's badge are worked out again, at most (as the tray).
+pub const PROBLEMS_EVERY: Duration = Duration::from_secs(1);
+
+/// A group Needs attention's **Show** narrows Recent to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Only {
+    NoPictures,
+    Asks,
+}
+
+impl Only {
+    #[must_use]
+    pub fn keeps(self, s: &JobSummary) -> bool {
+        match self {
+            Only::NoPictures => found_no_pictures(s),
+            Only::Asks => s.status == JobStatus::Stopped && s.confirm.is_some(),
+        }
+    }
+}
+
+/// A download that failed before finding a picture, for no reason the network or the site gave: the gallery page
+/// showed none (a page built by JavaScript, a definition that reads nothing there).
+#[must_use]
+pub fn found_no_pictures(s: &JobSummary) -> bool {
+    s.status == JobStatus::Failed && s.bot_check.is_none() && s.reason.is_none() && s.counts.total == 0
+}
+
+/// What needs the owner on Downloads, by kind: counts only, from the engine's snapshot and its subscriptions. No
+/// title, address or site name: a hidden gallery's row says only "Hidden gallery", so nothing here may say more.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Problems {
+    /// Sites a download or a watched address waits on, behind a check they showed.
+    pub check_sites: usize,
+    pub no_pictures: usize,
+    /// Downloads that failed otherwise, and the pictures that failed in downloads Retry all tries again.
+    pub failed_downloads: usize,
+    pub failed_pictures: u64,
+    /// Downloads stopped by a full disk, or by a library folder that went away.
+    pub disk_full: usize,
+    pub folder_missing: usize,
+    /// Big downloads waiting for a yes.
+    pub asks: usize,
+    /// Downloads and watched addresses in any group: the sidebar's badge.
+    pub count: usize,
+}
+
+impl Problems {
+    #[must_use]
+    pub fn of(rows: &[JobSummary], subs: &[Watched]) -> Problems {
+        use mezzotint_core::ports::port_util::site_of;
+        let mut p = Problems::default();
+        let mut sites = HashSet::new();
+        for r in rows {
+            let needs = match r.status {
+                JobStatus::Failed if r.bot_check.is_some() => {
+                    sites.insert(r.bot_check.as_deref().and_then(|u| site_of(u).ok()).unwrap_or_default());
+                    true
+                }
+                JobStatus::Failed => {
+                    match r.reason {
+                        Some(FailReason::DiskFull) => p.disk_full += 1,
+                        Some(FailReason::Folder) => p.folder_missing += 1,
+                        _ if found_no_pictures(r) => p.no_pictures += 1,
+                        _ => p.failed_downloads += 1,
+                    }
+                    true
+                }
+                JobStatus::Done => r.counts.failed > 0,
+                JobStatus::Stopped if r.confirm.is_some() => {
+                    p.asks += 1;
+                    true
+                }
+                _ => false,
+            };
+            if needs && retryable(r) {
+                p.failed_pictures += r.counts.failed;
+            }
+            p.count += usize::from(needs);
+        }
+        for s in subs {
+            if let Some(site) = &s.bot_check
+                && sites.insert(site.clone())
+            {
+                p.count += 1;
+            }
+        }
+        p.check_sites = sites.len();
+        p
+    }
+
+    /// The strip's lines, each with the button it carries: its control's id and label, or none.
+    #[must_use]
+    pub fn lines(&self, min_free_mb: u64) -> Vec<(String, Option<(&'static str, &'static str)>)> {
+        let mut out = Vec::new();
+        let mut retry = Some(("attention-retry-all", "Retry all"));
+        if self.check_sites > 0 {
+            out.push((
+                format!("{} asked for a check", plural(self.check_sites, "site", "sites")),
+                Some(("attention-sign-ins", "Open Sign-ins")),
+            ));
+        }
+        if self.no_pictures > 0 {
+            out.push((
+                format!(
+                    "{} found no pictures",
+                    plural(self.no_pictures, "download", "downloads")
+                ),
+                Some(("attention-show-empty", "Show")),
+            ));
+        }
+        let pictures = usize::try_from(self.failed_pictures).unwrap_or(usize::MAX);
+        let failed = match (self.failed_downloads, pictures) {
+            (0, 0) => None,
+            (d, 0) => Some(plural(d, "download", "downloads")),
+            (0, n) => Some(plural(n, "picture", "pictures")),
+            (d, n) => Some(format!(
+                "{} and {}",
+                plural(d, "download", "downloads"),
+                plural(n, "picture", "pictures")
+            )),
+        };
+        if let Some(what) = failed {
+            out.push((format!("{what} failed"), retry.take()));
+        }
+        if self.disk_full > 0 {
+            let until = if min_free_mb > 0 {
+                format!(
+                    "until at least {} is free",
+                    size_label(min_free_mb.saturating_mul(1 << 20))
+                )
+            } else {
+                "until there is room".into()
+            };
+            out.push((
+                format!(
+                    "The disk is full: {} {until}",
+                    plural(self.disk_full, "download waits", "downloads wait")
+                ),
+                retry.take(),
+            ));
+        }
+        if self.folder_missing > 0 {
+            out.push((
+                format!(
+                    "The library folder is missing: {} until it's back",
+                    plural(self.folder_missing, "download waits", "downloads wait")
+                ),
+                retry.take(),
+            ));
+        }
+        if self.asks > 0 {
+            out.push((
+                format!("{} for your yes", plural(self.asks, "download waits", "downloads wait")),
+                Some(("attention-show-asks", "Show")),
+            ));
+        }
+        out
+    }
+}
+
+/// Retry all's toast: how many downloads go again, and how many wait on their site's check.
+#[must_use]
+pub fn retried_words(r: RetriedAll) -> String {
+    let held = |n: usize| {
+        if n == 1 {
+            "1 waits for its site's check".to_string()
+        } else {
+            format!("{n} wait for their site's check")
+        }
+    };
+    match (r.retried, r.held) {
+        (0, 0) => "Nothing to retry".into(),
+        (0, h) => format!("Nothing retried: {}", held(h)),
+        (n, 0) => format!("Retrying {}", plural(n, "download", "downloads")),
+        (n, h) => format!("Retrying {}; {}", plural(n, "download", "downloads"), held(h)),
+    }
+}
 
 /// Which rows "Recent" lists: its pills.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -304,6 +501,18 @@ pub fn split_addresses(text: &str) -> (Vec<String>, Vec<String>) {
         }
     }
     (take, keep)
+}
+
+/// The box's list addresses (favourites folders, organizers, tag lists), each once, in the order typed.
+#[must_use]
+pub fn box_lists(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for u in split_addresses(text).0 {
+        if list_page_of(&u).is_some() && !out.contains(&u) {
+            out.push(u);
+        }
+    }
+    out
 }
 
 /// The box's text with `url` back at its top (a "Find its galleries" that found nothing).
@@ -652,7 +861,7 @@ impl DownloadsView {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .placeholder("Paste gallery addresses, one per line")
-                .auto_grow(3, 8)
+                .auto_grow(3, BOX_LINES)
         });
         let input_watch = cx.observe(&input, |v, _, cx| {
             v.ask_lists(cx);
@@ -682,6 +891,7 @@ impl DownloadsView {
         let sites_watch = cx.observe(&sites, |_, _, cx| cx.notify());
         let arrivals_watch = cx.subscribe(&arrivals, |v, _, e: &ArrivalsEvent, cx| match e {
             ArrivalsEvent::Find(url) => v.open_find(url.clone(), FindHow::default(), cx),
+            ArrivalsEvent::FindAll(urls) => v.open_finds(urls.clone(), cx),
             ArrivalsEvent::Queued => v.refresh(cx),
             ArrivalsEvent::Watch(url) => v.watch_listing(url.clone(), cx),
         });
@@ -706,6 +916,7 @@ impl DownloadsView {
             _watching_watch: watching_watch,
             find: None,
             find_watch: None,
+            finds: None,
             arrivals,
             sites,
             _sites_watch: sites_watch,
@@ -727,6 +938,11 @@ impl DownloadsView {
             scroll: UniformListScrollHandle::new(),
             details: None,
             details_focus: cx.focus_handle(),
+            problems: Problems::default(),
+            problems_at: None,
+            recount_later: None,
+            only: None,
+            only_focus: cx.focus_handle(),
         };
         view.refresh(cx);
         view
@@ -756,6 +972,11 @@ impl DownloadsView {
             let _ = this.update(cx, |v, cx| {
                 if let Some(find) = &v.find {
                     find.update(cx, FindView::reload);
+                }
+                if let Some(finds) = &v.finds {
+                    for f in finds.read(cx).folders.clone() {
+                        f.update(cx, FindView::reload);
+                    }
                 }
             });
         })
@@ -859,7 +1080,61 @@ impl DownloadsView {
             self.watching.update(cx, WatchingView::refresh);
         }
         self.repoll(cx);
+        // the last read before the timer stops always counts: nothing would correct it after
+        self.recount(self.poll.is_none(), cx);
         cx.notify();
+    }
+
+    /// Needs attention's groups from the rows as they are, at most once a second (`force` skips the wait: an
+    /// owner's own action, a read the timer won't follow). A change inside the second is counted when the second is
+    /// up, never dropped; the first problem after a calm count shows at once.
+    pub fn recount(&mut self, force: bool, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let wait = self.problems_at.map_or(Duration::ZERO, |t| {
+            PROBLEMS_EVERY.saturating_sub(now.saturating_duration_since(t))
+        });
+        if !force && !wait.is_zero() && self.problems.count > 0 {
+            if self.recount_later.is_none() {
+                self.recount_later = Some(cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(wait).await;
+                    this.update(cx, |v, cx| {
+                        v.recount_later = None;
+                        v.recount(true, cx);
+                    })
+                    .ok();
+                }));
+            }
+            return;
+        }
+        self.recount_later = None;
+        self.problems_at = Some(now);
+        self.problems = Problems::of(&self.rows, &self.downloads.watches());
+        // a group that emptied (its rows retried, removed or done) no longer narrows the list
+        if self.only.is_some_and(|o| !self.rows.iter().any(|r| o.keeps(r))) {
+            self.only = None;
+        }
+        cx.notify();
+    }
+
+    /// Whether Retry all has something to try again.
+    #[must_use]
+    pub fn can_retry(&self) -> bool {
+        self.rows.iter().any(retryable)
+    }
+
+    /// Needs attention's **Show**: Recent lists only that group's rows, with the keyboard on them for Esc.
+    pub fn show_only(&mut self, only: Only, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter = JobFilter::All;
+        self.only = Some(only);
+        self.only_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    /// **Show all** (or Esc): every row again.
+    pub fn show_all(&mut self, cx: &mut Context<Self>) {
+        if self.only.take().is_some() {
+            cx.notify();
+        }
     }
 
     /// The keys of every row that may name a gallery: jobs (`job_key`), watched addresses, and Find's galleries
@@ -873,14 +1148,21 @@ impl DownloadsView {
 
     /// The open Find panel's galleries already in the library, by address.
     fn found_in_library(&self, cx: &App) -> Vec<String> {
-        let Some(find) = &self.find else { return Vec::new() };
-        find.read(cx).read.as_ref().map_or_else(Vec::new, |r| {
-            r.galleries
-                .iter()
-                .filter(|g| g.known == Some(Known::Library))
-                .map(|g| g.url.clone())
-                .collect()
-        })
+        let mut panels: Vec<Entity<FindView>> = self.find.iter().cloned().collect();
+        if let Some(finds) = &self.finds {
+            panels.extend(finds.read(cx).folders.iter().cloned());
+        }
+        panels
+            .iter()
+            .filter_map(|p| p.read(cx).read.clone())
+            .flat_map(|r| {
+                r.galleries
+                    .iter()
+                    .filter(|g| g.known == Some(Known::Library))
+                    .map(|g| g.url.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     /// What the library shows changed (a reveal, safe mode, a hide): every row hides until it is looked at again.
@@ -984,6 +1266,12 @@ impl DownloadsView {
         });
         if let Some(find) = &self.find {
             find.update(cx, |f, cx| {
+                f.sight.clone_from(&sight);
+                cx.notify();
+            });
+        }
+        if let Some(finds) = &self.finds {
+            finds.update(cx, |f, cx| {
                 f.sight = sight;
                 cx.notify();
             });
@@ -1040,14 +1328,15 @@ impl DownloadsView {
         });
     }
 
-    /// What the button does with the box as it is: "Find its galleries" when a line is a list page.
+    /// What the button does with the box as it is: "Find its galleries" when a line is a list page, "Find galleries
+    /// in 3 folders" when several are; the plain gallery addresses beside them wait for the next press.
     #[must_use]
-    pub fn add_label(&self, cx: &gpui_kit::App) -> &'static str {
-        let (urls, _) = split_addresses(&self.input.read(cx).value());
-        if urls.iter().any(|u| list_page_of(u).is_some()) {
-            "Find its galleries"
-        } else {
-            "Download"
+    pub fn add_label(&self, cx: &gpui_kit::App) -> String {
+        let lists = box_lists(&self.input.read(cx).value());
+        match lists.len() {
+            0 => "Download".into(),
+            1 => "Find its galleries".into(),
+            _ => find_label(&lists),
         }
     }
 
@@ -1082,6 +1371,7 @@ impl DownloadsView {
     pub fn shown_rows(&self) -> Vec<usize> {
         (0..self.rows.len())
             .filter(|&i| self.filter.keeps(self.rows[i].status))
+            .filter(|&i| self.only.is_none_or(|o| o.keeps(&self.rows[i])))
             .collect()
     }
 
@@ -1185,6 +1475,7 @@ impl DownloadsView {
     pub fn open_find(&mut self, url: String, how: FindHow, cx: &mut Context<Self>) {
         self.undo = None;
         self.notice = None;
+        self.finds = None;
         let dl = self.downloads.clone();
         let find = cx.new(|cx| FindView::open(dl, url, how, cx));
         find.update(cx, |f, _| f.sight.clone_from(&self.sight));
@@ -1211,18 +1502,59 @@ impl DownloadsView {
         cx.notify();
     }
 
+    /// The Find panel for several folders (at most `MAX_FOLDERS`), in place of any shown: a read of each, ticked
+    /// across all of them, one Download.
+    pub fn open_finds(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
+        self.undo = None;
+        self.notice = None;
+        self.find = None;
+        let dl = self.downloads.clone();
+        let finds = cx.new(|cx| FindsView::open(dl, urls, cx));
+        finds.update(cx, |f, _| f.sight.clone_from(&self.sight));
+        self.find_watch = Some(cx.subscribe(&finds, |v, _, e: &FindEvent, cx| {
+            match e {
+                FindEvent::Closed => {
+                    v.finds = None;
+                    v.find_watch = None;
+                }
+                FindEvent::Queued { notice, problems } => {
+                    v.finds = None;
+                    v.find_watch = None;
+                    v.notice = (!notice.is_empty()).then(|| notice.clone());
+                    v.problem.clone_from(problems);
+                    v.refresh(cx);
+                }
+                FindEvent::Ended => v.refresh_folders(cx),
+                // only a one-folder panel watches or forgets
+                FindEvent::Watched | FindEvent::Forget { .. } => {}
+            }
+            cx.notify();
+        }));
+        self.finds = Some(finds);
+        cx.notify();
+    }
+
     /// The button: with a list page in the box, its first opens the Find panel and leaves the box (the other lines
     /// wait for the next press); else every address goes to the engine.
     pub fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.input.read(cx).value().to_string();
-        let (urls, _) = split_addresses(&text);
-        let Some(list) = urls.into_iter().find(|u| list_page_of(u).is_some()) else {
+        let mut lists = box_lists(&text);
+        if lists.is_empty() {
             return self.download(window, cx);
-        };
-        let rest = without_first(&text, &list);
+        }
+        let left = lists.len().saturating_sub(MAX_FOLDERS);
+        lists.truncate(MAX_FOLDERS);
+        let rest = lists.iter().fold(text, |t, l| without_first(&t, l));
         self.set_box(rest, window, cx);
-        self.problem = None;
-        self.open_find(list, FindHow::default(), cx);
+        self.problem = (left > 0).then(|| over_cap(left));
+        if lists.len() == 1 {
+            let list = lists.remove(0);
+            self.open_find(list, FindHow::default(), cx);
+        } else {
+            self.open_finds(lists, cx);
+        }
+        // the cap's line stays under the box: opening a panel clears only the notice
+        cx.notify();
     }
 
     /// A paste into the box: more than one address, or addresses in other text, leaves the box (as it was before the
@@ -1871,6 +2203,14 @@ impl DownloadsView {
                 self.jobs_card(shown, height, cx)
             };
             div()
+                .id("downloads-jobs")
+                .track_focus(&self.only_focus)
+                .on_key_down(cx.listener(|v, e: &KeyDownEvent, _, cx| {
+                    if e.keystroke.key == "escape" && v.only.is_some() {
+                        cx.stop_propagation();
+                        v.show_all(cx);
+                    }
+                }))
                 .flex_none()
                 .flex()
                 .flex_col()
@@ -1902,15 +2242,90 @@ impl DownloadsView {
             .xsmall()
             .disabled(!any_finished)
             .on_click(cx.listener(|v, _, _, cx| v.clear_finished(cx)));
+        // Needs attention's Show narrows the list past the pills: its way back sits with them
+        let show_all = self.only.is_some().then(|| {
+            chrome::button("jobs-show-all", crate::qa::Kind::Button)
+                .label("Show all")
+                .ghost()
+                .xsmall()
+                .on_click(cx.listener(|v, _, _, cx| v.show_all(cx)))
+        });
         div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap_2()
             .child(section_title("Recent"))
-            .child(div().flex().items_center().gap_1().children(pills))
+            .child(div().flex().items_center().gap_1().children(pills).children(show_all))
             .child(div().ml_auto().child(clear))
             .into_any_element()
+    }
+
+    /// The toolbar's Retry all: disabled, saying why, with nothing to try again.
+    fn retry_button(&self) -> AnyElement {
+        let can_retry = self.can_retry();
+        chrome::action_button("downloads-retry-all", "downloads.retry_all")
+            .label("Retry all")
+            .outline()
+            .disabled(!can_retry)
+            .when(!can_retry, |b| {
+                b.tooltip("Nothing failed, so there is nothing to retry")
+            })
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx))
+            .into_any_element()
+    }
+
+    /// Needs attention: under the toolbar, one line per kind of problem that needs the owner, each with what to do
+    /// about it. Counts only (`Problems`); nothing at all while everything is fine.
+    fn attention(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let lines = self.problems.lines(self.downloads.min_free_mb());
+        if lines.is_empty() {
+            return None;
+        }
+        let theme = cx.theme();
+        let (warning, muted, border) = (theme.warning, theme.muted, theme.border);
+        let rows = lines.into_iter().map(|(text, button)| {
+            let button = button.map(|(id, label)| {
+                let b = chrome::button(id, crate::qa::Kind::Button)
+                    .label(label)
+                    .outline()
+                    .small();
+                match id {
+                    "attention-sign-ins" => b.on_click(cx.listener(|_, _, _, cx| cx.emit(OpenSignIns))),
+                    "attention-show-empty" => {
+                        b.on_click(cx.listener(|v, _, window, cx| v.show_only(Only::NoPictures, window, cx)))
+                    }
+                    "attention-show-asks" => {
+                        b.on_click(cx.listener(|v, _, window, cx| v.show_only(Only::Asks, window, cx)))
+                    }
+                    _ => b.on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx)),
+                }
+            });
+            let text = SharedString::from(text);
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(Icon::new(IconName::TriangleAlert).text_color(warning))
+                .child(div().flex_1().min_w_0().child(text.clone().test_text(text)))
+                .children(button)
+        });
+        Some(
+            div()
+                .id("needs-attention")
+                .test_support()
+                .flex()
+                .flex_col()
+                .flex_shrink_0()
+                .gap_1()
+                .px_3()
+                .py_2()
+                .bg(muted)
+                .border_b_1()
+                .border_color(border)
+                .children(rows)
+                .into_any_element(),
+        )
     }
 
     /// The jobs card: the rows `shown` (indices into `rows`), built as they scroll into view.
@@ -1961,6 +2376,26 @@ impl DownloadsView {
 
     /// The paste box: a card with Download inside at the bottom-right, "Find its galleries" beside it when the first
     /// address can be read as a list, and the rarer options behind "Options".
+    /// The addresses box's text field.
+    fn box_text(&self) -> gpui_kit::Stateful<gpui_kit::Div> {
+        // a wheel over a box with more lines than it shows is the box's, never the screen's: the field
+        // scrolls its own lines first (its listener is the inner one), then the wheel stops here, short of
+        // the column around it, even where the field would let it go (at either end of its lines). A box
+        // whose lines all show leaves the wheel to the screen.
+        div()
+            .id("downloads-box-text")
+            .debug_selector(|| "downloads-box-text".into())
+            .on_scroll({
+                let input = self.input.clone();
+                move |_, _, cx| {
+                    if input.read(cx).value().lines().count() > BOX_LINES {
+                        cx.stop_propagation();
+                    }
+                }
+            })
+            .child(Textarea::new(&self.input).appearance(false))
+    }
+
     fn paste_box(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let label = self.add_label(cx);
@@ -2042,7 +2477,7 @@ impl DownloadsView {
             .border_1()
             .border_color(theme.border)
             .bg(theme.secondary)
-            .child(Textarea::new(&self.input).appearance(false))
+            .child(self.box_text())
             .child(
                 // too narrow for one line (the Find panel open beside it), the buttons move down a line, whole,
                 // rather than squeezing into each other
@@ -2121,14 +2556,17 @@ impl Render for DownloadsView {
         let watch_hint = self.watch_hint(cx);
         let paste = crate::showme::anchor("downloads-box", self.paste_box(cx));
         let send = self.send_button(cx);
+        let retry = self.retry_button();
+        let attention = self.attention(cx);
         let jobs = div()
             .flex_1()
             .min_w_0()
             .h_full()
             .flex()
             .flex_col()
-            .child(chrome::toolbar("Downloads", None, [send], cx))
+            .child(chrome::toolbar("Downloads", None, [retry, send], cx))
             .children(paused)
+            .children(attention)
             .child(
                 // one scroll for the whole column: with the arrivals, Sites, jobs, Watching and Read before all
                 // showing, each keeps its own size and the column scrolls, rather than each squeezing the others
@@ -2157,9 +2595,10 @@ impl Render for DownloadsView {
                     .children(watch_hint)
                     .children(read_before),
             );
-        let find = self
-            .find
-            .clone()
+        // one folder's panel or several folders' (one or the other)
+        let panel = (self.find.clone().map(IntoElement::into_any_element))
+            .or_else(|| self.finds.clone().map(IntoElement::into_any_element));
+        let find = panel
             // 28 rem at the default text size, held in pixels as the text grows (down to 22 rem) so Downloads beside it
             // keeps its room
             .map(|f| {

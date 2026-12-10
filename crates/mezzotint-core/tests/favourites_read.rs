@@ -27,7 +27,7 @@ use std::time::Duration;
 const FOLDER: &str = "/showfavorites.php?userid=5&folderid=1";
 const PAGE2: &str = "/showfavorites.php?userid=5&folderid=1&page=2";
 const CAPTCHA: &str = "/showfavorites.php?userid=7&folderid=captcha";
-const CAPTCHA_SIGN: &str = "captcha? (found a captcha box (g-recaptcha) on the page)";
+const CAPTCHA_SIGN: &str = "found a captcha box (g-recaptcha) on the page";
 
 fn no_env(_: &str) -> Option<String> {
     None
@@ -297,8 +297,8 @@ async fn captcha_folder_page_stops() {
     assert_eq!(
         r.error,
         Some(format!(
-            "The site showed a captcha instead of the folder page (found a captcha box (g-recaptcha) on the page), \
-             on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
+            "The site showed a captcha instead of the folder page. Found a captcha box (g-recaptcha) on the page. \
+             Seen on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
             e.url(PAGE2)
         ))
     );
@@ -331,7 +331,8 @@ async fn suspects_in_a_row_stop() {
     assert_eq!(
         r.error,
         Some(format!(
-            "3 photos in a row showed no gallery ({CAPTCHA_SIGN}): the site may be showing a check, on {}. {}",
+            "3 photos in a row showed no gallery. Found a captcha box (g-recaptcha) on the page: the site may be \
+             showing a check. Seen on {}. {}",
             e.url("/photo/703?captcha=1"),
             mezzotint_core::download::favourites::read::CHECK_ADVICE
         ))
@@ -403,7 +404,8 @@ async fn emptied_folder_is_a_check_once() {
     e.site.set(|k| k.folder_empty = true);
     let want = format!(
         "The folder showed no photos, though it had some before: the site may be showing a check, or the folder is \
-         now empty (then Forget this folder to start over), on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
+         now empty. If it is, Forget this folder to start over. Seen on {}. Try again later with Carry on. A sign-in \
+         from Settings › Sign-ins may get past it.",
         e.url(FOLDER)
     );
     let r = e.read(FOLDER).await;
@@ -416,6 +418,52 @@ async fn emptied_folder_is_a_check_once() {
     assert_eq!(r.error.as_deref(), Some(want.as_str()));
     assert_eq!(r.pace, None, "not slowed a second time");
     assert_eq!(load_own_pace(&e.ctx.lib), pace);
+}
+
+/// A pager offering more pages than have photos: the empty pages are the folder's end, not a check. Two empty pages
+/// in a row end it; the fifth page offered is never asked for.
+#[tokio::test]
+async fn overstated_pager_is_the_end_not_a_check() {
+    let e = env_with(&json!({ "autoSlowDown": true })).await;
+    let path = "/showfavorites.php?userid=5&folderid=overstated";
+    let r = e.read(path).await;
+    assert_eq!(
+        (r.error.as_deref(), &r.check, &r.pace, r.cancelled),
+        (None, &None, &None, false),
+        "{r:?}"
+    );
+    assert_eq!(galleries(&r).len(), 4, "every photo read: {r:?}");
+    assert_eq!((r.photos, r.done, r.pages), (5, 5, 4));
+    let pages: Vec<String> = e
+        .hits()
+        .into_iter()
+        .filter(|h| h.starts_with("/showfavorites"))
+        .collect();
+    assert!(
+        !pages.iter().any(|h| h.ends_with("page=5")),
+        "asked past two empty pages: {pages:?}"
+    );
+    let s = e.state(path);
+    assert!(s.read_at.is_some() && s.walk.is_none() && s.photos.len() == 5, "{s:?}");
+    assert!(load_own_pace(&e.ctx.lib).is_empty(), "not slowed down");
+}
+
+/// An empty page with photos after it is a hole in the folder, which a check looks like.
+#[tokio::test]
+async fn hole_in_a_folder_is_a_check() {
+    let e = env().await;
+    let path = "/showfavorites.php?userid=5&folderid=hole";
+    let r = e.read(path).await;
+    let check = r.check.as_ref().expect("a check");
+    assert_eq!(check.url, e.url("/showfavorites.php?userid=5&folderid=hole&page=2"));
+    assert!(
+        r.error
+            .as_deref()
+            .unwrap()
+            .starts_with("A folder page showed no photos, though a later one did"),
+        "{r:?}"
+    );
+    assert_eq!(galleries(&r).len(), 4, "nothing read was dropped: {r:?}");
 }
 
 #[tokio::test]

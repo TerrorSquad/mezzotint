@@ -38,7 +38,7 @@ use super::watch::{self, SELF_PAUSE_AFTER, Subscription, WatchKind, kind_of, nex
 use super::{Kind, Stop, StopWhy};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
-use crate::ports::favourites::folder_key;
+use crate::ports::favourites::folder_id;
 use crate::ports::list_pages::{ListPage, list_page_of};
 use crate::ports::naming::same_gallery;
 use crate::ports::port_util::site_of;
@@ -140,6 +140,13 @@ enum Checked {
     Failed(String),
     /// A listing read the site stopped with a bot check: the site is held until the owner gets past it.
     BotCheck(String),
+}
+
+/// What **Retry all** did: downloads tried again, and downloads left waiting on their site's check.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RetriedAll {
+    pub retried: usize,
+    pub held: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -929,6 +936,27 @@ impl Downloads {
     /// `jobAction`. `false` when there is no such job, or the engine is shutting down.
     pub fn act(&self, id: &str, a: Action) -> bool {
         self.inner.act(id, a)
+    }
+
+    /// **Retry all**: each download's Retry for every one with something to try again (`retryable`), on the same
+    /// queue, lanes and pace as one Retry. Downloads waiting on their site's check are left for the owner to get past
+    /// it. Writes job files: off the UI thread.
+    pub fn retry_all(&self) -> RetriedAll {
+        let mut out = RetriedAll::default();
+        for s in self.snapshot() {
+            if s.status == JobStatus::Failed && s.bot_check.is_some() {
+                out.held += 1;
+            } else if super::job::retryable(&s) && self.act(&s.id, Action::Retry) {
+                out.retried += 1;
+            }
+        }
+        out
+    }
+
+    /// The free space (MB) the engine keeps on the library's disk: a picture isn't saved under it.
+    #[must_use]
+    pub fn min_free_mb(&self) -> u64 {
+        self.inner.settings().min_free_mb
     }
 
     /// Settings › Sign-ins: each site in the cookie jar, its cookie count and soonest expiry. In memory only, and
@@ -2800,7 +2828,7 @@ impl Inner {
             return Err(PAUSED.into());
         }
         let kind = list_page_of(url).ok_or_else(|| format!("Not a favourites folder or organizer: {url}"))?;
-        let key = folder_key(url, kind)?;
+        let key = folder_id(url, kind)?;
         let _claim = self.claim(&key);
         self.begin(url, kind, &key, how)
     }
@@ -2935,7 +2963,7 @@ impl Inner {
         let Some(kind) = list_page_of(url) else {
             return false;
         };
-        let Ok(key) = folder_key(url, kind) else {
+        let Ok(key) = folder_id(url, kind) else {
             return false;
         };
         let _claim = self.claim(&key);

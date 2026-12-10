@@ -588,6 +588,17 @@ pub struct JobSummary {
     pub repair: bool,
 }
 
+/// Whether a download's Retry has something to try again: it failed, or finished with pictures that failed or wait
+/// for their full size. One waiting on its site's check isn't: Retry all leaves it (`Downloads::retry_all`).
+#[must_use]
+pub fn retryable(s: &JobSummary) -> bool {
+    match s.status {
+        JobStatus::Failed => s.bot_check.is_none(),
+        JobStatus::Done => s.counts.failed + s.counts.waiting > 0,
+        _ => false,
+    }
+}
+
 /// Pictures probed for their size as a big download starts (`SAMPLE`).
 pub const SAMPLE: usize = 4;
 

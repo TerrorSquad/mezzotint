@@ -10,29 +10,36 @@ use crate::ports::port_util::{gallery_key, site_of};
 use crate::stored::{read_stored, write_stored};
 use indexmap::IndexMap;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 const DIR: &str = "favourites";
 
-/// A folder's file name: its site and numbers, every char outside `[A-Za-z0-9_.-]` made `_` (one per UTF-16 unit,
-/// as a JavaScript regex replaces), plus `.json`. With a key the name is its keyed hash, so the folder doesn't list
-/// sites.
+/// A folder's file name: its site and `list_id_of` (the whole path, every parameter but the paging ones), every char
+/// outside `[A-Za-z0-9_.-]` made `_` and cut to 80, then 16 hex digits of the whole name's SHA-256 (two lists that read
+/// alike once made safe keep two files), plus `.json`. With a key the name is its keyed hash, so the folder doesn't
+/// list sites.
 pub fn file_name(url: &str, kind: &ListPage, key: Option<&Key>) -> Result<String, String> {
     let mut parts = vec![site_of(url)?];
     parts.extend(list_id_of(url, kind)?);
-    let name: String = parts
-        .join("-")
+    let whole = parts.join("-");
+    if let Some(k) = key {
+        return Ok(format!("{}.json", k.name_hmac(whole.as_bytes())));
+    }
+    let safe: String = whole
         .chars()
-        .flat_map(|c| {
-            let keep = c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-');
-            std::iter::repeat_n(if keep { c } else { '_' }, if keep { 1 } else { c.len_utf16() })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') {
+                c
+            } else {
+                '_'
+            }
         })
+        .take(80)
         .collect();
-    Ok(match key {
-        Some(k) => format!("{}.json", k.name_hmac(name.as_bytes())),
-        None => format!("{name}.json"),
-    })
+    let digest = Sha256::digest(whole.as_bytes());
+    Ok(format!("{safe}-{}.json", crate::key::hex(&digest[..8])))
 }
 
 fn dir(lib: &OpenLibrary) -> PathBuf {
@@ -352,34 +359,60 @@ mod tests {
     }
 
     #[test]
-    fn file_name_is_site_and_numbers() {
-        assert_eq!(
-            name("https://www.example.com/showfavorites.php?userid=1&folderid=2", None),
-            "example.com-1-2.json"
-        );
-        // a port and a folder id with letters
-        assert_eq!(
-            name("http://127.0.0.1:4000/showfavorites.php?userid=1&folderid=2a", None),
-            "127.0.0.1-1-2a.json"
+    fn file_name_is_site_and_list() {
+        let plain = name("https://www.example.com/showfavorites.php?userid=1&folderid=2", None);
+        assert!(
+            plain.starts_with("example.com-_showfavorites.php-folderid_2-userid_1-"),
+            "{plain}"
         );
         assert_eq!(
-            name("https://a.example/organizer/12/its-name", None),
-            "a.example-organizer-12.json"
+            plain.len(),
+            "example.com-_showfavorites.php-folderid_2-userid_1-".len() + 16 + 5
         );
-        // odd characters (one per UTF-16 unit) are made _
+        // a page of it, a trailing slash and another order are the same folder
+        for same in [
+            "https://www.example.com/showfavorites.php?folderid=2&userid=1&page=2",
+            "https://example.com/showfavorites.php?userid=1&folderid=2&p=3&start=40",
+        ] {
+            assert_eq!(name(same, None), plain, "{same}");
+        }
         assert_eq!(
-            name(
-                "https://a.example/showfavorites.php?userid=a%20b/c&folderid=%C3%A9%F0%9F%98%80",
-                None
-            ),
-            "a.example-a_b_c-___.json"
+            name("https://a.example/organizer/12/its-name/", None),
+            name("https://a.example/organizer/12/its-name?page=1", None)
         );
+        // another parameter, or another name in the path, is another list, even where both read alike once made safe
+        for other in [
+            "https://www.example.com/showfavorites.php?userid=1&folderid=2&list=9",
+            "https://www.example.com/showfavorites.php?userid=1&folderid=2_",
+        ] {
+            assert_ne!(name(other, None), plain, "{other}");
+        }
+        assert_ne!(
+            name("https://a.example/organizer/12/a-b", None),
+            name("https://a.example/organizer/12/a_b", None)
+        );
+        assert_ne!(
+            name("https://a.example/organizer/12/a%20b", None),
+            name("https://a.example/organizer/12/a%2Ab", None)
+        );
+        // a long address stays a short name
+        let long = format!(
+            "https://a.example/showfavorites.php?userid=1&folderid=2&x={}",
+            "y".repeat(500)
+        );
+        assert!(name(&long, None).len() < 120);
         let k = Key::parse("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
         let keyed = name(
             "https://www.example.com/showfavorites.php?userid=1&folderid=2",
             Some(&k),
         );
-        assert_eq!(keyed, format!("{}.json", k.name_hmac(b"example.com-1-2")));
+        assert_eq!(
+            keyed,
+            format!(
+                "{}.json",
+                k.name_hmac(b"example.com-/showfavorites.php-folderid=2-userid=1")
+            )
+        );
         assert!(!keyed.contains("example"));
     }
 

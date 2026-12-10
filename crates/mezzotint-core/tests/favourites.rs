@@ -68,7 +68,8 @@ fn state(url: &str) -> FolderState {
             photos: vec!["https://www.example.com/photo/9".into()],
             pages: 2,
             zero: false,
-            empty: None,
+            empties: Vec::new(),
+            hole: None,
         }),
         stopped_on: Some([("https://www.example.com/photo/1".to_string(), "refused".to_string())].into()),
         holds: Some(Holds::Photos),
@@ -89,7 +90,14 @@ fn load_save_round_trip() {
     let keys: Vec<&str> = back.photos.keys().map(|k| k.rsplit('/').next().unwrap()).collect();
     assert_eq!(keys, ["9", "2", "5", "1"], "folder order kept");
     let file = folder_file(&lib, F1).unwrap();
-    assert_eq!(file, lib.paths().own_dir.join("favourites/example.com-1-2.json"));
+    assert_eq!(file.parent().unwrap(), lib.paths().own_dir.join("favourites"));
+    assert!(
+        file.file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("example.com-_showfavorites.php-")
+    );
     let raw = std::fs::read_to_string(&file).unwrap();
     assert!(
         !raw.contains('\n') && raw.contains("\"stoppedOn\""),
@@ -138,7 +146,12 @@ fn folder_file_sealed_and_keyed() {
     let name = file.file_name().unwrap().to_str().unwrap().to_string();
     assert_eq!(
         name,
-        format!("{}.json", Key::parse(K1).unwrap().name_hmac(b"example.com-1-2"))
+        format!(
+            "{}.json",
+            Key::parse(K1)
+                .unwrap()
+                .name_hmac(b"example.com-/showfavorites.php-folderid=2-userid=1")
+        )
     );
     assert!(!name.contains("example"));
     let bytes = std::fs::read(&file).unwrap();

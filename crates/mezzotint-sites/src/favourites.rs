@@ -223,16 +223,34 @@ pub fn folder_page_links(
     folder_page_links_as(html, page_url, list_url, holds.map(Holds::name)).map(|(p, _)| p)
 }
 
-/// `folderKey`: the list as one key: its site and what names it (an organizer by its number; a favourites
-/// folder by its path and numbers). `Err("Invalid URL")` as JS.
+/// `folderKey`: which pages a walk of the list follows, as one key: its site and its numbers (an organizer by its
+/// number, whatever name follows; a favourites folder by its path and the kind's `needs`), so a pager or Next link
+/// adding a sort or a `from=` stays in the walk. `Err("Invalid URL")` as JS.
 pub fn folder_key(url: &str, kind: &ListPage) -> Result<String, String> {
     let u = url::Url::parse(url).map_err(|_| "Invalid URL".to_string())?;
-    let id = crate::util::list_id_of(u.as_str(), kind)?;
     let mut key = vec![site_of(u.as_str())?];
     if kind.tag.is_empty() {
         key.push(u.path().to_string());
+    } else {
+        key.push(kind.tag.to_string());
     }
-    key.extend(id);
+    if let Some(c) = kind.path.captures(u.path()) {
+        key.extend(c.iter().skip(1).map(|m| m.map_or("", |m| m.as_str()).to_string()));
+    }
+    key.extend(
+        kind.needs
+            .iter()
+            .map(|k| crate::util::query_get(&u, k).unwrap_or_default()),
+    );
+    Ok(key.join(" "))
+}
+
+/// The list one address names, as one key: its site and `list_id_of` (the whole path, every parameter but the
+/// paging ones). Which read and which file an address gets; `folder_key` stays the looser test of which pages a walk
+/// follows. `Err("Invalid URL")`.
+pub fn folder_id(url: &str, kind: &ListPage) -> Result<String, String> {
+    let mut key = vec![site_of(url)?];
+    key.extend(crate::util::list_id_of(url, kind)?);
     Ok(key.join(" "))
 }
 

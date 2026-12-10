@@ -169,7 +169,7 @@ pub async fn read_favourites(rc: &ReadCtx<'_>, run: &mut Run) {
             };
             if let Some((url, again)) = check {
                 let site = site_of(&url).unwrap_or_default();
-                error = format!("{error}, on {url}. {CHECK_ADVICE}");
+                error = format!("{error}. Seen on {url}. {CHECK_ADVICE}");
                 // as a download's check does, when "Slow down a site by itself" is on; an emptied folder said once
                 // already isn't the site's doing again
                 if !again && let Some(gap) = slow_site(rc.ctx, None, &site, Kind::Page, "showed a check").await {
@@ -262,8 +262,7 @@ async fn read_photo(rc: &ReadCtx<'_>, run: &mut Run, key: &str, suspects: &mut V
                 if let Some(g) = gallery_on_page(&page.html, &page.url) {
                     (Some(g), None, false)
                 } else {
-                    let why =
-                        captcha_sign(&page.html).map_or("no gallery link".into(), |s| format!("captcha? (found {s})"));
+                    let why = captcha_sign(&page.html).map_or("no gallery link".into(), |s| format!("found {s}"));
                     (None, Some(why), true)
                 }
             }
@@ -326,10 +325,15 @@ async fn read_photo(rc: &ReadCtx<'_>, run: &mut Run, key: &str, suspects: &mut V
     }
     // a run of them: the site is showing something else than its photos, not these photos
     let why: IndexSet<&str> = failed.values().map(String::as_str).collect();
+    let why = why.into_iter().collect::<Vec<_>>().join("; ");
+    // the reasons are lowercase fragments ("found a captcha box…"); here one starts a sentence
+    let mut why = why.chars();
+    let why: String = why
+        .next()
+        .map_or_else(String::new, |c| c.to_uppercase().chain(why).collect());
     let message = format!(
-        "{} photos in a row showed no gallery ({}): the site may be showing a check",
+        "{} photos in a row showed no gallery. {why}: the site may be showing a check",
         suspects.len(),
-        why.into_iter().collect::<Vec<_>>().join("; ")
     );
     for k in suspects.iter() {
         let p: &mut Photo = &mut state.photos[k];
@@ -373,7 +377,8 @@ impl Going {
                 photos: Vec::new(),
                 pages: 0,
                 zero: run.kind.zero,
-                empty: None,
+                empties: Vec::new(),
+                hole: None,
             },
         };
         Ok(Going {
@@ -448,9 +453,14 @@ impl Going {
     }
 }
 
+/// Empty folder pages in a row (no check signs) that end the folder: one more after the first tells the end from a
+/// hole (a page with photos after an empty one, which a check looks like) at the cost of one request.
+const END_AFTER_EMPTY: usize = 2;
+
 /// `walk`: the folder's pages one at a time, each one's new photos read before the next page is asked for. A walk
-/// through every page drops photos no longer on any of them and says when (`read_at`); one that met a folder page
-/// with no photos, or the page cap, drops nothing.
+/// through every page drops photos no longer on any of them and says when (`read_at`). An empty page followed only
+/// by empty ones is the folder's end (a pager may offer more pages than there are): it finishes, dropping nothing.
+/// An empty page followed by photos is a check, as is the page cap's stop; both drop nothing.
 async fn walk(
     rc: &ReadCtx<'_>,
     run: &mut Run,
@@ -482,7 +492,7 @@ async fn walk(
             // the walk as last saved is kept: Carry on asks for this page again
             if let Some(sign) = captcha_sign(&page.html) {
                 return Err(ReadError::check(
-                    format!("The site showed a captcha instead of the folder page (found {sign})"),
+                    format!("The site showed a captcha instead of the folder page. Found {sign}"),
                     &at,
                 ));
             }
@@ -494,17 +504,22 @@ async fn walk(
                 save(rc, run).await?;
                 return Err(ReadError::Check {
                     message: "The folder showed no photos, though it had some before: the site may be showing a \
-                              check, or the folder is now empty (then Forget this folder to start over)"
+                              check, or the folder is now empty. If it is, Forget this folder to start over"
                         .into(),
                     url: at,
                     again,
                 });
             }
             if g.w.pages > 0 || g.w.todo.len() > 1 {
-                g.w.empty.get_or_insert_with(|| at.clone());
+                g.w.empties.push(at.clone());
             }
         } else {
             run.state.emptied = None;
+            // photos after an empty page: a hole in the middle, not the end
+            if let Some(first) = g.w.empties.first() {
+                g.w.hole.get_or_insert_with(|| first.clone());
+            }
+            g.w.empties.clear();
         }
         // a "next" link that pages some other way, as long as it stays in this folder
         let next = next_page_link(&page.html, &page.url, &g.hrefs).and_then(|n| link_on(&n, &page.url));
@@ -514,6 +529,10 @@ async fn walk(
             g.follow(run, &next, true);
         }
         g.w.todo.remove(0);
+        if g.w.empties.len() >= END_AFTER_EMPTY {
+            // the end of the folder: the pages its pager offers past it aren't asked for
+            g.w.todo.clear();
+        }
         g.w.pages += 1;
         run.read.pages += 1;
         g.keep(&mut run.state);
@@ -535,12 +554,17 @@ async fn walk(
     }
     if !g.w.todo.is_empty() {
         run.read.capped = Some(g.w.pages);
-    } else if let Some(empty) = &g.w.empty {
+    } else if let Some(hole) = &g.w.hole {
         save(rc, run).await?;
         return Err(ReadError::check(
-            "A folder page showed no photos: the site may be showing a check. Nothing read before was dropped",
-            empty,
+            "A folder page showed no photos, though a later one did: the site may be showing a check. Nothing read \
+             before was dropped",
+            hole,
         ));
+    } else if !g.w.empties.is_empty() {
+        // the folder ended at a page with no photos (a pager offering more pages than there are): finished, but
+        // nothing is dropped, since pages past it weren't read
+        run.state.read_at = Some(iso_now());
     } else {
         run.state.photos.retain(|k, _| g.seen_photos.contains(k));
         run.state.read_at = Some(iso_now());
