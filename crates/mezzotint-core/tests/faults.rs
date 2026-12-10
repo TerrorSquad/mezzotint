@@ -529,6 +529,7 @@ fn fsio_is_the_only_writer() {
     let writers = [
         "stored.rs",
         "download/store.rs",
+        "download/cookies.rs",
         "download/fetch.rs",
         "regroup.rs",
         "trash.rs",

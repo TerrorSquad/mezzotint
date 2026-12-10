@@ -279,7 +279,7 @@ impl Jar {
             .collect();
         let bytes = serde_json::to_vec(&doc).map_err(std::io::Error::other)?;
         let own_dir = &lib.paths().own_dir;
-        match std::fs::create_dir(own_dir) {
+        match crate::fsio::create_dir(own_dir) {
             Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e.into()),
             _ => {}
         }
