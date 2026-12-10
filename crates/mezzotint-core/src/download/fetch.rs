@@ -7,6 +7,7 @@
 
 use super::archive::{ARCHIVED, Archive, archive_ids};
 use super::job::{ATTEMPTS, FailReason, ItemStatus, Job, JobItem, ONLY_THUMB, Similar, TOO_SMALL, is_video_type};
+use super::log::{self as steps, Step};
 use super::meta::{MetaUpdate, update_meta};
 use super::net::HeaderMap;
 use super::net::{MAX_PAGE_BYTES, Net, NetError, captcha_sign};
@@ -534,6 +535,10 @@ pub async fn fetch_sized(
             is_challenge(&html).then(|| "a bot check page".to_string())
         };
         if let Some(sign) = sign {
+            stop.log(|| Step::Check {
+                url: steps::kept(url),
+                words: format!("found {sign} instead of the picture"),
+            });
             stop.stop(StopWhy::BotCheck {
                 url: url.to_string(),
                 kind: Kind::Image,
@@ -625,7 +630,13 @@ pub async fn fetch_sized(
     let src = res.url.clone();
     let mut n = if resumed { have } else { 0 };
     write_piece(&ctx.lib, &part, resumed, &mut res, stop, head, (&mut n, max)).await?;
+    let limited_ms = u64::try_from(res.limited.as_millis()).unwrap_or(u64::MAX);
     drop(res);
+    stop.log(|| Step::Received {
+        url: steps::kept(url),
+        bytes: n,
+        limited_ms,
+    });
     if media == Media::Video {
         // kept on disk, never read into memory, not decoded
         let path = suffixed(&part, "video");
@@ -1001,7 +1012,11 @@ fn walk_stop(e: WalkError, stop: &Stop) -> StopWhy {
         return why;
     }
     match e {
-        WalkError::Net(NetError::BotCheck { url, kind, .. }) => {
+        WalkError::Net(NetError::BotCheck { url, kind, message, .. }) => {
+            stop.log(|| Step::Check {
+                url: steps::kept(&url),
+                words: message,
+            });
             let why = StopWhy::BotCheck { url, kind };
             stop.stop(why.clone());
             why
@@ -1015,7 +1030,11 @@ fn walk_stop(e: WalkError, stop: &Stop) -> StopWhy {
 
 /// A refusal or bot check from reading a picture's link page: passed on, a bot check stopping the run.
 fn page_refused(e: NetError, stop: &Stop) -> FetchError {
-    if let NetError::BotCheck { url, kind, .. } = &e {
+    if let NetError::BotCheck { url, kind, message, .. } = &e {
+        stop.log(|| Step::Check {
+            url: steps::kept(url),
+            words: message.clone(),
+        });
         stop.stop(StopWhy::BotCheck {
             url: url.clone(),
             kind: *kind,
@@ -1165,6 +1184,9 @@ async fn download_once(
         _ => None,
     };
     if let Some((gallery, file)) = from_before {
+        stop.log(|| Step::InLibrary {
+            url: steps::kept(item.item.variants.first().map_or("", String::as_str)),
+        });
         item.status = ItemStatus::Similar;
         item.similar = Some(Similar { gallery, file });
         item.same_address = Some(true);
@@ -1180,6 +1202,9 @@ async fn download_once(
         && let Some(archive) = &run.archive
         && lock(archive).has_any(&ids, ctx.lib.key())
     {
+        stop.log(|| Step::InArchive {
+            url: steps::kept(item.item.variants.first().map_or("", String::as_str)),
+        });
         item.status = ItemStatus::Removed;
         item.error = Some(ARCHIVED.into());
         return Ok(Once::Done(None));
@@ -1281,6 +1306,11 @@ async fn download_once(
                         break;
                     }
                     Got::TooSmall { width, height } => {
+                        stop.log(|| Step::TooSmall {
+                            url: steps::kept(&asked),
+                            width,
+                            height,
+                        });
                         answered(ctx, Some(run), &site(&asked)).await;
                         too_small(item, width, height);
                         return Ok(None);
@@ -1357,6 +1387,11 @@ async fn download_once(
             if let (Some(w), Some(h)) = (img.info.width, img.info.height)
                 && !smallest.holds(w, h)
             {
+                stop.log(|| Step::TooSmall {
+                    url: steps::kept(&img.info.src),
+                    width: w,
+                    height: h,
+                });
                 too_small(item, w, h);
                 return Ok(None);
             }
@@ -1387,6 +1422,9 @@ async fn download_once(
                 if let Some(m) = &matched
                     && pixels(info.width, info.height) <= pixels(m.width, m.height)
                 {
+                    stop.log(|| Step::InLibrary {
+                        url: steps::kept(&info.src),
+                    });
                     item.status = ItemStatus::Similar;
                     item.similar = Some(Similar {
                         gallery: m.gallery.clone(),
@@ -1544,6 +1582,11 @@ async fn download_once(
             refused(ctx, run, &site(&asked), &e).await;
         }
         item.attempts += 1;
+        stop.log(|| Step::Failed {
+            url: steps::kept(&asked),
+            why: super::job::plain_error(&e.message),
+            again: item.attempts < ATTEMPTS,
+        });
         item.error = Some(e.message);
         item.reason = Some(e.reason);
         if item.attempts >= ATTEMPTS {

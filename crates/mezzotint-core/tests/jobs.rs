@@ -515,6 +515,18 @@ fn job_file_shape() {
     for k in ["id", "name", "createdAt", "updatedAt"] {
         shown[k] = json!(format!("[{k}]"));
     }
+    // the log's steps by kind (times and waits differ run to run, pictures side by side land in either order)
+    let mut steps: Vec<String> = shown["log"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            assert!(l["at"].as_u64().is_some(), "{l}");
+            l["step"]["s"].as_str().unwrap().to_string()
+        })
+        .collect();
+    steps.sort();
+    shown["log"] = json!(steps);
     // pictures on their way side by side land in either order
     shown["recent"]
         .as_array_mut()

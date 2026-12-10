@@ -38,6 +38,7 @@ mod key;
 mod labels;
 mod library;
 mod limits;
+mod log;
 mod looks;
 mod looks_model;
 mod meta_read;
