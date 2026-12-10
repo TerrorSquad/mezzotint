@@ -5172,7 +5172,10 @@ impl MezzotintApp {
             return;
         }
         self.rebuild_writes.writing = true;
-        cx.notify();
+        // the daily check redraws nothing until it has something to show; Write now shows it is writing
+        if force {
+            cx.notify();
+        }
         let (generation, now, retiring) = (self.generation, self.update_now_ms(cx), self.retiring.clone());
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let got = cx
@@ -5189,8 +5192,14 @@ impl MezzotintApp {
                 let w = &mut app.rebuild_writes;
                 w.writing = false;
                 w.done += 1;
-                w.problem = got.err().map(|e| crate::rebuild_view::plain(&e).into());
-                cx.notify();
+                let wrote = matches!(got, Ok(mezzotint_core::rebuild::Written::Wrote { .. }));
+                let problem = got.err().map(|e| crate::rebuild_view::plain(&e).into());
+                // nothing written and nothing wrong, as before: no redraw (the cover's clock test counts them)
+                let seen = force || wrote || problem.is_some() || w.problem.is_some();
+                w.problem = problem;
+                if seen {
+                    cx.notify();
+                }
             });
         })
         .detach();
