@@ -341,13 +341,14 @@ pub fn choose_folder(suggestion: &Path, cx: &mut Context<MezzotintApp>) -> AnyEl
         div().child(chrome::text(intro)).into_any_element(),
         chrome::path_box(suggestion.display().to_string(), cx),
         chrome::button_row(vec![
-            rebuild,
             chrome::button("choose-folder", crate::qa::Kind::Button)
                 .label(open_label)
                 .outline()
                 .on_click(cx.listener(|app, _, _, cx| app.choose_folder(cx))),
             main,
         ]),
+        // a third, rarer choice on its own row, so the two usual ones keep the line together
+        chrome::button_row(vec![rebuild]),
         help_links(false),
     ];
     chrome::centred_card(IconName::FolderOpen, title, children, cx)
