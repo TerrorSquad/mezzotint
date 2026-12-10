@@ -4,13 +4,13 @@ Turn on **Search by look** in Settings and Mezzotint looks at each picture, on t
 colour and by likeness. It works on two pictures at a time in the background, pauses while a slideshow plays, and
 can be paused in Settings. It is off at first.
 
-- **Colour**: a colour button sits beside the search. Pick a colour, then **Find this colour** for pictures mostly
+- Colour: a colour button sits beside the search. Pick a colour, then **Find this colour** for pictures mostly
   that colour (it counts when it covers about a fifth of the picture). Pictures not looked at yet are left out, and
   the results say how many are still to go.
-- **A picture file**: drop one on the search box to find pictures like it. It is only read, never kept or copied.
+- A picture file: drop one on the search box to find pictures like it. It is only read, never kept or copied.
 - **More like this** (right-click a picture, or M in the viewer) shows the pictures most like it. It works with the
   switch off too, from each picture's fingerprint.
-- **Words** ("red car at night") need a model, downloaded once from Settings when you ask. Then the By look button
+- Words ("red car at night") need a model, downloaded once from Settings when you ask. Then the By look button
   beside the Galleries search sends the typed words there. With the model, the tag editor and the viewer's details
   also offer **Suggested** tags; nothing is added until you click one.
 

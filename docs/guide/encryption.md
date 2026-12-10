@@ -1,7 +1,7 @@
 # Encryption
 
 An encrypted library is sealed with a key: a long random string made when you encrypt it. You open it with a
-passphrase you choose; the key itself is the **recovery key**, for the day you forget the passphrase. Without one or
+passphrase you choose; the key itself is the recovery key, for the day you forget the passphrase. Without one or
 the other, the library's files can't be read. The long form is the
 [threat model](https://github.com/TerrorSquad/mezzotint/blob/main/docs/security/threat-model.md).
 
@@ -9,13 +9,15 @@ the other, the library's files can't be read. The long form is the
 
 Every picture and thumbnail, the files beside them (stars, order, notes, tags, covers), the index, gallery folder
 names (they become random ids), and Mezzotint's own files: settings, downloads, cookies, watched sites, the record of
-pictures saved and what Search by look noted. Each sealed file is AES-256-GCM; a changed file won't open and a wrong
-key opens nothing. The passphrase wraps the key under Argon2id.
+pictures saved and what Search by look noted. Each sealed file starts `MZTSEAL1` and is AES-256-GCM; a changed file won't open and a wrong
+key opens nothing. The passphrase wraps the key under Argon2id (m 64 MiB, t 3, p 4): whoever copies the
+library or a backup can try passphrases against it, each guess slowed, so a new passphrase is at least 12
+characters.
 
 ## What it doesn't hide
 
-That a library is there and roughly how big; the site definitions you write (plain text); the library's id; anything
-you export or another program saves; copies your computer makes outside the library (swap, caches); a hidden gallery
+That a library is there, roughly how big and how many files it holds; the site definitions you write (plain
+text); the library's id; anything you export or another program saves; copies your computer makes outside the library (swap, caches); a hidden gallery
 from someone with the key. Nor does it help while the library is open and another program running as you reads it.
 
 ## Encrypting a library
@@ -28,8 +30,8 @@ do older backups: when that matters, start a new encrypted library and download 
 
 ## The passphrase
 
-**Set a passphrase…**, **Change passphrase…** and **Remove** are on the Security page. Forgot it? Press **Use the
-recovery key** under the field, type the recovery key, then set a new passphrase. **Show the recovery key…** asks
+**Set a passphrase…**, **Change passphrase…** and **Remove** are on the Security page. A forgotten passphrase
+can't be recovered, but the recovery key still opens the library: press **Use the recovery key** under the field, type the recovery key, then set a new passphrase. **Show the recovery key…** asks
 for the passphrase first; a copied key leaves the clipboard after a minute.
 
 ## Changing the key
