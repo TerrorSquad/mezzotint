@@ -251,27 +251,6 @@ actions!(selection, [TagSelected]);
 actions!(viewer, [TagShown, SetCoverShown]);
 actions!(pictures, [EditNote, SetCoverSelected, ExportGallery]);
 
-/// Runs a saved search (by its id): its place, its query in the box.
-#[derive(Clone, PartialEq, Default, Debug, Action)]
-#[action(namespace = searches, no_json)]
-pub struct RunSearch {
-    pub id: String,
-}
-
-/// Renames a saved search in place, in the sidebar.
-#[derive(Clone, PartialEq, Default, Debug, Action)]
-#[action(namespace = searches, no_json)]
-pub struct RenameSearch {
-    pub id: String,
-}
-
-/// Deletes a saved search (it undoes).
-#[derive(Clone, PartialEq, Default, Debug, Action)]
-#[action(namespace = searches, no_json)]
-pub struct DeleteSearch {
-    pub id: String,
-}
-
 actions!(galleries, [RenameGallery, MergeGalleries]);
 actions!(pictures, [SplitPictures]);
 actions!(collections, [NewCollection, AddToCollection, RemoveFromCollection]);
@@ -374,8 +353,8 @@ pub const VIEWER: &str = "Viewer";
 /// The key context the viewer adds while it shows the vertical strip: its scrolling keys.
 pub const VIEWER_STRIP: &str = "ViewerStrip";
 
-/// A saved search's row in the sidebar, while it has the keyboard: its Rename and Delete keys.
-pub const SAVED_SEARCH: &str = "SavedSearch";
+/// A smart folder's row in the sidebar, while it has the keyboard: its Rename and Delete keys.
+pub const SMART_FOLDER: &str = "SmartFolder";
 /// The key context the Duplicates screen sets while it has the keyboard.
 pub const DUPLICATES: &str = "Duplicates";
 /// The key context the compare view adds inside Duplicates' while it shows.
@@ -532,7 +511,7 @@ macro_rules! table {
 const V: Option<&str> = Some(VIEWER);
 const G: Option<&str> = Some(GRID);
 const P: Option<&str> = Some(PICTURES);
-const S: Option<&str> = Some(SAVED_SEARCH);
+const S: Option<&str> = Some(SMART_FOLDER);
 const D: Option<&str> = Some(DUPLICATES);
 const C: Option<&str> = Some(COMPARE);
 const E: Option<&str> = Some(crate::site_editor::SITE_EDITOR);
@@ -647,7 +626,7 @@ table! {
     "about.release_notes" => ReleaseNotes, Everywhere, None, [], Some(IconName::ExternalLink),
         "Open release notes", "Opens the newer release's page in your browser.";
     "app.palette" => Palette, Everywhere, None, ["secondary-k"], Some(IconName::Search),
-        "Find anything", "Finds an action, a help topic, a setting, a gallery or a saved search by typing.";
+        "Find anything", "Finds an action, a help topic, a setting, a gallery or a smart folder by typing.";
     "app.go_trash" => GoTrash, Everywhere, None, ["secondary-4"], Some(IconName::Trash),
         "Trash", "Shows what was moved to the Trash, to get it back within 30 days.";
     "edit.undo" => Undo, Everywhere, None, ["secondary-z"], Some(IconName::Undo),
@@ -680,12 +659,6 @@ table! {
         "Picture menu", "Opens the picture's menu, to choose from it with the arrow keys and Enter.";
     "grid.filter" => ToggleFilter, Galleries, None, [], Some(IconName::Funnel),
         "Filter", "Shows or hides the filter bar under the search, on Galleries and on a grid of pictures.";
-    "searches.run" => RunSearch::default(), Everywhere, None, [], Some(IconName::Search),
-        "Run saved search", "Opens a saved search where it was saved, its words in the search box.";
-    "searches.rename" => RenameSearch::default(), Everywhere, S, ["f2"], None,
-        "Rename", "Renames the saved search the keyboard is on in the sidebar.";
-    "searches.delete" => DeleteSearch::default(), Everywhere, S, ["delete"], Some(IconName::Trash),
-        "Delete", "Deletes the saved search the keyboard is on in the sidebar (it undoes).";
     "pictures.like_this" => LikeThisSelected, Pictures in [Picking], None, [], Some(IconName::Images),
         "More like this", "Shows the pictures that look most like the picked one.";
     "viewer.like_this" => LikeThisShown, Viewer, V, ["m"], Some(IconName::Images),
@@ -802,13 +775,13 @@ table! {
     "smart.new" => NewSmartFolder, Everywhere + dialog, None, [], Some(IconName::Plus),
         "New smart folder…", "Makes a smart folder in the sidebar, which fills itself from rules.";
     "smart.open" => OpenSmartFolder::default(), Everywhere, None, [], Some(IconName::Funnel),
-        "Open smart folder", "Shows the galleries a smart folder's rules match now.";
-    "smart.rename" => RenameSmartFolder::default(), Everywhere + dialog, None, [], None,
-        "Rename…", "Renames a smart folder.";
+        "Open smart folder", "Shows what a smart folder's rules match now, where it was made.";
+    "smart.rename" => RenameSmartFolder::default(), Everywhere + dialog, S, ["f2"], None,
+        "Rename…", "Renames a smart folder (the one the keyboard is on in the sidebar).";
     "smart.edit" => EditSmartFolder::default(), Everywhere + dialog, None, [], None,
         "Edit rules…", "Changes the rules a smart folder fills itself from.";
-    "smart.delete" => DeleteSmartFolder::default(), Everywhere, None, [], Some(IconName::Trash),
-        "Delete", "Deletes a smart folder, not its galleries (it undoes).";
+    "smart.delete" => DeleteSmartFolder::default(), Everywhere, S, ["delete"], Some(IconName::Trash),
+        "Delete", "Deletes a smart folder (the one the keyboard is on in the sidebar), not its galleries (it undoes).";
     "library.statistics" => ShowStatistics, Everywhere, None, [], Some(IconName::ChartPie),
         "Statistics", "Shows the library's numbers in Settings: sizes, sites, the largest galleries and how it grew.";
     "rules.open" => OpenRules, Everywhere, None, [], Some(IconName::Repeat),
@@ -947,25 +920,6 @@ table! {
     // macOS only: elsewhere the root never handles it, so the palette and the Privacy popover leave it out
     "app.hide_from_sharing" => ToggleHideSharing, Everywhere, None, [], Some(IconName::ScreenShareOff),
         "Hide from screen sharing", "Keeps the window out of screen shares, recordings and screenshots, or lets it show again.";
-}
-
-/// A saved search row's right-click menu in the sidebar.
-pub const SEARCH_MENU: &[&str] = &["searches.rename", "searches.delete"];
-
-/// `SEARCH_MENU` for the saved search `id`: each row's action carries the id, run from the root (`target`).
-#[must_use]
-pub fn search_menu(menu: PopupMenu, id: &str, target: &FocusHandle) -> PopupMenu {
-    SEARCH_MENU
-        .iter()
-        .filter_map(|d| find(d))
-        .fold(menu.action_context(target.clone()), |m, d| {
-            let id = id.to_string();
-            let action: Box<dyn Action> = match d.id {
-                "searches.rename" => Box::new(RenameSearch { id }),
-                _ => Box::new(DeleteSearch { id }),
-            };
-            m.menu(d.label, action)
-        })
 }
 
 /// A collection row's right-click menu in the sidebar.
@@ -1466,6 +1420,10 @@ pub type Overrides = BTreeMap<String, Vec<String>>;
 pub const RETIRED: &[(&str, &str)] = &[
     ("looks.same_colour", "looks.similar_colour"),
     ("library.surprise_mix", "library.surprise"),
+    // saved searches became smart folders (2026-12-10)
+    ("searches.run", "smart.open"),
+    ("searches.rename", "smart.rename"),
+    ("searches.delete", "smart.delete"),
 ];
 
 /// Quick-hide's own id: its key is the owner's choice in Settings › Privacy, never an override.
@@ -1977,7 +1935,6 @@ mod tests {
             .chain(super::GALLERY_BULK_MORE)
             .chain(super::PICTURE_BULK_MORE)
             .chain(VIEWER_MENU)
-            .chain(super::SEARCH_MENU)
             .chain(super::COLLECTION_MENU)
             .chain(super::SMART_MENU)
         {

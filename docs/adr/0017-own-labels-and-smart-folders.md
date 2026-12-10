@@ -67,3 +67,24 @@ belongs in `<data>/stillroom/` with the rest of Mezzotint's files, sealed with a
   written over. A sealed one can't be damaged unnoticed.
 - Left out, each easy to add later: smart folders over pictures, nested tag groups, colour labels on pictures, a
   switch to stop recording seen, statistics charts beyond a bar list.
+
+## Amendment, 2026-12-10: saved searches are smart folders
+
+Saved searches (M14: `searches.json`, `Edit::Searches`, their own sidebar section) and smart folders were the same
+idea, a named query in the sidebar, kept twice. They are one now: **Smart folders**.
+
+- A smart folder has a `place`: `galleries` (the default, so every `smart-folders.json` written before reads
+  unchanged), `pictures` (every picture) or `starred`. A galleries folder is its own screen, Match all or any, as
+  before; a pictures or Starred one opens that grid with its text in the search box, as a saved search did (the box
+  joins by AND, so the rule dialog offers Match any only for galleries). The place comes from where **Save** was
+  pressed; the dialog keeps it and doesn't change it.
+- The filter bar's **Save** makes a smart folder (its place, Match all) through `Edit::SmartFolders`;
+  `Edit::Searches`, the saved-search rows and their `searches.*` actions are gone (`actions::RETIRED` moves a key
+  given to them to `smart.*`; a smart folder's row takes F2 and Delete as a saved search's did).
+- At open, once, `OpenLibrary::fold_searches` adds each saved search to `smart-folders.json` (its id when free, its
+  name, text and place, Match all) and then empties `searches.json` (an empty list: the file is never removed).
+  A search already there as a folder (same name, text and place) is left out, so a run cut short between the two
+  writes never makes one twice; what doesn't fit under `MAX_SMART` stays in `searches.json` for a later open. It is
+  a format upgrade, not an edit: no undo step. `searches.json` stays an own file (sealed, in `OWN_FILES`, backed
+  up) and is read only by this.
+- Smart folders over pictures, left out above, are this much: a query at a picture grid, not a fixed screen.

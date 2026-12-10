@@ -205,8 +205,7 @@ const NAMES: &[&str] = &["Touch ID", "image boards", "plugin directory"];
 
 /// Where a banned word or a synonym is the right one: (place prefix, word, why).
 const ALLOWED: &[(&str, &str, &str)] = &[
-    // a saved search, collection, smart folder or rule is removed (undo brings it back): nothing goes to the Trash
-    ("action:searches.delete", "delete", "removes a saved search, no Trash"),
+    // a collection, smart folder or rule is removed (undo brings it back): nothing goes to the Trash
     (
         "action:collections.delete",
         "delete",
@@ -218,7 +217,6 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "removes a smart folder, its galleries stay",
     ),
     ("action:rules.delete", "delete", "removes a rule"),
-    ("help:saved-searches", "delete", "removes a saved search"),
     ("help:collections", "delete", "removes a collection"),
     ("help:smart-folders", "delete", "removes a smart folder"),
     ("help:rules", "delete", "removes a rule; Help names the Delete button"),

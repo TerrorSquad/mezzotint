@@ -67,9 +67,6 @@ viewer.set_aside
 viewer.open_source
 viewer.menu
 grid.filter
-searches.run
-searches.rename
-searches.delete
 pictures.like_this
 viewer.like_this
 viewer.show_location

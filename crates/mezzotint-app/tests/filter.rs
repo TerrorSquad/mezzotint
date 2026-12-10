@@ -1,6 +1,6 @@
-//! The filter bar and saved searches: chips write the search's text (the one source of truth) and read it back,
-//! Save keeps a search in the sidebar, one click runs it, and its rename and delete undo. Nothing of them before
-//! unlock or under the cover; with a key, `searches.json` is sealed.
+//! The filter bar and Save: chips write the search's text (the one source of truth) and read it back, Save keeps a
+//! search in the sidebar as a smart folder at its place, one click opens it, and it undoes. An older library's saved
+//! searches open as smart folders; with a key, `smart-folders.json` is sealed.
 #![allow(clippy::unwrap_used)]
 
 use crate::common;
@@ -8,16 +8,15 @@ use crate::common;
 use common::{env, start};
 // not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
 use gpui_kit::component::input::InputState;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
-use gpui_kit::{Entity, Focusable as _, Modifiers, OperatingSystem, Role, TestAppContext, VisualTestContext};
-use mezzotint_app::actions::{DeleteSearch, RenameSearch};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, Focusable as _, OperatingSystem, TestAppContext, VisualTestContext};
 use mezzotint_app::app::{MezzotintApp, Screen};
 use mezzotint_app::filter_bar::SaveSearch;
 use mezzotint_app::galleries::GalleriesView;
 use mezzotint_app::listing::SEARCH_PAUSE;
 use mezzotint_app::pictures::PicturesView;
 use mezzotint_core::query::Field;
-use mezzotint_core::searches::Place;
+use mezzotint_core::smart::{Match, Place};
 use std::path::Path;
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -209,9 +208,10 @@ fn save_from_galleries(view: &Entity<MezzotintApp>, query: &str, cx: &mut Visual
     frames(cx);
 }
 
+/// The smart folders as the window knows them: (name, query).
 fn saved(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Vec<(String, String)> {
     view.read_with(cx, |app, _| {
-        app.searches
+        app.smart_folders
             .iter()
             .flatten()
             .map(|s| (s.name.clone(), s.query.clone()))
@@ -219,46 +219,63 @@ fn saved(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Vec<(String
     })
 }
 
+fn save(view: &Entity<MezzotintApp>, name: &str, query: &str, place: Place, cx: &mut VisualTestContext) {
+    view.update(cx, |app, cx| {
+        app.save_search(
+            &SaveSearch {
+                name: name.into(),
+                query: query.into(),
+                place,
+            },
+            cx,
+        );
+    });
+    frames(cx);
+}
+
+/// Save makes a smart folder (Match all, at the search's place); one click opens it; it undoes.
 #[gpui_kit::test]
 fn save_and_run(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = sites(d.path());
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    cx.update(|window, _| assert!(window.try_find("saved-searches").is_none(), "none saved: no section"));
+    cx.update(|window, _| assert!(window.try_find("smart-0").is_none(), "none saved"));
     save_from_galleries(&view, "site:www.example.org", cx);
     assert_eq!(
         saved(&view, cx),
         [("site:example.org".to_string(), "site:example.org".to_string())],
         "the canonical text, also as the name"
     );
+    let f = view.read_with(cx, |a, _| a.smart_folders.as_ref().unwrap()[0].clone());
+    assert_eq!((f.place, f.matches), (Place::Galleries, Match::All));
     assert_eq!(
         view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()))
             .as_deref(),
-        Some("Saved search")
+        Some("Saved the search as a smart folder")
     );
     cx.update(|window, _| assert!(window.try_find("toast-undo").is_some(), "with Undo"));
-    // from Downloads, a click opens Galleries with the search in the box
+    // from Downloads, a click opens the smart folder: the galleries it holds
     view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
     frames(cx);
-    cx.update(|window, cx| window.click("saved-search-0", cx));
+    cx.update(|window, cx| window.click("smart-0", cx));
     frames(cx);
-    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Galleries);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.screen.clone()),
+        Screen::SmartFolder(f.id.clone())
+    );
     let grid = galleries(&view, cx);
-    let input = grid.read_with(cx, |g, _| g.search.clone());
-    assert_eq!(text(&input, cx), "site:example.org");
     assert_eq!(shown_galleries(&grid, cx), ["beta", "gamma"]);
     // undo takes it away
     let z = secondary("z", cx);
     cx.simulate_keystrokes(&z);
     frames(cx);
     assert_eq!(saved(&view, cx).len(), 0);
-    cx.update(|window, _| assert!(window.try_find("saved-searches").is_none()));
+    cx.update(|window, _| assert!(window.try_find("smart-0").is_none()));
     let redo = secondary("shift-z", cx);
     cx.simulate_keystrokes(&redo);
     frames(cx);
     assert_eq!(saved(&view, cx).len(), 1);
-    // the palette lists it, and Enter runs it
-    search(&input, "", cx);
+    // the palette lists it, and Enter opens it
     view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
     frames(cx);
     let k = secondary("k", cx);
@@ -268,8 +285,7 @@ fn save_and_run(cx: &mut TestAppContext) {
     frames(cx);
     cx.simulate_keystrokes("enter");
     frames(cx);
-    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Galleries);
-    assert_eq!(text(&input, cx), "site:example.org");
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::SmartFolder(f.id));
 }
 
 #[gpui_kit::test]
@@ -278,32 +294,11 @@ fn saved_pictures_and_starred_places(cx: &mut TestAppContext) {
     let data = shapes(d.path());
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
     frames(cx);
-    for (place, q) in [(Place::Pictures, "shape:portrait"), (Place::Starred, "shape:landscape")] {
-        view.update(cx, |app, cx| {
-            app.save_search(
-                &SaveSearch {
-                    name: q.into(),
-                    query: q.into(),
-                    place,
-                },
-                cx,
-            );
-        });
-        frames(cx);
-    }
-    // a saved query that no longer reads opens with its error line
-    view.update(cx, |app, cx| {
-        app.save_search(
-            &SaveSearch {
-                name: "broken".into(),
-                query: "w>".into(),
-                place: Place::Galleries,
-            },
-            cx,
-        );
-    });
-    frames(cx);
-    cx.update(|window, cx| window.click("saved-search-0", cx));
+    save(&view, "tall", "shape:portrait", Place::Pictures, cx);
+    save(&view, "wide", "shape:landscape", Place::Starred, cx);
+    // a saved query that no longer reads opens saying why
+    save(&view, "broken", "w>", Place::Galleries, cx);
+    cx.update(|window, cx| window.click("smart-0", cx));
     frames(cx);
     assert_eq!(
         view.read_with(cx, |a, _| a.screen.clone()),
@@ -311,7 +306,7 @@ fn saved_pictures_and_starred_places(cx: &mut TestAppContext) {
     );
     view.update(cx, |app, cx| app.go(Screen::Gallery("alpha".into()), cx));
     frames(cx);
-    cx.update(|window, cx| window.click("saved-search-1", cx));
+    cx.update(|window, cx| window.click("smart-1", cx));
     frames(cx);
     assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Starred);
     let grid = pictures(&view, cx);
@@ -319,46 +314,11 @@ fn saved_pictures_and_starred_places(cx: &mut TestAppContext) {
         text(&grid.read_with(cx, |g, _| g.search.clone()), cx),
         "shape:landscape"
     );
-    cx.update(|window, cx| window.click("saved-search-2", cx));
+    cx.update(|window, cx| window.click("smart-2", cx));
     frames(cx);
-    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Galleries);
-    cx.update(|window, _| assert!(window.try_find("search-error").is_some()));
-}
-
-#[gpui_kit::test]
-fn rename_and_delete_undo(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = sites(d.path());
-    let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    save_from_galleries(&view, "beta", cx);
-    let id = view.read_with(cx, |a, _| a.searches.as_ref().unwrap()[0].id.clone());
-    cx.update(|window, cx| window.dispatch_action(Box::new(RenameSearch { id: id.clone() }), cx));
-    frames(cx);
-    let field = view.read_with(cx, |a, _| a.renaming.as_ref().unwrap().1.clone());
-    cx.update(|window, cx| field.update(cx, |s, cx| s.set_value("Seaside", window, cx)));
-    cx.simulate_keystrokes("enter");
-    frames(cx);
-    assert_eq!(saved(&view, cx)[0].0, "Seaside");
-    assert!(view.read_with(cx, |a, _| a.renaming.is_none()));
-    let z = secondary("z", cx);
-    cx.simulate_keystrokes(&z);
-    frames(cx);
-    assert_eq!(saved(&view, cx)[0].0, "beta", "the rename undone");
-    cx.update(|window, cx| window.dispatch_action(Box::new(DeleteSearch { id }), cx));
-    frames(cx);
-    assert_eq!(saved(&view, cx).len(), 0);
-    cx.simulate_keystrokes(&z);
-    frames(cx);
-    assert_eq!(
-        saved(&view, cx),
-        [("beta".to_string(), "beta".to_string())],
-        "the delete undone"
-    );
-    // the row's right-click menu is SEARCH_MENU
-    assert_eq!(
-        mezzotint_app::actions::SEARCH_MENU,
-        ["searches.rename", "searches.delete"]
-    );
+    assert!(view.read_with(cx, |a, _| matches!(a.screen, Screen::SmartFolder(_))));
+    let grid = galleries(&view, cx);
+    assert!(grid.read_with(cx, |g, _| g.smart.as_ref().is_some_and(|s| s.why.is_some())));
 }
 
 #[gpui_kit::test]
@@ -366,12 +326,12 @@ fn save_full_at_100(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = sites(d.path());
     let list: Vec<serde_json::Value> = (0..100)
-        .map(|i| serde_json::json!({ "id": format!("id{i:05}"), "name": format!("s{i}"), "query": "beta", "place": "galleries" }))
+        .map(|i| serde_json::json!({ "id": format!("id{i:06}"), "name": format!("s{i}"), "matches": "all", "query": "beta" }))
         .collect();
     std::fs::create_dir_all(data.join("stillroom")).unwrap();
     std::fs::write(
-        data.join("stillroom/searches.json"),
-        serde_json::json!({ "searches": list }).to_string(),
+        data.join("stillroom/smart-folders.json"),
+        serde_json::json!({ "folders": list }).to_string(),
     )
     .unwrap();
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
@@ -381,40 +341,49 @@ fn save_full_at_100(cx: &mut TestAppContext) {
     assert_eq!(saved(&view, cx).len(), 100);
     assert_eq!(
         grid.read_with(cx, |g, _| g.ui.save_blocked(true)),
-        Some("You can keep 100 searches")
+        Some("You can keep 100 smart folders")
     );
     cx.update(|window, _| assert_eq!(window.find("search-save").disabled(), Some(true)));
 }
 
+/// An older library's saved searches open as smart folders, each at its place, and the sidebar has no Saved
+/// searches section.
 #[gpui_kit::test]
-fn saved_searches_need_library(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = common::library(d.path(), Some(K1), &[("alpha", 1)]);
-    let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", data.to_str().unwrap())]));
-    frames(cx);
-    assert!(view.read_with(cx, |a, _| matches!(a.screen, Screen::KeyNeeded { .. })));
-    assert!(view.read_with(cx, |a, _| a.searches.is_none()), "not read");
-    cx.update(|window, _| assert!(window.try_find("saved-searches").is_none()));
-}
-
-#[gpui_kit::test]
-fn saved_searches_hidden_by_cover(cx: &mut TestAppContext) {
+fn old_saved_searches_open_as_smart_folders(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = sites(d.path());
+    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::write(
+        data.join("stillroom/searches.json"),
+        serde_json::json!({ "searches": [
+            { "id": "abcd1234", "name": "Beta", "query": "beta", "place": "galleries" },
+            { "id": "abcd1235", "name": "Tall", "query": "shape:portrait", "place": "pictures" },
+        ] })
+        .to_string(),
+    )
+    .unwrap();
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    save_from_galleries(&view, "beta", cx);
-    cx.update(|window, _| assert!(window.try_find("saved-search-0").is_some()));
-    view.update(cx, MezzotintApp::toggle_hidden);
-    frames(cx);
+    assert_eq!(
+        saved(&view, cx),
+        [
+            ("Beta".to_string(), "beta".to_string()),
+            ("Tall".to_string(), "shape:portrait".to_string())
+        ]
+    );
     cx.update(|window, _| {
+        assert!(window.try_find("smart-1").is_some());
         assert!(window.try_find("saved-searches").is_none());
-        assert!(window.try_find("saved-search-0").is_none());
-        assert!(window.try_find("sidebar").is_none(), "only the cover");
     });
+    cx.update(|window, cx| window.click("smart-1", cx));
+    frames(cx);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.screen.clone()),
+        Screen::Search("shape:portrait".into())
+    );
 }
 
 #[gpui_kit::test]
-fn saved_search_keyed_sealed(cx: &mut TestAppContext) {
+fn smart_folder_keyed_sealed(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), Some(K1), &[("alpha", 1)]);
     let (view, cx) = start(
@@ -425,7 +394,7 @@ fn saved_search_keyed_sealed(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.library.is_some()));
     save_from_galleries(&view, "shape:portrait", cx);
     assert_eq!(saved(&view, cx).len(), 1);
-    let raw = std::fs::read(data.join("stillroom/searches.json")).unwrap();
+    let raw = std::fs::read(data.join("stillroom/smart-folders.json")).unwrap();
     assert!(raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC), "sealed");
     assert!(!String::from_utf8_lossy(&raw).contains("portrait"));
     view.update(cx, MezzotintApp::lock);
@@ -433,10 +402,10 @@ fn saved_search_keyed_sealed(cx: &mut TestAppContext) {
     drop(retiring.settle());
     frames(cx);
     assert!(
-        view.read_with(cx, |a, _| a.searches.is_none()),
+        view.read_with(cx, |a, _| a.smart_folders.is_none()),
         "let go with the library"
     );
-    cx.update(|window, _| assert!(window.try_find("saved-searches").is_none()));
+    cx.update(|window, _| assert!(window.try_find("smart-folders").is_none()));
     view.update_in(cx, |app, window, cx| {
         app.key_input()
             .update(cx, |i, cx| i.set_value(K1.to_string(), window, cx));
@@ -445,11 +414,11 @@ fn saved_search_keyed_sealed(cx: &mut TestAppContext) {
     frames(cx);
     frames(cx);
     assert_eq!(saved(&view, cx).len(), 1, "read back after unlock");
-    cx.update(|window, _| assert!(window.try_find("saved-search-0").is_some()));
+    cx.update(|window, _| assert!(window.try_find("smart-0").is_some()));
 }
 
-/// A saved search whose write fails: the sidebar shows what the file holds, and the next edit doesn't write the
-/// failed one after all.
+/// A Save whose write fails: the sidebar shows what the file holds, and the next Save doesn't write the failed one
+/// after all.
 #[cfg(unix)]
 #[gpui_kit::test]
 fn failed_save_matches_file(cx: &mut TestAppContext) {
@@ -478,34 +447,12 @@ fn failed_save_matches_file(cx: &mut TestAppContext) {
     assert!(saved(&view, cx).is_empty(), "as the file has it");
     save_from_galleries(&view, "gamma", cx);
     let lib = view.read_with(cx, |a, _| a.library.clone().unwrap());
-    let on_disk: Vec<String> = lib.searches().unwrap().into_iter().map(|s| s.query).collect();
+    let on_disk: Vec<String> = lib.smart_folders().unwrap().into_iter().map(|s| s.query).collect();
     assert_eq!(on_disk, ["gamma"], "the failed one never written");
     assert_eq!(saved(&view, cx), [("gamma".to_string(), "gamma".to_string())]);
 }
 
-/// Reads of the saved searches landing out of order: only the newest is kept.
-#[gpui_kit::test]
-fn stale_searches_read_dropped(cx: &mut TestAppContext) {
-    use mezzotint_core::searches::SavedSearch;
-    let d = tempfile::tempdir().unwrap();
-    let data = sites(d.path());
-    let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    let old = SavedSearch {
-        id: "a".into(),
-        name: "undone".into(),
-        query: "beta".into(),
-        place: Place::Galleries,
-    };
-    view.update(cx, |app, cx| {
-        let older = app.load_searches(cx);
-        let newer = app.load_searches(cx);
-        app.searches_landed(newer, Ok(Vec::new()), cx);
-        app.searches_landed(older, Ok(vec![old]), cx);
-        assert_eq!(app.searches.as_deref(), Some(&[][..]), "the older read came too late");
-    });
-}
-
-/// Save, then Undo at once (queued behind the save): the undone search never comes back.
+/// Save, then Undo at once (queued behind the save): the undone folder never comes back.
 #[gpui_kit::test]
 fn save_then_quick_undo(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -526,72 +473,40 @@ fn save_then_quick_undo(cx: &mut TestAppContext) {
         frames(cx);
         assert!(saved(&view, cx).is_empty(), "the undo landed last");
         let lib = view.read_with(cx, |a, _| a.library.clone().unwrap());
-        assert!(lib.searches().unwrap().is_empty(), "and on disk");
+        assert!(lib.smart_folders().unwrap().is_empty(), "and on disk");
     }
 }
 
-fn click_menu_row(cx: &mut VisualTestContext, label: &str) {
-    let at = cx.update(|window, cx| {
-        window.render_frame(cx);
-        window
-            .find_all_by_role(Role::MenuItem)
-            .into_iter()
-            .find(|e| e.label() == Some(label))
-            .unwrap()
-            .bounds()
-            .center()
-    });
-    cx.simulate_click(at, Modifiers::none());
-    frames(cx);
-}
-
-/// Right-click a saved search, Rename: the field keeps the keyboard once the menu has closed.
+/// The keyboard on a smart folder's row: F2 opens Rename, Delete deletes it.
 #[gpui_kit::test]
-fn rename_from_menu_keeps_field(cx: &mut TestAppContext) {
+fn smart_folder_keys(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = sites(d.path());
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
     save_from_galleries(&view, "beta", cx);
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.right_click("saved-search-0", cx);
-    });
-    frames(cx);
-    click_menu_row(cx, "Rename");
-    frames(cx);
-    let field = view
-        .read_with(cx, |a, _| a.renaming.as_ref().map(|r| r.1.clone()))
-        .expect("still renaming after the menu closed");
-    assert!(cx.update(|window, cx| field.read(cx).focus_handle(cx).is_focused(window)));
-    cx.simulate_keystrokes("end");
-    cx.simulate_input(" sea");
-    cx.simulate_keystrokes("enter");
-    frames(cx);
-    assert_eq!(saved(&view, cx)[0].0, "beta sea");
-}
-
-/// The keyboard on a saved search's row: F2 renames it, Esc gives the rename up, Delete deletes it.
-#[gpui_kit::test]
-fn saved_search_keys(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = sites(d.path());
-    let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    save_from_galleries(&view, "beta", cx);
+    // the first click opens the folder's screen (which takes the keyboard); on it, a click leaves it on the row
     let focus_row = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("saved-search-0", cx);
-        });
-        frames(cx);
+        for _ in 0..2 {
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.click("smart-0", cx);
+            });
+            frames(cx);
+        }
     };
     focus_row(cx);
     cx.simulate_keystrokes("f2");
     frames(cx);
-    assert!(view.read_with(cx, |a, _| a.renaming.is_some()), "F2 renames");
-    cx.simulate_input("x");
+    assert!(
+        view.read_with(cx, |a, cx| a
+            .smart_dialog
+            .as_ref()
+            .is_some_and(|(d, _)| d.read(cx).rename_only)),
+        "F2 renames"
+    );
     cx.simulate_keystrokes("escape");
     frames(cx);
-    assert!(view.read_with(cx, |a, _| a.renaming.is_none()), "Esc ends it");
+    assert!(view.read_with(cx, |a, _| a.smart_dialog.is_none()), "Esc closes it");
     assert_eq!(saved(&view, cx)[0].0, "beta", "the name as it was");
     focus_row(cx);
     cx.simulate_keystrokes("delete");
@@ -625,54 +540,34 @@ fn naming_escape_and_query(cx: &mut TestAppContext) {
     assert_eq!(saved(&view, cx), [("beta".to_string(), "beta".to_string())]);
 }
 
-/// A saved Pictures search clicked on its own screen, after the box was changed, puts its text back.
+/// A Pictures smart folder clicked on its own screen, after the box was changed, puts its text back.
 #[gpui_kit::test]
 fn saved_pictures_search_reruns_in_place(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = shapes(d.path());
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    view.update(cx, |app, cx| {
-        app.save_search(
-            &SaveSearch {
-                name: "tall".into(),
-                query: "shape:portrait".into(),
-                place: Place::Pictures,
-            },
-            cx,
-        );
-    });
-    frames(cx);
-    cx.update(|window, cx| window.click("saved-search-0", cx));
+    save(&view, "tall", "shape:portrait", Place::Pictures, cx);
+    cx.update(|window, cx| window.click("smart-0", cx));
     frames(cx);
     let grid = pictures(&view, cx);
     let input = grid.read_with(cx, |g, _| g.search.clone());
     search(&input, "shape:landscape", cx);
-    cx.update(|window, cx| window.click("saved-search-0", cx));
+    cx.update(|window, cx| window.click("smart-0", cx));
     frames(cx);
     assert_eq!(text(&input, cx), "shape:portrait");
     assert_eq!(grid.read_with(cx, |g, _| g.shown.len()), 2);
 }
 
-/// A saved Starred search whose grid wasn't made (Help pressed first) leaves nothing for a later Starred visit.
+/// A Starred smart folder whose grid wasn't made (Help pressed first) leaves nothing for a later Starred visit.
 #[gpui_kit::test]
 fn starred_query_not_left_over(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = shapes(d.path());
     let (view, cx) = open(cx, &data, d.path(), Screen::Gallery("alpha".into()));
+    save(&view, "wide", "shape:landscape", Place::Starred, cx);
+    let id = view.read_with(cx, |a, _| a.smart_folders.as_ref().unwrap()[0].id.clone());
     view.update(cx, |app, cx| {
-        app.save_search(
-            &SaveSearch {
-                name: "wide".into(),
-                query: "shape:landscape".into(),
-                place: Place::Starred,
-            },
-            cx,
-        );
-    });
-    frames(cx);
-    let id = view.read_with(cx, |a, _| a.searches.as_ref().unwrap()[0].id.clone());
-    view.update_in(cx, |app, window, cx| {
-        app.run_saved(&id, window, cx);
+        app.open_smart(&id, cx);
         app.go(Screen::Help(None), cx);
     });
     frames(cx);

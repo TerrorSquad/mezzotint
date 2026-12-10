@@ -15,7 +15,7 @@ use gpui_kit::{
     MouseButton, ParentElement as _, Styled as _, TestSupportExt as _, WeakEntity, Window, div, rems,
 };
 use mezzotint_core::gallery::GallerySummary;
-use mezzotint_core::searches::SavedSearch;
+use mezzotint_core::smart::SmartFolder;
 use std::rc::Rc;
 
 pub struct Palette {
@@ -34,7 +34,7 @@ pub struct Palette {
 
 impl Palette {
     /// Made with what is available now: call it before the palette takes the keyboard.
-    pub fn open(library: Option<(&[GallerySummary], &[SavedSearch])>, window: &mut Window, cx: &mut App) -> Self {
+    pub fn open(library: Option<(&[GallerySummary], &[SmartFolder])>, window: &mut Window, cx: &mut App) -> Self {
         let available = crate::actions::available(window, cx);
         #[allow(unused_mut)] // the plugins' rows only with the plugin host
         let mut entries = palette::entries(&available, library);
@@ -159,7 +159,7 @@ fn group_of(e: &Entry) -> &'static str {
         Entry::Topic(_) => "Help",
         Entry::Setting(_) => "Settings",
         Entry::Gallery { .. } => "Galleries",
-        Entry::Search { .. } => "Saved searches",
+        Entry::Smart { .. } => "Smart folders",
     }
 }
 
@@ -171,7 +171,7 @@ fn item(entries: &Rc<Vec<Entry>>, keys: &Rc<Vec<Vec<Keystroke>>>, i: usize) -> C
         Entry::Topic(_) => IconName::CircleQuestionMark.into(),
         Entry::Setting(_) => IconName::Settings.into(),
         Entry::Gallery { .. } => IconName::Images.into(),
-        Entry::Search { .. } => IconName::Search.into(),
+        Entry::Smart { .. } => IconName::Funnel.into(),
         Entry::Plugin { .. } => IconName::Puzzle.into(),
     };
     let text = e.text();

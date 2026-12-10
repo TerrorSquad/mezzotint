@@ -1,16 +1,17 @@
-//! Smart folders: `<data>/stillroom/smart-folders.json` `{"folders":[{"id","name","matches","query"}]}`, sealed with a
-//! key (ADR 0017), changed only through `Edit::SmartFolders`, so each change undoes. A folder is a search's canonical
-//! text and Match all or any: its clauses joined by AND (as the search box) or OR, through the one evaluator. The
-//! text is parsed when the folder is used; one that no longer parses holds nothing (`query::parse` says why).
+//! Smart folders: `<data>/stillroom/smart-folders.json` `{"folders":[{"id","name","matches","query","place"}]}`,
+//! sealed with a key (ADR 0017), changed only through `Edit::SmartFolders`, so each change undoes. A folder is a
+//! search's canonical text, where it runs (`place`: the galleries, every picture or the starred ones; a file from
+//! before places is galleries) and Match all or any: its clauses joined by AND (as the search box) or OR, through the
+//! one evaluator. The text is parsed when the folder is used; one that no longer parses holds nothing (`query::parse`
+//! says why). Saved searches (`searches.rs`) were folded into these on 2026-12-10.
 
-use crate::collections::{collection_id, new_collection_id};
+use crate::collections::{MAX_NAME, collection_id, new_collection_id};
 use crate::edits::{Applied, Edit};
 use crate::labels::replace_entries;
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::query::{MAX_QUERY, parse};
 use crate::query_sql::galleries_sql_any;
-use crate::searches::MAX_NAME;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -25,6 +26,19 @@ pub enum Match {
     Any,
 }
 
+/// Where a smart folder runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    /// The galleries grid, its clauses joined by Match all or any.
+    #[default]
+    Galleries,
+    /// Every picture of the library, the text in the search box.
+    Pictures,
+    /// The starred pictures, the text in the search box.
+    Starred,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SmartFolder {
     /// 8 characters of a-z0-9 (`collections::collection_id`'s form).
@@ -33,6 +47,9 @@ pub struct SmartFolder {
     pub matches: Match,
     /// The query's canonical text, at most `MAX_QUERY` characters.
     pub query: String,
+    /// Missing (a file from before places) is `Galleries`.
+    #[serde(default)]
+    pub place: Place,
 }
 
 /// A fresh id in `collection_id`'s form that isn't in `taken`: a new smart folder's or tag group's.

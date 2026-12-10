@@ -209,7 +209,8 @@ pub const SECTIONS: &[&str] = &[
     "nav.import",
     "nav.duplicates",
     "nav.trash",
-    "searches",
+    // "searches" (Saved searches) was here until they became smart folders: a saved order or hidden list naming it
+    // is read as not naming it
     "collections",
     "smart",
 ];
@@ -662,7 +663,6 @@ fn section_label(id: &str) -> &'static str {
         "nav.import" => "Import",
         "nav.trash" => "Trash",
         "nav.duplicates" => "Duplicates",
-        "searches" => "Saved searches",
         "collections" => "Collections",
         _ => "Smart folders",
     }

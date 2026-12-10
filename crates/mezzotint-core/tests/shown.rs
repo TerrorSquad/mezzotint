@@ -17,7 +17,7 @@ use mezzotint_core::query::parse;
 use mezzotint_core::query_sql::PictureScope;
 use mezzotint_core::sealed::{is_sealed, seal};
 use mezzotint_core::shown::{Marks, Shown};
-use mezzotint_core::smart::{Match, SmartFolder};
+use mezzotint_core::smart::{Match, Place, SmartFolder};
 use mezzotint_core::stored::write_stored;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -203,6 +203,7 @@ fn smart(q: &str, matches: Match) -> SmartFolder {
         name: "S".into(),
         matches,
         query: q.into(),
+        place: Place::Galleries,
     }
 }
 
@@ -580,7 +581,6 @@ const NOT_NAMES: &[&str] = &[
     "backup.rs:library_id_made",
     "backup.rs:read_library_id",
     "collections.rs:new_collection_id",
-    "searches.rs:new_id",
     "gallery.rs:size_label",
     // a view mode's label
     "places.rs:label",

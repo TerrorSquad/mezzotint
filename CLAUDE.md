@@ -56,7 +56,7 @@ a test that opens the old shape.
   then a Piwigo album through its family, `x-family-done.png`, and the Sites Test of it, `x-sites-test.png`, then
   Help from the sidebar, a search for "archive" and its Show me, `x-help.png` and `x-show-me.png`, and `?` on
   Galleries, `x-keys.png`, then Settings at Security, `x-security.png`, and the Import screen,
-  `x-import.png`, then a search opening the filter bar, `x-filter.png`, saved to the sidebar, `x-saved.png`, a
+  `x-import.png`, then a search opening the filter bar, `x-filter.png`, saved to the sidebar as a smart folder, `x-saved.png`, a
   picture rated and a smart folder made, `x-smart.png`, Settings at Statistics, `x-stats.png`, then a gallery
   hidden from its menu and revealed, `x-hid.png` and `x-revealed.png`, Safe mode, `x-safe.png`, and the panic key,
   `x-panic.png`, only the cover, then Downloads paused by it, `x-paused.png`, resumed from the palette, and Settings at
@@ -109,16 +109,17 @@ a test that opens the old shape.
   `mezzotint-cli` binary. No GUI dependency.
 - Search (M14): `crates/mezzotint-core/src/query.rs` (the `Query`: parser, canonical text, `FIELDS`; pure),
   `query_sql.rs` (a `Query` compiled to a `WHERE` with bound parameters; `galleries_matching` / `pictures_matching`),
-  `searches.rs` (saved searches in `<data>/stillroom/searches.json`, changed only through `Edit::Searches`);
-  `crates/mezzotint-app/src/filter_bar.rs` (the filter bar's chips and Save's name field). Rules:
+  `searches.rs` (only the open-time fold of an older `searches.json` into smart folders: saved searches became
+  smart folders, ADR 0017's 2026-12-10 amendment); `crates/mezzotint-app/src/filter_bar.rs` (the filter bar's
+  chips and Save's name field: Save makes a smart folder at the search's place). Rules:
   - One evaluator: grids filter only through `galleries_matching` / `pictures_matching` (an oracle lives in tests
     only). The query's text is the one source of truth: the filter bar edits it through `Query::set` and writes
-    `to_string()` back into the box; saved searches store the text.
+    `to_string()` back into the box; smart folders store the text.
   - Every value from a query is a bound parameter: SQL text comes only from fixed fragments per term kind
     (`sql_has_no_user_text`). At most `MAX_QUERY` characters and `MAX_CLAUSES` clauses.
   - Help's syntax table is generated from `query::FIELDS` (`help::syntax_table`): a new field is a `FIELDS` row.
-  - Queries run off the UI thread after `SEARCH_PAUSE`, newest generation wins (`listing::run_search`); saved
-    searches are read only with a library open, never drawn under the cover.
+  - Queries run off the UI thread after `SEARCH_PAUSE`, newest generation wins (`listing::run_search`); smart
+    folders are read only with a library open, never drawn under the cover.
   - A picture `Source` searches only when `Source::scope()` says where; a new source (a ranked list) falls to
     `None` there and in `save_place()`: no search box, no Filter, no Save.
 - Toolbars are full at 1024 px with Larger text (`galleries_toolbar_fits_at_larger_text`,
@@ -305,7 +306,9 @@ a test that opens the old shape.
   - The 30-day purge runs `PURGE_AFTER` an open's first sync, off the UI thread, and a lock or quit stops it.
 - Labels and smart folders (M16, ADR 0017): core `labels.rs` (`labels.json`: gallery ratings and colour labels,
   picture ratings by file name; `tag-groups.json`), `seen.rs` (`seen.json` and `SeenWriter`'s batched writes, not
-  an `Edit`, left out of backups), `smart.rs` (`smart-folders.json`: a query's text plus Match all / any),
+  an `Edit`, left out of backups), `smart.rs` (`smart-folders.json`: a query's text, Match all / any and its
+  `place`: galleries (the default; their own screen, Match any too), pictures or Starred (that grid with the text in
+  its box); the sidebar's one list of named queries, made by the rule dialog or a search's Save),
   `stats.rs` (Statistics: plain queries over the index, every count joined with the galleries and pictures there
   are); app `rating.rs` (stars, the colour dot and picker), `tag_groups_settings.rs` (Settings › Tag groups),
   `smart_view.rs` (the sidebar's Smart folders and the rule dialog; a rule's value never adds a clause) and
@@ -564,7 +567,8 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 - The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`, `hidden.json`,
   `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `hashes.json`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
   encrypted, and Mezzotint's own `<data>/stillroom/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
-  `favourites/`, `subscriptions.json`, `archive/`, `searches.json`, `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
+  `favourites/`, `subscriptions.json`, `archive/`, `searches.json` (read only to fold its saved searches into
+  `smart-folders.json` at open, then left an empty list, never removed), `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
   `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `plugins.json` and
 `plugins/<id>.wasm`, installed plugins and their grants (`askedHosts`, `netHosts` and `source`, file or directory,
 since ADR 0025), backed up: ADR 0023; `places.json`, left out

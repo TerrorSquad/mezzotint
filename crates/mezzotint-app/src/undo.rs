@@ -144,7 +144,6 @@ pub fn describe(edit: &Edit) -> String {
         Edit::Restore(_) | Edit::Link { .. } => ("Restore", "picture"),
         Edit::TrashGalleries(_) => ("Moved", "gallery"),
         Edit::RestoreGalleries(_) => ("Restore", "gallery"),
-        Edit::Searches(_) => ("Change", "saved search"),
         Edit::Tags(_) => ("Tag", "gallery"),
         Edit::PictureTags(_) => ("Tag", "picture"),
         Edit::Note(..) => ("Change the note of", "gallery"),

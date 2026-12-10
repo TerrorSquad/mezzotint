@@ -19,7 +19,7 @@ use mezzotint_app::smart_view::{RuleField, SmartDialog};
 use mezzotint_core::edits::Edit;
 use mezzotint_core::labels::{Colour, Rated};
 use mezzotint_core::library::OpenLibrary;
-use mezzotint_core::smart::{Match, SmartFolder};
+use mezzotint_core::smart::{Match, Place, SmartFolder};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -349,6 +349,7 @@ fn smart_bad_query_says_why(cx: &mut TestAppContext) {
         name: "Broken".into(),
         matches: Match::All,
         query: "sitee:example.com".into(),
+        place: Place::Galleries,
     };
     edit(&view, cx, Edit::SmartFolders(vec![bad]));
     frames(cx);
@@ -513,6 +514,7 @@ fn folder(i: usize) -> SmartFolder {
         name: format!("Folder {i}"),
         matches: Match::All,
         query: "rating>=1".into(),
+        place: Place::Galleries,
     }
 }
 

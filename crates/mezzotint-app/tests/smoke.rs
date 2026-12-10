@@ -595,12 +595,12 @@ fn filter_and_saved_screenshots() {
         (
             "Wide landscapes",
             "w>40 shape:landscape",
-            mezzotint_core::searches::Place::Galleries,
+            mezzotint_core::smart::Place::Galleries,
         ),
         (
             "Starred portraits",
             "shape:portrait",
-            mezzotint_core::searches::Place::Starred,
+            mezzotint_core::smart::Place::Starred,
         ),
     ] {
         shot.act(|app, cx| {
@@ -625,7 +625,8 @@ fn filter_and_saved_screenshots() {
         .unwrap();
     shot.frames();
     assert_eq!(
-        shot.app.read_with(&shot.cx, |a, _| a.searches.as_ref().map(Vec::len)),
+        shot.app
+            .read_with(&shot.cx, |a, _| a.smart_folders.as_ref().map(Vec::len)),
         Some(2)
     );
     shot.twins("saved");
@@ -2004,6 +2005,7 @@ fn smart_screenshots() {
         name: "Best or red".into(),
         matches: Match::Any,
         query: "rating>=4 label:red".into(),
+        place: mezzotint_core::smart::Place::Galleries,
     };
     lib.apply(&Edit::SmartFolders(vec![folder]), 0).unwrap();
     drop(lib);
