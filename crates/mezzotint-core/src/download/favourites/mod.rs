@@ -51,9 +51,13 @@ pub struct Walk {
     pub pages: u32,
     /// The folder counts its pages from 0.
     pub zero: bool,
-    /// A folder page (not a lone first page) that showed no photos.
+    /// The run of folder pages (not a lone first page) that showed no photos, the latest so far: the end of the
+    /// folder when only empty pages follow (`END_AFTER_EMPTY` in a row ends the walk).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub empties: Vec<String>,
+    /// An empty page followed by a page with photos: a hole in the middle, which a check looks like.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub empty: Option<String>,
+    pub hole: Option<String>,
 }
 
 /// One folder's file (`FolderState`). Photos are keyed by site + `/photo/N` (or by gallery address in a folder of

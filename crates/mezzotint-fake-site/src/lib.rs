@@ -844,11 +844,53 @@ fn grown(target: &str, knobs: &Knobs) -> Option<Reply> {
 // pages link their gallery: photos 1 and 2 are in gallery n (as /gallery/n/first and /gallery.php?gid=n), 3 in n+1
 // (gallery.php), 4 in n+2 and 5 in n+3. folderid=slow: each photo page takes `photo_delay`. folderid=captcha: photos
 // 1-3 are each a captcha until /solve-captcha?n=<n>, and photo 5 is gone (404) the first time it is asked for. An
+// folderid=overstated: its pager offers 5 pages, photos only on the first 2 (the rest empty, no captcha).
+// folderid=hole: 3 pages, the second empty and the third with photos 4 and 5. An
 // organizer (/organizer/<n>/name, pages from 0 by page=): galleries n and n+1, then n+2 on its second page.
 
 /// A site's own captcha, answered with 200 in place of the page.
 const CAPTCHA: &str =
     r#"<form><div class="g-recaptcha" data-sitekey="x"></div><p>Please prove you are human</p></form>"#;
+
+/// A favourites folder's page (`/showfavorites.php`).
+fn folder_page(param: &dyn Fn(&str) -> Option<String>, knobs: &Knobs) -> Reply {
+    let (n, f) = (
+        param("userid").unwrap_or_default(),
+        param("folderid").unwrap_or_default(),
+    );
+    let at = param("page").as_deref().and_then(number).unwrap_or(1);
+    let second = at == 2;
+    if second && knobs.folder_captcha {
+        return page(CAPTCHA.into());
+    }
+    // overstated: its pager offers 5 pages, photos only on the first 2; hole: page 2 of 3 shows none
+    let count = match f.as_str() {
+        "overstated" => 5,
+        "hole" => 3,
+        _ => 2,
+    };
+    let photos: &[u32] = match (f.as_str(), at) {
+        _ if knobs.folder_empty => &[],
+        ("overstated", 2) | ("hole", 3) => &[4, 5],
+        ("overstated" | "hole", k) if k > 1 => &[],
+        (_, 2) => &[4, 5],
+        _ => &[1, 2, 3],
+    };
+    let how = if f == "slow" || f == "captcha" {
+        format!("?{f}=1")
+    } else {
+        String::new()
+    };
+    let links: String = photos
+        .iter()
+        .map(|k| format!(r#"<a href="/photo/{n}0{k}{how}"><img src="/images/thumbs/{n}-{k}.jpg"></a>"#))
+        .collect();
+    let more: String = (2..=count)
+        .map(|p| format!(r#" <a href="?userid={n}&folderid={f}&page={p}">{p}</a>"#))
+        .collect();
+    let pages = format!(r#"<a href="?userid={n}&folderid={f}">1</a>{more}"#);
+    page(format!("<div>{links}</div>{pages}"))
+}
 
 async fn favourites(target: &str, state: &Mutex<State>, knobs: &Knobs) -> Option<Reply> {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
@@ -864,33 +906,7 @@ async fn favourites(target: &str, state: &Mutex<State>, knobs: &Knobs) -> Option
         return Some(reply(204, ""));
     }
     if path == "/showfavorites.php" {
-        let (n, f) = (
-            param("userid").unwrap_or_default(),
-            param("folderid").unwrap_or_default(),
-        );
-        let second = param("page").as_deref() == Some("2");
-        if second && knobs.folder_captcha {
-            return Some(page(CAPTCHA.into()));
-        }
-        let photos: &[u32] = if knobs.folder_empty {
-            &[]
-        } else if second {
-            &[4, 5]
-        } else {
-            &[1, 2, 3]
-        };
-        let how = if f == "slow" || f == "captcha" {
-            format!("?{f}=1")
-        } else {
-            String::new()
-        };
-        let links: String = photos
-            .iter()
-            .map(|k| format!(r#"<a href="/photo/{n}0{k}{how}"><img src="/images/thumbs/{n}-{k}.jpg"></a>"#))
-            .collect();
-        let pages =
-            format!(r#"<a href="?userid={n}&folderid={f}">1</a> <a href="?userid={n}&folderid={f}&page=2">2</a>"#);
-        return Some(page(format!("<div>{links}</div>{pages}")));
+        return Some(folder_page(&param, knobs));
     }
     if let Some(rest) = path.strip_prefix("/organizer/") {
         let digits = rest.bytes().take_while(u8::is_ascii_digit).count();

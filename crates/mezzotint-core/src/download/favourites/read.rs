@@ -373,7 +373,8 @@ impl Going {
                 photos: Vec::new(),
                 pages: 0,
                 zero: run.kind.zero,
-                empty: None,
+                empties: Vec::new(),
+                hole: None,
             },
         };
         Ok(Going {
@@ -448,9 +449,14 @@ impl Going {
     }
 }
 
+/// Empty folder pages in a row (no check signs) that end the folder: one more after the first tells the end from a
+/// hole (a page with photos after an empty one, which a check looks like) at the cost of one request.
+const END_AFTER_EMPTY: usize = 2;
+
 /// `walk`: the folder's pages one at a time, each one's new photos read before the next page is asked for. A walk
-/// through every page drops photos no longer on any of them and says when (`read_at`); one that met a folder page
-/// with no photos, or the page cap, drops nothing.
+/// through every page drops photos no longer on any of them and says when (`read_at`). An empty page followed only
+/// by empty ones is the folder's end (a pager may offer more pages than there are): it finishes, dropping nothing.
+/// An empty page followed by photos is a check, as is the page cap's stop; both drop nothing.
 async fn walk(
     rc: &ReadCtx<'_>,
     run: &mut Run,
@@ -501,10 +507,15 @@ async fn walk(
                 });
             }
             if g.w.pages > 0 || g.w.todo.len() > 1 {
-                g.w.empty.get_or_insert_with(|| at.clone());
+                g.w.empties.push(at.clone());
             }
         } else {
             run.state.emptied = None;
+            // photos after an empty page: a hole in the middle, not the end
+            if let Some(first) = g.w.empties.first() {
+                g.w.hole.get_or_insert_with(|| first.clone());
+            }
+            g.w.empties.clear();
         }
         // a "next" link that pages some other way, as long as it stays in this folder
         let next = next_page_link(&page.html, &page.url, &g.hrefs).and_then(|n| link_on(&n, &page.url));
@@ -514,6 +525,10 @@ async fn walk(
             g.follow(run, &next, true);
         }
         g.w.todo.remove(0);
+        if g.w.empties.len() >= END_AFTER_EMPTY {
+            // the end of the folder: the pages its pager offers past it aren't asked for
+            g.w.todo.clear();
+        }
         g.w.pages += 1;
         run.read.pages += 1;
         g.keep(&mut run.state);
@@ -535,12 +550,17 @@ async fn walk(
     }
     if !g.w.todo.is_empty() {
         run.read.capped = Some(g.w.pages);
-    } else if let Some(empty) = &g.w.empty {
+    } else if let Some(hole) = &g.w.hole {
         save(rc, run).await?;
         return Err(ReadError::check(
-            "A folder page showed no photos: the site may be showing a check. Nothing read before was dropped",
-            empty,
+            "A folder page showed no photos, though a later one did: the site may be showing a check. Nothing read \
+             before was dropped",
+            hole,
         ));
+    } else if !g.w.empties.is_empty() {
+        // the folder ended at a page with no photos (a pager offering more pages than there are): finished, but
+        // nothing is dropped, since pages past it weren't read
+        run.state.read_at = Some(iso_now());
     } else {
         run.state.photos.retain(|k, _| g.seen_photos.contains(k));
         run.state.read_at = Some(iso_now());

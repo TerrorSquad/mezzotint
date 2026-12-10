@@ -468,7 +468,8 @@ and shows what a folder's and an organizer's addresses look like: check the addr
 
 A folder read before stays listed under **Read before**, to read again or forget: Forget is behind the ⋯ button \
 beside Read again. A gallery whose title has one of your skip words starts unticked and says which word. If \
-the site shows a check, reading stops, and you can carry on later.",
+the site shows a check, reading stops, and you can carry on later. Pages with no photos at the end of a folder are \
+its end, not a check: some sites offer more pages than there are.",
         place: Some(Place::Downloads),
         show_me: Some("downloads-box"),
         tour: None,
@@ -2216,6 +2217,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Finding a folder's galleries no longer stops at a check when the site offers more pages than the \
+folder has: empty pages at the end are the folder's end.",
             "A library made by an earlier version of Mezzotint doesn't open in this one: export what you want to keep \
 with the earlier version first, then add it to a new library.",
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \

@@ -418,6 +418,52 @@ async fn emptied_folder_is_a_check_once() {
     assert_eq!(load_own_pace(&e.ctx.lib), pace);
 }
 
+/// A pager offering more pages than have photos: the empty pages are the folder's end, not a check. Two empty pages
+/// in a row end it; the fifth page offered is never asked for.
+#[tokio::test]
+async fn overstated_pager_is_the_end_not_a_check() {
+    let e = env_with(&json!({ "autoSlowDown": true })).await;
+    let path = "/showfavorites.php?userid=5&folderid=overstated";
+    let r = e.read(path).await;
+    assert_eq!(
+        (r.error.as_deref(), &r.check, &r.pace, r.cancelled),
+        (None, &None, &None, false),
+        "{r:?}"
+    );
+    assert_eq!(galleries(&r).len(), 4, "every photo read: {r:?}");
+    assert_eq!((r.photos, r.done, r.pages), (5, 5, 4));
+    let pages: Vec<String> = e
+        .hits()
+        .into_iter()
+        .filter(|h| h.starts_with("/showfavorites"))
+        .collect();
+    assert!(
+        !pages.iter().any(|h| h.ends_with("page=5")),
+        "asked past two empty pages: {pages:?}"
+    );
+    let s = e.state(path);
+    assert!(s.read_at.is_some() && s.walk.is_none() && s.photos.len() == 5, "{s:?}");
+    assert!(load_own_pace(&e.ctx.lib).is_empty(), "not slowed down");
+}
+
+/// An empty page with photos after it is a hole in the folder, which a check looks like.
+#[tokio::test]
+async fn hole_in_a_folder_is_a_check() {
+    let e = env().await;
+    let path = "/showfavorites.php?userid=5&folderid=hole";
+    let r = e.read(path).await;
+    let check = r.check.as_ref().expect("a check");
+    assert_eq!(check.url, e.url("/showfavorites.php?userid=5&folderid=hole&page=2"));
+    assert!(
+        r.error
+            .as_deref()
+            .unwrap()
+            .starts_with("A folder page showed no photos, though a later one did"),
+        "{r:?}"
+    );
+    assert_eq!(galleries(&r).len(), 4, "nothing read was dropped: {r:?}");
+}
+
 #[tokio::test]
 async fn check_slows_site_only_with_auto() {
     let e = env_with(&json!({ "autoSlowDown": true })).await;
