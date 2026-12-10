@@ -964,9 +964,6 @@ async fn fresh_addresses(ctx: &Ctx, run: &JobRun, item: &JobItem, stop: &Stop) -
             selector: job.selector.clone(),
             slideshow_selector: Some(job.slideshow_selector.clone()),
             max_pages: Some(1),
-            page_query: job.page_query.clone(),
-            page_param: None,
-            resume: None,
             ..GalleryOptions::default()
         }
     };

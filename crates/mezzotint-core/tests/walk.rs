@@ -5,7 +5,7 @@ use mezzotint_core::download::Stop;
 use mezzotint_core::download::cookies::{Jar, load};
 use mezzotint_core::download::net::{Net, NetConfig, NetError, Timeouts};
 use mezzotint_core::download::settings::read_settings;
-use mezzotint_core::download::walk::{GalleryOptions, Resume, WalkError, gallery_items, pictures_on_page};
+use mezzotint_core::download::walk::{GalleryOptions, WalkError, gallery_items, pictures_on_page};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::stored::write_stored;
 use mezzotint_fake_site::start;
@@ -81,24 +81,9 @@ async fn ours(e: &Env, url: &str, o: &GalleryOptions) -> Value {
 async fn walk_cases_read_what_they_read() {
     let site = start("127.0.0.1").await;
     let e = env();
-    let paged = GalleryOptions {
-        page_query: Some("view=2".into()),
-        page_param: Some("page".into()),
-        ..gallery()
-    };
-    let resumed = GalleryOptions {
-        resume: Some(Resume {
-            page: 1,
-            offset: 3,
-            base: site.url("/s/x-7-800-0/0"),
-        }),
-        ..paged.clone()
-    };
     let cases = [
         ("/g/a-12-800-0", gallery()),
         ("/g/a-12-800-0?title=My%20Gallery", gallery()),
-        ("/pictures/x", paged),
-        ("/pictures/x", resumed),
         ("/v/c", gallery()),
         ("/g/broken-4-800-0", gallery()),
         ("/gallery/7", gallery()),
@@ -123,26 +108,20 @@ async fn walk_cases_read_what_they_read() {
     }
 }
 
-/// The paged gallery's thumbnails are named like its full sizes, but none is ever asked for.
+/// A gallery's thumbnails are on its pages, but none is ever asked for.
 #[tokio::test(flavor = "multi_thread")]
 async fn walk_never_requests_thumbnails() {
     let site = start("127.0.0.1").await;
     let e = env();
-    let o = GalleryOptions {
-        page_query: Some("view=2".into()),
-        page_param: Some("page".into()),
-        ..gallery()
-    };
-    let b = gallery_items(&e.net, &site.url("/pictures/x"), &o, &Stop::new())
+    let b = gallery_items(&e.net, &site.url("/g/x-7-800-0"), &gallery(), &Stop::new())
         .await
         .unwrap();
-    assert_eq!(b.stated, Some(7));
     assert_eq!(
         b.items.iter().map(|i| i.offset).collect::<Vec<_>>(),
         (0..7).collect::<Vec<_>>()
     );
     let hits = site.hits();
-    assert!(hits.iter().any(|h| h.path_and_query.starts_with("/pictures/x")));
+    assert!(hits.iter().any(|h| h.path_and_query.starts_with("/g/x")));
     assert!(
         hits.iter()
             .all(|h| !h.path_and_query.starts_with("/images/thumbs/") && !h.path_and_query.starts_with("/t/")),
@@ -218,35 +197,24 @@ async fn pictures_on_page_picks_by_stem() {
     assert_eq!(got, vec![site.url("/p/q-0-800-0.jpeg")]);
 }
 
-fn paged() -> GalleryOptions {
-    GalleryOptions {
-        page_query: Some("view=2".into()),
-        page_param: Some("page".into()),
-        ..gallery()
-    }
-}
-
 #[tokio::test]
 async fn walk_max_pages_bound() {
     let site = start("127.0.0.1").await;
     let e = env();
     let o = GalleryOptions {
         max_pages: Some(2),
-        ..paged()
+        ..gallery()
     };
-    let b = gallery_items(&e.net, &site.url("/pictures/x"), &o, &Stop::new())
+    // three pages of three
+    let b = gallery_items(&e.net, &site.url("/grow/x-9"), &o, &Stop::new())
         .await
         .unwrap();
     assert_eq!(b.items.len(), 6, "two pages of three");
-    assert!(
-        b.warnings
-            .contains(&"Found 6 of the 7 pictures the gallery states.".to_string())
-    );
     let pages: Vec<String> = site
         .hits()
         .into_iter()
         .map(|h| h.path_and_query)
-        .filter(|p| p.starts_with("/pictures/x"))
+        .filter(|p| p.starts_with("/grow/x"))
         .collect();
     assert_eq!(pages.len(), 2, "{pages:?}");
     assert!(pages.iter().all(|p| !p.contains("page=2")), "{pages:?}");
@@ -262,27 +230,6 @@ async fn walk_next_link_cycle() {
     assert_eq!(b.items.len(), 4, "both pages' pictures");
     assert_eq!(site.hits_to("/cycle/0").len(), 1, "the link back isn't followed");
     assert_eq!(site.hits_to("/cycle/1").len(), 1);
-}
-
-#[tokio::test]
-async fn walk_page_param_does_nothing() {
-    let site = start("127.0.0.1").await;
-    let e = env();
-    // without view=2 the site ignores the page number: page 2 shows page 1 again
-    let o = GalleryOptions {
-        page_query: None,
-        ..paged()
-    };
-    let b = gallery_items(&e.net, &site.url("/pictures/x"), &o, &Stop::new())
-        .await
-        .unwrap();
-    assert_eq!(b.items.len(), 3);
-    assert!(
-        b.warnings.iter().any(|w| w
-            == "Gallery page 2 showed the same pictures as an earlier page: the page parameter (page) does nothing on this address, so no further pages were read."),
-        "{:?}",
-        b.warnings
-    );
 }
 
 #[tokio::test]

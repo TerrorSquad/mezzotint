@@ -20,7 +20,7 @@ use super::job::{
     Confirm, Estimate, FailReason, FailedPicture, ItemStatus, Job, JobItem, JobStatus, JobSummary, SAMPLE, estimate_of,
     failed_pictures, iso, iso_now, job_id, load_jobs, remove_job_file, summarize, write_job,
 };
-use super::merge::{claim, identities, merge_batch, resume_at, seed_from_gallery};
+use super::merge::{identities, merge_batch, seed_from_gallery};
 use super::meta::{FileRecord, MetaUpdate, file_entry, read_meta, source_entry, update_meta};
 use super::net::{HostGrants, Net, NetConfig, NetError, PluginNetError, PluginPage, Refusal, Timeouts, allow_from_env};
 use super::own_prefs;
@@ -311,10 +311,6 @@ fn walk_failed(e: WalkError, stop: &Stop) -> StopWhy {
         WalkError::Read(m, cause) => failed(&m, health::fail_reason(cause)),
         WalkError::Page(m) => failed(&m, None),
     }
-}
-
-fn refused(e: &WalkError) -> bool {
-    matches!(e, WalkError::Net(NetError::Blocked(..) | NetError::BotCheck { .. }))
 }
 
 /// A run's gallery recorded and synced, then rules hear of its end (ADR 0025): a gallery new to the library once, a finished download once per run that
@@ -1921,8 +1917,6 @@ impl Inner {
             url: url.to_string(),
             selector,
             slideshow_selector: slideshow,
-            page_query: None,
-            page_param: None,
             name: None,
             title: None,
             page_title: None,
@@ -2334,7 +2328,7 @@ impl Inner {
         settings: &DownloadSettings,
     ) -> Result<(), StopWhy> {
         let lib = self.ctx.lib.clone();
-        let (url, options, resume) = {
+        let (url, options) = {
             let mut j = lock(&run.job);
             // a fresh read of the pages: last time's warnings, and notes about how they were read, may not hold
             j.warnings.clear();
@@ -2354,9 +2348,6 @@ impl Inner {
                 selector: j.selector.clone(),
                 slideshow_selector: Some(j.slideshow_selector.clone()),
                 max_pages: None,
-                page_query: j.page_query.clone(),
-                page_param: j.page_param.clone(),
-                resume: None,
                 stop_after_known: j.fresh.then_some(2),
                 known,
                 site: run.site(),
@@ -2367,29 +2358,11 @@ impl Inner {
                     .and_then(|f| read(&self.sites).on(f).cloned()),
                 plugin: run.site().and_then(|d| self.plugin_by_id(&d.id)),
             };
-            // a definition's walk always reads from its first list page: no resume, and no second try without one
-            let resume = if j.fresh || run.site().is_some() {
-                None
-            } else {
-                resume_at(&j)
-            };
-            (j.url.clone(), options, resume)
+            (j.url.clone(), options)
         };
-        let net = &self.ctx.net;
-        let resumed = GalleryOptions {
-            resume: resume.clone(),
-            ..options.clone()
-        };
-        let mut batch = match gallery_items(net, &url, &resumed, stop).await {
-            Ok(b) => b,
-            // the page it started at is gone or empty (the gallery lost pictures since): from the first
-            Err(e) if resume.is_some() && !stop.is_stopped() && !refused(&e) => {
-                gallery_items(net, &url, &options, stop)
-                    .await
-                    .map_err(|e| walk_failed(e, stop))?
-            }
-            Err(e) => return Err(walk_failed(e, stop)),
-        };
+        let mut batch = gallery_items(&self.ctx.net, &url, &options, stop)
+            .await
+            .map_err(|e| walk_failed(e, stop))?;
         // a fallback read the pages: its rules ([post], full sizes) are the ones the pictures follow this run
         if let Some(used) = &batch.site_used
             && run.site().is_some_and(|d| d.id != *used)
@@ -2443,21 +2416,6 @@ impl Inner {
         .files;
         // pictures another tool sharing the folder saved since the import join the archive
         lock(&self.archive).absorb(&files, lib.key());
-        // pictures saved from the pages read are numbered otherwise now: the pages before them were too, so all are
-        // read again to fix it
-        if resume.is_some() {
-            let renumbered = {
-                let j = lock(&run.job);
-                claim(&j.items, &batch.items, &files)
-                    .iter()
-                    .any(|(&b, &i)| batch.items[b].offset != j.items[i].item.offset)
-            };
-            if renumbered {
-                batch = gallery_items(net, &url, &options, stop)
-                    .await
-                    .map_err(|e| walk_failed(e, stop))?;
-            }
-        }
         let fixed = {
             let mut j = lock(&run.job);
             j.stated = batch.stated;

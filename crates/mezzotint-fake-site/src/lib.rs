@@ -1403,31 +1403,6 @@ async fn gallery(target: &str, headers: &[(String, String)]) -> Option<Reply> {
            <video poster="/t/{seed}-2.webp" controls><source src="/m/clip.webm" type="video/webm"></video></div>"#
         )));
     }
-    // /pictures/<seed>?view=2&page=k: seven pictures, three a gallery page ("1 of 7"); without view=2 the page
-    // number is ignored. Thumbnails (never asked for) are named like the full sizes.
-    if let Some(seed) = path.strip_prefix("/pictures/") {
-        if !is_seed(seed) {
-            return None;
-        }
-        let p = if param("view").as_deref() == Some("2") {
-            param("page").map_or(Some(0), |p| p.parse::<u32>().ok())
-        } else {
-            Some(0)
-        };
-        let links: String = p
-            .into_iter()
-            .flat_map(|p| (0..3).map(move |k| p * 3 + k))
-            .filter(|&i| i < 7)
-            .map(|i| {
-                format!(
-                    r#"<a href="/s/{seed}-7-800-0/{i}"><img src="/images/thumbs/{seed}-{i}-800-0.{}?secure=t{i}" alt="{} of 7"></a>"#,
-                    ext(i),
-                    i + 1
-                )
-            })
-            .collect();
-        return Some(page(format!(r#"<div id="gallery">{links}</div>"#)));
-    }
     if path == "/m/clip.webm" {
         let mut r = reply(200, CLIP);
         r.headers.push(("Content-Type", "video/webm".into()));

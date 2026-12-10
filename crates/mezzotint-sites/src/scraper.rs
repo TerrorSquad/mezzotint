@@ -243,62 +243,6 @@ pub fn is_placeholder(src: &str) -> bool {
     src.starts_with("data:") || PLACEHOLDER.is_match(src.as_bytes()) || LEFT_OUT.is_match(src)
 }
 
-/// A gallery page's address with the site's extra parts (pageQuery) and, with pageParam, page k. Only touched
-/// when there is something to add, so other sites' addresses stay byte for byte.
-pub fn page_address(url: &str, page_query: Option<&str>, page_param: Option<&str>, k: u32) -> Result<String, String> {
-    page_address_k(url, page_query, page_param, &k.to_string())
-}
-
-/// `page_address` with the page number already as JS prints it (callers may pass any number).
-pub(crate) fn page_address_k(
-    url: &str,
-    page_query: Option<&str>,
-    page_param: Option<&str>,
-    k: &str,
-) -> Result<String, String> {
-    let (page_query, page_param) = (
-        page_query.filter(|s| !s.is_empty()),
-        page_param.filter(|s| !s.is_empty()),
-    );
-    if page_query.is_none() && page_param.is_none() {
-        return Ok(url.to_string());
-    }
-    let mut u = parse(url)?;
-    let mut pairs: Vec<(String, String)> = u.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-    // Only a set re-serializes the query: a pageQuery of no pairs ("&") leaves the address byte for byte
-    let mut touched = false;
-    // searchParams.set: the first with the name takes the value, the others go; else it is added
-    let mut set = |key: &str, value: &str| match pairs.iter().position(|(k, _)| k == key) {
-        Some(i) => {
-            touched = true;
-            pairs[i].1 = value.to_string();
-            let mut at = 0;
-            pairs.retain(|(k, _)| {
-                at += 1;
-                k != key || at - 1 == i
-            });
-        }
-        None => {
-            touched = true;
-            pairs.push((key.to_string(), value.to_string()));
-        }
-    };
-    if let Some(q) = page_query {
-        for (key, v) in url::form_urlencoded::parse(q.strip_prefix('?').unwrap_or(q).as_bytes()) {
-            set(&key, &v);
-        }
-    }
-    if let Some(p) = page_param {
-        set(p, k);
-    }
-    // `u.href` still: parsing alone normalizes (case, default port), as in JS
-    if !touched {
-        return Ok(u.to_string());
-    }
-    set_pairs(&mut u, &pairs);
-    Ok(u.to_string())
-}
-
 /// Which picture an address is, whatever size or page view it was read at: its folders without the size ones
 /// and its file name without size marks or query. /images/thumbs/68/710/87126471.jpeg?secure=a,1 and
 /// /images/full/68/710/87126471.jpeg?secure=b,2 are both /images/68/710/87126471. The host is left out:

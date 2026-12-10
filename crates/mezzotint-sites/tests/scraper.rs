@@ -93,27 +93,7 @@ fn placeholders() {
 }
 
 #[test]
-fn page_addresses_and_names() {
-    let u = "https://a.com/gallery.php?gid=1#top";
-    assert_eq!(page_address(u, None, None, 3).unwrap(), u);
-    assert_eq!(
-        page_address(u, Some("view=2"), None, 3).unwrap(),
-        "https://a.com/gallery.php?gid=1&view=2#top"
-    );
-    assert_eq!(
-        page_address(u, None, Some("p"), 3).unwrap(),
-        "https://a.com/gallery.php?gid=1&p=3#top"
-    );
-    assert_eq!(
-        page_address("https://a.com/g?p=1&p=2", None, Some("p"), 0).unwrap(),
-        "https://a.com/g?p=0"
-    );
-    assert_eq!(page_address("nope", Some("a=1"), None, 0).unwrap_err(), "Invalid URL");
-    // a pageQuery of no pairs sets nothing, so the query isn't written again (%20 stays, not +)
-    assert_eq!(
-        page_address("http://h/g?a=b%20c", Some("&"), None, 0).unwrap(),
-        "http://h/g?a=b%20c"
-    );
+fn content_names() {
     // sha1 of "x"
     assert_eq!(content_name(b"x", ".jpg"), "11f6ad8ec52a.jpg");
     assert_eq!(content_name(b"", ""), "da39a3ee5e6b");

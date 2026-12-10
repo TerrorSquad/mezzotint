@@ -262,10 +262,6 @@ pub struct Job {
     pub url: String,
     pub selector: String,
     pub slideshow_selector: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_query: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_param: Option<String>,
     /// The gallery folder, known once the first gallery page is read.
     pub name: Option<String>,
     /// With a key: the name its page shows, written as a new gallery's title.
