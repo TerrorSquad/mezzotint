@@ -1,19 +1,24 @@
-//! The Duplicates screen: Find duplicates runs the duplicate finder off the UI thread (stoppable), then shows one
-//! near-copy pair at a time, side by side, to keep the better copy. Keep left / right ask the app for an
-//! `Edit::SetAside` of the other (so it undoes and waits in the Trash); Keep both moves on; Not the same marks the
-//! pair in `not-same.json`. The list lives in memory only, for as long as the library is open.
+//! The Duplicates screen: Find duplicates runs the duplicate finder off the UI thread (stoppable), then lists the
+//! near-copy pairs in a strip on the left and shows the chosen one large, side by side, to keep the better copy.
+//! Keep left / right ask the app for an `Edit::SetAside` of the other (so it undoes and waits in the Trash); Keep
+//! both moves on; Not the same marks the pair in `not-same.json`. A pair decided keeps its row with a ✓ and what was
+//! decided, and the choice moves on to the next undecided pair. The list lives in memory only, for as long as the
+//! library is open.
 
 use crate::chrome;
 use crate::privacy::{Reveal, pointer_watch};
+use crate::schedule::near_to_far;
+use crate::thumbs::{Thumbs, Tile};
 use crate::undo::EditRequest;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, AppContext as _, AsyncApp, Context, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement as _, Render, RenderImage, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, Subscription, TestSupportExt as _, WeakEntity, Window, div, img, rems,
+    AnyElement, AppContext as _, AsyncApp, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight,
+    InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Render, RenderImage, Role, ScrollStrategy,
+    SharedString, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Subscription, TestSupportExt as _,
+    UniformListScrollHandle, WeakEntity, Window, div, img, rems, uniform_list,
 };
 use mezzotint_core::download::{Stop, StopWhy};
 use mezzotint_core::edits::Edit;
@@ -22,9 +27,21 @@ use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::looks::duplicates::{PAIRS_KEPT, Pair, Picture};
 use mezzotint_core::thumbs::Size;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 pub const NONE_FOUND: &str = "No near copies found.";
+
+/// The strip's width: two small thumbnails and the row's words. Narrow enough that the toast (bottom centre of the
+/// column, about 21 rem at its usual length) clears it at 1024 px.
+const STRIP_WIDTH: f32 = 14.;
+/// A strip thumbnail's side.
+const STRIP_THUMB: f32 = 2.75;
+/// The strip's thumbnails kept decoded (and their placeholders): a strip shows a few dozen at most.
+const STRIP_CAP: (usize, usize) = (120, 2000);
+/// Room kept free under the pair for the toast (1.5 rem above the column's bottom, about 2.5 rem tall), so it never
+/// sits over a picture's details.
+const TOAST_ROOM: f32 = 4.5;
 
 /// A pair marked "not the same": the toast says so, and its Undo clears the mark.
 pub struct NotSameMarked(pub Picture, pub Picture);
@@ -37,6 +54,30 @@ pub enum Finding {
     NotYet,
     Running(Stop),
     Done,
+}
+
+/// What was decided for a pair: its row keeps it, with a ✓.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decision {
+    KeptLeft,
+    KeptRight,
+    /// Both pictures set aside (one from here, the other from elsewhere or another pair).
+    BothAside,
+    KeptBoth,
+    NotSame,
+}
+
+impl Decision {
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Decision::KeptLeft => "Kept left",
+            Decision::KeptRight => "Kept right",
+            Decision::BothAside => "Both set aside",
+            Decision::KeptBoth => "Kept both",
+            Decision::NotSame => "Not the same",
+        }
+    }
 }
 
 /// One side of the pair on show: its picture (a saved or made thumbnail) and what the screen says of it.
@@ -70,6 +111,16 @@ fn kind(file: &str) -> String {
     }
 }
 
+/// How alike a pair is, from its dHash distance (64 bits): "Same file" for one file in two galleries.
+#[must_use]
+pub fn alike(p: &Pair) -> String {
+    if p.identical {
+        "Same file".into()
+    } else {
+        format!("{} % alike", 64u32.saturating_sub(p.distance) * 100 / 64)
+    }
+}
+
 /// Which of the two is bigger: more pixels, else more bytes; None when they are the same.
 #[must_use]
 pub fn bigger(left: (u64, u64), right: (u64, u64)) -> Option<usize> {
@@ -80,17 +131,32 @@ pub fn bigger(left: (u64, u64), right: (u64, u64)) -> Option<usize> {
     }
 }
 
+/// The undecided pair after `from` (wrapping round to the top), never `skip`; `open` says which are undecided.
+#[must_use]
+pub fn next_open(len: usize, from: usize, skip: usize, open: impl Fn(usize) -> bool) -> Option<usize> {
+    (from + 1..len)
+        .chain(0..=from.min(len.saturating_sub(1)))
+        .find(|&i| i != skip && open(i))
+}
+
 pub struct DuplicatesView {
     pub(crate) lib: Arc<OpenLibrary>,
     pub focus: FocusHandle,
+    /// The strip's own focus: a single Tab stop, ↑ ↓ move within it.
+    pub strip_focus: FocusHandle,
+    strip_scroll: UniformListScrollHandle,
+    /// The strip's thumbnails: the thumbnail cache, never a decode of a picture.
+    pub strip: Entity<Thumbs>,
     pub finding: Finding,
     pub pairs: Vec<Pair>,
     /// More pairs were found than `PAIRS_KEPT`: the screen says the closest are shown.
     pub more: bool,
+    /// The pair on show, by index in `pairs`; None once every pair is decided (until one is picked again).
+    selected: Option<usize>,
     /// Pairs moved past with Keep both, and pairs marked not the same, by index in `pairs`.
     kept_both: HashSet<usize>,
     not_same: HashSet<usize>,
-    /// Pictures set aside from here or elsewhere: their pairs leave the list (and come back on undo).
+    /// Pictures set aside from here or elsewhere: their pairs read as kept (and undecided again on undo).
     gone: HashSet<Picture>,
     /// The pair `sides` were read for, and the two sides once read.
     shown: Option<usize>,
@@ -106,8 +172,8 @@ pub struct DuplicatesView {
     find_generation: u64,
     /// Bumped by each pair read, so an older read is dropped. Its own counter: a read never voids a find.
     side_generation: u64,
-    /// The picture a Keep asked to set aside, until that edit has finished: the pair's choices wait meanwhile, so
-    /// Keep left then Keep right can't set both aside.
+    /// The picture a Keep asked to set aside, until that edit has finished: the choices wait meanwhile, so Keep left
+    /// then Keep right can't set both aside.
     pending: Option<Picture>,
     /// Thumbnail blur, as the grids have it.
     pub reveal: Reveal,
@@ -130,11 +196,15 @@ impl Drop for DuplicatesView {
 impl DuplicatesView {
     pub fn new(lib: Arc<OpenLibrary>, blur: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         DuplicatesView {
+            strip: cx.new(|cx| Thumbs::with_caps(lib.clone(), STRIP_CAP.0, STRIP_CAP.1).knobs(cx)),
             lib,
             focus: cx.focus_handle(),
+            strip_focus: cx.focus_handle().tab_index(0).tab_stop(true),
+            strip_scroll: UniformListScrollHandle::new(),
             finding: Finding::NotYet,
             pairs: Vec::new(),
             more: false,
+            selected: None,
             kept_both: HashSet::new(),
             not_same: HashSet::new(),
             gone: HashSet::new(),
@@ -155,32 +225,96 @@ impl DuplicatesView {
         }
     }
 
-    /// A Keep's edit is still running: the pair's choices wait.
+    /// A Keep's edit is still running: the choices wait.
     #[must_use]
     pub fn waiting(&self) -> bool {
         self.pending.is_some()
     }
 
-    /// Pairs still listed: neither picture set aside, not marked not the same.
-    fn listed(&self) -> Vec<usize> {
-        (0..self.pairs.len())
-            .filter(|i| !self.not_same.contains(i))
-            .filter(|&i| !self.gone.contains(&self.pairs[i].a) && !self.gone.contains(&self.pairs[i].b))
-            .collect()
+    /// What was decided for pair `i`, if anything: a picture set aside reads first (it's what the library holds).
+    #[must_use]
+    pub fn decision(&self, i: usize) -> Option<Decision> {
+        let p = self.pairs.get(i)?;
+        match (self.gone.contains(&p.a), self.gone.contains(&p.b)) {
+            (false, true) => Some(Decision::KeptLeft),
+            (true, false) => Some(Decision::KeptRight),
+            (true, true) => Some(Decision::BothAside),
+            _ if self.not_same.contains(&i) => Some(Decision::NotSame),
+            _ if self.kept_both.contains(&i) => Some(Decision::KeptBoth),
+            _ => None,
+        }
     }
 
-    /// The pair on show and its place among those listed ("Pair 3 of 41"), once the finder has run.
+    /// Pair `i` is undecided, counting the picture a Keep is setting aside now as gone already.
+    fn open(&self, i: usize) -> bool {
+        self.decision(i).is_none()
+            && self
+                .pending
+                .as_ref()
+                .is_none_or(|p| *p != self.pairs[i].a && *p != self.pairs[i].b)
+    }
+
+    /// The pair on show and its place in the list ("Pair 3 of 41"), once the finder has run.
     #[must_use]
     pub fn current(&self) -> Option<(usize, usize, usize)> {
-        let listed = self.listed();
-        let at = listed.iter().position(|i| !self.kept_both.contains(i))?;
-        Some((listed[at], at + 1, listed.len()))
+        let i = self.selected.filter(|&i| i < self.pairs.len())?;
+        Some((i, i + 1, self.pairs.len()))
     }
 
     /// The pair on show.
     #[must_use]
     pub fn pair(&self) -> Option<&Pair> {
         self.current().map(|(i, _, _)| &self.pairs[i])
+    }
+
+    /// Pairs not decided yet.
+    #[must_use]
+    pub fn undecided(&self) -> usize {
+        (0..self.pairs.len()).filter(|&i| self.decision(i).is_none()).count()
+    }
+
+    /// Keep left or right, Keep both, Not the same and Compare act now: a pair on show, neither of its pictures set
+    /// aside, no Keep waiting on its edit.
+    #[must_use]
+    pub fn can_decide(&self) -> bool {
+        !self.waiting()
+            && !matches!(self.finding, Finding::Running(_))
+            && self
+                .pair()
+                .is_some_and(|p| !self.gone.contains(&p.a) && !self.gone.contains(&p.b))
+    }
+
+    /// Shows pair `i` and scrolls the strip to it.
+    pub fn select(&mut self, i: usize, cx: &mut Context<Self>) {
+        if i < self.pairs.len() {
+            self.selected = Some(i);
+            self.strip_scroll.scroll_to_item(i, ScrollStrategy::Center);
+            cx.notify();
+        }
+    }
+
+    /// ↑ (`down` false) or ↓: the pair above or below; with none on show, the last or the first. No wrap.
+    pub fn step(&mut self, down: bool, cx: &mut Context<Self>) {
+        let last = self.pairs.len().checked_sub(1);
+        let to = match (self.current(), down) {
+            (Some((i, _, _)), true) => last.map(|l| (i + 1).min(l)),
+            (Some((i, _, _)), false) => Some(i.saturating_sub(1)),
+            (None, true) => last.map(|_| 0),
+            (None, false) => last,
+        };
+        if let Some(to) = to {
+            self.select(to, cx);
+        }
+    }
+
+    /// After a decision on pair `i`: on to the next undecided one, or none once every pair is decided.
+    fn advance(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some(j) = next_open(self.pairs.len(), i, i, |j| self.open(j)) {
+            self.select(j, cx);
+        } else {
+            self.selected = None;
+            cx.notify();
+        }
     }
 
     /// Runs the finder off the UI thread; a run already going is stopped first.
@@ -209,6 +343,10 @@ impl DuplicatesView {
                         v.not_same.clear();
                         v.gone.clear();
                         v.shown = None;
+                        v.selected = None;
+                        if !v.pairs.is_empty() {
+                            v.select(0, cx);
+                        }
                     }
                     // stopped: what was listed before stays
                     Ok(None) => {
@@ -240,17 +378,18 @@ impl DuplicatesView {
 
     /// Keep left (`keep` 0) or right (1): the other is set aside through the app's edit path.
     pub fn keep(&mut self, keep: usize, cx: &mut Context<Self>) {
-        if self.waiting() {
+        if !self.can_decide() {
             return;
         }
-        let Some(p) = self.pair() else { return };
+        let Some((i, _, _)) = self.current() else { return };
+        let p = &self.pairs[i];
         let other = if keep == 0 { p.b.clone() } else { p.a.clone() };
         self.pending = Some(other.clone());
         cx.emit(EditRequest(Edit::SetAside(vec![other])));
-        cx.notify();
+        self.advance(i, cx);
     }
 
-    /// An edit finished (or was refused): a Keep waiting on it lets the pair's choices go again.
+    /// An edit finished (or was refused): a Keep waiting on it lets the choices go again.
     pub fn settled(&mut self, edit: &Edit, cx: &mut Context<Self>) {
         if let (Some(p), Edit::SetAside(items)) = (&self.pending, edit)
             && items.contains(p)
@@ -261,18 +400,18 @@ impl DuplicatesView {
     }
 
     pub fn keep_both(&mut self, cx: &mut Context<Self>) {
-        if self.waiting() {
+        if !self.can_decide() {
             return;
         }
         if let Some((i, _, _)) = self.current() {
             self.kept_both.insert(i);
-            cx.notify();
+            self.advance(i, cx);
         }
     }
 
-    /// Not the same: recorded off the UI thread, then the pair leaves the list.
+    /// Not the same: recorded off the UI thread, then the pair's row says so; the choice moves on at once.
     pub fn not_same(&mut self, cx: &mut Context<Self>) {
-        if self.waiting() {
+        if !self.can_decide() {
             return;
         }
         let Some((i, _, _)) = self.current() else { return };
@@ -300,17 +439,27 @@ impl DuplicatesView {
             });
         })
         .detach();
+        self.advance(i, cx);
     }
 
-    /// The mark was cleared (the toast's Undo): the pair is listed again.
+    /// The mark was cleared (the toast's Undo): the pair is undecided again, and shown.
     pub fn not_same_cleared(&mut self, a: &Picture, b: &Picture, cx: &mut Context<Self>) {
-        self.not_same
-            .retain(|&i| !(self.pairs[i].a == *a && self.pairs[i].b == *b));
+        let cleared = self
+            .not_same
+            .iter()
+            .copied()
+            .find(|&i| self.pairs[i].a == *a && self.pairs[i].b == *b);
+        if let Some(i) = cleared {
+            self.not_same.remove(&i);
+            self.select(i, cx);
+        }
         cx.notify();
     }
 
-    /// Pictures set aside (`gone`) or put back: their pairs leave the list or come back.
+    /// Pictures set aside (`gone`) or put back: their pairs read as kept, or undecided again. Put back (an undo), the
+    /// first pair it reopens is shown.
     pub fn set_gone(&mut self, items: &[Picture], gone: bool, cx: &mut Context<Self>) {
+        let before: Vec<bool> = (0..self.pairs.len()).map(|i| self.decision(i).is_some()).collect();
         for item in items {
             if gone {
                 self.gone.insert(item.clone());
@@ -318,17 +467,22 @@ impl DuplicatesView {
                 self.gone.remove(item);
             }
         }
+        if !gone && let Some(i) = (0..self.pairs.len()).find(|&i| before[i] && self.decision(i).is_none()) {
+            self.select(i, cx);
+        }
         cx.notify();
     }
 
-    /// Images to drop from the atlas: those let go, and (off the screen) the pair's own, read again on return.
-    pub fn take_images(&mut self, all: bool) -> Vec<Arc<RenderImage>> {
+    /// Images to drop from the atlas: those let go, and (off the screen) the pair's own and the strip's, read again
+    /// on return.
+    pub fn take_images(&mut self, all: bool, cx: &mut Context<Self>) -> Vec<Arc<RenderImage>> {
         let mut out = std::mem::take(&mut self.evicted);
         if all {
             self.close_compare();
             out.append(&mut self.evicted);
             self.shown = None;
             out.extend(self.sides.take().into_iter().flatten().flat_map(Side::images));
+            out.extend(self.strip.update(cx, |t, _| t.take_images()));
         }
         out
     }
@@ -396,6 +550,12 @@ impl DuplicatesView {
         } else {
             side.blurred.clone()
         }
+    }
+
+    /// Thumbnail loads the strip has started (a test hook: the strip reads thumbnails only).
+    #[must_use]
+    pub fn strip_loads(&self, cx: &gpui_kit::App) -> usize {
+        self.strip.read(cx).loads.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn side(&self, at: usize, file: &str, cx: &Context<Self>) -> AnyElement {
@@ -472,22 +632,17 @@ impl DuplicatesView {
             .test_support()
             .into_any_element()
     }
-    /// The pair's four choices: under the pair, and under the compare view (`dark`, on its stage), outlined on both,
-    /// each with its key beside its name, so the keys are learnt from the buttons.
-    pub(crate) fn choices(&self, dark: bool, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let waiting = self.waiting();
-        let key_muted = if dark {
-            crate::look::CHROME_MUTED
-        } else {
-            cx.theme().muted_foreground
-        };
-        let choice = |id: &'static str, label: &'static str, action: &'static str, cx: &mut Context<Self>| {
-            let def = crate::actions::find(action);
+
+    /// The pair's five choices, on the toolbar: each with its key beside its name, so the keys are learnt from the
+    /// buttons. They act on the pair on show while it is undecided (or kept both, or not the same).
+    fn choices(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let live = self.can_decide();
+        let key_muted = cx.theme().muted_foreground;
+        let choice = |id: &'static str, label: &'static str, action: &'static str| {
             let key = crate::actions::keys_for(action, window);
-            let b = Button::new(id)
+            chrome::action_button(id, action)
                 .label(label)
-                .disabled(waiting)
-                .when_some(def, |b, d| b.tooltip_with_action(d.label, &*(d.make)(), d.context))
+                .disabled(!live)
                 .when_some(key.split_whitespace().next().map(crate::actions::key_name), |b, key| {
                     b.child(
                         div()
@@ -497,92 +652,168 @@ impl DuplicatesView {
                             .child(crate::chrome::text(key))
                             .test_support(),
                     )
-                });
-            if dark {
-                crate::viewer::on_dark(b, cx).outline()
-            } else {
-                b.outline()
-            }
+                })
         };
-        div()
-            .flex()
-            .flex_wrap()
-            .justify_center()
-            .gap_2()
-            .child(
-                choice("duplicate-keep-left", "Keep left", "duplicates.keep_left", cx)
+        vec![
+            crate::showme::anchor(
+                "duplicate-keep-left",
+                choice("duplicate-keep-left", "Keep left", "duplicates.keep_left")
                     .on_click(cx.listener(|v, _, _, cx| v.keep(0, cx))),
             )
-            .child(
-                choice("duplicate-keep-right", "Keep right", "duplicates.keep_right", cx)
+            .into_any_element(),
+            crate::showme::anchor(
+                "duplicate-keep-right",
+                choice("duplicate-keep-right", "Keep right", "duplicates.keep_right")
                     .on_click(cx.listener(|v, _, _, cx| v.keep(1, cx))),
             )
-            .child(
-                choice("duplicate-keep-both", "Keep both", "duplicates.keep_both", cx)
+            .into_any_element(),
+            crate::showme::anchor(
+                "duplicate-keep-both",
+                choice("duplicate-keep-both", "Keep both", "duplicates.keep_both")
                     .on_click(cx.listener(|v, _, _, cx| v.keep_both(cx))),
             )
-            .child(
-                choice("duplicate-not-same", "Not the same", "duplicates.not_same", cx)
-                    .when(!dark, ButtonVariants::ghost)
+            .into_any_element(),
+            crate::showme::anchor(
+                "duplicate-not-same",
+                choice("duplicate-not-same", "Not the same", "duplicates.not_same")
                     .on_click(cx.listener(|v, _, _, cx| v.not_same(cx))),
             )
-            .when(!dark, |d| {
-                let def = crate::actions::find("duplicates.compare");
-                d.child(crate::showme::anchor(
-                    "duplicate-compare",
-                    Button::new("duplicate-compare")
-                        .label("Compare")
-                        .outline()
-                        .disabled(waiting)
-                        .when_some(def, |b, d| b.tooltip_with_action(d.label, &*(d.make)(), d.context))
-                        .on_click(cx.listener(|v, _, _, cx| v.open_compare(cx))),
-                ))
-            })
-            .into_any_element()
-    }
-
-    /// A pair side by side, with the choices under it.
-    fn pair_body(&self, i: usize, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let p = &self.pairs[i];
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .gap_3()
-            .p_3()
-            .when(self.more, |d| {
-                d.child(chrome::meta(
-                    format!(
-                        "Showing the closest {} pairs; choose, then Find duplicates again for more.",
-                        crate::looks_view::thousands(PAIRS_KEPT)
-                    ),
-                    cx,
-                ))
-            })
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .gap_3()
-                    .child(self.side(0, &p.a.1, cx))
-                    .child(self.side(1, &p.b.1, cx)),
+            .into_any_element(),
+            crate::showme::anchor(
+                "duplicate-compare",
+                choice("duplicate-compare", "Compare", "duplicates.compare")
+                    .disabled(!live || self.compare.is_some())
+                    .on_click(cx.listener(|v, _, _, cx| v.open_compare(cx))),
             )
-            .child(self.choices(false, window, cx))
-            .into_any_element()
+            .into_any_element(),
+        ]
     }
-}
 
-impl Render for DuplicatesView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.read_sides(cx);
-        // a Keep, Not the same or a find moved the list on: the compare view was of the pair before
-        if let Some(c) = &self.compare
-            && self.current().map(|(i, _, _)| i) != Some(c.pair)
-        {
-            self.close_compare();
-        }
+    /// The strip's rows in `range`: two small thumbnails from the thumbnail cache, how alike, and what was decided.
+    fn strip_rows(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let wanted = near_to_far(range.clone(), self.pairs.len(), 4)
+            .into_iter()
+            .flat_map(|i| [self.pairs[i].a.clone(), self.pairs[i].b.clone()])
+            .collect();
+        let side = rems(STRIP_THUMB).to_pixels(window.rem_size()).as_f32();
+        self.strip.update(cx, |t, cx| t.want(wanted, side, window, cx));
+        let theme = cx.theme();
+        let (active, hover, ring, muted) = (theme.list_active, theme.sidebar_accent, theme.ring, theme.secondary);
+        let (muted_fg, radius) = (theme.muted_foreground, theme.radius);
+        let focused = self.strip_focus.is_focused(window);
+        let selected = self.current().map(|(i, _, _)| i);
+        range
+            .map(|i| {
+                let p = &self.pairs[i];
+                let thumb = |(g, f): &Picture, cx: &mut Context<Self>| {
+                    // never revealed by hover: under blur a row shows only the placeholders
+                    let tile = self.strip.update(cx, |t, _| self.reveal.painted(usize::MAX, t, g, f));
+                    let picture = match tile {
+                        Tile::Ready(image) | Tile::Placeholder(image) => {
+                            img(image).size_full().object_fit(ObjectFit::Cover).into_any_element()
+                        }
+                        Tile::Pending | Tile::NoPreview => div().into_any_element(),
+                    };
+                    div()
+                        .size(rems(STRIP_THUMB))
+                        .flex_shrink_0()
+                        .rounded(radius)
+                        .overflow_hidden()
+                        .bg(muted)
+                        .child(picture)
+                };
+                let decision = self.decision(i);
+                let current = selected == Some(i);
+                let label = format!(
+                    "Pair {}, {}{}",
+                    i + 1,
+                    alike(p),
+                    decision.map_or_default(|d| format!(", {}", d.label().to_lowercase()))
+                );
+                let id = ElementId::from(("duplicate-row", i));
+                crate::qa::note(&id, crate::qa::Kind::Row, None);
+                div()
+                    .id(id)
+                    .role(Role::Button)
+                    .aria_label(label)
+                    .aria_selected(current)
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .p_1()
+                    .rounded(radius)
+                    .border_1()
+                    .border_color(gpui_kit::transparent_black())
+                    .when(current, |d| d.bg(active).font_weight(FontWeight::MEDIUM))
+                    .when(current && focused, |d| d.border_color(ring))
+                    .when(!current, |d| d.hover(move |s| s.bg(hover)))
+                    .child(thumb(&p.a, cx))
+                    .child(thumb(&p.b, cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .text_size(rems(0.875))
+                            .child(div().truncate().child(chrome::text(alike(p))))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .min_w_0()
+                                    .text_color(muted_fg)
+                                    .text_size(rems(0.75))
+                                    .when_some(decision, |d, decision| {
+                                        d.child(Icon::from(IconName::Check).size(rems(0.75)))
+                                            .child(div().truncate().child(chrome::text(decision.label())))
+                                    }),
+                            ),
+                    )
+                    .on_click(cx.listener(move |v, _, window, cx| {
+                        v.select(i, cx);
+                        v.strip_focus.focus(window, cx);
+                    }))
+                    .test_support()
+                    .into_any_element()
+            })
+            .collect()
+    }
+
+    /// The strip of pairs on the left: one Tab stop, ↑ ↓ within it, virtualised.
+    fn strip_list(&self, cx: &mut Context<Self>) -> AnyElement {
+        let list = uniform_list(
+            "duplicates-strip-list",
+            self.pairs.len(),
+            cx.processor(|this, range: Range<usize>, window, cx| this.strip_rows(range, window, cx)),
+        )
+        .track_scroll(&self.strip_scroll)
+        .flex_1();
+        let theme = cx.theme();
+        crate::showme::anchor(
+            "duplicates-strip",
+            div()
+                .id("duplicates-strip")
+                .track_focus(&self.strip_focus)
+                .role(Role::List)
+                .aria_label("Pairs")
+                .w(rems(STRIP_WIDTH))
+                .flex_shrink_0()
+                .flex()
+                .flex_col()
+                .min_h_0()
+                .p_1()
+                .border_r_1()
+                .border_color(theme.border)
+                .child(list)
+                .test_support(),
+        )
+        .into_any_element()
+    }
+
+    /// The toolbar: the title, which pair of how many, the pair's choices once listed, then Find duplicates (Stop
+    /// while it runs).
+    fn toolbar(&self, listed: bool, window: &Window, cx: &mut Context<Self>) -> gpui_kit::Div {
         let running = matches!(self.finding, Finding::Running(_));
         let current = self.current();
         let action = if running {
@@ -600,19 +831,80 @@ impl Render for DuplicatesView {
                 .outline()
                 .on_click(cx.listener(|v, _, _, cx| v.find(cx)))
         };
-        let meta = current.map(|(_, at, of)| {
-            SharedString::from(format!(
-                "Pair {} of {}",
-                crate::looks_view::thousands(at),
-                crate::looks_view::thousands(of)
-            ))
+        let meta = listed.then(|| {
+            let of = crate::looks_view::thousands(self.pairs.len());
+            SharedString::from(match current {
+                Some((_, at, _)) => format!("Pair {} of {of}", crate::looks_view::thousands(at)),
+                None => format!("{of} pairs"),
+            })
         });
-        let toolbar = chrome::toolbar(
-            "Duplicates",
-            meta,
-            [crate::showme::anchor("duplicates-find", action).into_any_element()],
-            cx,
-        );
+        let mut actions = if listed { self.choices(window, cx) } else { Vec::new() };
+        actions.push(crate::showme::anchor("duplicates-find", action).into_any_element());
+        chrome::toolbar("Duplicates", meta, actions, cx)
+    }
+
+    /// The pair on show, side by side, with what was decided over it and its details under each picture; room kept
+    /// at the bottom for the toast.
+    fn pair_body(&self, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let p = &self.pairs[i];
+        let decision = self.decision(i);
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .gap_3()
+            .p_3()
+            .pb(rems(TOAST_ROOM))
+            .when(self.more, |d| {
+                d.child(chrome::meta(
+                    format!(
+                        "Showing the closest {} pairs; choose, then Find duplicates again for more.",
+                        crate::looks_view::thousands(PAIRS_KEPT)
+                    ),
+                    cx,
+                ))
+            })
+            .when_some(decision, |d, decision| {
+                d.child(
+                    div()
+                        .id("duplicate-decision")
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(Icon::from(IconName::Check).size(rems(0.875)))
+                        .child(chrome::text(decision.label()))
+                        .test_support(),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .gap_3()
+                    .child(self.side(0, &p.a.1, cx))
+                    .child(self.side(1, &p.b.1, cx)),
+            )
+            .into_any_element()
+    }
+}
+
+impl Render for DuplicatesView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.read_sides(cx);
+        // a Keep, Not the same, a move or a find changed the pair: the compare view was of the pair before
+        if let Some(c) = &self.compare
+            && self.current().map(|(i, _, _)| i) != Some(c.pair)
+        {
+            self.close_compare();
+        }
+        let running = matches!(self.finding, Finding::Running(_));
+        let current = self.current();
+        let listed = !running && !self.pairs.is_empty() && matches!(self.finding, Finding::Done);
+        let toolbar = self.toolbar(listed, window, cx);
         let centred = |el: AnyElement| {
             div()
                 .id("duplicates-state")
@@ -623,7 +915,7 @@ impl Render for DuplicatesView {
                 .child(el)
                 .into_any_element()
         };
-        let body = match (&self.finding, current) {
+        let body = match (&self.finding, listed) {
             (Finding::Running(_), _) => centred(chrome::meta("Finding near copies\u{2026}", cx)),
             (Finding::NotYet, _) => centred(chrome::empty_state(
                 IconName::Copy,
@@ -633,20 +925,34 @@ impl Render for DuplicatesView {
                 // Find duplicates is on the toolbar above: the next step here is reading how it works
                 [chrome::learn_more("duplicates")],
             )),
-            (Finding::Done, None) => centred(chrome::empty_state(
+            (Finding::Done, false) => centred(chrome::empty_state(
                 IconName::Copy,
-                if self.pairs.is_empty() {
-                    NONE_FOUND
-                } else {
-                    "All pairs looked at."
-                },
+                NONE_FOUND,
                 self.problem
                     .as_deref()
                     .unwrap_or("New downloads can bring near copies: find duplicates again after them."),
                 [chrome::learn_more("duplicates")],
             )),
-            (Finding::Done, Some(_)) if self.compare.is_some() => self.compare_body(window, cx),
-            (Finding::Done, Some((i, _, _))) => self.pair_body(i, window, cx),
+            (Finding::Done, true) => {
+                let main = match current {
+                    Some(_) if self.compare.is_some() => self.compare_body(cx),
+                    Some((i, _, _)) => self.pair_body(i, cx),
+                    None => centred(chrome::empty_state(
+                        IconName::Check,
+                        "All pairs looked at.",
+                        "Each pair keeps its row with what you chose; pick one to see it again. New downloads can \
+                         bring near copies: find duplicates again after them.",
+                        [chrome::learn_more("duplicates")],
+                    )),
+                };
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.strip_list(cx))
+                    .child(main)
+                    .into_any_element()
+            }
         };
         div()
             .id("duplicates")
@@ -658,7 +964,11 @@ impl Render for DuplicatesView {
                 crate::actions::DUPLICATES
             })
             .map(|d| self.compare_keys(d, cx))
-            .when(current.is_some() && !running && !self.waiting(), |d| {
+            .when(listed, |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::PrevPair, _, cx| v.step(false, cx)))
+                    .on_action(cx.listener(|v, _: &crate::actions::NextPair, _, cx| v.step(true, cx)))
+            })
+            .when(self.can_decide(), |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::KeepLeft, _, cx| v.keep(0, cx)))
                     .on_action(cx.listener(|v, _: &crate::actions::KeepRight, _, cx| v.keep(1, cx)))
                     .on_action(cx.listener(|v, _: &crate::actions::KeepBoth, _, cx| v.keep_both(cx)))
@@ -681,7 +991,8 @@ impl Render for DuplicatesView {
 
 #[cfg(test)]
 mod tests {
-    use super::{bigger, kind};
+    use super::{alike, bigger, kind, next_open};
+    use mezzotint_core::looks::duplicates::Pair;
 
     #[test]
     fn bigger_and_kind() {
@@ -691,5 +1002,27 @@ mod tests {
         assert_eq!(kind("a1b2c3d4e5f6.jpg"), "JPEG");
         assert_eq!(kind("a1b2c3d4e5f6.jxl"), "JPEG XL");
         assert_eq!(kind("a1b2c3d4e5f6.webp"), "WEBP");
+    }
+
+    #[test]
+    fn next_open_wraps_and_skips() {
+        let open = |set: &'static [usize]| move |i: usize| set.contains(&i);
+        assert_eq!(next_open(5, 1, 1, open(&[0, 1, 3])), Some(3), "the next one below");
+        assert_eq!(next_open(5, 3, 3, open(&[0, 3])), Some(0), "round to the top");
+        assert_eq!(next_open(5, 2, 2, open(&[2])), None, "never the one just decided");
+        assert_eq!(next_open(0, 0, 0, open(&[])), None);
+    }
+
+    #[test]
+    fn alike_reads_the_distance() {
+        let pair = |distance, identical| Pair {
+            a: ("g".into(), "a.png".into()),
+            b: ("g".into(), "b.png".into()),
+            distance,
+            identical,
+        };
+        assert_eq!(alike(&pair(0, true)), "Same file");
+        assert_eq!(alike(&pair(0, false)), "100 % alike");
+        assert_eq!(alike(&pair(6, false)), "90 % alike");
     }
 }

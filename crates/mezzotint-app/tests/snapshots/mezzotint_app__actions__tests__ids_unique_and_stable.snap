@@ -76,6 +76,8 @@ duplicates.keep_right
 duplicates.keep_both
 duplicates.not_same
 duplicates.compare
+duplicates.prev
+duplicates.next
 compare.mode
 compare.split
 compare.fade

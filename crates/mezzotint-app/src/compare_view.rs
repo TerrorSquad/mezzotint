@@ -105,7 +105,7 @@ fn placed(image: Arc<RenderImage>, r: Rect) -> AnyElement {
 impl DuplicatesView {
     /// Compare (C): the pair on show at full size, both decoded off the UI thread.
     pub fn open_compare(&mut self, cx: &mut Context<Self>) {
-        if self.waiting() || self.compare.is_some() {
+        if !self.can_decide() || self.compare.is_some() {
             return;
         }
         let Some((i, _, _)) = self.current() else { return };
@@ -403,9 +403,9 @@ impl DuplicatesView {
         }))
     }
 
-    /// The compare view in place of the pair: its bar, the stage, and the pair's choices.
-    #[allow(clippy::too_many_lines)] // the bar, the stage and the choices, read top to bottom
-    pub(crate) fn compare_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    /// The compare view in place of the pair: its bar and the stage (the pair's choices stay on the toolbar).
+    #[allow(clippy::too_many_lines)] // the bar and the stage, read top to bottom
+    pub(crate) fn compare_body(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(c) = &self.compare else {
             return div().into_any_element();
         };
@@ -515,7 +515,6 @@ impl DuplicatesView {
             .text_color(look::CHROME_FG)
             .child(bar)
             .child(stage)
-            .child(self.choices(true, window, cx))
             .test_support()
             .into_any_element()
     }

@@ -1849,7 +1849,7 @@ impl MezzotintApp {
     fn retire_duplicates(&mut self, cx: &mut App) {
         self.duplicates_watch.clear();
         if let Some(view) = self.duplicates.take() {
-            self.retired.extend(view.update(cx, |v, _| v.take_images(true)));
+            self.retired.extend(view.update(cx, |v, cx| v.take_images(true, cx)));
         }
     }
 
@@ -1858,7 +1858,7 @@ impl MezzotintApp {
     fn duplicates_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<DuplicatesView>> {
         let shown = self.screen == Screen::Duplicates;
         if let Some(view) = &self.duplicates {
-            let images = view.update(cx, |v, _| v.take_images(!shown));
+            let images = view.update(cx, |v, cx| v.take_images(!shown, cx));
             self.retired.extend(images);
         }
         if !shown {

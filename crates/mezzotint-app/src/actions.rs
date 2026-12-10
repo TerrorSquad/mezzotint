@@ -165,7 +165,10 @@ pub struct RevokeHost {
     pub host: String,
 }
 
-actions!(duplicates, [KeepLeft, KeepRight, KeepBoth, NotSame, Compare]);
+actions!(
+    duplicates,
+    [KeepLeft, KeepRight, KeepBoth, NotSame, Compare, PrevPair, NextPair]
+);
 // The compare view over a pair (ADR 0024 decision 5).
 actions!(
     compare,
@@ -677,6 +680,11 @@ table! {
         "Not the same", "Marks the pair as different pictures, so it isn't shown again.";
     "duplicates.compare" => Compare, Duplicates, D, ["c"], None,
         "Compare", "Opens the pair at full size to compare side by side or one over the other.";
+    // in the screen's own context, never a field's: the strip and the pair hold no text field
+    "duplicates.prev" => PrevPair, Duplicates, D, ["up"], None,
+        "Previous pair", "Shows the pair above it in the strip.";
+    "duplicates.next" => NextPair, Duplicates, D, ["down"], None,
+        "Next pair", "Shows the pair below it in the strip.";
     "compare.mode" => CompareMode, Duplicates in [Compare], C, ["o"], None,
         "Side by side or overlay", "Switches the compare view between side by side and one over the other.";
     "compare.split" => CompareSplit, Duplicates in [Compare], C, [], None,

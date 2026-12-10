@@ -128,6 +128,8 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Next gallery", "a step"),
     ("Previous frame", "a step"),
     ("Next frame", "a step"),
+    ("Previous pair", "a step: the Duplicates strip"),
+    ("Next pair", "a step: the Duplicates strip"),
     ("Next transition", "a step"),
     ("Next order", "a step"),
     ("Next view", "a step"),

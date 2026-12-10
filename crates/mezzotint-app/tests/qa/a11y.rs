@@ -31,6 +31,10 @@ const NOT_TAB_STOPS: &[(&str, &str)] = &[
         "picture-star-",
         "the star on a tile shows on hover; the keyboard stars with viewer.star from the viewer",
     ),
+    (
+        "duplicate-row-",
+        "the Duplicates strip is one Tab stop (duplicates-strip): ↑ ↓ move from pair to pair, as a list box does",
+    ),
     ("viewer-prev", "← → do the same; an invisible stop confuses"),
     ("viewer-next", "← → do the same; an invisible stop confuses"),
     (
