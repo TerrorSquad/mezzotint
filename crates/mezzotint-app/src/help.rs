@@ -1207,9 +1207,43 @@ Undo sets them aside again.
 A backup is for one library and its recovery key. It carries the [passphrase](help:passphrase) too, so it opens with \
 either, and a restore brings the passphrase back to a library that has none (never over one it has). After you [change the key](help:change-key), back up into a new, empty folder. \
 Mezzotint's settings for downloads (`settings.json`, `profiles.json`) and site sign-ins \
-(`sessions/`) aren't in a backup.",
+(`sessions/`) aren't in a backup.
+
+A [rebuild file](help:rebuild) is a far smaller copy: no pictures, only where each gallery came from, so a \
+library can be downloaded again from it.",
         place: Some(Place::Settings),
         show_me: Some("backup-run"),
+        tour: None,
+    },
+    Topic {
+        id: "rebuild",
+        title: "Rebuilding a library from a rebuild file",
+        keywords: &["rebuild", "sync", "cloud", "dropbox", "onedrive", "syncthing", "addresses", "download again", "lost"],
+        body: "\
+A rebuild file is a small, sealed list of every gallery's title and the addresses its pictures came from, with \
+its tags, note and hidden or safe marks, your collections and your subscriptions. It holds no pictures, so it \
+stays a few megabytes even for a big library. Keep it in a folder your sync program uploads (Dropbox, OneDrive, \
+Google Drive or Syncthing), and a lost library can be downloaded again from it, as long as the sites still have \
+the pictures.
+
+In **Settings** under **Backup**, press **Choose…** beside **Rebuild file folder** and pick the folder, then set \
+the **Rebuild passphrase**. From then on Mezzotint writes a rebuild file a minute after the library opens and once \
+a day after that, only when something changed, and keeps the newest 5. **Write now** writes one at once. Nothing \
+is sent anywhere: the file is only written into that folder.
+
+The rebuild passphrase isn't the recovery key or the library's [passphrase](help:passphrase): it seals the \
+rebuild files alone, so another computer can read them without your recovery key. Mezzotint keeps a key made from \
+it, never the passphrase itself. Lose it and the rebuild files can't be read, but the library is unaffected: set \
+a new one and the next file opens with it.
+
+To rebuild, choose Open rebuild file… in the File menu or the command palette ({key:app.palette}), or Rebuild \
+from a file… on the first start, which makes the new library first. Pick the file, type its rebuild passphrase \
+and press Open: Mezzotint says how many galleries, sites and pictures it holds, and which galleries have no \
+address and can't be fetched. Download makes each gallery and fetches its pictures again, as Repair does, at each \
+site's usual pace. Undo sets the galleries aside. Stars, ratings, colour labels, picture order and covers aren't \
+in a rebuild file.",
+        place: Some(Place::Settings),
+        show_me: Some("rebuild-write"),
         tour: None,
     },
     Topic {
@@ -2097,6 +2131,9 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Settings › Backup can write a rebuild file each day: a small sealed list of where every gallery came \
+from, kept in a folder your sync program uploads. Open rebuild file… in the File menu downloads a library again \
+from one, and so does Rebuild from a file… on the first start.",
             "Duplicates lists every pair in a strip on the left: click one, or use the up and down arrows, to go from \
 pair to pair. The choices moved to the toolbar, each picture's details sit under it clear of the notes, and a pair you \
 decided keeps its row with a tick until you undo it.",
