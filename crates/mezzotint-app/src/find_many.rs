@@ -336,10 +336,14 @@ impl FindsView {
                     .iter()
                     .filter(|e| matches!(e, Entry::Gallery(at, _) if *at == i))
                     .count();
-                let line = format!("{} \u{b7} {}", f.url, plural(listed, "gallery", "galleries"));
+                // the count first: a long address is cut, never the count
+                let line = format!("{} \u{b7} {}", plural(listed, "gallery", "galleries"), f.url);
                 let theme = cx.theme();
                 div()
                     .debug_selector(move || format!("finds-heading-{i}"))
+                    .w_full()
+                    .min_w_0()
+                    .overflow_hidden()
                     .h(px(height))
                     .px_3()
                     .flex()
@@ -350,7 +354,8 @@ impl FindsView {
                     .text_size(rems(0.875))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.muted_foreground)
-                    .child(div().truncate().child(chrome::text(line)))
+                    // a long address is cut, never widening the list past the panel
+                    .child(div().flex_1().min_w_0().truncate().child(chrome::text(line)))
                     .into_any_element()
             }
             Some(Entry::Gallery(i, j)) => {
