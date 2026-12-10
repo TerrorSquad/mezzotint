@@ -499,7 +499,7 @@ fn partial_rebuild_keeps_what_it_made() {
     assert_eq!(entries.len(), 1, "no empty folder left behind: {entries:?}");
     b.lib.apply(&applied.undo.unwrap(), NOW).unwrap();
     b.lib.sync().unwrap();
-    assert!(b.lib.every_gallery().unwrap().is_empty());
+    assert_eq!(b.lib.every_gallery().unwrap().len(), 0);
 }
 
 /// Nothing made at all: an error, nothing to undo.
