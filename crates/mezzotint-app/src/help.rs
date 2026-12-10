@@ -1257,7 +1257,8 @@ library can be downloaded again from it.",
         keywords: &["rebuild", "sync", "cloud", "dropbox", "onedrive", "syncthing", "addresses", "download again", "lost"],
         body: "\
 A rebuild file is a small, sealed list of every gallery's title and the addresses its pictures came from, with \
-its tags, note and hidden or safe marks, your collections and your subscriptions. It holds no pictures, so it \
+its tags, note and hidden or safe marks, your collections, your subscriptions and the downloads that hadn't \
+saved a picture yet. It holds no pictures, so it \
 stays a few megabytes even for a big library. Keep it in a folder your sync program uploads (Dropbox, OneDrive, \
 Google Drive or Syncthing), and a lost library can be downloaded again from it, as long as the sites still have \
 the pictures.
@@ -1274,9 +1275,10 @@ a new one and the next file opens with it.
 
 To rebuild, choose Open rebuild file… in the File menu or the command palette ({key:app.palette}), or Rebuild \
 from a file… on the first start, which makes the new library first. Pick the file, type its rebuild passphrase \
-and press Open: Mezzotint says how many galleries, sites and pictures it holds, and which galleries have no \
-address and can't be fetched. Download makes each gallery and fetches its pictures again, as Repair does, at each \
-site's usual pace. Undo sets the galleries aside. Stars, ratings, colour labels, picture order and covers aren't \
+and press Open: Mezzotint says how many galleries, sites, pictures and unfinished downloads it holds, and which \
+galleries have no address and can't be fetched. Download makes each gallery and fetches its pictures again, as \
+Repair does, at each site's usual pace, and adds the unfinished downloads to **Downloads** again. Undo sets the \
+galleries aside. Stars, ratings, colour labels, picture order and covers aren't \
 in a rebuild file.",
         place: Some(Place::Settings),
         show_me: Some("rebuild-write"),

@@ -88,8 +88,9 @@ fn count(n: usize, one: &str, many: &str) -> String {
     }
 }
 
-/// What the dialog says a file holds: "412 galleries from 9 sites, about 38,000 pictures. 12 more have no address
-/// and can't be fetched." A big picture count is rounded to the thousand, as a site may no longer have them all.
+/// What the dialog says a file holds: "412 galleries from 9 sites, about 38,000 pictures, and 3 unfinished downloads.
+/// 12 more have no address and can't be fetched." A big picture count is rounded to the thousand, as a site may no
+/// longer have them all.
 #[must_use]
 pub fn summary_text(s: &Summary) -> String {
     let pictures = if s.pictures >= 1000 {
@@ -97,14 +98,16 @@ pub fn summary_text(s: &Summary) -> String {
     } else {
         count(s.pictures, "picture", "pictures")
     };
-    let mut out = if s.with_source == 0 {
-        "Nothing in this file can be downloaded.".to_string()
-    } else {
-        format!(
-            "{} from {}, {pictures}.",
+    let downloads = (s.downloads > 0).then(|| count(s.downloads, "unfinished download", "unfinished downloads"));
+    let mut out = match (s.with_source, downloads) {
+        (0, None) => "Nothing in this file can be downloaded.".to_string(),
+        (0, Some(d)) => format!("{d}."),
+        (_, d) => format!(
+            "{} from {}, {pictures}{}.",
             count(s.with_source, "gallery", "galleries"),
-            count(s.sites, "site", "sites")
-        )
+            count(s.sites, "site", "sites"),
+            d.map_or_else(String::new, |d| format!(", and {d}"))
+        ),
     };
     match s.without_source {
         0 => {}
@@ -143,6 +146,7 @@ fn field(placeholder: &'static str, window: &mut Window, cx: &mut App) -> Entity
 pub fn done_text(a: &rebuild::Applied, unqueued: usize) -> String {
     let made = count(a.made.len(), "gallery", "galleries");
     let mut out = match &a.failed {
+        None if a.made.is_empty() => String::new(),
         None => format!("Rebuilding {made}: their pictures download now."),
         Some(why) if a.made.is_empty() => format!("Nothing was made: {why}"),
         Some(why) => format!("Made {made}, then it stopped: {why} Their pictures download now."),
@@ -154,7 +158,14 @@ pub fn done_text(a: &rebuild::Applied, unqueued: usize) -> String {
             let _ = write!(out, " {n} didn't start: Repair them from their galleries.");
         }
     }
-    out
+    match a.downloads {
+        0 => {}
+        1 => out.push_str(" 1 unfinished download starts again."),
+        n => {
+            let _ = write!(out, " {} unfinished downloads start again.", grouped(n));
+        }
+    }
+    out.trim_start().to_string()
 }
 
 // ---- Settings › Backup › Rebuild file ----
@@ -592,7 +603,7 @@ impl RebuildDialog {
 
     fn download(&mut self, cx: &mut Context<Self>) {
         let Some((c, s)) = &self.read else { return };
-        if self.downloading || s.with_source == 0 {
+        if self.downloading || (s.with_source == 0 && s.downloads == 0) {
             return;
         }
         self.downloading = true;
@@ -714,12 +725,15 @@ impl Render for RebuildDialog {
                 .child(chrome::text(summary_text(s)))
                 .children(missing)
                 .child(meta(
-                    "Download makes each gallery and fetches its pictures again, at each site's usual pace. Undo sets \
-                     the galleries aside.",
+                    "Download makes each gallery and fetches its pictures again, at each site's usual pace, and starts \
+                     the unfinished downloads again. Undo sets the galleries aside.",
                     cx,
                 ))
         });
-        let ready = self.read.as_ref().is_some_and(|(_, s)| s.with_source > 0);
+        let ready = self
+            .read
+            .as_ref()
+            .is_some_and(|(_, s)| s.with_source > 0 || s.downloads > 0);
         let cancel = chrome::button("rebuild-cancel", crate::qa::Kind::Button)
             .label("Cancel")
             .outline()
@@ -793,8 +807,24 @@ impl Render for RebuildDialog {
 
 #[cfg(test)]
 mod tests {
-    use super::{last_line, summary_text};
-    use mezzotint_core::rebuild::{Settings, Summary};
+    use super::{done_text, last_line, summary_text};
+    use mezzotint_core::rebuild::{Applied, Settings, Summary};
+
+    #[test]
+    fn done_words_count_downloads() {
+        let mut a = Applied {
+            made: vec!["x".into(), "y".into()],
+            downloads: 3,
+            ..Applied::default()
+        };
+        assert_eq!(
+            done_text(&a, 0),
+            "Rebuilding 2 galleries: their pictures download now. 3 unfinished downloads start again."
+        );
+        a.made.clear();
+        a.downloads = 1;
+        assert_eq!(done_text(&a, 0), "1 unfinished download starts again.");
+    }
 
     #[test]
     fn summary_words() {
@@ -815,6 +845,15 @@ mod tests {
         s.pictures = 3;
         s.without_source = 0;
         assert_eq!(summary_text(&s), "1 gallery from 1 site, 3 pictures.");
+        s.downloads = 12;
+        assert_eq!(
+            summary_text(&s),
+            "1 gallery from 1 site, 3 pictures, and 12 unfinished downloads."
+        );
+        s.with_source = 0;
+        assert_eq!(summary_text(&s), "12 unfinished downloads.");
+        s.with_source = 1;
+        s.downloads = 0;
         s.with_source = 0;
         s.without_source = 2;
         assert_eq!(

@@ -5302,7 +5302,7 @@ impl MezzotintApp {
                         let undo = applied.undo.clone().unwrap_or(Edit::Batch(Vec::new()));
                         app.galleries_added_with("Rebuild", &applied.made, undo, text, cx);
                         if let Some(t) = &mut app.toast {
-                            t.show_downloads = !applied.made.is_empty();
+                            t.show_downloads = !applied.made.is_empty() || applied.downloads > 0;
                         }
                     }
                     Err(e) => refuse(app, &crate::rebuild_view::plain(&e), cx),
