@@ -18,7 +18,7 @@ use crate::index::nanos;
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::stored::read_stored;
-use colours::{Closeness, DOMINATES, Oklab, dominant, oklab};
+use colours::{DOMINATES, Oklab, SAME, SIMILAR, dominant, oklab};
 use image::DynamicImage;
 use model::{DIM, Model};
 use rusqlite::{Connection, params};
@@ -38,7 +38,8 @@ pub enum LooksError {
 #[derive(Clone, PartialEq)]
 pub enum LookSearch {
     Words(String),
-    Colour([u8; 3], Closeness),
+    /// Pictures mostly this colour or one close to it, the colour itself first.
+    Colour([u8; 3]),
     /// A dropped picture's bytes: decoded and embedded in memory, never written anywhere.
     Image(Vec<u8>),
     /// More like this picture: (gallery, file).
@@ -425,7 +426,7 @@ impl OpenLibrary {
                 };
                 self.rank_near(&hash, &near, Some((gallery, file)))
             }
-            LookSearch::Colour(rgb, closeness) => self.rank_colours(oklab(*rgb), *closeness),
+            LookSearch::Colour(rgb) => self.rank_colours(oklab(*rgb)),
         }
     }
 
@@ -526,10 +527,11 @@ impl OpenLibrary {
             .collect())
     }
 
-    /// Pictures where a colour within `closeness` holds at least `DOMINATES`, by that share, then by distance.
-    fn rank_colours(&self, target: Oklab, closeness: Closeness) -> Result<Vec<LookHit>, LibraryError> {
+    /// Pictures where a colour within `SIMILAR` holds at least `DOMINATES`: those with the colour itself (within
+    /// `SAME`) first, then by that share, then by distance.
+    fn rank_colours(&self, target: Oklab) -> Result<Vec<LookHit>, LibraryError> {
         // two plain scans joined here: a join in SQL looks each row up through the cipher, twice as slow at 50k
-        let mut matched: Vec<(f32, f32, String)> = Vec::new();
+        let mut matched: Vec<(bool, f32, f32, String)> = Vec::new();
         {
             let index = self.index();
             let db = index.db();
@@ -538,20 +540,31 @@ impl OpenLibrary {
             let mut rows = stmt.query([])?;
             while let Some(r) = rows.next()? {
                 let blob = r.get_ref(1)?.as_blob().map_err(rusqlite::Error::from)?;
+                // the best colour: the same one over a close one, then the biggest share, then the nearest
                 let best = decode_colours(blob)
-                    .filter(|(c, share)| *share >= DOMINATES && closeness.holds(*c, target))
                     .map(|(c, share)| (share, colours::distance(c, target)))
-                    .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
+                    .filter(|(share, d)| *share >= DOMINATES && *d < SIMILAR)
+                    .max_by(|a, b| {
+                        (a.1 < SAME)
+                            .cmp(&(b.1 < SAME))
+                            .then(a.0.total_cmp(&b.0))
+                            .then(b.1.total_cmp(&a.1))
+                    });
                 if let Some((share, d)) = best {
-                    matched.push((share, d, r.get(0)?));
+                    matched.push((d < SAME, share, d, r.get(0)?));
                 }
             }
         }
-        matched.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+        matched.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then(b.1.total_cmp(&a.1))
+                .then(a.2.total_cmp(&b.2))
+                .then(a.3.cmp(&b.3))
+        });
         let visible = self.visible()?;
         Ok(matched
             .into_iter()
-            .flat_map(|(score, _, file)| {
+            .flat_map(|(_, score, _, file)| {
                 visible.get(&file).into_iter().flatten().map(move |gallery| LookHit {
                     gallery: gallery.clone(),
                     file: file.clone(),

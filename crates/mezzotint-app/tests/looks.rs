@@ -12,7 +12,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     Entity, ExternalPaths, FileDropEvent, InputEvent as _, OperatingSystem, TestAppContext, VisualTestContext,
 };
-use mezzotint_app::actions::{SameColour, SimilarColour};
+use mezzotint_app::actions::SimilarColour;
 use mezzotint_app::app::{MezzotintApp, Screen};
 use mezzotint_app::converting::Phase;
 use mezzotint_app::looks_view::{Asked, EmbedFn};
@@ -205,7 +205,7 @@ fn colour_of(lib: &OpenLibrary, gallery: &str, file: &str) -> [u8; 3] {
     image::load_from_memory(&bytes).unwrap().to_rgb8().get_pixel(0, 0).0
 }
 
-/// Same colour and Similar colour are in the palette only while Search by look is on, as in Galleries' More.
+/// Find this colour is in the palette only while Search by look is on, as in Galleries' More.
 #[gpui_kit::test]
 fn colour_actions_only_with_looks_on(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -220,16 +220,10 @@ fn colour_actions_only_with_looks_on(cx: &mut TestAppContext) {
         })
     };
     let ids = listed(cx);
-    assert!(
-        !ids.contains(&"looks.same_colour") && !ids.contains(&"looks.similar_colour"),
-        "{ids:?}"
-    );
+    assert!(!ids.contains(&"looks.similar_colour"), "{ids:?}");
     turn_on(&view, cx, None);
     let ids = listed(cx);
-    assert!(
-        ids.contains(&"looks.same_colour") && ids.contains(&"looks.similar_colour"),
-        "{ids:?}"
-    );
+    assert!(ids.contains(&"looks.similar_colour"), "{ids:?}");
 }
 
 #[gpui_kit::test]
@@ -414,7 +408,7 @@ fn colour_search_opens_results(cx: &mut TestAppContext) {
         cx.notify();
     });
     frames(cx);
-    more(cx, Box::new(SameColour));
+    more(cx, Box::new(SimilarColour));
     let (title, hits) = results(&view, cx);
     assert_eq!(title, "Mostly #c81e14");
     assert_eq!(hits.len(), 5, "the five red pictures");
@@ -697,7 +691,7 @@ fn look_controls_fit_at_larger_text(cx: &mut TestAppContext) {
     );
     assert!(
         cx.update(|window, _| window.try_find("search-similar").is_none()),
-        "Similar is in More here"
+        "Find this colour is in More here"
     );
     view.update(cx, |app, cx| app.go(Screen::Gallery("alpha".into()), cx));
     frames(cx);

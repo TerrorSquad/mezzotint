@@ -5,7 +5,7 @@ use crate::actions::{
     OpenHelp, OpenSettings, Palette as PaletteAction, PlayAll, Quit, Redo, SelectPictures, ShowKeys, ShowMe,
     ShowPictures, StarredOnly, StartSelect, ToggleBlur, ZoomIn, ZoomOut, ZoomReset,
 };
-use crate::actions::{DeleteSearch, RenameSearch, RunSearch, SameColour, SimilarColour, ToggleFilter};
+use crate::actions::{DeleteSearch, RenameSearch, RunSearch, SimilarColour, ToggleFilter};
 use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
@@ -72,7 +72,6 @@ use mezzotint_core::key::{Key, KeyState};
 use mezzotint_core::labels::{Colour, TagGroup};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::looks::LookSearch;
-use mezzotint_core::looks::colours::Closeness;
 use mezzotint_core::looks::duplicates::Picture;
 use mezzotint_core::paths::{LibraryError, remember_data_dir, remembered_data_dir};
 use mezzotint_core::places::{Place as Spot, PlaceWriter};
@@ -7038,7 +7037,7 @@ impl MezzotintApp {
         Some(section.into_any_element())
     }
 
-    /// More's Same colour and Similar colour on Galleries: the colour picked beside its search.
+    /// More's Find this colour on Galleries: the colour picked beside its search.
     fn colour_actions(
         root: Stateful<gpui_kit::Div>,
         controls: Option<Entity<LookControls>>,
@@ -7050,12 +7049,8 @@ impl MezzotintApp {
             return root;
         }
         let Some(c) = controls else { return root };
-        let same = c.clone();
-        root.on_action(Self::held(cx, move |_, _: &SameColour, _, cx| {
-            same.update(cx, |c, cx| c.search_colour(Closeness::Same, cx));
-        }))
-        .on_action(Self::held(cx, move |_, _: &SimilarColour, _, cx| {
-            c.update(cx, |c, cx| c.search_colour(Closeness::Similar, cx));
+        root.on_action(Self::held(cx, move |_, _: &SimilarColour, _, cx| {
+            c.update(cx, LookControls::search_colour);
         }))
     }
 

@@ -10,7 +10,7 @@ use image::{DynamicImage, Rgb, RgbImage};
 use mezzotint_core::download::{Stop, StopWhy};
 use mezzotint_core::key::Key;
 use mezzotint_core::library::OpenLibrary;
-use mezzotint_core::looks::colours::{Closeness, dominant};
+use mezzotint_core::looks::colours::dominant;
 use mezzotint_core::looks::model::DIM;
 use mezzotint_core::looks::{LIMIT, LookSearch, Progress, Vectors};
 use mezzotint_core::sealed::seal;
@@ -345,7 +345,7 @@ fn stale_rows_redone() {
     assert_eq!(lib.looks_todo(false).unwrap(), vec![("g".to_string(), a.clone())]);
     index_all(&lib);
     let blue = lib
-        .search_looks(&LookSearch::Colour(BLUE, Closeness::Same), None, None, &Stop::new())
+        .search_looks(&LookSearch::Colour(BLUE), None, None, &Stop::new())
         .unwrap();
     assert_eq!(blue.len(), 2, "the new row holds the new colour");
     // the model coming later: rows without a vector are looked at again
@@ -360,7 +360,7 @@ fn colour_search_ranks() {
     let most = put(&data, None, "g", 2, "png", &png(&split(RED, 0.6, BLUE)));
     let some = put(&data, None, "g", 3, "png", &png(&split(RED, 0.3, BLUE)));
     put(&data, None, "g", 4, "png", &png(&split(RED, 0.1, BLUE)));
-    // a darker red: Similar, not Same
+    // a darker red: close, not the colour itself
     let near = put(
         &data,
         None,
@@ -371,23 +371,15 @@ fn colour_search_ranks() {
     );
     let lib = open(&data, None);
     index_all(&lib);
-    let exact = lib
-        .search_looks(&LookSearch::Colour(RED, Closeness::Same), None, None, &Stop::new())
+    let found = lib
+        .search_looks(&LookSearch::Colour(RED), None, None, &Stop::new())
         .unwrap();
     assert_eq!(
-        files(&exact),
-        [&all, &most, &some],
-        "biggest share first; 10 % doesn't dominate"
+        files(&found),
+        [&all, &most, &some, &near],
+        "the colour itself first, biggest share first; then a close one; 10 % doesn't dominate"
     );
-    assert!(exact[0].score > 0.99 && (exact[2].score - 0.3).abs() < 0.02);
-    let similar = lib
-        .search_looks(&LookSearch::Colour(RED, Closeness::Similar), None, None, &Stop::new())
-        .unwrap();
-    assert_eq!(
-        files(&similar),
-        [&all, &near, &most, &some],
-        "an equal share: the closer colour first"
-    );
+    assert!(found[0].score > 0.99 && (found[2].score - 0.3).abs() < 0.02);
     // through the hex form the colour box takes
     let hex = mezzotint_core::looks::colours::parse_hex("#dc1414").unwrap();
     assert_eq!(hex, RED);
@@ -479,7 +471,7 @@ fn hidden_left_out() {
     let lib = open(&data, None);
     index_with_vectors(&lib);
     let red = lib
-        .search_looks(&LookSearch::Colour(RED, Closeness::Same), None, None, &Stop::new())
+        .search_looks(&LookSearch::Colour(RED), None, None, &Stop::new())
         .unwrap();
     assert_eq!(files(&red), [&shown]);
     let like = lib
@@ -564,7 +556,7 @@ fn keyed_rows_in_sqlcipher() {
     index_with_vectors(&lib);
     assert_eq!(
         files(
-            &lib.search_looks(&LookSearch::Colour(RED, Closeness::Same), None, None, &Stop::new())
+            &lib.search_looks(&LookSearch::Colour(RED), None, None, &Stop::new())
                 .unwrap()
         ),
         [&file]
@@ -646,7 +638,7 @@ fn bench_looks_50k() {
         &LookSearch::LikeThis("g000".into(), format!("{:012x}.png", 7)),
         Some(&vectors),
     );
-    let colour = median(&LookSearch::Colour(RED, Closeness::Same), None);
+    let colour = median(&LookSearch::Colour(RED), None);
     println!("vector search {like} ms, colour search {colour} ms (medians)");
     assert!(like < 150, "vector search {like} ms");
     assert!(colour < 100, "colour search {colour} ms");

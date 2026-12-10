@@ -179,7 +179,7 @@ actions!(
         CompareBack
     ]
 );
-actions!(looks, [SameColour, SimilarColour]);
+actions!(looks, [SimilarColour]);
 actions!(galleries, [ImportFolder, ExportSelected]);
 actions!(gallery, [RepairGallery]);
 actions!(sites, [NewSite, ImportSite]);
@@ -718,10 +718,9 @@ table! {
         "Flip while held", "Shows the other picture whole for as long as the key is held.";
     "compare.back" => CompareBack, Duplicates in [Compare], C, ["escape"], None,
         "Back to the pairs", "Closes the compare view and goes back to the pair.";
-    "looks.same_colour" => SameColour, Galleries, None, [], Some(IconName::Equal),
-        "Same colour", "Shows the pictures mostly the colour picked beside the search.";
     "looks.similar_colour" => SimilarColour, Galleries, None, [], Some(IconName::Blend),
-        "Similar colour", "Shows the pictures mostly the colour picked beside the search, or one close to it.";
+        "Find this colour",
+        "Shows the pictures mostly the colour picked beside the search or one close to it, the colour itself first.";
     "galleries.import" => ImportFolder, Galleries, None, [], Some(IconName::FolderInput),
         "Import a folder", "Copies a folder of pictures into the library as new galleries.";
     "galleries.export" => ExportSelected, Selection + dialog, None, [], Some(IconName::FolderOutput),
@@ -1015,7 +1014,6 @@ pub fn smart_menu(menu: PopupMenu, id: &str, target: &FocusHandle) -> PopupMenu 
 pub const GALLERIES_MORE: &[&str] = &[
     "galleries.play_all",
     "galleries.show_pictures",
-    "looks.same_colour",
     "looks.similar_colour",
     "galleries.import",
     "library.import_from",
@@ -1467,6 +1465,10 @@ fn typed_in_fields() -> Vec<&'static str> {
 /// Action id -> its keys in GPUI syntax, from `prefs.json` `keys`. An id that isn't here keeps its defaults; an empty
 /// list means no key. An id no action has, or a key that doesn't parse, is ignored (and stays on disk).
 pub type Overrides = BTreeMap<String, Vec<String>>;
+
+/// Action ids folded into another (an id is a contract, CLAUDE.md "Help"): a key override saved under the old id
+/// moves to the one that does its work now, unless that one has its own (`prefs.json` `keys`, read leniently).
+pub const RETIRED: &[(&str, &str)] = &[("looks.same_colour", "looks.similar_colour")];
 
 /// Quick-hide's own id: its key is the owner's choice in Settings › Privacy, never an override.
 const QUICK_HIDE: &str = "app.quick_hide";

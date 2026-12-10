@@ -510,7 +510,6 @@ fn narrowing_closes_what_the_reveal_opened(cx: &mut TestAppContext) {
 fn late_and_looked_up_name_nothing(cx: &mut TestAppContext) {
     use mezzotint_app::looks_view::{Asked, LookResults};
     use mezzotint_core::looks::LookSearch;
-    use mezzotint_core::looks::colours::Closeness;
     use mezzotint_core::shown::Shown;
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1), ("beta", 1)]);
@@ -541,7 +540,7 @@ fn late_and_looked_up_name_nothing(cx: &mut TestAppContext) {
     view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
     assert!(run("library.reveal_hidden", cx));
     view.update(cx, |a, cx| {
-        a.look_search(LookSearch::Colour([0, 0, 0], Closeness::Same), cx);
+        a.look_search(LookSearch::Colour([0, 0, 0]), cx);
     });
     view.update(cx, MezzotintApp::toggle_hidden);
     frames(cx);
@@ -1152,7 +1151,6 @@ fn restore_list_waits_for_a_running_backup(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn look_search_lands_only_where_it_started(cx: &mut TestAppContext) {
     use mezzotint_core::looks::LookSearch;
-    use mezzotint_core::looks::colours::Closeness;
     use mezzotint_core::shown::Shown;
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1), ("beta", 1)]);
@@ -1160,7 +1158,7 @@ fn look_search_lands_only_where_it_started(cx: &mut TestAppContext) {
     let search = |view: &Entity<MezzotintApp>, cx: &mut VisualTestContext| {
         view.update(cx, |a, cx| {
             a.go(Screen::Galleries, cx);
-            a.look_search(LookSearch::Colour([0, 0, 0], Closeness::Same), cx);
+            a.look_search(LookSearch::Colour([0, 0, 0]), cx);
             assert!(a.looking.is_some(), "a search started");
         });
     };

@@ -134,8 +134,6 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Faster", "a step"),
     ("Slower", "a step"),
     ("More like this", "the look search's usual name"),
-    ("Same colour", "a look search"),
-    ("Similar colour", "a look search"),
     ("Not the same", "Duplicates' answer for a pair"),
     (
         "I saved it",

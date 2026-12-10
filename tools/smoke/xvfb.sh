@@ -20,7 +20,7 @@
 # watched from its row (x-watching.png).
 # Between the slideshow and Downloads: two tiles picked (x-selected.png), set aside with Delete, the Trash screen
 # (x-trash.png), the palette finding it (x-palette.png), then Ctrl+Z puts them back. With Search by look on (set in
-# prefs.json), Similar colour (from the palette; it sits in More) finds the start colour (x-colour.png), and the Duplicates screen
+# prefs.json), Find this colour (from the palette; it sits in More) finds the start colour (x-colour.png), and the Duplicates screen
 # finds the fixture's look-alike pictures (x-duplicates.png) and C compares the first pair (x-compare.png).
 # Last, with SMOKE_LOCK=1 only, a keyed library: first with no key anywhere, its passphrase typed on Key needed
 # (x-passphrase.png); then opened with MEZZOTINT_KEY, "Lock after" 5 minutes in Settings, five real minutes with no
@@ -269,7 +269,7 @@ xdotool key ctrl+1
 sleep 2
 xdotool key ctrl+k
 sleep 1
-xdotool type --delay 20 "similar colour"
+xdotool type --delay 20 "find this colour"
 xdotool key Return
 shot x-colour.png 3
 xdotool mousemove "${nav_duplicates[@]}" click 1

@@ -11,7 +11,6 @@ use mezzotint_core::edits::Edit;
 use mezzotint_core::key::Key;
 use mezzotint_core::labels::Rated;
 use mezzotint_core::library::OpenLibrary;
-use mezzotint_core::looks::colours::Closeness;
 use mezzotint_core::looks::{LookSearch, Progress};
 use mezzotint_core::paths::LibraryError;
 use mezzotint_core::query::parse;
@@ -318,7 +317,7 @@ fn rows() -> Vec<Row> {
             names
         }),
         row("search_looks", |l| {
-            let q = LookSearch::Colour([255, 0, 0], Closeness::Similar);
+            let q = LookSearch::Colour([255, 0, 0]);
             of(l.search_looks(&q, None, None, &Stop::new())
                 .unwrap()
                 .iter()

@@ -781,7 +781,7 @@ fn looks_screenshots() {
     shot.frames();
     shot.twins("looks-controls");
     shot.cx
-        // Similar colour, from Galleries' More menu
+        // Find this colour, from Galleries' More menu
         .update_window(shot.window, |_, w, cx| {
             w.dispatch_action(Box::new(mezzotint_app::actions::SimilarColour), cx);
         })

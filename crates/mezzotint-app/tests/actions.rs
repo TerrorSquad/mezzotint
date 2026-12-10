@@ -224,7 +224,7 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
             view.update(cx, |a, cx| a.set_reveal(true, cx));
             frames(cx);
         }
-        // Same colour and Similar colour are there only while Search by look is on
+        // Find this colour is there only while Search by look is on
         let looks = id.starts_with("looks.");
         if looks {
             view.update(cx, |a, cx| a.set_looks(true, cx));

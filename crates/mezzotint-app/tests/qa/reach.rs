@@ -99,10 +99,6 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
         "Clear finished shows only with finished downloads; the fixture has none (downloads.rs)",
     ),
     (
-        "looks.same_colour",
-        "the look controls show only with Search by look on and its model fetched (looks.rs)",
-    ),
-    (
         "looks.similar_colour",
         "the look controls show only with Search by look on and its model fetched (looks.rs)",
     ),

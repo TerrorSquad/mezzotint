@@ -1452,11 +1452,11 @@ remove the model, remove that models folder.",
         keywords: &["colour", "color", "same", "similar", "swatch", "red", "blue", "dominant"],
         body: "\
 With Search by look on in Settings, a colour button sits beside **Search galleries**. Click it to pick a colour, \
-then choose Same colour in More (the … button) for pictures mostly that colour, or Similar colour for that \
-colour or one close to it. In a gallery, Same (an equals sign) and Similar (two overlapping circles) sit beside the \
-colour button; point at a button to see its name.
+then choose Find this colour in More (the … button) for pictures mostly that colour or one close to it. In a \
+gallery, Find this colour (two overlapping circles) sits beside the colour button.
 
-A colour counts when it covers about a fifth of the picture or more. The best matches come first. Pictures not \
+A colour counts when it covers about a fifth of the picture or more. Pictures of the colour itself come first, \
+the most of it first, then those of a colour close to it. Pictures not \
 looked at yet are left out until Mezzotint has seen them; the results say how many are still to go.",
         place: Some(Place::Galleries),
         show_me: Some("search-colour"),
@@ -2131,6 +2131,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Same colour and Similar colour are one action, Find this colour: pictures mostly the colour you picked or \
+one close to it, with the colour itself first. A key you gave Same colour now runs it.",
             "Settings, Downloads has Pages a minute and Pictures a minute: how many requests Mezzotint makes to \
 each site a minute, pages and pictures apart. Both are off until you set them.",
             "Start over shows the words to type in bold, and the field's hint now reads delete everything when \
