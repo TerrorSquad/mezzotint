@@ -95,6 +95,11 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
          edit writes, and an undo would keep the cookies' values on the undo stack",
     ),
     (
+        "find-download",
+        "the Find panel's Download queues the ticked galleries: a download is the engine's record, not an edit \
+         (ADR 0009), and the jobs list has its own Remove",
+    ),
+    (
         "downloads.clear_finished",
         "finished jobs are the engine's records, not library content; nothing to restore",
     ),
@@ -1165,8 +1170,48 @@ pub(super) fn downloads_routes() -> Vec<Route> {
     vec![
         route("downloads", |w| w.go(Screen::Downloads)),
         route("download details", download_details),
+        route("find several folders", find_folders),
         route("site editor", |w| w.go(Screen::SiteEditor(None))),
     ]
+}
+
+/// Downloads with the Find panel on two folders, each with a gallery and stopped as the engine shows a read the site
+/// stopped (its reason and Carry on): the crawl library has no fake site, so the panel is on addresses the engine
+/// refuses to read at once (no request made, Carry on refused again), and the views are put in as it would list them.
+fn find_folders(w: &mut World) {
+    use mezzotint_core::download::favourites::{FavouritesRead, FoundGallery};
+    w.go(Screen::Downloads);
+    trail("find the galleries of two folders");
+    let v = w.view.read_with(w.cx, |a, _| a.downloads_view.clone()).unwrap();
+    let urls = (1..=2).map(|n| format!("https://127.0.0.1:9/folder/{n}")).collect();
+    v.update(w.cx, |v, cx| v.open_finds(urls, cx));
+    frames(w.cx);
+    let folders = v.read_with(w.cx, |v, cx| v.finds.as_ref().unwrap().read(cx).folders.clone());
+    for (i, f) in folders.into_iter().enumerate() {
+        f.update(w.cx, |f, cx| {
+            let r = FavouritesRead {
+                id: format!("crawl-read-{i}"),
+                url: f.url.clone(),
+                what: "favourites folder",
+                seq: 1,
+                pages: 1,
+                photos: 1,
+                done: 1,
+                finished: true,
+                error: Some("The page didn't load".into()),
+                galleries: vec![FoundGallery {
+                    url: format!("https://127.0.0.1:9/gallery/{i}"),
+                    title: Some(format!("Gallery {i}")),
+                    favourites: 1,
+                    known: None,
+                    skipped: None,
+                }],
+                ..FavouritesRead::default()
+            };
+            f.take(Arc::new(r), cx);
+        });
+    }
+    frames(w.cx);
 }
 
 /// Downloads with a failed row whose pictures didn't all arrive, its Details open: the crawl library has no fake site, so
