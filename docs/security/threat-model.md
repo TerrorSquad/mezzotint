@@ -27,7 +27,7 @@ your head), and, when you set one, a passphrase file that opens the key.
 
 An encrypted library is sealed with a key: a long random string only you hold.
 
-- Every file Mezzotint seals is AES-256-GCM, in chunks, each file starting `STILLRM1`. A changed, cut or reordered
+- Every file Mezzotint seals is AES-256-GCM, in chunks, each file starting `MZTSEAL1`. A changed, cut or reordered
   chunk fails to open; a wrong key opens nothing. The index is an SQLCipher database under a key derived from
   yours. Gallery folder names become random ids.
   Held by: `flipped_byte_fails`, `truncated_fails`, `swapped_chunks_fail`, `wrong_key_fails`,
@@ -67,7 +67,7 @@ try passphrases against it, offline, each guess slowed by Argon2id (m 64 MiB, t 
 least 12 characters; one set before that rule still opens. A restore brings the passphrase back only
 to a library under the same key that has none, never over one it has, and the backup's check reads the file.
 Held by: `backup_carries_passphrase`, `backup_check_reads_passphrase`, `strong_enough_is_twelve_characters`,
-`old_short_passphrase_still_opens`, `restore_opens_with_passphrase_only`, `restore_keeps_existing_passphrase`.
+`restore_opens_with_passphrase_only`, `restore_keeps_existing_passphrase`.
 
 The command-line tool takes a key only from the environment, a `.env` file or standard input, never from an
 argument, and never prints it.

@@ -172,7 +172,7 @@ fn planned(lib: &Library, key: Option<&Key>, options: Options, busy: bool) -> Re
 }
 
 /// What Start over would remove with the key lost (`KEY_LOST`), read with no key: a gallery-shaped folder is one
-/// whose `gallery.json` (a file, not a link) is sealed (`STILLRM1`) or, plain, parses; nothing sealed is opened.
+/// whose `gallery.json` (a file, not a link) is sealed (`sealed::SEALED_MAGIC`) or, plain, parses; nothing sealed is opened.
 /// Refused like `plan` (a conversion, another process, overlapping folders, a link where it would remove). The
 /// window offers it only on Key needed when nothing opened the library at start, never after a lock.
 pub fn plan_key_lost(data_dir: &Path, env: &impl Fn(&str) -> Option<String>) -> Result<Plan, StartOverError> {

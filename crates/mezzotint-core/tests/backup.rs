@@ -721,7 +721,7 @@ fn salted(data: &Path, id: &str) -> String {
     use sha2::Digest;
     let real = std::fs::canonicalize(data).unwrap();
     let mut sha = sha2::Sha256::new();
-    sha.update(b"stillroom/library-folder\0");
+    sha.update(mezzotint_core::backup::FOLDER_LABEL);
     sha.update(id.as_bytes());
     sha.update(b"\0");
     sha.update(real.to_string_lossy().as_bytes());

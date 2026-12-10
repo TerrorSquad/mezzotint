@@ -32,7 +32,11 @@ fn data(root: &Path, k: Option<&str>) -> PathBuf {
     let data = root.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(k) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     data
 }

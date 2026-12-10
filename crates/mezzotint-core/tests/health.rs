@@ -36,7 +36,11 @@ fn library(dir: &Path, key: Option<&str>) -> OpenLibrary {
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key {
         let k = Key::parse(k).unwrap();
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     OpenLibrary::open(data, &no_env, key.map(|k| Key::parse(k).unwrap())).unwrap()
 }

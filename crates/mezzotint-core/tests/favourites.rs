@@ -27,7 +27,11 @@ fn open(keyed: bool) -> (tempfile::TempDir, OpenLibrary) {
     std::fs::create_dir_all(d.path().join("images")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        std::fs::write(d.path().join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            d.path().join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let lib = OpenLibrary::open(d.path().to_path_buf(), &no_env, key).unwrap();
     (d, lib)
@@ -138,7 +142,7 @@ fn folder_file_sealed_and_keyed() {
     );
     assert!(!name.contains("example"));
     let bytes = std::fs::read(&file).unwrap();
-    assert!(bytes.starts_with(b"STILLRM1"));
+    assert!(bytes.starts_with(mezzotint_core::sealed::SEALED_MAGIC));
     assert_eq!(load_folder(&lib, F1, kind(F1)).unwrap().0, s);
     assert_eq!(list_folders(&lib).unwrap()[0].url, F1);
 

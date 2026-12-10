@@ -68,7 +68,11 @@ fn library(keyed: bool) -> Run {
     let k = key(keyed);
     let k = k.as_ref();
     if let Some(k) = k {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), k).unwrap();
     put(

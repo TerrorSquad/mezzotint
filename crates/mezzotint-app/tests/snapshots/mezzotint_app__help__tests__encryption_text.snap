@@ -13,7 +13,7 @@ What the key protects:
 - Mezzotint's own files: settings, downloads, cookies and site sign-ins, watched sites and the record of pictures saved before.
 - what Search by look notes of each picture (its colours and its look), kept in the index, and the pairs you marked not the same.
 
-Each sealed file is AES-256-GCM and starts `STILLRM1`; a changed or cut file won't open, and a wrong key opens nothing. A passphrase wraps the key under Argon2id (m 64 MiB, t 3, p 4). A [backup](help:backup) carries that passphrase file, so whoever holds the backup can try passphrases against it, each guess slowed by Argon2id: a new passphrase is at least 12 characters.
+Each sealed file is AES-256-GCM and starts `MZTSEAL1`; a changed or cut file won't open, and a wrong key opens nothing. A passphrase wraps the key under Argon2id (m 64 MiB, t 3, p 4). A [backup](help:backup) carries that passphrase file, so whoever holds the backup can try passphrases against it, each guess slowed by Argon2id: a new passphrase is at least 12 characters.
 
 What it doesn't hide:
 

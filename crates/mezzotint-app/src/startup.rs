@@ -282,7 +282,7 @@ mod tests {
         assert!(!wants_keychain(d.path()), "a plain library never asks the keychain");
         write_stored(
             &d.path().join("key-check"),
-            b"stillroom-key-check-v1",
+            mezzotint_core::key::CHECK_TEXT,
             Some(&Key::parse(K1).unwrap()),
         )
         .unwrap();
@@ -294,7 +294,12 @@ mod tests {
         use mezzotint_core::passphrase::{Params, set};
         let d = tempfile::tempdir().unwrap();
         let right = Key::parse(K1).unwrap();
-        write_stored(&d.path().join("key-check"), b"stillroom-key-check-v1", Some(&right)).unwrap();
+        write_stored(
+            &d.path().join("key-check"),
+            mezzotint_core::key::CHECK_TEXT,
+            Some(&right),
+        )
+        .unwrap();
         let is = |t: &Typed, k: &str| matches!(t, Typed::Key(got) if got.name_hmac(b"x") == Key::parse(k).unwrap().name_hmac(b"x"));
         // no passphrase: a key goes on to the open (which checks it), anything else isn't a key
         assert!(is(&typed_key(d.path(), K2), K2));
@@ -329,7 +334,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         write_stored(
             &d.path().join("key-check-next"),
-            b"stillroom-key-check-v1",
+            mezzotint_core::key::CHECK_TEXT,
             Some(&Key::parse(K2).unwrap()),
         )
         .unwrap();
@@ -365,7 +370,12 @@ mod tests {
             !may_save_in_keychain(d.path(), &right),
             "a plain library has nothing to check a key against"
         );
-        write_stored(&d.path().join("key-check"), b"stillroom-key-check-v1", Some(&right)).unwrap();
+        write_stored(
+            &d.path().join("key-check"),
+            mezzotint_core::key::CHECK_TEXT,
+            Some(&right),
+        )
+        .unwrap();
         assert!(may_save_in_keychain(d.path(), &right));
         assert!(!may_save_in_keychain(d.path(), &Key::parse(K2).unwrap()));
     }

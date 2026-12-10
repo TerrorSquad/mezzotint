@@ -9,7 +9,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
       "title": "Beta Gallery",
       "count": 2,
       "bytes": 1085,
-      "cover": "67093913f57a.png",
+      "cover": "d7f28c6676c6.png",
       "updated_at": "2026-02-05T00:00:00.000Z",
       "tags": [],
       "note": null,
@@ -23,7 +23,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
       "title": "alpha",
       "count": 6,
       "bytes": 2735,
-      "cover": "722f4503d9e1.webp",
+      "cover": "a428f471aaab.webp",
       "updated_at": "2026-01-03T10:00:00.000Z",
       "tags": [
         "beach",
@@ -52,7 +52,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
       "title": "gamma",
       "count": 2,
       "bytes": 843,
-      "cover": "8919472db05d.jpg",
+      "cover": "c0bbc2138d93.jpg",
       "updated_at": null,
       "tags": [],
       "note": null,
@@ -62,7 +62,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
   {
     "ukbyrvhpfs": [
       {
-        "file": "617855fc8793.png",
+        "file": "741603ef060e.png",
         "width": 10,
         "height": 10,
         "bytes": 154,
@@ -70,7 +70,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": false
       },
       {
-        "file": "67093913f57a.png",
+        "file": "d7f28c6676c6.png",
         "width": 11,
         "height": 11,
         "bytes": 155,
@@ -80,7 +80,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
     ],
     "eod6s3b9y2": [
       {
-        "file": "722f4503d9e1.webp",
+        "file": "a428f471aaab.webp",
         "width": 12,
         "height": 34,
         "bytes": 132,
@@ -88,7 +88,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": false
       },
       {
-        "file": "9622afc16cc3.jpg",
+        "file": "1ef5893d43e3.jpg",
         "width": 40,
         "height": 10,
         "bytes": 330,
@@ -96,7 +96,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": false
       },
       {
-        "file": "fd4c64423417.png",
+        "file": "8e53a26de624.png",
         "width": 50,
         "height": 50,
         "bytes": 234,
@@ -104,7 +104,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": true
       },
       {
-        "file": "d179b0bf7a71.png",
+        "file": "40637cbe35c6.png",
         "width": 300,
         "height": 200,
         "bytes": 174,
@@ -112,7 +112,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": false
       },
       {
-        "file": "d4039e66469e.jpg",
+        "file": "b21f73ce975b.jpg",
         "width": 20,
         "height": 22,
         "bytes": 330,
@@ -120,7 +120,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": false
       },
       {
-        "file": "c7f9fa03a661.png",
+        "file": "b57c3562d013.png",
         "width": 16,
         "height": 16,
         "bytes": 159,
@@ -131,7 +131,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
     "jnt798klk1": [],
     "zfnjcwwi0k": [
       {
-        "file": "8919472db05d.jpg",
+        "file": "c0bbc2138d93.jpg",
         "width": 8,
         "height": 6,
         "bytes": 325,
@@ -139,7 +139,7 @@ expression: "serde_json::to_string_pretty(&ours).unwrap()"
         "hidden": false
       },
       {
-        "file": "52eaa1564dc7.jpg",
+        "file": "ae907fc4f050.jpg",
         "width": 6,
         "height": 8,
         "bytes": 325,

@@ -100,12 +100,15 @@ fn is_id(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// What the folder digest starts with, keeping it apart from every other digest of a path.
+pub const FOLDER_LABEL: &[u8] = b"mezzotint/library-folder\0";
+
 /// The data folder's identity: a digest of its real path (the path itself never goes into the file), salted with the
 /// library's own random id, so the same path digests differently in every library and no table of common paths
 /// fits them all (ADR 0019).
 fn folder_of(data_dir: &Path, id: &str) -> String {
     let mut sha = Sha256::new();
-    sha.update(b"stillroom/library-folder\0");
+    sha.update(FOLDER_LABEL);
     sha.update(id.as_bytes());
     sha.update(b"\0");
     sha.update(real(data_dir).to_string_lossy().as_bytes());

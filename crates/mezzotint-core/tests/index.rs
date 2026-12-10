@@ -197,7 +197,7 @@ fn plain_index_is_removed_once_the_library_is_encrypted() {
     let key = Key::parse(K1).unwrap();
     std::fs::write(
         d.path().join("key-check"),
-        seal(b"stillroom-key-check-v1", key.content()),
+        seal(mezzotint_core::key::CHECK_TEXT, key.content()),
     )
     .unwrap();
     assert!(matches!(
@@ -211,7 +211,7 @@ fn plain_index_is_removed_once_the_library_is_encrypted() {
     leftovers();
     std::fs::write(
         d.path().join("key-check"),
-        seal(b"stillroom-key-check-v1", key.content()),
+        seal(mezzotint_core::key::CHECK_TEXT, key.content()),
     )
     .unwrap();
     assert!(matches!(

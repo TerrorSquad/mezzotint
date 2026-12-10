@@ -171,7 +171,8 @@ fn star_failure_reverts(cx: &mut TestAppContext) {
     let data = common::library(d.path(), None, &[("alpha", 3)]);
     let (_view, grid, cx) = open(cx, &data, d.path(), Screen::Gallery("alpha".into()));
     let sealed = data.join("images/alpha/starred.json");
-    std::fs::write(&sealed, b"STILLRM1 not a sealed list").unwrap();
+    let garbage = [mezzotint_core::sealed::SEALED_MAGIC.as_slice(), b" not a sealed list"].concat();
+    std::fs::write(&sealed, &garbage).unwrap();
     click_star(cx, 1);
     cx.run_until_parked();
     grid.read_with(cx, |g, _| {
@@ -183,11 +184,7 @@ fn star_failure_reverts(cx: &mut TestAppContext) {
                 .starts_with("That picture couldn't be starred")
         );
     });
-    assert_eq!(
-        std::fs::read(&sealed).unwrap(),
-        b"STILLRM1 not a sealed list",
-        "left as it was"
-    );
+    assert_eq!(std::fs::read(&sealed).unwrap(), garbage, "left as it was");
 }
 
 #[gpui_kit::test]

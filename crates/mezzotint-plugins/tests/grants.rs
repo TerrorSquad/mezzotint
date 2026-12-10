@@ -27,7 +27,7 @@ fn library(key: Option<&Key>) -> (tempfile::TempDir, PathBuf) {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key {
-        write_stored(&data.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+        write_stored(&data.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
     }
     (d, data)
 }

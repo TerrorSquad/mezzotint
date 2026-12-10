@@ -34,7 +34,11 @@ fn data(root: &Path, k: Option<&str>) -> PathBuf {
     let data = root.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(k) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     data
 }
@@ -239,7 +243,7 @@ fn store_names_by_content() {
     assert_eq!(s.file, format!("{}.webp", k.name_hmac(b"abc")));
     assert_eq!(s.file, format!("{}.webp", content_id(b"abc", Some(&k))));
     let raw = std::fs::read(lib.paths().images_dir.join("g").join(&s.file)).unwrap();
-    assert!(raw.starts_with(b"STILLRM1"));
+    assert!(raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC));
     assert_eq!(
         read_stored(&lib.paths().images_dir.join("g").join(&s.file), Some(&k)).unwrap(),
         b"abc"

@@ -73,7 +73,11 @@ fn engine(key: Option<&str>) -> E {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let parsed = key.map(|k| Key::parse(k).unwrap());
     if let Some(k) = &parsed {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0, "minFreeMB": 0 });
     write_stored(

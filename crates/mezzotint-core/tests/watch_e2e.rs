@@ -59,7 +59,11 @@ fn setup(keyed: bool) -> W {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let k = key(keyed);
     if let Some(k) = &k {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1, "skipWords": ["Second"] });
     write_stored(

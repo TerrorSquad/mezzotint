@@ -356,7 +356,11 @@ fn own_prefs_lenient() {
 
     // sealed with the key in use; with another key it is an error, never a default
     let k = Key::parse(K1).unwrap();
-    std::fs::write(d.path().join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+    std::fs::write(
+        d.path().join("key-check"),
+        seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+    )
+    .unwrap();
     let keyed = OpenLibrary::open(d.path().to_path_buf(), &no_env, Some(Key::parse(K1).unwrap())).unwrap();
     let raw = json!({ "downloads": { "pauseAll": true } }).to_string();
     write_stored(&file, raw.as_bytes(), Some(&k)).unwrap();

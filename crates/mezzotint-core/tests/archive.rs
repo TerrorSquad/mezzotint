@@ -48,7 +48,11 @@ fn library(keyed: bool) -> Lib {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(keyed) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let lib = OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap();
     Lib {

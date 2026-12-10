@@ -98,8 +98,11 @@ a test that opens the old shape.
   `x-arrived-done.png`. CI (started by hand before a release, `workflow_dispatch`) runs it on Linux; on macOS it checks the `--install-app` bundle (`plutil`, `codesign`,
   the scheme), and the Apple Event path is checked by hand on a Mac.
 - Libraries already on disk: `crates/mezzotint-core/tests/fixtures/` holds a small library (plain and keyed, with
-  each file's time in `library-*.mtimes`), sealed files and a key-check written before Mezzotint; tests open them
-  through `common::fixture_library` / `common::fixture`. Fixed outputs are insta snapshots in `tests/snapshots/`
+  each file's time in `library-*.mtimes`), sealed files and a key-check; tests open them through
+  `common::fixture_library` / `common::fixture`. The sealed ones (the keyed library from the plain one, `key-check-k1`,
+  `sealed-*.bin` and fuzz's `sealed_open` seeds) are written by core's ignored `fixtures_write::write_sealed_fixtures`
+  (`cargo nextest run -p mezzotint-core --test it --run-ignored only -E 'test(write_sealed_fixtures)'`): run it after
+  a format identifier changes, and review the snapshots. Fixed outputs are insta snapshots in `tests/snapshots/`
   (`INSTA_UPDATE=always` rewrites them; review the diff). The bookmarklet tests run its script with `node`
   (skipped without it, required on CI).
 
@@ -575,9 +578,11 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
   up: ADR 0031, `rebuild.rs`).
-- Format identifiers (ADR 0010): sealed files start `STILLRM1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
-  labels `stillroom/content|names|db`, a file's key from `stillroom/file`; `key-check` holds
-  `stillroom-key-check-v1`. Changing any of them makes every encrypted library unreadable. They keep the Stillroom name, like `<data>/mezzotint/`, the keychain entries, `mezzotint-backup.json` and the plugin ABI (ADR 0030). Environment variables are
+- Format identifiers (ADR 0010): sealed files start `MZTSEAL1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
+  labels `mezzotint/content|names|db` (`key.rs`), a file's key from `mezzotint/file`; `key-check` holds
+  `mezzotint-key-check-v1` (`key::CHECK_TEXT`); the passphrase wrap's associated data is `mezzotint-passphrase-v1`
+  and the library id's folder digest starts `mezzotint/library-folder` (`backup::FOLDER_LABEL`). Each is one named
+  constant; tests use it, never a copy. Changing any of them makes every encrypted library unreadable. Environment variables are
   `MEZZOTINT_*` (ADR 0007); `DATA_DIR`, `IMAGES_DIR` and `THUMBS_DIR` are read after their `MEZZOTINT_` names.
 - It writes only new thumbnails (in the format's names), `starred.json`, the organising files (`tags.json`,
   `picture-tags.json`, `note.txt`, `cover.json`, `order.json`, `gallery.json` `title`: `organise.rs`, ADR 0014;
@@ -628,7 +633,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   row if it names gallery folders); `nothing_plain_left` holds the list.
 - Start over (`start_over.rs`, ADR 0028) is the third deletion, after a typed confirmation (`start over`, or
   `delete everything` with the galleries; with the key lost, Key needed's `plan_key_lost` is that with the galleries,
-  the key's places and no key, `sites/` still kept, a gallery told by its `gallery.json`'s `STILLRM1` magic). It removes only what
+  the key's places and no key, `sites/` still kept, a gallery told by its `gallery.json`'s sealed magic). It removes only what
   Mezzotint made: `<data>/mezzotint/` whole, except
   `sites/` (the owner's definitions, unless **Also remove my site definitions**) and, for an encrypted library whose
   galleries stay and whose key isn't forgotten, `passphrase.json` and `library-id.json`; the thumbnails folder's
@@ -733,9 +738,9 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - A key, a passphrase and every derived secret live in `Zeroizing` buffers, never in `Debug`, a log, an error, a
   notice or the title; their text fields are made anew after use.
 - `<data>/mezzotint/passphrase.json`: the key text wrapped with AES-256-GCM under Argon2id (m 64 MiB, t 3, p 4, a
-  16-byte salt, associated data `stillroom-passphrase-v1`), mode 0600, atomic; `next` beside it during a rotation.
+  16-byte salt, associated data `mezzotint-passphrase-v1`), mode 0600, atomic; `next` beside it during a rotation.
   Read bounds: `m` <= 1 GiB, `t` <= 20, `p` <= 16, a 16-byte salt, else "damaged". Set or changed only when
-  `strong_enough` (at least 12 characters, trimmed); an older, shorter one still opens.
+  `strong_enough` (at least 12 characters, trimmed).
 - A passphrase is a typed source (`lock::unlock_sources().typed`): after a lock it opens the library like a typed key.
 - Passphrase first (ADR 0016, amended 2026-12-22): Encrypt asks for a passphrase twice, then shows the key once as
   the **recovery key** (Copy, **I saved it**, or **Skip** behind its warning); Key needed and the lock ask for the

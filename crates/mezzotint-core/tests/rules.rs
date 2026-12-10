@@ -648,7 +648,11 @@ fn engine() -> Engine {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let key = k(K1);
-    std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", key.content())).unwrap();
+    std::fs::write(
+        data.join("key-check"),
+        seal(mezzotint_core::key::CHECK_TEXT, key.content()),
+    )
+    .unwrap();
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1 });
     write_stored(
         &data.join("test-downloads.json"),

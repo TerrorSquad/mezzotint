@@ -671,7 +671,7 @@ fn forget_key_removes_passphrase() {
     assert!(!data.join("key-check").exists() && !data.join("mezzotint").exists());
     // the fixture's stray folder stays, so the galleries folder does; no gallery.json is left
     let left = files(&data.join("images"));
-    assert!(left.contains(Path::new("Not_A_Gallery/47fefc7aae7b.png")), "{left:?}");
+    assert!(left.contains(Path::new("Not_A_Gallery/551ec4ca4d28.png")), "{left:?}");
     assert!(left.iter().all(|f| !f.ends_with("gallery.json")), "{left:?}");
 }
 
@@ -906,7 +906,7 @@ fn key_lost_takes_sealed_galleries_without_a_key() {
     assert_eq!(
         left,
         BTreeSet::from([
-            PathBuf::from("Not_A_Gallery/47fefc7aae7b.png"),
+            PathBuf::from("Not_A_Gallery/551ec4ca4d28.png"),
             PathBuf::from("broken/gallery.json"),
             PathBuf::from("readme.txt"),
         ])
@@ -975,6 +975,6 @@ fn key_lost_interrupted_is_finished() {
         let own: Vec<_> = std::fs::read_dir(data.join("mezzotint"))
             .map_or_else(|_| Vec::new(), |d| d.map(|e| e.unwrap().file_name()).collect());
         assert!(own.iter().all(|n| n == "sites"), "{skip}: {own:?}");
-        assert!(data.join("images/Not_A_Gallery/47fefc7aae7b.png").is_file(), "{skip}");
+        assert!(data.join("images/Not_A_Gallery/551ec4ca4d28.png").is_file(), "{skip}");
     }
 }

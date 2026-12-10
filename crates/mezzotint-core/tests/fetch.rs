@@ -59,7 +59,11 @@ async fn env_with(settings: &Value, key: Option<&str>) -> Env {
     let parse = || key.map(|k| Key::parse(k).unwrap());
     let key = parse();
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let mut s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
     for (k, v) in settings.as_object().unwrap() {
@@ -244,10 +248,16 @@ async fn sealed_piece_resumes() {
     assert!(e.fetch("/r/a").await.is_err());
     let piece = the_piece(&e);
     let raw = std::fs::read(&piece).unwrap();
-    assert!(raw.starts_with(b"STILLRM1"), "the piece is sealed");
+    assert!(
+        raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC),
+        "the piece is sealed"
+    );
     assert_eq!(stored_size(&piece).unwrap(), 100 << 10);
     let validator = std::fs::read(piece.with_extension("json")).unwrap();
-    assert!(validator.starts_with(b"STILLRM1"), "its validator too");
+    assert!(
+        validator.starts_with(mezzotint_core::sealed::SEALED_MAGIC),
+        "its validator too"
+    );
     // named by a keyed hash, not the address's sha1
     assert_eq!(piece.file_name().unwrap().len(), 12);
     assert_eq!(image(e.fetch("/r/a").await), resumable_body("\"v1\""));

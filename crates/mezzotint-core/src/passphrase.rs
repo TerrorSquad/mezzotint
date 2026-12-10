@@ -73,7 +73,7 @@ pub(crate) const NONCE_BYTES: usize = 12;
 const WRAPPED_BYTES: usize = 44 + 16;
 /// The file is a few hundred bytes; a bigger one isn't read at all.
 const MAX_FILE_BYTES: u64 = 64 * 1024;
-const AAD: &[u8] = b"stillroom-passphrase-v1";
+const AAD: &[u8] = b"mezzotint-passphrase-v1";
 const KDF: &str = "argon2id";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]

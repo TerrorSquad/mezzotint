@@ -69,7 +69,7 @@ fn library(keyed: bool) -> Lib {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        write_stored(&data.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+        write_stored(&data.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
     }
     gallery(&data, key.as_ref(), "land", "Landscapes", 0, &[(40, 20), (30, 20)]);
     gallery(&data, key.as_ref(), "port", "Portrait", 10, &[(20, 40)]);

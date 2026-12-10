@@ -19,9 +19,10 @@ fixed or simplified where they live.
 - No test, tool or build step depends on another implementation: the cross-checks became plain tests with fixed
   values (insta snapshots, a fixture library in `crates/mezzotint-core/tests/fixtures/`), and the vendored download
   rules became first-party code (`mezzotint-sites`).
-- Format identifiers are Mezzotint's: the sealed-file magic `STILLRM1`, the HKDF labels `stillroom/content`,
-  `stillroom/names`, `stillroom/db` and `stillroom/file`, the key-check text `stillroom-key-check-v1`, the
-  `MEZZOTINT_*` environment variables (ADR 0007).
+- Format identifiers are Mezzotint's: the sealed-file magic `MZTSEAL1`, the HKDF labels `mezzotint/content`,
+  `mezzotint/names`, `mezzotint/db` and `mezzotint/file`, the key-check text `mezzotint-key-check-v1`, the
+  passphrase wrap's associated data `mezzotint-passphrase-v1`, the library id's `mezzotint/library-folder` digest
+  label, the `MEZZOTINT_*` environment variables (ADR 0007).
 - From now on a format change that would stop an existing Mezzotint library from opening comes with Mezzotint's own
   migration (read the old shape, write the new one) and a test that opens a library in the old shape.
 

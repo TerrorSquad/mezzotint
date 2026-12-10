@@ -67,7 +67,11 @@ fn library(keyed: bool) -> Run {
     std::fs::create_dir_all(data.join("favourites")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let settings = json!({ "convertTo": "webp", "stripExif": true, "skipSimilar": 6, "pageDelayMs": 50,
                            "imageDelayMs": 10, "skipWords": ["Second"] });

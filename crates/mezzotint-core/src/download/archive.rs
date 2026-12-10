@@ -554,7 +554,7 @@ mod tests {
         assert_ne!(a, plain);
         assert_ne!(b, plain);
         // stable across runs: pinned (HMAC-SHA256 under the names sub-key, worked out apart from this code)
-        assert_eq!(format!("{a:032x}"), "44141f38a250ec4f7818a0b5cba9bad2");
+        assert_eq!(format!("{a:032x}"), "1a6e6bc5d99929c314c593fe2fac7306");
         assert_eq!(
             format!("{plain:032x}"),
             crate::key::hex(&<sha2::Sha256 as sha2::Digest>::digest(id.as_bytes())[..16])

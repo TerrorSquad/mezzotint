@@ -486,7 +486,11 @@ fn locked_library_reads_nothing() {
     let a = t.find(FOLDER, GO);
     t.finished(&a.id);
     let k = Key::parse(K1).unwrap();
-    std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+    std::fs::write(
+        data.join("key-check"),
+        seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+    )
+    .unwrap();
     // sealed now, opened without its key: no library, so no engine and no folder file read
     assert!(OpenLibrary::open(data, &no_env, None).is_err());
 }

@@ -224,7 +224,11 @@ fn engine(keyed: bool, defs: &[(&str, &str)], hooked: bool) -> E {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), key.as_ref()).unwrap();
     put(

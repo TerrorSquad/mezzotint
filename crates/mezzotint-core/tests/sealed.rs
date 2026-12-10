@@ -5,10 +5,10 @@ use mezzotint_core::sealed::*;
 use proptest::prelude::*;
 use std::io;
 
-const KEY: [u8; 32] = [7; 32];
+pub(crate) const KEY: [u8; 32] = [7; 32];
 const SIZES: [usize; 6] = [0, 1, 65535, 65536, 65537, 200_000];
 
-fn plain(n: usize) -> Vec<u8> {
+pub(crate) fn plain(n: usize) -> Vec<u8> {
     (0..n).map(|i| (i * 31 % 251) as u8).collect()
 }
 
@@ -116,7 +116,7 @@ proptest! {
     }
 }
 
-/// Files sealed earlier (tests/fixtures/sealed-<size>.bin, under KEY) still open: the format is fixed.
+/// Files sealed earlier (tests/fixtures/sealed-<size>.bin, under KEY, by `fixtures_write`) still open: the format is fixed.
 #[test]
 fn existing_seals_open() {
     for n in [0, 1, 65536, 65537] {

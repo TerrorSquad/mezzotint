@@ -57,7 +57,11 @@ fn setup_with(settings: &Value, key: Option<&str>) -> T {
     let parse = || key.map(|k| Key::parse(k).unwrap());
     let key = parse();
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     write_settings(&data, key.as_ref(), settings);
     let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
@@ -472,7 +476,11 @@ fn jobs_sealed_with_key() {
         .map(|e| e.unwrap().path())
         .collect();
     assert_eq!(jobs, [t.job_file(&id)]);
-    assert!(std::fs::read(&jobs[0]).unwrap().starts_with(b"STILLRM1"));
+    assert!(
+        std::fs::read(&jobs[0])
+            .unwrap()
+            .starts_with(mezzotint_core::sealed::SEALED_MAGIC)
+    );
     // nothing Mezzotint keeps says what was downloaded
     let mut stack = vec![t.data.join("mezzotint")];
     while let Some(dir) = stack.pop() {

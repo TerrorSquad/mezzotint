@@ -31,7 +31,7 @@ pub fn library_painted(
     let data = dir.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key {
-        write_stored(&data.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+        write_stored(&data.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
     }
     let mut shade = 0u8;
     for (g, (name, count)) in galleries.iter().enumerate() {

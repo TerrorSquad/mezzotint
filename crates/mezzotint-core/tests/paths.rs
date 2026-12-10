@@ -88,7 +88,7 @@ fn locked_library_is_reported() {
     let (k1, k2) = (Key::parse(K1).unwrap(), Key::parse(K2).unwrap());
     std::fs::write(
         d.path().join("key-check"),
-        seal(b"stillroom-key-check-v1", k1.content()),
+        seal(mezzotint_core::key::CHECK_TEXT, k1.content()),
     )
     .unwrap();
     let at = |key| Library::locate(d.path().to_path_buf(), &env(&[]), key);

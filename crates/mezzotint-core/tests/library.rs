@@ -40,7 +40,11 @@ fn library(key: Option<&Key>) -> (tempfile::TempDir, PathBuf, [String; 2]) {
     let dir = data.join("images/one");
     std::fs::create_dir_all(&dir).unwrap();
     if let Some(k) = key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let files = [png(30, 20), png(5, 7)].map(|bytes| {
         let file = format!("{}.png", content_id(&bytes, key));
@@ -92,7 +96,7 @@ fn open_reads_key_check_once_and_index_once() {
     // after open, a key-check that no longer opens and an index file that's gone change nothing: neither is read again
     std::fs::write(
         data.join("key-check"),
-        seal(b"stillroom-key-check-v1", key(K2).content()),
+        seal(mezzotint_core::key::CHECK_TEXT, key(K2).content()),
     )
     .unwrap();
     let index = data.join("mezzotint/index.db");

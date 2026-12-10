@@ -290,7 +290,7 @@ mod tests {
     fn open(dir: &std::path::Path, key: Option<&str>) -> OpenLibrary {
         let key = key.map(|k| Key::parse(k).unwrap());
         if let Some(k) = &key {
-            write_stored(&dir.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+            write_stored(&dir.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
         }
         std::fs::create_dir_all(dir.join("images")).unwrap();
         OpenLibrary::open(dir.to_path_buf(), &|_: &str| None, key).unwrap()

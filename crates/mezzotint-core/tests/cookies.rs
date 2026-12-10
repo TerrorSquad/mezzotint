@@ -34,7 +34,11 @@ impl Fixture {
         std::fs::create_dir_all(data.join("images")).unwrap();
         let key = keyed.then(|| Key::parse(K1).unwrap());
         if let Some(k) = &key {
-            std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+            std::fs::write(
+                data.join("key-check"),
+                seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+            )
+            .unwrap();
         }
         Fixture { _d: d, data, key }
     }
@@ -156,7 +160,7 @@ fn cookies_json_sealed_0600() {
                 0o600
             );
         }
-        assert_eq!(raw.starts_with(b"STILLRM1"), keyed);
+        assert_eq!(raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC), keyed);
         assert_eq!(
             String::from_utf8_lossy(&raw).contains("\"value\":\"v\""),
             !keyed,
