@@ -27,7 +27,7 @@ use std::time::Duration;
 const FOLDER: &str = "/showfavorites.php?userid=5&folderid=1";
 const PAGE2: &str = "/showfavorites.php?userid=5&folderid=1&page=2";
 const CAPTCHA: &str = "/showfavorites.php?userid=7&folderid=captcha";
-const CAPTCHA_SIGN: &str = "captcha? (found a captcha box (g-recaptcha) on the page)";
+const CAPTCHA_SIGN: &str = "found a captcha box (g-recaptcha) on the page";
 
 fn no_env(_: &str) -> Option<String> {
     None
@@ -297,8 +297,8 @@ async fn captcha_folder_page_stops() {
     assert_eq!(
         r.error,
         Some(format!(
-            "The site showed a captcha instead of the folder page (found a captcha box (g-recaptcha) on the page), \
-             on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
+            "The site showed a captcha instead of the folder page. Found a captcha box (g-recaptcha) on the page. \
+             Seen on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
             e.url(PAGE2)
         ))
     );
@@ -331,7 +331,8 @@ async fn suspects_in_a_row_stop() {
     assert_eq!(
         r.error,
         Some(format!(
-            "3 photos in a row showed no gallery ({CAPTCHA_SIGN}): the site may be showing a check, on {}. {}",
+            "3 photos in a row showed no gallery. Found a captcha box (g-recaptcha) on the page: the site may be \
+             showing a check. Seen on {}. {}",
             e.url("/photo/703?captcha=1"),
             mezzotint_core::download::favourites::read::CHECK_ADVICE
         ))
@@ -403,7 +404,8 @@ async fn emptied_folder_is_a_check_once() {
     e.site.set(|k| k.folder_empty = true);
     let want = format!(
         "The folder showed no photos, though it had some before: the site may be showing a check, or the folder is \
-         now empty (then Forget this folder to start over), on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
+         now empty. If it is, Forget this folder to start over. Seen on {}. Try again later with Carry on. A sign-in \
+         from Settings › Sign-ins may get past it.",
         e.url(FOLDER)
     );
     let r = e.read(FOLDER).await;

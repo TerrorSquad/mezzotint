@@ -169,7 +169,7 @@ pub async fn read_favourites(rc: &ReadCtx<'_>, run: &mut Run) {
             };
             if let Some((url, again)) = check {
                 let site = site_of(&url).unwrap_or_default();
-                error = format!("{error}, on {url}. {CHECK_ADVICE}");
+                error = format!("{error}. Seen on {url}. {CHECK_ADVICE}");
                 // as a download's check does, when "Slow down a site by itself" is on; an emptied folder said once
                 // already isn't the site's doing again
                 if !again && let Some(gap) = slow_site(rc.ctx, None, &site, Kind::Page, "showed a check").await {
@@ -262,8 +262,7 @@ async fn read_photo(rc: &ReadCtx<'_>, run: &mut Run, key: &str, suspects: &mut V
                 if let Some(g) = gallery_on_page(&page.html, &page.url) {
                     (Some(g), None, false)
                 } else {
-                    let why =
-                        captcha_sign(&page.html).map_or("no gallery link".into(), |s| format!("captcha? (found {s})"));
+                    let why = captcha_sign(&page.html).map_or("no gallery link".into(), |s| format!("found {s}"));
                     (None, Some(why), true)
                 }
             }
@@ -326,10 +325,15 @@ async fn read_photo(rc: &ReadCtx<'_>, run: &mut Run, key: &str, suspects: &mut V
     }
     // a run of them: the site is showing something else than its photos, not these photos
     let why: IndexSet<&str> = failed.values().map(String::as_str).collect();
+    let why = why.into_iter().collect::<Vec<_>>().join("; ");
+    // the reasons are lowercase fragments ("found a captcha box…"); here one starts a sentence
+    let mut why = why.chars();
+    let why: String = why
+        .next()
+        .map_or_else(String::new, |c| c.to_uppercase().chain(why).collect());
     let message = format!(
-        "{} photos in a row showed no gallery ({}): the site may be showing a check",
+        "{} photos in a row showed no gallery. {why}: the site may be showing a check",
         suspects.len(),
-        why.into_iter().collect::<Vec<_>>().join("; ")
     );
     for k in suspects.iter() {
         let p: &mut Photo = &mut state.photos[k];
@@ -488,7 +492,7 @@ async fn walk(
             // the walk as last saved is kept: Carry on asks for this page again
             if let Some(sign) = captcha_sign(&page.html) {
                 return Err(ReadError::check(
-                    format!("The site showed a captcha instead of the folder page (found {sign})"),
+                    format!("The site showed a captcha instead of the folder page. Found {sign}"),
                     &at,
                 ));
             }
@@ -500,7 +504,7 @@ async fn walk(
                 save(rc, run).await?;
                 return Err(ReadError::Check {
                     message: "The folder showed no photos, though it had some before: the site may be showing a \
-                              check, or the folder is now empty (then Forget this folder to start over)"
+                              check, or the folder is now empty. If it is, Forget this folder to start over"
                         .into(),
                     url: at,
                     again,

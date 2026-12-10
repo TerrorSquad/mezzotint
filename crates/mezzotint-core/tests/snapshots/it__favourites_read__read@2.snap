@@ -11,7 +11,7 @@ expression: "kept(&view, &state, &e.site.base)"
     "photos": 3,
     "done": 0,
     "capped": null,
-    "error": "3 photos in a row showed no gallery (captcha? (found a captcha box (g-recaptcha) on the page)): the site may be showing a check, on SITE/photo/703?captcha=1. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
+    "error": "3 photos in a row showed no gallery. Found a captcha box (g-recaptcha) on the page: the site may be showing a check. Seen on SITE/photo/703?captcha=1. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
     "check": {
       "site": "127.0.0.1",
       "url": "SITE/photo/703?captcha=1"
@@ -48,9 +48,9 @@ expression: "kept(&view, &state, &e.site.base)"
       "zero": false
     },
     "stoppedOn": {
-      "SITE/photo/701": "captcha? (found a captcha box (g-recaptcha) on the page)",
-      "SITE/photo/702": "captcha? (found a captcha box (g-recaptcha) on the page)",
-      "SITE/photo/703": "captcha? (found a captcha box (g-recaptcha) on the page)"
+      "SITE/photo/701": "found a captcha box (g-recaptcha) on the page",
+      "SITE/photo/702": "found a captcha box (g-recaptcha) on the page",
+      "SITE/photo/703": "found a captcha box (g-recaptcha) on the page"
     },
     "holds": "photos"
   }

@@ -150,7 +150,7 @@ async fn read(
         && let Some(sign) = captcha_sign(&page.html)
     {
         return Err(WalkError::Net(NetError::BotCheck {
-            message: format!("The site showed a captcha (found {sign}, and no pictures)"),
+            message: format!("The site showed a captcha and no pictures. Found {sign}"),
             url: address.to_string(),
             kind: Kind::Page,
             refused: false,
