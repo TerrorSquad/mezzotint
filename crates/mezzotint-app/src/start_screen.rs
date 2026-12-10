@@ -36,6 +36,12 @@ pub struct StartState {
     pub recents: Vec<(Recent, bool)>,
     /// Encrypted rows whose path the owner asked to see.
     pub shown: Vec<PathBuf>,
+    /// The library open now (Switch library…): its row says so in place of its remove button.
+    pub open_now: Option<PathBuf>,
+    /// A library already sits in the suggested folder (as Start over leaves it): offered to open, not made.
+    pub existing: bool,
+    /// The disk was looked at for this screen (`MezzotintApp::check_start`).
+    pub checked: bool,
 }
 
 pub const MOVED: &str = "It may have been moved, renamed or deleted, or its drive isn't plugged in.";
@@ -180,7 +186,7 @@ pub fn render(state: &StartState, window: &mut Window, cx: &mut Context<Mezzotin
     }
 
     // the three ways in, side by side, then where a new library goes
-    let existing = is_library(&state.suggestion);
+    let existing = state.existing;
     let suggested = state.suggestion.clone();
     let rebuild_into = state.suggestion.clone();
     let new = if existing {
@@ -352,6 +358,16 @@ fn recent_row(
                 .on_click(cx.listener(move |app, _, _, cx| app.show_recent_path(&p, cx)))
                 .into_any_element(),
         );
+    }
+    if state.open_now.as_ref() == Some(&r.path) {
+        trailing.push(div().px_2().child(chrome::meta("Open now", cx)).into_any_element());
+        return div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(row)
+            .children(trailing)
+            .into_any_element();
     }
     let p = r.path.clone();
     trailing.push(

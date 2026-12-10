@@ -3407,26 +3407,65 @@ impl MezzotintApp {
     /// (a small file beside `data-dir`), each folder looked at once (is it still there).
     #[must_use]
     pub fn start(&self, missing: Option<PathBuf>, first_run: bool, suggestion: PathBuf) -> Screen {
+        // the rows as the file has them; their folders are looked at off the UI thread once drawn (`check_start`)
         let recents = mezzotint_core::recents::read(&|k: &str| (self.env)(k))
             .into_iter()
-            .map(|r| {
-                let gone = !r.path.is_dir();
-                (r, gone)
-            })
+            .map(|r| (r, false))
             .collect();
-        let missing = missing.map(|p| {
-            let why = mezzotint_core::paths::why_missing(&p, &|m: &Path| m.is_dir());
-            (p, why)
-        });
+        let open_now = self.library.as_ref().and(self.data_dir.clone());
         Screen::Start(crate::start_screen::StartState {
-            missing,
+            missing: missing.map(|p| (p, mezzotint_core::paths::Missing::Moved)),
             suggestion,
             first_run,
             said: None,
             other: None,
             recents,
             shown: Vec::new(),
+            open_now,
+            existing: false,
+            checked: false,
         })
+    }
+
+    /// The start screen's look at the disk, once per screen and off the UI thread (a row on a dead network mount
+    /// can take as long as it likes): which rows' folders are gone, why the missing library is (an unplugged drive?),
+    /// and whether a library already sits in the suggested folder. Lands only on the same screen.
+    fn check_start(&mut self, cx: &mut Context<Self>) {
+        let Screen::Start(s) = &mut self.screen else { return };
+        if std::mem::replace(&mut s.checked, true) {
+            return;
+        }
+        let rows: Vec<PathBuf> = s.recents.iter().map(|(r, _)| r.path.clone()).collect();
+        let missing = s.missing.as_ref().map(|m| m.0.clone());
+        let suggestion = s.suggestion.clone();
+        let check = cx.background_spawn({
+            let (rows, missing, suggestion) = (rows.clone(), missing.clone(), suggestion.clone());
+            async move {
+                let gone: Vec<bool> = rows.iter().map(|p| !p.is_dir()).collect();
+                let why = missing.map(|p| mezzotint_core::paths::why_missing(&p, &|m: &Path| m.is_dir()));
+                (gone, why, crate::start_screen::is_library(&suggestion))
+            }
+        });
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let (gone, why, existing) = check.await;
+            let _ = this.update(cx, |app, cx| {
+                let Screen::Start(s) = &mut app.screen else { return };
+                if s.suggestion != suggestion || s.missing.as_ref().map(|m| &m.0) != missing.as_ref() {
+                    return;
+                }
+                for (r, g) in &mut s.recents {
+                    if let Some(i) = rows.iter().position(|p| *p == r.path) {
+                        *g = gone[i];
+                    }
+                }
+                if let (Some(m), Some(why)) = (&mut s.missing, why) {
+                    m.1 = why;
+                }
+                s.existing = existing;
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Switch library…: the start screen, its recent libraries and the three ways in; the open library stays open
@@ -3459,7 +3498,9 @@ impl MezzotintApp {
         if self.starting_over || self.screen == Screen::Converting {
             return;
         }
-        if !path.is_dir() {
+        // a row the check found gone: the missing state, with no disk read here (a dead mount would hang the window)
+        let gone = matches!(&self.screen, Screen::Start(s) if s.recents.iter().any(|(r, g)| *g && r.path == path));
+        if gone {
             let suggestion = startup::suggestion(&|k: &str| (self.env)(k));
             let screen = self.start(Some(path), false, suggestion);
             self.go(screen, cx);
@@ -8758,6 +8799,8 @@ impl MezzotintApp {
             .on_mouse_up(MouseButton::Left, cx.listener(|app, _, _, cx| app.sidebar_drag_end(cx)))
             // any button's release, seen before a control's own handler can stop it
             .capture_any_mouse_up(cx.listener(|app, _, _, cx| app.release_sidebar(cx)));
+        // the start screen's folders, looked at off the UI thread once per screen
+        self.check_start(cx);
         let body = match &self.screen {
             _ if self.starting_over => screens::message("Starting over…"),
             // first, so Opening… shows whichever screen started it

@@ -293,6 +293,9 @@ fn switch_library_opens_start(cx: &mut TestAppContext) {
     };
     assert_eq!(s.recents.len(), 2);
     assert!(exists(cx, "recent-0") && exists(cx, "recent-1"));
+    // the open library's row says so, in place of its remove button
+    assert!(painted(cx).contains("Open now"));
+    assert!(!exists(cx, "recent-remove-0") && exists(cx, "recent-remove-1"));
     // the open library is the first row: picking it goes back to it
     click(cx, "recent-0");
     assert_eq!(screen(&view, cx), Screen::Galleries);
@@ -329,4 +332,35 @@ fn remembered_file_reads_missing(cx: &mut TestAppContext) {
     let (view, cx) = start(cx, env(d.path(), &[]));
     frames(cx);
     assert_eq!(missing(&view, cx), Some((data, Missing::Moved)));
+}
+
+/// The rows draw from the file at once; whether each folder is still there is looked at off the UI thread, and the
+/// "Missing" mark comes when that lands (a row on a dead network mount never holds the window).
+#[gpui_kit::test]
+fn rows_draw_before_the_check(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    remembered(&dir.path().join("a"), dir.path(), None);
+    let gone = library(&dir.path().join("b"), None, &[("beta", 1)]);
+    let e = env(dir.path(), &[]);
+    recents::note_opened(&|k: &str| e(k), &gone, false, 0).unwrap();
+    std::fs::remove_dir_all(&gone).unwrap();
+    let (view, cx) = start(cx, e);
+    frames(cx);
+    // a frame drawn with nothing else run: the background check hasn't answered yet
+    view.update(cx, MezzotintApp::switch_library);
+    cx.update(|window, cx| {
+        begin_frame(window);
+        window.render_frame(cx);
+    });
+    assert!(
+        exists(cx, "recent-0") && exists(cx, "recent-1"),
+        "drawn before the check"
+    );
+    let Screen::Start(s) = screen(&view, cx) else { panic!() };
+    assert!(s.recents.iter().all(|(_, gone)| !gone), "no mark until the check lands");
+    assert!(!painted(cx).contains("Missing"));
+    frames(cx);
+    let Screen::Start(s) = screen(&view, cx) else { panic!() };
+    assert!(s.recents.iter().any(|(r, g)| *g && r.path == gone));
+    assert!(painted(cx).contains("Missing"));
 }
