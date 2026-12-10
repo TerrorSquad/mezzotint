@@ -2178,15 +2178,10 @@ pub struct WhatsNew {
 /// Newest first, one entry per date, in plain words. Keyed by date, not version: the version is picked at release.
 pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
-        date: "2026-12-10",
+        date: "2026-12-09",
         lines: &[
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \
 any number. Smaller pictures aren't downloaded, and Mezzotint stops reading one as soon as it knows its size.",
-        ],
-    },
-    WhatsNew {
-        date: "2026-12-09",
-        lines: &[
             "Upscale…, in a picture's menu, adds a copy twice or four times as big, its detail filled in by a model; the \
 original stays. It needs a small upscale model, downloaded from Settings › Search by look.",
             "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \
