@@ -586,6 +586,8 @@ const NOT_NAMES: &[&str] = &[
     "places.rs:label",
     // a MIME type from a picture's header
     "import.rs:picture_mime",
+    // a new, empty folder the caller just made (import, rebuild)
+    "import.rs:new_folder",
     // a pure pick over names `surprise_candidates` already filtered
     "surprise.rs:pick",
 ];

@@ -868,25 +868,31 @@ fn moved_off_pictures_leave_the_atlas(cx: &mut TestAppContext) {
     let in_atlas = |img: &std::sync::Arc<gpui_kit::RenderImage>, cx: &mut VisualTestContext| {
         cx.update(|window, _| window.has_image_atlas_entry(img))
     };
+    // a small picture is drawn through its edged copy: that is what the atlas holds
+    let drawn = |img: &std::sync::Arc<gpui_kit::RenderImage>, cx: &mut VisualTestContext| {
+        v.read_with(cx, |v, _| v.drawn_image(img))
+    };
     let first = v.read_with(cx, |v, _| v.cached_image(0, Kind::Full)).expect("decoded");
-    assert!(in_atlas(&first, cx), "painted");
+    let first_drawn = drawn(&first, cx);
+    assert!(in_atlas(&first_drawn, cx), "painted");
     keys("right", cx);
-    assert!(in_atlas(&first, cx), "still painted while it fades out");
+    assert!(in_atlas(&first_drawn, cx), "still painted while it fades out");
     let mut t = 0;
     play_until(cx, &mut t, 400, &mut nothing);
     let held = v
         .read_with(cx, |v, _| v.cached_image(0, Kind::Full))
         .expect("still decoded, for ←");
     assert!(std::sync::Arc::ptr_eq(&held, &first));
-    assert!(!in_atlas(&first, cx), "out of the atlas once the fade is over");
+    assert!(!in_atlas(&first_drawn, cx), "out of the atlas once the fade is over");
     let second = v.read_with(cx, |v, _| v.cached_image(1, Kind::Full)).expect("decoded");
-    assert!(in_atlas(&second, cx));
+    assert!(in_atlas(&drawn(&second, cx), cx));
     keys("left", cx);
-    assert!(in_atlas(&first, cx), "back in when shown again");
+    let first_drawn = drawn(&first, cx);
+    assert!(in_atlas(&first_drawn, cx), "back in when shown again");
     // no fade: off the atlas at once
     set_prefs(&v, cx, 3000, Transition::None, true);
     keys("right", cx);
-    assert!(!in_atlas(&first, cx));
+    assert!(!in_atlas(&first_drawn, cx));
     assert!(v.read_with(cx, |v, _| v.cached_image(0, Kind::Full).is_some()));
 }
 

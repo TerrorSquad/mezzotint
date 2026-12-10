@@ -153,6 +153,7 @@ plugins.actions
 library.import_from
 library.export_to
 library.switch
+library.open_rebuild
 sites.new
 sites.import
 editor.test

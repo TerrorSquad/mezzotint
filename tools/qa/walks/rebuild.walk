@@ -1,0 +1,17 @@
+# Rebuild a library from a rebuild file (ADR 0031): from the palette, the file, its passphrase, Download.
+open plain
+note My old computer died. My rebuild file is in my sync folder; I want my galleries back.
+key ctrl+k
+type open rebuild
+shot palette
+key Return
+shot dialog
+click rebuild-file-choose
+pick rebuild-file
+type correct horse battery
+key Return
+wait rebuild-summary
+shot summary
+click rebuild-download
+expect-not rebuild-dialog
+shot downloading

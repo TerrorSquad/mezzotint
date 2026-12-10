@@ -337,13 +337,18 @@ impl OpenLibrary {
     /// Writes one of Mezzotint's own files in `<data>/stillroom/` (sealed when a key is in use). The folder is made
     /// with `create_dir`, so a data folder that vanished is never recreated around it.
     pub fn save_own_json(&self, name: &str, value: &impl Serialize) -> Result<(), LibraryError> {
+        let json = serde_json::to_vec(value).map_err(std::io::Error::other)?;
+        self.save_own_bytes(name, &json)
+    }
+
+    /// `save_own_json` for bytes the caller made (and zeroizes after: `rebuild.json` holds a key).
+    pub(crate) fn save_own_bytes(&self, name: &str, bytes: &[u8]) -> Result<(), LibraryError> {
         own_name(name)?;
         match std::fs::create_dir(&self.lib.own_dir) {
             Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e.into()),
             _ => {}
         }
-        let json = serde_json::to_vec(value).map_err(std::io::Error::other)?;
-        Ok(write_stored(&self.lib.own_dir.join(name), &json, self.key())?)
+        Ok(write_stored(&self.lib.own_dir.join(name), bytes, self.key())?)
     }
 
     /// Changes one of Mezzotint's own files in place under one lock: reads it (missing, bad JSON or not an object is

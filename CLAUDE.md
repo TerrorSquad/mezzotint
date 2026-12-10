@@ -573,7 +573,8 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 `plugins/<id>.wasm`, installed plugins and their grants (`askedHosts`, `netHosts` and `source`, file or directory,
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
-  import: ADR 0025). It reads,
+  import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
+  up: ADR 0031, `rebuild.rs`). It reads,
   never writes, `settings.json`, `profiles.json`, `sessions/` and `cookies.txt` (except that an Encrypt seals
   `sessions/*.json` and a key change seals sealed ones again).
 - Format identifiers (ADR 0010): sealed files start `STILLRM1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
@@ -658,7 +659,9 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   reads back with its content id and the gallery is synced to disk. Writes
   outside the data folder: only the folder the owner picked (backup, export), the file the owner names in Settings'
   Export theme (a plain colours-and-fonts file, never inside the library), the `.env` the key came from (its
-  `MEZZOTINT_KEY` / `MEZZOTINT_NEXT_KEY` lines, the rest byte for byte), the keychain, and Start over's removals in
+  `MEZZOTINT_KEY` / `MEZZOTINT_NEXT_KEY` lines, the rest byte for byte), the keychain, the rebuild folder the owner
+  picked (ADR 0031: only `mezzotint-rebuild-<yyyymmdd-hhmmss>.mzrebuild` files, atomic through `fsio`, sealed with
+  the rebuild passphrase; older files of exactly that name past the newest 5 removed, never a link), and Start over's removals in
   Mezzotint's config folder (above). Export refuses a folder
   inside the library. No source path is ever recorded on import.
 

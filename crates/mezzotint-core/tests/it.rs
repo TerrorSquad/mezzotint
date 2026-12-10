@@ -50,6 +50,7 @@ mod plugin_net;
 mod ports;
 mod prepare;
 mod query;
+mod rebuild;
 mod regroup;
 mod repair;
 mod repo_files;

@@ -153,7 +153,10 @@ impl Drop for BackupSection {
 #[doc(hidden)]
 pub static PICK_FOLDER: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
-fn folder_prompt(cx: &mut App, prompt: &'static str) -> impl std::future::Future<Output = Option<PathBuf>> + use<> {
+pub(crate) fn folder_prompt(
+    cx: &mut App,
+    prompt: &'static str,
+) -> impl std::future::Future<Output = Option<PathBuf>> + use<> {
     #[cfg(feature = "test-support")]
     let hooked = PICK_FOLDER
         .lock()

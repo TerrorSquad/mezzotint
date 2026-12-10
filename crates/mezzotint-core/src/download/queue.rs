@@ -815,9 +815,10 @@ impl Downloads {
         // recorded, but neither there nor set aside nor purged: lost (removed by hand, a failed disk), so fetched
         // past the archive. A `.deleted` copy or a purge's tombstone is the owner's choice and stays away.
         let purged = lib.purged(gallery);
-        let lost = |f: &serde_json::Map<String, Value>| {
-            let file = f.get("file").and_then(Value::as_str).unwrap_or_default();
-            lost_on_disk(lib, gallery, file, purged.as_ref())
+        let lost = |f: &serde_json::Map<String, Value>| match f.get("file").and_then(Value::as_str) {
+            Some(file) => lost_on_disk(lib, gallery, file, purged.as_ref()),
+            // a rebuild's record (ADR 0031): an address with no picture yet, never fetched into this gallery
+            None => true,
         };
         let srcs = meta
             .files
@@ -844,6 +845,31 @@ impl Downloads {
                 downloads: started,
                 lost: o.refetch.len(),
             }),
+        }
+    }
+
+    /// Stops every download writing to these galleries and waits (at most `wait`) for each to let go: an Undo of
+    /// galleries just added (a rebuild's, whose Repairs were queued at once) sets them aside, which a download
+    /// writing to them would refuse. Returns whether all let go in time.
+    pub fn stop_galleries(&self, names: &[String], wait: std::time::Duration) -> bool {
+        let writing = |j: &Job| j.name.as_ref().is_some_and(|n| names.contains(n)) && in_use(j);
+        let ids: Vec<String> = lock(&self.inner.jobs)
+            .iter()
+            .filter(|(_, j)| writing(&lock(j)))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &ids {
+            self.inner.act(id, Action::Stop);
+        }
+        let until = std::time::Instant::now() + wait;
+        loop {
+            if !names.iter().any(|n| self.repair_busy(n)) {
+                return true;
+            }
+            if std::time::Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
         }
     }
 

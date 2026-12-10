@@ -53,6 +53,7 @@ mod plugins;
 mod privacy;
 mod qa;
 mod reading;
+mod rebuild;
 mod release;
 mod rules;
 mod samples;

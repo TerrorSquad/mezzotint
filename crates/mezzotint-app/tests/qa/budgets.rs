@@ -147,6 +147,26 @@ fn find(cx: &mut VisualTestContext, id: &str) -> Option<gpui_kit::Point<gpui_kit
 }
 
 /// Runs `task`'s script in the harness: its clicks and keys, or the step it stopped at.
+/// `pick rebuild-file`: a rebuild file of one gallery on the fake site, sealed with `correct horse battery` (cheaply:
+/// a file's own header says how hard its passphrase is to try).
+fn rebuild_file(dir: &Path, site_url: &str) -> PathBuf {
+    use mezzotint_core::rebuild::{self, Contents, Gallery, RebuildKey};
+    mezzotint_core::passphrase::CHEAP_NEW_WRAPS.store(true, std::sync::atomic::Ordering::SeqCst);
+    let c = Contents {
+        version: rebuild::VERSION,
+        galleries: vec![Gallery {
+            title: "Sea".into(),
+            sources: vec![format!("{site_url}/g/sea-3-800-0")],
+            ..Gallery::default()
+        }],
+        ..Contents::default()
+    };
+    let file = dir.join("mezzotint-rebuild-20261210-101010.mzrebuild");
+    let key = RebuildKey::new("correct horse battery").unwrap();
+    std::fs::write(&file, rebuild::seal(&serde_json::to_vec(&c).unwrap(), &key)).unwrap();
+    file
+}
+
 fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
     let text = std::fs::read_to_string(Path::new(WALKS).join(format!("{task}.walk"))).unwrap();
     let script = steps::parse(&text)?;
@@ -207,6 +227,12 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
                 let folder = work.path().join(format!("picked-{n}"));
                 if what == "zed-theme" {
                     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/themes/zed-tidewater.json");
+                    cx.simulate_path_prompt_response(move |_| Some(vec![file]));
+                    settle(cx);
+                    continue;
+                }
+                if what == "rebuild-file" {
+                    let file = rebuild_file(work.path(), &site_url);
                     cx.simulate_path_prompt_response(move |_| Some(vec![file]));
                     settle(cx);
                     continue;
@@ -334,5 +360,6 @@ mod click_budgets_hold {
         import_zed_theme => "import-zed-theme",
         fold_sidebar => "fold-sidebar",
         keep_duplicate => "keep-duplicate",
+        rebuild => "rebuild",
     }
 }
