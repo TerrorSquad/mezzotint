@@ -95,6 +95,23 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
     ),
 ];
 
+/// Steps that add a picture to a gallery: their undo sets the picture aside, never deletes it (ADR 0013), so its
+/// `.deleted` file, the gallery's `deleted.json` and its `gallery.json` entry stay after the undo.
+pub(super) const ADDS_A_PICTURE: &[(&str, &str)] = &[(
+    "upscale-confirm",
+    "Upscale adds a copy beside the original (ADR 0033); Undo sets the copy aside",
+)];
+
+/// A line `walk::digest_diff` writes for a picture set aside by an undo (`ADDS_A_PICTURE`).
+fn set_aside_by_undo(line: &str) -> bool {
+    let gallery_file = |l: &str, name: &str| l.starts_with("images/") && l.ends_with(name);
+    match line.split_once(' ') {
+        Some(("+", l)) => l.ends_with(".deleted") || gallery_file(l, "/deleted.json"),
+        Some(("~", l)) => gallery_file(l, "/deleted.json") || gallery_file(l, "/gallery.json"),
+        _ => false,
+    }
+}
+
 /// What an undo may leave behind: an undone new gallery (a split, Move to new gallery) goes to the Trash, never
 /// deleted (ADR 0013: the 30-day purge is the one deletion).
 pub(super) const TRASHED_BY_UNDO: &str = "+ images/.trash/";
@@ -561,6 +578,7 @@ impl World<'_> {
                 let left: Vec<String> = walk::digest_diff(&trash_free_digest(before.clone()), &undone)
                     .into_iter()
                     .filter(|l| !l.starts_with(TRASHED_BY_UNDO))
+                    .filter(|l| !(ADDS_A_PICTURE.iter().any(|(id, _)| what.contains(id)) && set_aside_by_undo(l)))
                     .collect();
                 if !left.is_empty() {
                     problems.push(format!("changed the library and Undo didn't restore it: {left:?}"));
@@ -999,6 +1017,41 @@ fn looks(w: &mut World) {
     w.go(Screen::Looks(results));
 }
 
+/// The upscale model "downloaded" (a file of its pinned size, never read: the stand-in model runs instead, a
+/// nearest-neighbour enlargement), so Upscale… opens its dialog.
+fn upscale_ready(w: &mut World) {
+    use mezzotint_core::looks::upscale::{DIR, FILES, RUN_FOR_TESTS};
+    fn nearest(input: &[f32]) -> Vec<f32> {
+        let (s, o) = (128, 512);
+        (0..3 * o * o)
+            .map(|i| {
+                let (c, k) = (i / (o * o), i % (o * o));
+                input[c * s * s + (k / o / 4) * s + (k % o) / 4]
+            })
+            .collect()
+    }
+    *RUN_FOR_TESTS.write().unwrap() = Some(nearest);
+    let own = w
+        .view
+        .read_with(w.cx, |a, _| a.library.as_ref().unwrap().paths().own_dir.clone());
+    std::fs::create_dir_all(own.join(DIR)).unwrap();
+    std::fs::write(
+        own.join(DIR).join(FILES[0].name),
+        vec![0; usize::try_from(FILES[0].bytes).unwrap()],
+    )
+    .unwrap();
+}
+
+fn upscale_viewer(w: &mut World) {
+    upscale_ready(w);
+    viewer(w);
+}
+
+fn upscale_picking(w: &mut World) {
+    upscale_ready(w);
+    picking_pictures(w);
+}
+
 /// Opens a dialog by its registry action from `under`.
 fn dialog(w: &mut World, under: fn(&mut World), id: &'static str) {
     under(w);
@@ -1253,6 +1306,8 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("export gallery", gallery, "gallery.export"),
         dialog_route!("split pictures", picking_pictures, "pictures.split"),
         dialog_route!("tag picture", viewer, "viewer.tag"),
+        dialog_route!("upscale picture", upscale_viewer, "viewer.upscale"),
+        dialog_route!("upscale picked", upscale_picking, "pictures.upscale"),
         dialog_route!("new smart folder", galleries_screen, "smart.new"),
         dialog_route!("new rule", galleries_screen, "rules.new"),
         dialog_route!("import from", galleries_screen, "library.import_from"),
@@ -1404,6 +1459,8 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("export gallery", "gallery.export"),
         ("split pictures", "pictures.split"),
         ("tag picture", "viewer.tag"),
+        ("upscale picture", "viewer.upscale"),
+        ("upscale picked", "pictures.upscale"),
         ("new smart folder", "smart.new"),
         ("new rule", "rules.new"),
         ("import from", "library.import_from"),

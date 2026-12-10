@@ -328,6 +328,7 @@ impl EventEmitter<EditRequest> for Viewer {}
 impl EventEmitter<TagAsk> for Viewer {}
 impl EventEmitter<CopyAsk> for Viewer {}
 impl EventEmitter<crate::faces_view::BlurAsk> for Viewer {}
+impl EventEmitter<crate::upscale_view::UpscaleAsk> for Viewer {}
 
 impl Offers for Viewer {
     /// One `PictureTags` edit at once, through the app's `apply_edit` (it undoes, with a toast).
@@ -1738,6 +1739,7 @@ impl Viewer {
             .on_action(cx.listener(|v, _: &SetCoverShown, _, cx| v.set_cover(cx)))
             .on_action(cx.listener(|v, _: &CopyShown, _, cx| v.copy(cx)))
             .on_action(cx.listener(|v, _: &BlurFacesShown, _, cx| v.blur_faces(cx)))
+            .on_action(cx.listener(|v, _: &crate::actions::UpscaleShown, _, cx| v.upscale(cx)))
             .on_action(cx.listener(|v, a: &RateShown, _, cx| v.rate(a.stars, cx)))
     }
 
@@ -2516,13 +2518,11 @@ impl Viewer {
         }
     }
 
-    /// Asks the app to blur the faces in the picture shown (`viewer.blur_faces`; in a spread, the page under the
-    /// pointer), handing over its full-size decode when held upright and whole (one shrunk to `MAX_TEXTURE` isn't).
-    pub fn blur_faces(&mut self, cx: &mut Context<Self>) {
+    /// The picture shown (in a spread, the page under the pointer), with the viewer's full-size decode when held
+    /// upright and whole (one shrunk to `MAX_TEXTURE` isn't): what Blur faces and Upscale work on.
+    fn picture_ask(&self) -> Option<crate::faces_view::BlurAsk> {
         let at = self.target();
-        let Some((gallery, picture)) = self.items.get(at) else {
-            return;
-        };
+        let (gallery, picture) = self.items.get(at)?;
         let key = (at, Kind::Full);
         let image = self
             .cache
@@ -2532,11 +2532,25 @@ impl Viewer {
                 width.max(height) < MAX_TEXTURE && self.made.get(&key).is_none_or(|m| m.0 == Orient::default())
             })
             .cloned();
-        cx.emit(crate::faces_view::BlurAsk {
+        Some(crate::faces_view::BlurAsk {
             gallery: gallery.clone(),
             file: picture.file.clone(),
             image,
-        });
+        })
+    }
+
+    /// Asks the app to blur the faces in the picture shown (`viewer.blur_faces`).
+    pub fn blur_faces(&mut self, cx: &mut Context<Self>) {
+        if let Some(ask) = self.picture_ask() {
+            cx.emit(ask);
+        }
+    }
+
+    /// Asks the app for Upscale's dialog over the picture shown (`viewer.upscale`).
+    pub fn upscale(&mut self, cx: &mut Context<Self>) {
+        if let Some(ask) = self.picture_ask() {
+            cx.emit(crate::upscale_view::UpscaleAsk(ask));
+        }
     }
 
     /// Asks the app to set the current picture aside; it leaves the viewer once that worked (`drop_item`).
@@ -2634,7 +2648,7 @@ impl Viewer {
             "viewer.open_source" => self.source_page().is_some(),
             "viewer.anim_toggle" | "viewer.anim_prev" | "viewer.anim_next" => self.anim_here().is_some(),
             // a video isn't turned, and spreads and the strip show pictures as they are turned in one picture
-            "viewer.blur_faces" => !is_video(&self.item().1.file),
+            "viewer.blur_faces" | "viewer.upscale" => !is_video(&self.item().1.file),
             "viewer.rotate_cw" | "viewer.rotate_ccw" | "viewer.flip" => {
                 self.mode == Mode::Single && !is_video(&self.item().1.file)
             }

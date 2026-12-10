@@ -310,9 +310,9 @@ actions!(
     [HideSelected, UnhideSelected, MarkSafeSelected, UnmarkSafeSelected]
 );
 actions!(library, [RevealHidden, HideAgain, ToggleSafeMode]);
-actions!(viewer, [CopyShown, BlurFacesShown]);
+actions!(viewer, [CopyShown, BlurFacesShown, UpscaleShown]);
 actions!(selection, [CopySelected]);
-actions!(pictures, [BlurFacesSelected]);
+actions!(pictures, [BlurFacesSelected, UpscaleSelected]);
 
 /// Opens a smart folder's screen (by its id).
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -935,6 +935,10 @@ table! {
         "Blur faces", "Adds a copy of the picture with every face blurred past recognition; the original stays.";
     "pictures.blur_faces" => BlurFacesSelected, Pictures in [Picking], None, [], Some(IconName::EyeOff),
         "Blur faces", "Adds a copy of the picked picture with every face blurred past recognition; the original stays.";
+    "viewer.upscale" => UpscaleShown, Viewer + dialog, V, [], Some(IconName::ImageUpscale),
+        "Upscale…", "Adds a copy of the picture 2 or 4 times as big, its detail filled in by a model; the original stays.";
+    "pictures.upscale" => UpscaleSelected, Pictures + dialog in [Picking], None, [], Some(IconName::ImageUpscale),
+        "Upscale…", "Adds a copy of the picked picture 2 or 4 times as big, its detail filled in by a model; the original stays.";
 }
 
 /// A collection row's right-click menu in the sidebar.
@@ -1030,6 +1034,7 @@ pub const PICTURE_MENU: &[&str] = &[
     "pictures.split",
     "selection.copy",
     "pictures.blur_faces",
+    "pictures.upscale",
     "-",
     "plugins.actions",
     "-",
@@ -1047,6 +1052,7 @@ pub const VIEWER_MENU: &[&str] = &[
     "viewer.tag",
     "viewer.set_cover",
     "viewer.blur_faces",
+    "viewer.upscale",
     "viewer.anim_toggle",
     "-",
     "viewer.rotate_cw",

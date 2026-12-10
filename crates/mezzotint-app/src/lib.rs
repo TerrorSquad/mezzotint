@@ -95,6 +95,7 @@ pub mod trash_screen;
 pub mod tray;
 pub mod undo;
 pub mod unlock;
+pub mod upscale_view;
 pub mod viewer;
 pub mod watching;
 pub mod zoom;
