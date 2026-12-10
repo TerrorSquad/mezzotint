@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/TerrorSquad/mezzotint/compare/v0.4.0...v0.5.0) (2026-12-10)
+
+
+### Features
+
+* **download:** the engine's settings in prefs.json downloads ([de7ff8f](https://github.com/TerrorSquad/mezzotint/commit/de7ff8fea18ce9aa7779ea0b6b89fd6ba69e3fe8))
+* **history,log:** a sealed History of every address worked with, and a Log of what each download did (M40) ([6e62126](https://github.com/TerrorSquad/mezzotint/commit/6e6212684336ddb2c5edd89e5eb77710ddb57e6d))
+* **history:** offer Open only while the gallery is in the library ([d57b8e1](https://github.com/TerrorSquad/mezzotint/commit/d57b8e1a1cb218aefeccaa8e6d0d5b9584330fdd))
+* **history:** record every address worked with, sealed, as the engine works it ([19ea49c](https://github.com/TerrorSquad/mezzotint/commit/19ea49c6f8fc9c8c9212f227bf377ebf1ebf6745))
+* **history:** the History screen, from the Downloads toolbar ([3b1dd5d](https://github.com/TerrorSquad/mezzotint/commit/3b1dd5dd2f9aea5b6dd48141ade23858138d31a4))
+* **log:** listing reads and a watched listing's checks record their steps ([4f28373](https://github.com/TerrorSquad/mezzotint/commit/4f28373b846704dd05c91f2465131a0e2a0d9ed5))
+* **log:** record each download's and Find read's steps ([8630ad3](https://github.com/TerrorSquad/mezzotint/commit/8630ad3fed8fad7d8f76d9b0cfe78f1ac55fef06))
+* **log:** the Log screen, Show log on a download, Copy for a bug report ([b2eabc6](https://github.com/TerrorSquad/mezzotint/commit/b2eabc6fe196a505828b634fe040367e471a8598))
+* **settings:** Pace, Saving, Ask first, Retries and Found galleries on Downloads ([36d00fa](https://github.com/TerrorSquad/mezzotint/commit/36d00fa694a47bff73ac03ab9b30d33c3c584f37))
+* **settings:** the engine's download settings on Settings › Downloads; macOS on Apple silicon only; docs ([abe14f7](https://github.com/TerrorSquad/mezzotint/commit/abe14f7c5d6fb25ece19adedd336f63df9cf46c1))
+
 ## [0.4.0](https://github.com/TerrorSquad/mezzotint/compare/v0.3.0...v0.4.0) (2026-12-10)
 
 
