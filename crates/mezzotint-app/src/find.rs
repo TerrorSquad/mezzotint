@@ -24,7 +24,7 @@ use gpui_kit::{
 };
 use mezzotint_core::download::favourites::read::CHECK_ADVICE;
 use mezzotint_core::download::favourites::{FavouritesRead, FindHow, FoundGallery, Known};
-use mezzotint_core::download::queue::Downloads;
+use mezzotint_core::download::queue::{Added, Downloads};
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::ops::Range;
@@ -164,6 +164,23 @@ pub fn skip_badge(why: &str) -> Cow<'_, str> {
     }
 }
 
+/// What a Find's Download says once the engine answered: how many were queued (or that all were listed already),
+/// and what it refused, one line each.
+#[must_use]
+pub fn queued(added: Vec<Added>) -> (String, Option<String>) {
+    let queued = added.iter().filter(|a| a.as_ref().is_ok_and(|a| !a.existed)).count();
+    let notice = if queued > 0 {
+        format!("Queued {}", plural(queued, "gallery", "galleries"))
+    } else {
+        "Already on the download list".to_string()
+    };
+    // every address refused: the problems say so, and nothing is "already" listed
+    let all_refused = added.iter().all(Result::is_err);
+    let refused: Vec<String> = added.into_iter().filter_map(Result::err).collect();
+    let problems = (!refused.is_empty()).then(|| refused.join("\n"));
+    (if all_refused { String::new() } else { notice }, problems)
+}
+
 /// "Download N galleries", or "Stop reading and download N galleries" while the read runs.
 #[must_use]
 pub fn download_label(ticked: usize, running: bool) -> String {
@@ -252,6 +269,12 @@ impl FindView {
         self.read = Some(Arc::new(stopped));
         cx.emit(FindEvent::Ended);
         cx.notify();
+    }
+
+    /// A start (`find`) is asked and not answered yet.
+    #[must_use]
+    pub fn starting(&self) -> bool {
+        self.starting
     }
 
     /// Whether the read is still going.
@@ -353,17 +376,7 @@ impl FindView {
         let dl = self.downloads.clone();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let added = cx.background_spawn(async move { dl.add(&urls) }).await;
-            let queued = added.iter().filter(|a| a.as_ref().is_ok_and(|a| !a.existed)).count();
-            let notice = if queued > 0 {
-                format!("Queued {}", plural(queued, "gallery", "galleries"))
-            } else {
-                "Already on the download list".to_string()
-            };
-            // every address refused: the problems say so, and nothing is "already" listed
-            let all_refused = added.iter().all(Result::is_err);
-            let refused: Vec<String> = added.into_iter().filter_map(Result::err).collect();
-            let problems = (!refused.is_empty()).then(|| refused.join("\n"));
-            let notice = if all_refused { String::new() } else { notice };
+            let (notice, problems) = queued(added);
             let _ = this.update(cx, |_, cx| cx.emit(FindEvent::Queued { notice, problems }));
         })
         .detach();
@@ -398,90 +411,103 @@ impl FindView {
 
     fn row(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
         self.rows_built += 1;
-        let Some(g) = self.read.as_ref().and_then(|r| r.galleries.get(i)) else {
+        let Some(g) = self.read.as_ref().and_then(|r| r.galleries.get(i)).cloned() else {
             return div().into_any_element();
         };
-        let theme = cx.theme();
-        let url = g.url.clone();
-        let row_url = g.url.clone();
-        let this = cx.entity().downgrade();
-        let tick = Checkbox::new(("find-tick", i))
-            .checked(self.ticked.contains(&g.url))
-            .on_click(move |on, _, cx| {
-                // the row toggles too: stop here so one click on the box is one toggle
-                cx.stop_propagation();
-                let _ = this.update(cx, |v, cx| v.tick(&url, *on, cx));
-            });
-        // a gallery already in the library and out of sight there: no title, no address (ADR 0019)
+        let ticked = self.ticked.contains(&g.url);
         let hidden = g.known == Some(Known::Library) && Sight::hides(self.sight.as_ref(), &g.url);
-        let label = if hidden {
-            HIDDEN_GALLERY.to_string()
-        } else {
-            g.title.clone().unwrap_or_else(|| g.url.clone())
-        };
-        let mut text = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .child(div().truncate().child(chrome::text(label)));
-        // why it started unticked (a skip word in its title) is a muted second line, read before the address, never
-        // a badge squeezed between the title and the count (M32 review finding 11)
-        let skip = g
-            .known
-            .is_none()
-            .then(|| g.skipped.as_deref().map(skip_badge))
-            .flatten();
-        let address = (g.title.is_some() && !hidden).then(|| g.url.clone());
-        let second = match (skip, address) {
-            (Some(why), Some(url)) => Some(format!("{why} \u{b7} {url}")),
-            (Some(why), None) => Some(why.into_owned()),
-            (None, url) => url,
-        };
-        if let Some(line) = second {
-            text = text.child(
-                div()
-                    .debug_selector(move || format!("find-note-{i}"))
-                    .text_size(rems(0.875))
-                    .truncate()
-                    .text_color(theme.muted_foreground)
-                    .child(chrome::text(line)),
-            );
-        }
-        // already had is a quiet tag; a skip word's reason is the second line above
-        let badge = g.known.is_some().then(|| badge(g)).flatten().map(|b| {
-            div()
-                .debug_selector(move || format!("find-badge-{i}"))
-                .flex_none()
-                .child(Tag::secondary().small().child(b.into_owned()))
-        });
-        let count = plural(g.favourites as usize, "favourite", "favourites");
-        let height = row_height(&look::current(cx).metrics(), theme.font_size);
-        list_row(("find-row", i), cx)
-            .w_full()
-            .h(px(height))
-            // anywhere on the row ticks it, not only the small box
-            .cursor_pointer()
-            .on_click(cx.listener(move |v, _, _, cx| {
-                let on = !v.ticked.contains(&row_url);
-                v.tick(&row_url, on, cx);
-            }))
-            .justify_start()
-            .gap_3()
-            .px_3()
-            .child(tick)
-            .child(text)
-            .children(badge)
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(rems(0.875))
-                    .text_color(theme.muted_foreground)
-                    .child(count),
-            )
-            .test_support()
-            .into_any_element()
+        gallery_row(i, &g, ticked, hidden, Self::tick, cx)
     }
+}
+
+/// One gallery's row in a Find list, by its index there: its tick (the whole row ticks), title, why it started
+/// unticked or its address, where it already is, and how many favourites name it. `hidden`: a gallery in the
+/// library and out of sight there shows no title and no address (ADR 0019).
+pub fn gallery_row<V: 'static>(
+    i: usize,
+    g: &FoundGallery,
+    ticked: bool,
+    hidden: bool,
+    tick: fn(&mut V, &str, bool, &mut Context<V>),
+    cx: &mut Context<V>,
+) -> AnyElement {
+    let theme = cx.theme();
+    let url = g.url.clone();
+    let row_url = g.url.clone();
+    let this = cx.entity().downgrade();
+    let label = if hidden {
+        HIDDEN_GALLERY.to_string()
+    } else {
+        g.title.clone().unwrap_or_else(|| g.url.clone())
+    };
+    // named by its gallery, as the row reads
+    let check = Checkbox::new(("find-tick", i))
+        .checked(ticked)
+        .accessibility_label(label.clone())
+        .on_click(move |on, _, cx| {
+            // the row toggles too: stop here so one click on the box is one toggle
+            cx.stop_propagation();
+            let _ = this.update(cx, |v, cx| tick(v, &url, *on, cx));
+        });
+    let mut text = div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .child(div().truncate().child(chrome::text(label)));
+    // why it started unticked (a skip word in its title) is a muted second line, read before the address, never
+    // a badge squeezed between the title and the count (M32 review finding 11)
+    let skip = g
+        .known
+        .is_none()
+        .then(|| g.skipped.as_deref().map(skip_badge))
+        .flatten();
+    let address = (g.title.is_some() && !hidden).then(|| g.url.clone());
+    let second = match (skip, address) {
+        (Some(why), Some(url)) => Some(format!("{why} \u{b7} {url}")),
+        (Some(why), None) => Some(why.into_owned()),
+        (None, url) => url,
+    };
+    if let Some(line) = second {
+        text = text.child(
+            div()
+                .debug_selector(move || format!("find-note-{i}"))
+                .text_size(rems(0.875))
+                .truncate()
+                .text_color(theme.muted_foreground)
+                .child(chrome::text(line)),
+        );
+    }
+    // already had is a quiet tag; a skip word's reason is the second line above
+    let tag = g.known.is_some().then(|| badge(g)).flatten().map(|b| {
+        div()
+            .debug_selector(move || format!("find-badge-{i}"))
+            .flex_none()
+            .child(Tag::secondary().small().child(b.into_owned()))
+    });
+    let count = plural(g.favourites as usize, "favourite", "favourites");
+    let height = row_height(&look::current(cx).metrics(), theme.font_size);
+    list_row(("find-row", i), cx)
+        .w_full()
+        .h(px(height))
+        // anywhere on the row ticks it, not only the small box
+        .cursor_pointer()
+        .on_click(cx.listener(move |v, _, _, cx| tick(v, &row_url, !ticked, cx)))
+        .justify_start()
+        .gap_3()
+        .px_3()
+        .child(check)
+        .child(text)
+        .children(tag)
+        .child(
+            div()
+                .flex_none()
+                .text_size(rems(0.875))
+                .text_color(theme.muted_foreground)
+                .child(count),
+        )
+        .test_support()
+        .into_any_element()
 }
 
 impl FindView {
