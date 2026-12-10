@@ -62,6 +62,7 @@ use mezzotint_core::paths::LibraryError;
 use mezzotint_core::places::{Place, PlaceWriter};
 use mezzotint_core::seen::SeenWriter;
 use mezzotint_core::thumbs::{Size as ThumbSize, decode_oriented};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -226,6 +227,8 @@ pub struct Viewer {
     /// Pictures moved off but still decoded: they leave the GPU atlas next frame, so it holds what's on screen rather
     /// than the whole cache, and go back in if shown again.
     unshown: Vec<Arc<RenderImage>>,
+    /// The edged copies of small pictures drawn (`Edged`).
+    edged: RefCell<Edged>,
     /// The current picture has been drawn. The show moves on only then, as the reference's `requestAnimationFrame`
     /// clock does: an unmapped or minimised window draws nothing, so nothing advances and nothing piles up undropped.
     drawn: bool,
@@ -476,6 +479,58 @@ pub fn image_size(image: &RenderImage) -> (u32, u32) {
     )
 }
 
+/// Small pictures' copies with their edge pixels repeated once round them. GPUI packs images up to 512 px a side
+/// into shared textures, edge to edge with no gap, and samples them linearly: a picture drawn larger than its pixels
+/// blends half a texel of whatever lies beside it in the atlas into its outer edge, a soft fringe that changes with
+/// what else was loaded before (another picture, or nothing). The copy drawn one texel larger and clipped back
+/// samples only its own pixels. A larger image gets a texture of its own, clamped at its edges, and is drawn as it
+/// is. Each frame keeps the copies it drew; the rest leave the atlas.
+#[derive(Default)]
+struct Edged {
+    drawn: HashMap<usize, Arc<RenderImage>>,
+    before: HashMap<usize, Arc<RenderImage>>,
+}
+
+impl Edged {
+    /// GPUI's largest side packed into a shared texture.
+    const PACKED_SIDE: u32 = 512;
+
+    fn begin(&mut self) {
+        self.before = std::mem::take(&mut self.drawn);
+    }
+
+    /// The copies drawn last frame and not this one.
+    fn end(&mut self) -> Vec<Arc<RenderImage>> {
+        self.before.drain().map(|(_, copy)| copy).collect()
+    }
+
+    fn take(&mut self) -> Vec<Arc<RenderImage>> {
+        self.begin();
+        self.end()
+    }
+
+    fn copy(&mut self, image: &RenderImage) -> Arc<RenderImage> {
+        let id = image.id.0;
+        let copy = self.before.remove(&id).or_else(|| self.drawn.get(&id).cloned());
+        let copy = copy.unwrap_or_else(|| edged(image));
+        self.drawn.insert(id, copy.clone());
+        copy
+    }
+}
+
+/// `image` with its edge pixels repeated once round it (still BGRA, as GPUI holds it).
+fn edged(image: &RenderImage) -> Arc<RenderImage> {
+    let (width, height) = image_size(image);
+    let bytes = image.as_bytes(0).unwrap_or_default();
+    let out = image::RgbaImage::from_fn(width + 2, height + 2, |col, row| {
+        let col = col.saturating_sub(1).min(width - 1);
+        let row = row.saturating_sub(1).min(height - 1);
+        let at = 4 * (row * width + col) as usize;
+        image::Rgba(bytes.get(at..at + 4).and_then(|p| p.try_into().ok()).unwrap_or([0; 4]))
+    });
+    Arc::new(RenderImage::new([image::Frame::new(out)]))
+}
+
 impl Viewer {
     #[allow(clippy::too_many_lines)] // every field set in one place
     pub fn new(open: Opening, lib: Arc<OpenLibrary>, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -547,6 +602,7 @@ impl Viewer {
             kb_from: None,
             evicted: Vec::new(),
             unshown: Vec::new(),
+            edged: RefCell::default(),
             drawn: false,
             filmstrip_scroll: VirtualListScrollHandle::new(),
             strip_sizes,
@@ -662,6 +718,7 @@ impl Viewer {
         // also in the cache, drained next
         self.unshown.clear();
         all.extend(self.cache.drain());
+        all.extend(self.edged.get_mut().take());
         all.extend(self.strip.update(cx, |t, _| t.take_images()));
         all
     }
@@ -669,6 +726,14 @@ impl Viewer {
     /// The current item. Only called with items: an empty viewer renders a message and starts nothing.
     fn item(&self) -> &Item {
         &self.items[self.index]
+    }
+
+    /// What the GPU atlas holds for a decoded picture while it is drawn: its edged copy when it has one (`Edged`), a
+    /// test hook.
+    #[must_use]
+    pub fn drawn_image(&self, image: &Arc<RenderImage>) -> Arc<RenderImage> {
+        let edged = self.edged.borrow();
+        edged.drawn.get(&image.id.0).cloned().unwrap_or_else(|| image.clone())
     }
 
     /// A decoded picture, a test hook for what the GPU atlas holds.
@@ -2742,7 +2807,10 @@ impl Viewer {
         let content = if self.mode == Mode::Strip {
             let (seq, cache) = (&self.sequence, &self.cache);
             self.reading
-                .element(|pos| cache.get(&(seq.at(pos), Kind::Strip)).cloned())
+                .element(
+                    |pos| cache.get(&(seq.at(pos), Kind::Strip)).cloned(),
+                    |image| self.picture(image),
+                )
                 .into_any_element()
         } else if self.mode == Mode::Spread {
             self.spread_stage()
@@ -2771,14 +2839,13 @@ impl Viewer {
                         offset.0 + w * (dx - (z - 1.0) / 2.0),
                         offset.1 + h * (dy - (z - 1.0) / 2.0),
                     );
-                    img(image)
+                    self.picture(&image)
                         .debug_selector(|| "viewer-picture".into())
                         .absolute()
                         .left(px(left))
                         .top(px(top))
                         .w(px(w * z))
                         .h(px(h * z))
-                        .object_fit(ObjectFit::Fill)
                         .into_any_element()
                 }
                 _ => div().into_any_element(),
@@ -2866,6 +2933,35 @@ impl Viewer {
             .into_any_element()
     }
 
+    /// The stage, then the edged copies of small pictures it no longer drew leave the atlas next frame.
+    fn edged_stage(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        self.edged.get_mut().begin();
+        let stage = self.stage(cx);
+        self.unshown.extend(self.edged.get_mut().end());
+        stage
+    }
+
+    /// A decoded picture filling the box its caller places: a small one through its edged copy (`Edged`).
+    fn picture(&self, image: &Arc<RenderImage>) -> gpui_kit::Div {
+        let (w, h) = image_size(image);
+        let frame = div().overflow_hidden();
+        if w.max(h) > Edged::PACKED_SIDE || w == 0 || h == 0 {
+            return frame.child(img(image.clone()).size_full().object_fit(ObjectFit::Fill));
+        }
+        // one more texel on every side than the box, clipped back to it
+        #[allow(clippy::cast_precision_loss)] // at most 512
+        let (w, h) = (w as f32, h as f32);
+        frame.child(
+            img(self.edged.borrow_mut().copy(image))
+                .absolute()
+                .left(relative(-1.0 / w))
+                .top(relative(-1.0 / h))
+                .w(relative((w + 2.0) / w))
+                .h(relative((h + 2.0) / h))
+                .object_fit(ObjectFit::Fill),
+        )
+    }
+
     /// A spread: its pages fitted each into half the stage, meeting in the middle (a page alone sits in the middle).
     fn spread_stage(&self) -> AnyElement {
         let (aw, ah) = self.area_size();
@@ -2901,13 +2997,12 @@ impl Viewer {
             let View { scale, offset } = fitted(Fit::Fit, (w, h), (aw / 2.0, ah));
             #[allow(clippy::cast_precision_loss)] // picture sides are far below f32's exact range
             let (w, h) = (w as f32 * scale, h as f32 * scale);
-            img(image)
+            self.picture(&image)
                 .absolute()
                 .left(px(left_of(w)))
                 .top(px(offset.1))
                 .w(px(w))
                 .h(px(h))
-                .object_fit(ObjectFit::Fill)
                 .into_any_element()
         });
         div()
@@ -2945,14 +3040,13 @@ impl Viewer {
             offset.1 + h * (dy - (z - 1.0) / 2.0),
         );
         Some(
-            img(image.clone())
+            self.picture(image)
                 .debug_selector(|| "viewer-leaving".into())
                 .absolute()
                 .left(px(left))
                 .top(px(top))
                 .w(px(w * z))
                 .h(px(h * z))
-                .object_fit(ObjectFit::Fill)
                 .into_any_element(),
         )
     }
@@ -3815,7 +3909,7 @@ impl Render for Viewer {
         if self.mode == Mode::Strip {
             self.lay_out_strip(cx);
         }
-        let stage = self.stage(cx);
+        let stage = self.edged_stage(cx);
         let bars = self.bars_shown();
         let top = self.top_or_note(bars, cx);
         let bottom = bars.then(|| self.bottom_bar(cx));
@@ -3939,7 +4033,46 @@ fn plugin_rows(cx: &gpui_kit::App) -> Vec<(String, Box<dyn gpui_kit::Action>)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, decoded_pixels, layout_dims};
+    use super::{Edged, Kind, decoded_pixels, edged, image_size, layout_dims};
+    use crate::thumbs::render_image;
+
+    /// The smoke shots' viewer edge flipped soft and sharp with what the atlas held beside the picture: the copy
+    /// repeats each edge pixel once round it, so the GPU's linear filter reads only the picture's own colours there.
+    #[test]
+    fn edged_copy_repeats_the_edge() {
+        let img = image::RgbaImage::from_fn(3, 2, |x, y| image::Rgba([u8::try_from(x + 10 * y).unwrap(), 0, 0, 255]));
+        let copy = edged(&render_image(img));
+        assert_eq!(image_size(&copy), (5, 4));
+        let px = |x: usize, y: usize| copy.as_bytes(0).unwrap()[4 * (y * 5 + x) + 2];
+        let rows: Vec<Vec<u8>> = (0..4).map(|y| (0..5).map(|x| px(x, y)).collect()).collect();
+        assert_eq!(
+            rows,
+            [
+                [0, 0, 1, 2, 2],
+                [0, 0, 1, 2, 2],
+                [10, 10, 11, 12, 12],
+                [10, 10, 11, 12, 12]
+            ]
+        );
+    }
+
+    /// A copy is made once while its picture is drawn, and handed back for the atlas the first frame it isn't.
+    #[test]
+    fn edged_copies_last_while_drawn() {
+        let picture = render_image(image::RgbaImage::new(4, 4));
+        let mut e = Edged::default();
+        e.begin();
+        let first = e.copy(&picture);
+        assert_eq!(e.end().len(), 0);
+        e.begin();
+        assert!(std::sync::Arc::ptr_eq(&first, &e.copy(&picture)), "made once");
+        assert_eq!(e.end().len(), 0);
+        e.begin();
+        let gone = e.end();
+        assert_eq!(gone.len(), 1);
+        assert!(std::sync::Arc::ptr_eq(&gone[0], &first));
+        assert_eq!(e.take().len(), 0);
+    }
 
     #[test]
     fn decoded_pixels_follow_the_decoders() {

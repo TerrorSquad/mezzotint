@@ -4,7 +4,8 @@
 
 use crate::look;
 use crate::reading::{current, max_scroll, step_top, strip_offsets, visible};
-use gpui_kit::{Div, ObjectFit, ParentElement as _, RenderImage, Styled as _, StyledImage as _, div, img, px};
+use crate::viewer::image_size;
+use gpui_kit::{Div, ParentElement as _, RenderImage, Styled as _, div, px};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -139,19 +140,41 @@ impl Strip {
 
     /// The pictures on screen, each with its decoded picture (`image` of its position) contained in its listed box
     /// (a picture its EXIF turns is drawn inside the box its listed size makes), or an empty panel while it decodes.
-    pub fn element(&self, image: impl Fn(usize) -> Option<Arc<RenderImage>>) -> Div {
+    /// `draw` makes the element that fills the picture's box (the viewer's `picture`).
+    pub fn element(
+        &self,
+        image: impl Fn(usize) -> Option<Arc<RenderImage>>,
+        draw: impl Fn(&Arc<RenderImage>) -> Div,
+    ) -> Div {
         let pictures = self.visible().map(|pos| {
             let (top, end) = (self.offsets[pos], self.offsets[pos + 1]);
             // only what is on screen goes to f32: differences of a few thousand px
+            #[allow(clippy::cast_possible_truncation)]
+            let (sw, sh) = (self.width as f32, (end - top - GAP) as f32);
             #[allow(clippy::cast_possible_truncation)]
             let slot = div()
                 .absolute()
                 .left_0()
                 .top(px((top - self.scroll) as f32))
-                .w(px(self.width as f32))
-                .h(px((end - top - GAP) as f32));
+                .w(px(sw))
+                .h(px(sh));
             match image(pos) {
-                Some(picture) => slot.child(img(picture).size_full().object_fit(ObjectFit::Contain)),
+                Some(picture) => {
+                    // contained: as large as fits the slot, in its middle
+                    let (iw, ih) = image_size(&picture);
+                    #[allow(clippy::cast_precision_loss)] // picture sides are far below f32's exact range
+                    let (iw, ih) = (iw.max(1) as f32, ih.max(1) as f32);
+                    let scale = (sw / iw).min(sh / ih);
+                    let (w, h) = (iw * scale, ih * scale);
+                    slot.child(
+                        draw(&picture)
+                            .absolute()
+                            .left(px((sw - w) / 2.0))
+                            .top(px((sh - h) / 2.0))
+                            .w(px(w))
+                            .h(px(h)),
+                    )
+                }
                 None => slot.bg(look::PANEL),
             }
         });
