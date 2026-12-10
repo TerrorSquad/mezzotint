@@ -291,7 +291,7 @@ fn engine(root: &Path) -> Engine {
     write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, root.to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), env).unwrap();
     Engine { dl, lib, data }
 }
 

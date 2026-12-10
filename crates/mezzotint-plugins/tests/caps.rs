@@ -694,7 +694,7 @@ fn sample_net_call_denied_without_grant() {
     assert!(denied(&got), "net not granted: denied, no trap: {got:?}");
     // net granted, but no host ticked, and an engine to go through: still denied, before any request
     let env: mezzotint_core::download::queue::Env = Arc::new(|_: &str| None);
-    let dl = mezzotint_core::download::queue::Downloads::start(Arc::clone(&l.open), env, l.data.clone()).unwrap();
+    let dl = mezzotint_core::download::queue::Downloads::start(Arc::clone(&l.open), env).unwrap();
     l.host.set_downloads(Some(Arc::clone(&dl)));
     grants::grant(&l.open, "sample", Permission::Net).unwrap();
     let p = grants::Installed::read(&l.open).unwrap().get("sample").unwrap().clone();

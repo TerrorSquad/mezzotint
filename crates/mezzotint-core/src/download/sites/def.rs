@@ -70,7 +70,6 @@ pub enum Source {
     #[default]
     Builtin,
     User(PathBuf),
-    Profile,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -120,9 +119,6 @@ pub struct SiteDef {
     pub fallback: Option<String>,
     #[serde(skip)]
     pub source: Source,
-    /// A `profiles.json` entry: the scraper walk with these settings.
-    #[serde(skip)]
-    pub profile: Option<ProfileWalk>,
     /// `paths`, compiled (the ones that compile; `validate` reports the others).
     #[serde(skip)]
     pub(crate) path_res: Vec<Regex>,
@@ -281,15 +277,6 @@ pub struct Pace {
     pub pictures_at_once: Option<u64>,
 }
 
-/// A `profiles.json` profile's scraper settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ProfileWalk {
-    pub selector: Option<String>,
-    pub slideshow_selector: Option<String>,
-    pub page_query: Option<String>,
-    pub page_param: Option<String>,
-}
-
 impl SiteDef {
     /// The address' host is one of `hosts` (exact, or under a `*.` one). A family names none.
     #[must_use]
@@ -302,12 +289,9 @@ impl SiteDef {
         })
     }
 
-    /// One of `paths` matches the address' path and query. A profile covers its whole site.
+    /// One of `paths` matches the address' path and query.
     #[must_use]
     pub fn matches_path(&self, url: &url::Url) -> bool {
-        if self.profile.is_some() {
-            return true;
-        }
         let target = match url.query() {
             Some(q) => format!("{}?{q}", url.path()),
             None => url.path().to_string(),
@@ -341,7 +325,6 @@ pub fn file_label(source: &Source) -> String {
         Source::User(p) => p
             .file_name()
             .map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into()),
-        Source::Profile => "profiles.json".into(),
     }
 }
 

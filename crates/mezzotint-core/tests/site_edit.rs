@@ -70,7 +70,7 @@ struct E {
     d: tempfile::TempDir,
 }
 
-/// A library with a cookie for the fake site in `cookies.txt`, the engine started on it.
+/// A library with a cookie for the fake site in its jar, the engine started on it.
 fn engine() -> E {
     mezzotint_core::download::fetch::RETRY_DELAY_MS.store(10, std::sync::atomic::Ordering::Relaxed);
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -88,14 +88,9 @@ fn engine() -> E {
         "test-downloads.json",
         &json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0 }),
     );
-    put("profiles.json", &json!({}));
-    std::fs::write(
-        d.path().join("cookies.txt"),
-        format!("# Netscape HTTP Cookie File\n127.0.0.1\tFALSE\t/\tFALSE\t0\tsid\t{COOKIE_VALUE}\n"),
-    )
-    .unwrap();
+    crate::common::jar_cookie(&data, None, "127.0.0.1", "sid", COOKIE_VALUE);
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
-    let dl = Downloads::start(lib, env(), d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib, env()).unwrap();
     E {
         dl,
         site,

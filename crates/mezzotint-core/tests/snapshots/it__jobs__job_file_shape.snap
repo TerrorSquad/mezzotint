@@ -7,7 +7,6 @@ expression: "serde_json::to_string_pretty(&shown).unwrap()"
   "url": "http://site/g/f-2-800-0",
   "selector": "#gallery",
   "slideshowSelector": "#slideshow",
-  "filter": {},
   "name": "[name]",
   "status": "done",
   "error": null,

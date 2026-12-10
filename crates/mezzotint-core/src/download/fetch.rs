@@ -7,9 +7,7 @@
 //! one, waits (`ONLY_THUMB`) for a later try.
 
 use super::archive::{ARCHIVED, Archive, archive_ids};
-use super::job::{
-    ATTEMPTS, FailReason, ImageFilter, ItemStatus, Job, JobItem, ONLY_THUMB, Similar, TOO_SMALL, is_video_type,
-};
+use super::job::{ATTEMPTS, FailReason, ItemStatus, Job, JobItem, ONLY_THUMB, Similar, TOO_SMALL, is_video_type};
 use super::meta::{MetaUpdate, update_meta};
 use super::net::HeaderMap;
 use super::net::{MAX_PAGE_BYTES, Net, NetError, captcha_sign};
@@ -1092,14 +1090,9 @@ async fn download_once(
     near: Option<&Mutex<NearIndex>>,
     stop: &Stop,
 ) -> Result<Once, StopWhy> {
-    let (name, slideshow, filter, ignore_archive): (Option<String>, String, ImageFilter, bool) = {
+    let (name, slideshow, ignore_archive): (Option<String>, String, bool) = {
         let job = lock(&run.job);
-        (
-            job.name.clone(),
-            job.slideshow_selector.clone(),
-            job.filter.clone(),
-            job.ignore_archive,
-        )
+        (job.name.clone(), job.slideshow_selector.clone(), job.ignore_archive)
     };
     let smallest = ctx.smallest();
     let Some(name) = name else {
@@ -1369,10 +1362,6 @@ async fn download_once(
                 && !smallest.holds(w, h)
             {
                 too_small(item, w, h);
-                return Ok(None);
-            }
-            if !super::job::matches_filter(&img.info, &filter) {
-                item.status = ItemStatus::Filtered;
                 return Ok(None);
             }
             let settings = ctx.settings();

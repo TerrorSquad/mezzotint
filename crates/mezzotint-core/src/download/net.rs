@@ -934,8 +934,7 @@ impl Net {
         Ok(cell)
     }
 
-    /// `guardedFetch` + `timedFetch`'s first clock: redirects followed by hand so every hop is checked, the jar's
-    /// cookies and user agent on each hop it speaks for, and what each hop sets kept. One clock covers all hops.
+    /// Redirects followed by hand so every hop is checked, the jar's cookies on each hop it speaks for, and what each hop sets kept. One clock covers all hops.
     /// `pinned` (a model file): every hop must be https, and the jar is neither read nor written.
     #[allow(clippy::too_many_lines)] // one hop loop: each rule it checks per hop reads best in its place
     async fn guarded(
@@ -947,7 +946,7 @@ impl Net {
         pinned: bool,
         stop: &Stop,
     ) -> Result<Response, NetError> {
-        // a plugin's request speaks for no session: no cookie sent, none kept, the plain user agent
+        // a plugin's request uses no jar: no cookie sent, none kept
         let jarless = pinned || matches!(hops, Hops::Granted(_));
         let hops = async {
             let mut current = url.to_string();
@@ -997,17 +996,10 @@ impl Net {
                         HeaderValue::from_str(value).map_err(|_| bad())?,
                     );
                 }
-                // the session's own headers go last, as `sessionHeaders` is spread over the rest
-                let (cookie, ua) = if jarless {
-                    (None, None)
-                } else {
-                    self.0.cfg.jar.headers_for(&current, now_ms())
-                };
-                let session = |v: String| HeaderValue::from_str(&v).ok();
-                if let Some(v) = ua.and_then(session) {
-                    headers.insert(USER_AGENT, v);
-                }
-                if let Some(v) = cookie.and_then(session) {
+                let cookie = (!jarless)
+                    .then(|| self.0.cfg.jar.header_for(&current, now_ms()))
+                    .flatten();
+                if let Some(v) = cookie.and_then(|v| HeaderValue::from_str(&v).ok()) {
                     headers.insert(reqwest::header::COOKIE, v);
                 }
                 let res = self
@@ -1072,7 +1064,7 @@ impl Net {
 
     /// A plugin's `net.get` (ADR 0025): a page through the same lane, gap, robots.txt, Crawl-delay, Retry-After,
     /// hours and pause gate and private-network guard as any page, but only to `hosts` (every redirect hop too: one
-    /// to another host isn't followed), without the cookie jar or a session's user agent (`UA` alone), and at most
+    /// to another host isn't followed), without the cookie jar, and at most
     /// `MAX_PLUGIN_BODY` of body. `json` asks for JSON. GET only, and no header a plugin chose.
     pub async fn plugin_get(
         &self,

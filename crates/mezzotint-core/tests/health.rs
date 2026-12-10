@@ -152,9 +152,7 @@ fn four_jobs() -> (tempfile::TempDir, Arc<OpenLibrary>, String) {
     )
     .unwrap();
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let start_dir = d.path().join("start");
-    std::fs::create_dir_all(&start_dir).unwrap();
-    let dl = Downloads::start(lib.clone(), env, start_dir).unwrap();
+    let dl = Downloads::start(lib.clone(), env).unwrap();
     for path in ["/g/robots-3-800-0", "/nothing-here", "/w/thumbs", "/g/good-3-800-0"] {
         dl.add(&[site.url(path)]).remove(0).unwrap();
         assert!(dl.wait_idle(Duration::from_secs(30)), "{:?}", dl.snapshot());
@@ -248,7 +246,7 @@ css = "img.full"
 fn net(dir: &Path) -> Net {
     let lib = library(dir, None);
     let settings = read_settings(lib.paths(), None).unwrap();
-    let jar = Arc::new(load(&lib, &no_env, dir, 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     Net::new(NetConfig {
         allow: |_: IpAddr| false,
         timeouts: Timeouts::default(),
@@ -380,7 +378,7 @@ fn no_health_after_closing() {
     )
     .unwrap();
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), env).unwrap();
     mezzotint_core::download::queue::HEALTH_PAUSE_MS.store(1500, Ordering::Relaxed);
     let url = site.url("/albums");
     let reading = {

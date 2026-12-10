@@ -1,5 +1,5 @@
 //! A plugin's `net.get` (ADR 0025): `Net::plugin_get` and `Downloads::plugin_get` against the fake site. Only granted
-//! hosts, every redirect hop too; no cookie jar and no session user agent; the same lanes, gaps, robots.txt, private
+//! hosts, every redirect hop too; no cookie jar; Mezzotint's own user agent; the same lanes, gaps, robots.txt, private
 //! network guard, Pause everything and download hours as any page; at most 8 MiB of body.
 #![allow(clippy::unwrap_used)]
 
@@ -31,7 +31,7 @@ fn random() -> f64 {
     0.5
 }
 
-/// A `Net` over a library whose `sessions/127.0.0.1.json` holds a cookie and its own user agent.
+/// A `Net` over a library whose cookie jar holds a cookie for 127.0.0.1.
 struct N {
     _d: tempfile::TempDir,
     net: Net,
@@ -41,21 +41,11 @@ fn net(settings: &Value, allow: fn(IpAddr) -> bool) -> N {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(data.join("sessions")).unwrap();
     write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
-    let session = json!({ "site": "127.0.0.1", "savedAt": "2026-01-01T00:00:00.000Z", "mode": "cookies",
-        "userAgent": "SessionBrowser/1.0",
-        "cookies": [{ "name": "sid", "value": "OWNERSESSION", "domain": "127.0.0.1", "path": "/", "expires": -1,
-            "httpOnly": false, "secure": false, "sameSite": "Lax" }] });
-    write_stored(
-        &data.join("sessions/127.0.0.1.json"),
-        session.to_string().as_bytes(),
-        None,
-    )
-    .unwrap();
+    crate::common::jar_cookie(&data, None, "127.0.0.1", "sid", "OWNERSESSION");
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
     let settings = read_settings(lib.paths(), None).unwrap();
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow,
         timeouts: Timeouts::default(),
@@ -140,7 +130,7 @@ async fn plugin_get_redirect_to_ungranted_denied() {
 async fn plugin_get_sends_no_cookie() {
     let site = start("127.0.0.1").await;
     let n = net(&fast(), local_only);
-    // the owner's own read sends the session's cookie: the jar works here
+    // the owner's own read sends the jar's cookie: the jar works here
     let own = n
         .net
         .polite_get(&site.url("/echo"), Kind::Page, &Stop::new(), &[], false)
@@ -166,7 +156,6 @@ async fn plugin_get_uses_mezzotint_ua() {
     let n = net(&fast(), local_only);
     let echoed = get(&n, &site, "/echo").await.unwrap();
     assert!(echoed.contains(&format!("user-agent: {UA}\n")), "{echoed}");
-    assert!(!echoed.contains("SessionBrowser"), "never the session's user agent");
     let json = n
         .net
         .plugin_get(&site.url("/echo"), &loopback(), true, &Stop::new())
@@ -246,7 +235,7 @@ fn engine() -> E {
     write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib, env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib, env).unwrap();
     E {
         dl,
         site,

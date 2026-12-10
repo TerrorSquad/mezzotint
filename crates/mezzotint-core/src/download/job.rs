@@ -3,7 +3,6 @@
 //! download filter (`matchesFilter`, shared/utils/filter.ts), the job files in `<own>/jobs/` (store.ts) and what the
 //! screen sees of a job (summary.ts, estimate.ts). The queue that runs jobs is `queue.rs`.
 
-use super::fetch::ImageInfo;
 use super::own_prefs::Smallest;
 use super::walk::GalleryItem;
 use crate::key::{Key, hex};
@@ -12,7 +11,7 @@ use crate::paths::LibraryError;
 use crate::sealed::{is_sealed, unseal};
 use crate::stored::{StoredError, write_stored};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Number, Value};
+use serde_json::{Map, Value};
 use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -264,8 +263,6 @@ pub struct Job {
     pub url: String,
     pub selector: String,
     pub slideshow_selector: String,
-    #[serde(default)]
-    pub filter: ImageFilter,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_query: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -701,163 +698,22 @@ pub fn summarize(job: &Job) -> JobSummary {
     }
 }
 
-/// Pictures that don't match are not saved (`ImageFilter`). The gallery-only fields a download can't meet are kept
-/// as they are, so a filter round-trips.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ImageFilter {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_long_side: Option<Number>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_width: Option<Number>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_height: Option<Number>,
-    #[serde(default, rename = "minKB", skip_serializing_if = "Option::is_none")]
-    pub min_kb: Option<Number>,
-    #[serde(default, rename = "maxKB", skip_serializing_if = "Option::is_none")]
-    pub max_kb: Option<Number>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub types: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub orientation: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub starred_only: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tag: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
-    #[serde(flatten)]
-    pub rest: Map<String, Value>,
-}
-
-/// The reference's `isVideoType`: an `ImageInfo` type that is a video.
+/// An `ImageInfo` type that is a video.
 #[must_use]
 pub fn is_video_type(t: &str) -> bool {
     matches!(t, "mp4" | "webm" | "mov" | "m4v" | "quicktime" | "x-m4v")
 }
 
-/// A JS-truthy number: set and not 0. Kept as JSON's own number, so a job file round-trips as written.
-fn set(n: Option<&Number>) -> Option<f64> {
-    n.and_then(Number::as_f64).filter(|n| *n != 0.0)
-}
-
-/// `matchesFilter`, hand ported, for a picture being downloaded: it is never starred, hidden or tagged, so the
-/// gallery-only filters leave it out when set.
-#[must_use]
-#[allow(clippy::float_cmp)]
-pub fn matches_filter(img: &ImageInfo, f: &ImageFilter) -> bool {
-    if f.starred_only == Some(true) || f.tag.as_deref().is_some_and(|t| !t.is_empty()) {
-        return false;
-    }
-    if f.color.as_deref().is_some_and(|c| !c.is_empty()) {
-        return false;
-    }
-    let orientation = f.orientation.as_deref().filter(|o| !o.is_empty());
-    let sized = img.width.zip(img.height).map(|(w, h)| (f64::from(w), f64::from(h)));
-    let (long, min_w, min_h) = (
-        set(f.min_long_side.as_ref()),
-        set(f.min_width.as_ref()),
-        set(f.min_height.as_ref()),
-    );
-    // a video's size is often unknown (no ffprobe): it isn't held against it
-    if (long.is_some() || min_w.is_some() || min_h.is_some() || orientation.is_some())
-        && sized.is_none()
-        && !is_video_type(&img.kind)
-    {
-        return false;
-    }
-    if let Some((w, h)) = sized
-        && (long.is_some_and(|l| w.max(h) < l) || min_w.is_some_and(|m| w < m) || min_h.is_some_and(|m| h < m))
-    {
-        return false;
-    }
-    // an unknown byte size passes: it can't be judged without downloading
-    #[allow(clippy::cast_precision_loss)]
-    if let Some(b) = img.bytes.map(|b| b as f64)
-        && (set(f.min_kb.as_ref()).is_some_and(|k| b < k * 1024.0)
-            || set(f.max_kb.as_ref()).is_some_and(|k| b > k * 1024.0))
-    {
-        return false;
-    }
-    if let Some(types) = f.types.as_ref().filter(|t| !t.is_empty())
-        && !types.contains(&img.kind)
-    {
-        return false;
-    }
-    if let (Some(o), Some((w, h))) = (orientation, sized) {
-        let square = (w - h).abs() <= w.max(h) * 0.05;
-        let is = if square {
-            "square"
-        } else if w > h {
-            "landscape"
-        } else {
-            "portrait"
-        };
-        if is != o {
-            return false;
-        }
-    }
-    true
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{ImageFilter, ImageInfo, Job, matches_filter};
+    use super::Job;
     use serde_json::json;
-
-    fn info(kind: &str, w: Option<u32>, h: Option<u32>, bytes: Option<u64>) -> ImageInfo {
-        ImageInfo {
-            src: "https://a.com/x.jpg".into(),
-            kind: kind.into(),
-            width: w,
-            height: h,
-            bytes,
-        }
-    }
-
-    fn filter(v: serde_json::Value) -> ImageFilter {
-        serde_json::from_value(v).unwrap()
-    }
-
-    #[test]
-    fn filter_as_reference() {
-        let pic = info("jpeg", Some(800), Some(600), Some(50_000));
-        assert!(matches_filter(&pic, &ImageFilter::default()));
-        assert!(!matches_filter(&pic, &filter(json!({ "minWidth": 1000 }))));
-        assert!(
-            matches_filter(&pic, &filter(json!({ "minWidth": 0 }))),
-            "0 is no filter"
-        );
-        assert!(!matches_filter(&pic, &filter(json!({ "minLongSide": 801 }))));
-        assert!(!matches_filter(&pic, &filter(json!({ "minKB": 100 }))));
-        assert!(!matches_filter(&pic, &filter(json!({ "maxKB": 10 }))));
-        assert!(!matches_filter(&pic, &filter(json!({ "types": ["png"] }))));
-        assert!(matches_filter(&pic, &filter(json!({ "types": [] }))));
-        assert!(matches_filter(&pic, &filter(json!({ "orientation": "landscape" }))));
-        assert!(!matches_filter(&pic, &filter(json!({ "orientation": "portrait" }))));
-        let square = info("png", Some(100), Some(96), None);
-        assert!(matches_filter(
-            &square,
-            &filter(json!({ "orientation": "square", "minKB": 5 }))
-        ));
-        // no size: a picture fails a size filter, a video passes
-        assert!(!matches_filter(
-            &info("jpeg", None, None, None),
-            &filter(json!({ "minWidth": 1 }))
-        ));
-        assert!(matches_filter(
-            &info("webm", None, None, None),
-            &filter(json!({ "minWidth": 1 }))
-        ));
-        assert!(!matches_filter(&pic, &filter(json!({ "starredOnly": true }))));
-        assert!(!matches_filter(&pic, &filter(json!({ "tag": "x" }))));
-    }
 
     #[test]
     fn job_round_trips() {
         let v = json!({
             "id": "abc", "url": "https://a.com/g", "selector": "#gallery", "slideshowSelector": "#slideshow",
-            "filter": { "minWidth": 500, "sort": "newest" }, "name": "g", "status": "running", "error": null,
+            "name": "g", "status": "running", "error": null,
             "stated": 3, "pagesRead": 1, "complete": false,
             "items": [{ "offset": 0, "via": "https://a.com/s#0", "thumb": null, "variants": ["https://a.com/p.jpg"],
                         "page": "https://a.com/g", "status": "waiting", "attempts": 1,

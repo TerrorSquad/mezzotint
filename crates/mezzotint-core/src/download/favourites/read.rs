@@ -20,6 +20,9 @@ use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use url::Url;
 
+/// What a read stopped by a site's check tells the owner to do.
+pub const CHECK_ADVICE: &str = "Try again later with Carry on.";
+
 /// `MAX_PAGES` as a read uses it; tests lower it to reach the cap. Process-wide: assumes nextest's process per test.
 #[doc(hidden)]
 pub static MAX_PAGES_NOW: AtomicU32 = AtomicU32::new(MAX_PAGES);
@@ -166,8 +169,7 @@ pub async fn read_favourites(rc: &ReadCtx<'_>, run: &mut Run) {
             };
             if let Some((url, again)) = check {
                 let site = site_of(&url).unwrap_or_default();
-                error =
-                    format!("{error}, on {url}. Get past the check in a browser, export cookies.txt, then Carry on.");
+                error = format!("{error}, on {url}. {CHECK_ADVICE}");
                 // as a download's check does, when "Slow down a site by itself" is on; an emptied folder said once
                 // already isn't the site's doing again
                 if !again && let Some(gap) = slow_site(rc.ctx, None, &site, Kind::Page, "showed a check").await {

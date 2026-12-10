@@ -33,10 +33,6 @@ use std::sync::{Arc, Mutex, RwLock};
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-fn no_env(_: &str) -> Option<String> {
-    None
-}
-
 fn local_only(ip: IpAddr) -> bool {
     ip == IpAddr::V4(Ipv4Addr::LOCALHOST)
 }
@@ -78,7 +74,7 @@ async fn env_with(settings: &Value, key: Option<&str>) -> Env {
     let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
     let settings = Arc::new(RwLock::new(read_settings(lib.paths(), key.as_ref()).unwrap()));
     let own_pace = Arc::new(Mutex::new(BTreeMap::new()));
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),
@@ -634,18 +630,6 @@ async fn min_free_stops_job() {
         message,
         "Disk almost full (under 1000000000 MB free). Free some space, then resume."
     );
-    assert!(e.files("g").is_empty());
-}
-
-#[tokio::test]
-async fn filter_leaves_out() {
-    let e = env().await;
-    let mut it = e.item(0, &["/p/a-0-800-0.jpeg"]);
-    let mut j = job("g");
-    j.filter.min_width = Some(1000.into());
-    let run = JobRun::new(j);
-    download_item(&e.ctx, &run, &mut it, None, &Stop::new()).await.unwrap();
-    assert_eq!((it.status, it.width), (ItemStatus::Filtered, Some(800)));
     assert!(e.files("g").is_empty());
 }
 

@@ -36,7 +36,6 @@ struct T {
     lib: Arc<OpenLibrary>,
     site: Site,
     data: PathBuf,
-    start_dir: PathBuf,
     key: Option<Key>,
     rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
@@ -54,9 +53,7 @@ fn setup_with(settings: &Value, key: Option<&str>) -> T {
     let site = rt.block_on(start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let parse = || key.map(|k| Key::parse(k).unwrap());
     let key = parse();
     if let Some(k) = &key {
@@ -64,13 +61,12 @@ fn setup_with(settings: &Value, key: Option<&str>) -> T {
     }
     write_settings(&data, key.as_ref(), settings);
     let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), env()).unwrap();
     T {
         dl: Some(dl),
         lib,
         site,
         data,
-        start_dir,
         key,
         rt,
         _d: d,
@@ -258,7 +254,7 @@ fn jobs_resume_after_restart() {
     t.dl.take().unwrap().shutdown();
     let saved: Value = serde_json::from_slice(&std::fs::read(t.job_file(&id)).unwrap()).unwrap();
     assert_eq!(saved["status"], json!("queued"), "parked until the next start");
-    t.dl = Some(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
     t.idle();
     let s = t.summary(&id);
     assert_eq!((s.status, s.counts.saved), (JobStatus::Done, 6), "{s:?}");
@@ -340,7 +336,7 @@ fn confirm_asks_then_yes() {
 
 #[test]
 fn bot_check_pauses_site() {
-    let t = setup(&json!({}));
+    let mut t = setup(&json!({}));
     let added = t.dl().add(&[t.url("/b/a-3-800-0"), t.url("/b/c-2-800-0")]);
     let ids: Vec<String> = added.into_iter().map(|a| a.unwrap().id).collect();
     t.idle();
@@ -350,20 +346,13 @@ fn bot_check_pauses_site() {
     assert_eq!(checked.status, JobStatus::Failed, "{snap:?}");
     assert_eq!(checked.reason, Some(FailReason::Blocked));
     assert!(checked.bot_check.as_deref().unwrap().contains("/b/"));
-    assert!(
-        checked
-            .notes
-            .iter()
-            .any(|n| n.contains("export cookies.txt, then Retry"))
-    );
+    assert!(checked.notes.iter().any(|n| n.contains("Try again later with Retry")));
     assert_eq!(waiting.status, JobStatus::Queued, "its site waits");
     assert_eq!(t.picture_hits(), 0);
-    // past the check in a browser, its cookies exported
-    std::fs::write(
-        t.start_dir.join("cookies.txt"),
-        "127.0.0.1\tFALSE\t/\tFALSE\t0\tpass\t1\n",
-    )
-    .unwrap();
+    // the site's cookie in the jar (the check lets it through), seen by the next start
+    t.dl.take().unwrap().shutdown();
+    crate::common::jar_cookie(&t.data, None, "127.0.0.1", "pass", "1");
+    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
     assert!(t.dl().act(&checked.id, Action::Retry));
     t.idle();
     for id in &ids {
@@ -575,14 +564,14 @@ fn odd_files_in_jobs_skipped() {
     let jobs = t.data.join("stillroom/jobs");
     std::fs::create_dir(jobs.join("folder.json")).unwrap();
     std::fs::write(jobs.join("broken.json"), "{ half").unwrap();
-    t.dl = Some(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), env()).unwrap());
     assert_eq!(t.dl().snapshot().len(), 1);
     assert_eq!(t.summary(&id).status, JobStatus::Done);
     // a sealed job file that won't open stops the start: it would be written over
     t.dl.take().unwrap().shutdown();
     let k = Key::parse(K1).unwrap();
     std::fs::write(jobs.join("aaaaaaaaaaaa.json"), seal(b"{}", k.content())).unwrap();
-    assert!(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).is_err());
+    assert!(Downloads::start(t.lib.clone(), env()).is_err());
 }
 
 #[test]

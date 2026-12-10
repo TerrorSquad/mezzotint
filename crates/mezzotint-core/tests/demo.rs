@@ -75,7 +75,7 @@ fn net() -> mezzotint_core::download::net::Net {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
     let settings = mezzotint_core::download::settings::read_settings(lib.paths(), None).unwrap();
-    let jar = Arc::new(mezzotint_core::download::cookies::load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(mezzotint_core::download::cookies::load(&lib).unwrap());
     Net::new(NetConfig {
         allow: |ip| ip.is_loopback(),
         timeouts: Timeouts {
@@ -101,21 +101,15 @@ struct Engine {
 fn engine(keyed: bool) -> Engine {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
-    std::fs::write(
-        start_dir.join("cookies.txt"),
-        "# Netscape HTTP Cookie File\n127.0.0.1\tFALSE\t/\tFALSE\t0\tsid\tsecret-cookie-value\n",
-    )
-    .unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
         std::fs::write(data.join("key-check"), k.sealed_check()).unwrap();
     }
+    crate::common::jar_cookie(&data, key.as_ref(), "127.0.0.1", "sid", "secret-cookie-value");
     let lib = Arc::new(OpenLibrary::open(data, &no_env, key).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, start_dir).unwrap();
+    let dl = Downloads::start(lib.clone(), env).unwrap();
     Engine { _d: d, lib, dl }
 }
 

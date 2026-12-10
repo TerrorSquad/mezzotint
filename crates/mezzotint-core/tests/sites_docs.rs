@@ -13,7 +13,7 @@ use mezzotint_core::download::sites::{USER_DIR, load};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::stored::write_stored;
 use mezzotint_fake_site::start;
-use serde_json::{Value, json};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashSet};
 use std::net::{IpAddr, Ipv4Addr};
@@ -102,7 +102,7 @@ fn examples_validate() {
         let def = parse(text, Source::User(dir.join(name))).unwrap_or_else(|e| panic!("{e}"));
         ids.push(def.id);
     }
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert!(reg.errors().is_empty(), "{:?}", reg.errors());
     for id in &ids {
         assert!(reg.get(id).is_some(), "{id} didn't load");
@@ -245,7 +245,7 @@ fn net(d: &tempfile::TempDir) -> Net {
     write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
     let settings = read_settings(lib.paths(), None).unwrap();
-    let jar = Arc::new(load_jar(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load_jar(&lib).unwrap());
     Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),

@@ -59,7 +59,7 @@ fn engine_with(settings: &serde_json::Value, prefs: Option<&serde_json::Value>) 
     }
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), env).unwrap();
     E {
         dl,
         lib,

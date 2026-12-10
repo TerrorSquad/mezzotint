@@ -107,7 +107,7 @@ impl Engine {
         write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
         let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
         let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-        let dl = Downloads::start(lib, env, d.path().to_path_buf()).unwrap();
+        let dl = Downloads::start(lib, env).unwrap();
         Engine {
             dl: Some(dl),
             site,
@@ -393,7 +393,7 @@ fn fake_site_trickle_times_out() {
         std::fs::create_dir_all(d.path().join("images")).unwrap();
         let lib = OpenLibrary::open(d.path().to_path_buf(), &no_env, None).unwrap();
         let settings = mezzotint_core::download::settings::read_settings(lib.paths(), None).unwrap();
-        let jar = Arc::new(mezzotint_core::download::cookies::load(&lib, &no_env, d.path(), 0.0).unwrap());
+        let jar = Arc::new(mezzotint_core::download::cookies::load(&lib).unwrap());
         let net = Net::new(NetConfig {
             allow: |_| true,
             // short clocks, but wide of both trickles below: under a full test run the fake site's thread can be

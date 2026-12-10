@@ -22,6 +22,7 @@ use gpui_kit::{
     ParentElement as _, Pixels, Render, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _,
     UniformListScrollHandle, WeakEntity, Window, div, px, rems, uniform_list,
 };
+use mezzotint_core::download::favourites::read::CHECK_ADVICE;
 use mezzotint_core::download::favourites::{FavouritesRead, FindHow, FoundGallery, Known};
 use mezzotint_core::download::queue::Downloads;
 use std::borrow::Cow;
@@ -543,9 +544,8 @@ pub fn stopped_text(r: &FavouritesRead) -> Option<(&'static str, String)> {
         "Reading stopped"
     };
     let mut said = vec![error];
-    // the M5 ruling: no browser here, so the way past a check is the owner's own browser and its cookies
-    if r.check.is_some() && !said[0].contains("cookies.txt") {
-        said.push("Get past the check in a browser, export cookies.txt, then Carry on.".into());
+    if r.check.is_some() && !said[0].contains(CHECK_ADVICE) {
+        said.push(CHECK_ADVICE.into());
     }
     said.extend(r.pace.clone());
     if !r.galleries.is_empty() {
@@ -891,7 +891,7 @@ impl Render for FindView {
 
 #[cfg(test)]
 mod tests {
-    use super::{download_label, noun, plural, status_line, stopped_text};
+    use super::{CHECK_ADVICE, download_label, noun, plural, status_line, stopped_text};
     use mezzotint_core::download::favourites::Check;
     use mezzotint_core::download::favourites::{FavouritesRead, FoundGallery};
     use mezzotint_core::ports::favourites::Holds;
@@ -981,10 +981,10 @@ mod tests {
         };
         let (title, said) = stopped_text(&r).unwrap();
         assert_eq!(title, "The site showed a check");
-        assert!(said.ends_with("Get past the check in a browser, export cookies.txt, then Carry on."));
-        r.error = Some("x. Get past the check in a browser, export cookies.txt, then Carry on.".into());
+        assert!(said.ends_with(CHECK_ADVICE));
+        r.error = Some(format!("x. {CHECK_ADVICE}"));
         assert_eq!(
-            stopped_text(&r).unwrap().1.matches("cookies.txt").count(),
+            stopped_text(&r).unwrap().1.matches(CHECK_ADVICE).count(),
             1,
             "said once"
         );

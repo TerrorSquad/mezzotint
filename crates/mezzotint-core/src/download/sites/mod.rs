@@ -1,5 +1,5 @@
 //! Site definitions: which definition reads an address. The registry holds the built-in families, the owner's own
-//! files in `<data>/stillroom/sites/` and the `profiles.json` profiles (read only), with each one's on/off state.
+//! files in `<data>/stillroom/sites/`, with each one's on/off state.
 //!
 //! Built-ins live in `builtin/*.toml`, each embedded with `include_str!` into `BUILTIN` below. They name software,
 //! never a site, and a built-in that doesn't validate is a test failure, never a runtime one (`builtins_validate`).
@@ -14,7 +14,7 @@ pub mod walk;
 use super::settings::SitePace;
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
-use def::{DefError, DefKind, ProfileWalk, SiteDef, Source, fallback_cycle, parse, validate};
+use def::{DefError, DefKind, SiteDef, Source, fallback_cycle, parse, validate};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -95,7 +95,7 @@ pub enum Resolved {
 }
 
 impl Registry {
-    /// Every definition that loaded, in load order: built-ins, the owner's files by name, then profiles.
+    /// Every definition that loaded, in load order: built-ins, then the owner's files by name.
     #[must_use]
     pub fn defs(&self) -> &[Arc<SiteDef>] {
         &self.defs
@@ -142,7 +142,7 @@ impl Registry {
     }
 
     /// Which definition reads `url`: the one (or the plugin site) assigned to its site when its paths match, a user
-    /// site definition, a plugin site, a profile, a built-in site definition, then families to probe (at most 2),
+    /// site definition, a plugin site, a built-in site definition, then families to probe (at most 2),
     /// else the scraper. Switched-off definitions and plugin sites are skipped. The owner's own file beats a plugin;
     /// a plugin beats the built-ins and the probes (ADR 0025).
     #[must_use]
@@ -177,8 +177,7 @@ impl Registry {
         if let Some(p) = plugin {
             return Resolved::Plugin(p.clone());
         }
-        let found = site_def(|s| *s == Source::Profile).or_else(|| site_def(|s| *s == Source::Builtin));
-        if let Some(d) = found {
+        if let Some(d) = site_def(|s| *s == Source::Builtin) {
             return Resolved::Def(d.clone());
         }
         let families: Vec<_> = on()
@@ -301,7 +300,7 @@ pub fn view(reg: &Registry, lib: &OpenLibrary) -> SitesView {
 
 /// Loads every definition. A file with errors is skipped and its errors kept; the rest still load.
 #[must_use]
-pub fn load(lib: &OpenLibrary, profiles: &Value) -> Registry {
+pub fn load(lib: &OpenLibrary) -> Registry {
     let mut errors = Vec::new();
     let mut parsed = Vec::new();
     for text in BUILTIN {
@@ -311,8 +310,7 @@ pub fn load(lib: &OpenLibrary, profiles: &Value) -> Registry {
         }
     }
     read_user(&lib.paths().own_dir.join(USER_DIR), &mut parsed, &mut errors);
-    let mut defs = accept(&parsed, &mut errors);
-    defs.extend(profile_defs(profiles));
+    let defs = accept(&parsed, &mut errors);
     let prefs = lib.read_own_json(PREFS, Value::Null).unwrap_or(Value::Null);
     let off = prefs
         .pointer("/siteDefinitions/off")
@@ -429,34 +427,6 @@ fn accept(parsed: &[SiteDef], errors: &mut Vec<DefError>) -> Vec<Arc<SiteDef>> {
                 None
             }
             None => Some(Arc::new(d)),
-        })
-        .collect()
-}
-
-/// Each `profiles.json` profile as a read-only site definition for its site (the scraper walk with its settings).
-fn profile_defs(profiles: &Value) -> Vec<Arc<SiteDef>> {
-    let Some(map) = profiles.as_object() else {
-        return Vec::new();
-    };
-    map.iter()
-        .filter(|(site, p)| !site.is_empty() && p.is_object())
-        .map(|(site, p)| {
-            let text = |k: &str| p.get(k).and_then(Value::as_str).map(String::from);
-            Arc::new(SiteDef {
-                format: 1,
-                id: site.clone(),
-                name: site.clone(),
-                kind: DefKind::Site,
-                hosts: vec![site.clone(), format!("*.{site}")],
-                source: Source::Profile,
-                profile: Some(ProfileWalk {
-                    selector: text("selector"),
-                    slideshow_selector: text("slideshowSelector"),
-                    page_query: text("pageQuery"),
-                    page_param: text("pageParam"),
-                }),
-                ..SiteDef::default()
-            })
         })
         .collect()
 }

@@ -516,7 +516,7 @@ fn download(a: &Args, words: &[&str]) -> Result<Out, Fail> {
         return Err(Fail::Paused);
     }
     let engine_env: Env = Arc::new(|k: &str| std::env::var(k).ok());
-    let dl = Downloads::start(lib, engine_env, std::env::current_dir().unwrap_or_default())?;
+    let dl = Downloads::start(lib, engine_env)?;
     let added = dl.add(&arrival.addresses);
     if dl.outside_hours() {
         eprintln!("mezzotint-cli: waiting for the download hours set in Mezzotint");

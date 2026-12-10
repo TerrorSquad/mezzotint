@@ -47,7 +47,6 @@ struct Run {
     lib: Arc<OpenLibrary>,
     site: Site,
     data: PathBuf,
-    start_dir: PathBuf,
     key: Option<Key>,
     _rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
@@ -64,10 +63,8 @@ fn library(keyed: bool) -> Run {
     site.set(|k| k.photo_delay = Duration::from_millis(300));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
     std::fs::create_dir_all(data.join("favourites")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
         std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
@@ -82,13 +79,12 @@ fn library(keyed: bool) -> Run {
     .unwrap();
     std::fs::write(data.join("favourites/x.json"), r#"{"url":"planted","photos":{}}"#).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, keyed.then(|| Key::parse(K1).unwrap())).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), env()).unwrap();
     Run {
         dl: Some(dl),
         lib,
         site,
         data,
-        start_dir,
         key,
         _rt: rt,
         _d: d,
@@ -142,7 +138,7 @@ impl Run {
         let id = self.find(SLOW, GO);
         self.until(&id, |v| v.done >= 2);
         self.dl.take().unwrap().shutdown();
-        self.dl = Some(Downloads::start(self.lib.clone(), env(), self.start_dir.clone()).unwrap());
+        self.dl = Some(Downloads::start(self.lib.clone(), env()).unwrap());
         let url = self.site.url(SLOW);
         let folders = self.dl().folders().unwrap();
         let slow = folders.iter().find(|f| f.url == url).unwrap();

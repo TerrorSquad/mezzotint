@@ -87,7 +87,7 @@ fn engine(key: Option<&str>) -> E {
     std::fs::write(dir.join("tagged.toml"), DEF).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key.map(|k| Key::parse(k).unwrap())).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), env).unwrap();
     assert!(dl.sites().errors.is_empty(), "{:?}", dl.sites().errors);
     E {
         dl,

@@ -44,7 +44,7 @@ fn env_paced(page_delay: u64) -> Env {
     write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
     let settings = read_settings(lib.paths(), None).unwrap();
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),

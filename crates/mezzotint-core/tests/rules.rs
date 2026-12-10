@@ -646,9 +646,7 @@ fn engine() -> Engine {
     let site = rt.block_on(mezzotint_fake_site::start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let key = k(K1);
     std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", key.content())).unwrap();
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1 });
@@ -661,7 +659,7 @@ fn engine() -> Engine {
     let lib = Arc::new(OpenLibrary::open(data, &no_env, Some(key)).unwrap());
     let bus = Arc::new(Bus::new());
     lib.set_rules_bus(Some(bus.clone()));
-    let dl = Downloads::start(lib.clone(), env(), start_dir).unwrap();
+    let dl = Downloads::start(lib.clone(), env()).unwrap();
     Engine {
         dl: Some(dl),
         lib,

@@ -31,7 +31,8 @@ fn random() -> f64 {
 
 struct Setup {
     settings: Value,
-    session: Option<(&'static str, Value)>,
+    /// A cookie in the jar for 127.0.0.1.
+    cookie: Option<Value>,
     timeouts: Timeouts,
     allow: fn(IpAddr) -> bool,
 }
@@ -40,7 +41,7 @@ impl Default for Setup {
     fn default() -> Self {
         Setup {
             settings: json!({ "pageDelayMs": 50, "imageDelayMs": 20 }),
-            session: None,
+            cookie: None,
             timeouts: Timeouts::default(),
             allow: local_only,
         }
@@ -63,15 +64,14 @@ fn env(s: Setup) -> Env {
         None,
     )
     .unwrap();
-    if let Some((ua, cookie)) = s.session {
-        std::fs::create_dir_all(data.join("sessions")).unwrap();
-        let doc = json!({ "site": "127.0.0.1", "savedAt": "2026-01-01T00:00:00.000Z", "mode": "cookies",
-                          "userAgent": ua, "cookies": [cookie] });
-        write_stored(&data.join("sessions/127.0.0.1.json"), doc.to_string().as_bytes(), None).unwrap();
+    if let Some(cookie) = s.cookie {
+        std::fs::create_dir_all(data.join("stillroom")).unwrap();
+        let doc = json!({ "127.0.0.1": { "cookies": [cookie] } });
+        write_stored(&data.join("stillroom/cookies.json"), doc.to_string().as_bytes(), None).unwrap();
     }
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
     let settings = read_settings(lib.paths(), None).unwrap();
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: s.allow,
         timeouts: s.timeouts,
@@ -477,21 +477,22 @@ async fn user_agent_and_cookies_sent() {
     assert!(text.contains("accept: text/html,*/*;q=0.8\n"));
     assert!(!text.contains("cookie:"));
 
-    let session_ua = "Mozilla/5.0 (X11; Linux) Firefox/146.0";
     let site = start("127.0.0.1").await;
     let e = env(Setup {
-        session: Some((
-            session_ua,
+        cookie: Some(
             json!({ "name": "pass", "value": "abc", "domain": "127.0.0.1", "path": "/", "expires": -1,
                     "httpOnly": false, "secure": false, "sameSite": "Lax" }),
-        )),
+        ),
         ..Setup::default()
     });
     let text = page(&e.net, &site, "/echo").await.unwrap();
-    assert!(text.contains(&format!("user-agent: {session_ua}\n")), "{text}");
+    assert!(
+        text.contains(&format!("user-agent: {UA}\n")),
+        "always Mezzotint's own: {text}"
+    );
     assert!(text.contains("cookie: pass=abc\n"), "{text}");
     page(&e.net, &site, "/cookie").await.unwrap();
-    let (cookie, _) = e.jar.headers_for(&site.url("/"), 1_700_000_000_000.0);
+    let cookie = e.jar.header_for(&site.url("/"), 1_700_000_000_000.0);
     assert!(
         cookie.unwrap().contains("sid=SECRETVALUE"),
         "Set-Cookie reached the jar"

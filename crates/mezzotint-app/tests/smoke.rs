@@ -1189,15 +1189,13 @@ fn downloads_screenshot() {
 }
 
 /// The Downloads screen's Sites section, open: a broken file's banner, the built-in families (one used for a
-/// site), the owner's own file and a profile, after a Test of the fake Piwigo album.
+/// site) and the owner's own file, after a Test of the fake Piwigo album.
 #[test]
 fn sites_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
     mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
-    let profiles = r#"{ "example.com": { "selector": "a.big" } }"#;
-    mezzotint_core::stored::write_stored(&data.join("profiles.json"), profiles.as_bytes(), None).unwrap();
     let sites = data.join("stillroom/sites");
     std::fs::create_dir_all(&sites).unwrap();
     std::fs::write(sites.join("broken.toml"), "format = 1\nid = \"broken\"\nname = \n").unwrap();

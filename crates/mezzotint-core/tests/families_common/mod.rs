@@ -58,7 +58,7 @@ pub fn engine_paced(f: Family, per_mille: u64, content: impl FnOnce(&mut mezzoti
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0 });
     write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), env()).unwrap();
     assert!(dl.sites().errors.is_empty(), "{:?}", dl.sites().errors);
     E {
         dl,
