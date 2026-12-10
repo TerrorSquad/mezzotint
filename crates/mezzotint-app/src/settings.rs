@@ -1561,6 +1561,8 @@ fn sections(
         Category::Customise => crate::customise::settings(app, cx),
         // the numbers' view, made (and its read started) by the app while this page shows
         Category::Statistics => vec![
+            // titled like every other page, so the numbers don't start the page unexplained
+            section_title_help("Statistics", "statistics").into_any_element(),
             app.stats
                 .clone()
                 .map_or_else(screens::opening, IntoElement::into_any_element),
