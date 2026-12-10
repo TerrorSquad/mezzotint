@@ -163,6 +163,38 @@ fn find_twice_answers_same_read() {
     assert_eq!(t.count(&format!("{}&page=2", slow(3))), 1);
 }
 
+/// Two links of one kind that differ only in a query parameter the kind doesn't name are two lists: the second
+/// gets its own read and file, never the first's galleries (while it runs, or after).
+#[test]
+fn another_list_shows_its_own_galleries() {
+    let t = setup();
+    let other = "/showfavorites.php?userid=5&folderid=1&list=9";
+    let a = t.finished(&t.find(FOLDER, GO).id);
+    let b = t.find(other, GO);
+    assert_ne!(a.id, b.id, "a new read");
+    assert_eq!(b.url, t.url(other));
+    assert!(b.galleries.is_empty(), "the other list's galleries shown: {b:?}");
+    let b = t.finished(&b.id);
+    let five = t.url("/gallery/5");
+    assert!(b.galleries.iter().all(|g| g.url != five), "{b:?}");
+    assert_eq!(b.galleries.len(), 4, "{b:?}");
+    assert_ne!(t.file(FOLDER), t.file(other));
+    // the first is still there as it was read
+    let again = t.finished(&t.find(FOLDER, GO).id);
+    assert!(again.galleries.iter().any(|g| g.url == five), "{again:?}");
+}
+
+/// A page-2 address of a folder is the same folder as its first page.
+#[test]
+fn page_two_is_the_same_folder() {
+    let t = setup();
+    let a = t.find(&slow(4), GO);
+    let b = t.find(&format!("{}&page=2", slow(4)), GO);
+    assert_eq!(a.id, b.id);
+    assert_eq!(t.file(&slow(4)), t.file(&format!("{}&p=2", slow(4))));
+    t.finished(&a.id);
+}
+
 #[test]
 fn check_answered_until_carry_on() {
     let t = setup();

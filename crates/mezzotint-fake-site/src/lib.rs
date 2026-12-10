@@ -844,7 +844,7 @@ fn grown(target: &str, knobs: &Knobs) -> Option<Reply> {
 // pages link their gallery: photos 1 and 2 are in gallery n (as /gallery/n/first and /gallery.php?gid=n), 3 in n+1
 // (gallery.php), 4 in n+2 and 5 in n+3. folderid=slow: each photo page takes `photo_delay`. folderid=captcha: photos
 // 1-3 are each a captcha until /solve-captcha?n=<n>, and photo 5 is gone (404) the first time it is asked for. An
-// folderid=overstated: its pager offers 5 pages, photos only on the first 2 (the rest empty, no captcha).
+// list=<m> is another list (photos as user <userid><m>'s). folderid=overstated: its pager offers 5 pages, photos only on the first 2 (the rest empty, no captcha).
 // folderid=hole: 3 pages, the second empty and the third with photos 4 and 5. An
 // organizer (/organizer/<n>/name, pages from 0 by page=): galleries n and n+1, then n+2 on its second page.
 
@@ -854,10 +854,18 @@ const CAPTCHA: &str =
 
 /// A favourites folder's page (`/showfavorites.php`).
 fn folder_page(param: &dyn Fn(&str) -> Option<String>, knobs: &Knobs) -> Reply {
-    let (n, f) = (
+    // list=<m>: another list of the user's, its photos those of user <userid><m>
+    let (user, list, f) = (
         param("userid").unwrap_or_default(),
+        param("list").unwrap_or_default(),
         param("folderid").unwrap_or_default(),
     );
+    let n = format!("{user}{list}");
+    let also = if list.is_empty() {
+        String::new()
+    } else {
+        format!("&list={list}")
+    };
     let at = param("page").as_deref().and_then(number).unwrap_or(1);
     let second = at == 2;
     if second && knobs.folder_captcha {
@@ -886,9 +894,9 @@ fn folder_page(param: &dyn Fn(&str) -> Option<String>, knobs: &Knobs) -> Reply {
         .map(|k| format!(r#"<a href="/photo/{n}0{k}{how}"><img src="/images/thumbs/{n}-{k}.jpg"></a>"#))
         .collect();
     let more: String = (2..=count)
-        .map(|p| format!(r#" <a href="?userid={n}&folderid={f}&page={p}">{p}</a>"#))
+        .map(|p| format!(r#" <a href="?userid={user}&folderid={f}{also}&page={p}">{p}</a>"#))
         .collect();
-    let pages = format!(r#"<a href="?userid={n}&folderid={f}">1</a>{more}"#);
+    let pages = format!(r#"<a href="?userid={user}&folderid={f}{also}">1</a>{more}"#);
     page(format!("<div>{links}</div>{pages}"))
 }
 

@@ -38,7 +38,7 @@ use super::watch::{self, SELF_PAUSE_AFTER, Subscription, WatchKind, kind_of, nex
 use super::{Kind, Stop, StopWhy};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
-use crate::ports::favourites::folder_key;
+use crate::ports::favourites::folder_id;
 use crate::ports::list_pages::{ListPage, list_page_of};
 use crate::ports::naming::same_gallery;
 use crate::ports::port_util::site_of;
@@ -2800,7 +2800,7 @@ impl Inner {
             return Err(PAUSED.into());
         }
         let kind = list_page_of(url).ok_or_else(|| format!("Not a favourites folder or organizer: {url}"))?;
-        let key = folder_key(url, kind)?;
+        let key = folder_id(url, kind)?;
         let _claim = self.claim(&key);
         self.begin(url, kind, &key, how)
     }
@@ -2935,7 +2935,7 @@ impl Inner {
         let Some(kind) = list_page_of(url) else {
             return false;
         };
-        let Ok(key) = folder_key(url, kind) else {
+        let Ok(key) = folder_id(url, kind) else {
             return false;
         };
         let _claim = self.claim(&key);
