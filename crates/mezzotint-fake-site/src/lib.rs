@@ -351,7 +351,7 @@ impl Site {
         lock(&self.state).max_in_flight
     }
 
-    /// Bytes `/huge-chunked` got onto the wire before the client hung up.
+    /// Bytes `/huge-chunked` or the last `/sized/` picture got onto the wire before the client hung up.
     #[must_use]
     pub fn streamed(&self) -> u64 {
         lock(&self.state).streamed
@@ -463,6 +463,7 @@ async fn read_head(sock: &mut TcpStream) -> Option<(String, Vec<(String, String)
     Some((target, headers))
 }
 
+#[allow(clippy::too_many_lines)] // one request, its special bodies in order
 async fn serve(mut sock: TcpStream, state: Arc<Mutex<State>>, port: u16) {
     let Some((path, headers)) = read_head(&mut sock).await else {
         return;
@@ -538,6 +539,10 @@ async fn serve(mut sock: TcpStream, state: Arc<Mutex<State>>, port: u16) {
             }
         }
         lock(&state).in_flight -= 1;
+        return;
+    }
+    if path.starts_with("/sized/") && r.status == 200 {
+        send_sized(sock, out, &r.body, &state).await;
         return;
     }
     out.push_str(&format!(
@@ -1054,6 +1059,9 @@ fn pictures(path: &str, headers: &[(String, String)], knobs: &Knobs, count: usiz
     if let Some(x) = path.strip_prefix("/full/").and_then(|x| x.strip_suffix(".jpg")) {
         return Some(redirect(format!("/mini/{x}.jpg")));
     }
+    if let Some(r) = sized(path) {
+        return Some(r);
+    }
     if path.starts_with("/mini/") {
         return Some(typed(picture("mini", 0, 120), "image/jpeg"));
     }
@@ -1215,6 +1223,52 @@ pub fn picture(seed: &str, i: u32, width: u32) -> Vec<u8> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(key, out.clone());
+    out
+}
+
+/// `/sized/<w>x<h>.png`: a PNG of noise that size (big for its pixels), sent a piece at a time (`send_sized`).
+fn sized(path: &str) -> Option<Reply> {
+    let (w, h) = path.strip_prefix("/sized/")?.strip_suffix(".png")?.split_once('x')?;
+    Some(match (number(w), number(h)) {
+        (Some(w), Some(h)) if w > 0 && h > 0 && w * h <= 4 << 20 => typed(noise_png(w, h), "image/png"),
+        _ => reply(404, "not found"),
+    })
+}
+
+/// A `/sized/` picture a piece at a time, a little apart, and counted (`streamed`): a test sees how much was read
+/// before the client hung up.
+async fn send_sized(mut sock: TcpStream, mut head: String, body: &[u8], state: &Mutex<State>) {
+    head.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+    let mut ok = sock.write_all(head.as_bytes()).await.is_ok();
+    let mut sent = 0u64;
+    for piece in body.chunks(16 << 10) {
+        ok = ok && sock.write_all(piece).await.is_ok();
+        if !ok {
+            break;
+        }
+        sent += piece.len() as u64;
+        lock(state).streamed = sent;
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    let _ = sock.shutdown().await;
+    lock(state).in_flight -= 1;
+}
+
+/// A `width` × `height` PNG of noise: it hardly compresses, so its header is a small part of it.
+#[must_use]
+pub fn noise_png(width: u32, height: u32) -> Vec<u8> {
+    use image::ImageEncoder;
+    let mut h: u32 = 2_166_136_261;
+    let pixels: Vec<u8> = (0..width * height * 3)
+        .map(|k| {
+            h = (h ^ (h >> 15)).wrapping_mul(2_246_822_507) ^ k;
+            h.to_le_bytes()[1]
+        })
+        .collect();
+    let mut out = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut out)
+        .write_image(&pixels, width, height, image::ExtendedColorType::Rgb8)
+        .expect("encodes");
     out
 }
 

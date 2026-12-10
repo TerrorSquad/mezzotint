@@ -514,6 +514,9 @@ pub fn status_line(s: &JobSummary) -> String {
             if there > 0 {
                 let _ = write!(done, ", {there} already there");
             }
+            if c.too_small > 0 {
+                let _ = write!(done, ", {} too small", c.too_small);
+            }
             if c.failed > 0 {
                 let _ = write!(done, ", {}", failed_words(c));
             }
@@ -540,11 +543,16 @@ pub fn failed_words(c: &Counts) -> String {
     }
 }
 
-/// Whether a row offers Details: some of its pictures failed or wait for their full size, and its gallery is in
-/// sight (an address could name one that isn't).
+/// Whether a row offers Details: some of its pictures failed, wait for their full size or were too small, and its
+/// gallery is in sight (an address could name one that isn't).
 #[must_use]
 pub fn has_details(s: &JobSummary, hidden: bool) -> bool {
-    !hidden && s.counts.failed + s.counts.waiting > 0
+    !hidden && not_arrived(&s.counts) > 0
+}
+
+/// The pictures Details lists: failed, waiting for their full size, or under the smallest picture.
+fn not_arrived(c: &Counts) -> u64 {
+    c.failed + c.waiting + c.too_small
 }
 
 /// The card's status line: a queued or running download that is `held` says why it waits.
@@ -1462,8 +1470,8 @@ impl DownloadsView {
         let Some(d) = &self.details else { return };
         let row = self.rows.iter().find(|r| r.id == d.id);
         match row {
-            Some(r) if r.counts.failed + r.counts.waiting > 0 => {
-                let now = usize::try_from(r.counts.failed + r.counts.waiting).unwrap_or(usize::MAX);
+            Some(r) if not_arrived(&r.counts) > 0 => {
+                let now = usize::try_from(not_arrived(&r.counts)).unwrap_or(usize::MAX);
                 if d.pictures.is_some() && d.total != now {
                     let id = d.id.clone();
                     self.load_details(id, cx);
@@ -2346,6 +2354,15 @@ mod tests {
             "Done · 40 saved, 2 already there"
         );
         assert_eq!(status_line(&job(JobStatus::Stopped, c(1, 0, 0, 0, 4))), "Stopped");
+        // pictures under the smallest picture: counted, and Details lists them
+        let small = Counts {
+            filtered: 3,
+            too_small: 3,
+            ..c(7, 0, 0, 0, 10)
+        };
+        let done = job(JobStatus::Done, small);
+        assert_eq!(status_line(&done), "Done · 7 saved, 3 too small");
+        assert!(super::has_details(&done, false) && !super::has_details(&done, true));
         assert_eq!(
             status_line(&job(JobStatus::Done, c(10, 0, 1, 0, 11))),
             "Done with problems · 10 saved, 1 failed"

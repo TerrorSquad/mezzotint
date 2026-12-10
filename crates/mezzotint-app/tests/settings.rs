@@ -544,6 +544,111 @@ fn downloads_requests_a_minute(cx: &mut TestAppContext) {
     assert_eq!(engine.request_gaps(), (0, 500));
 }
 
+/// Settings › Downloads' Smallest picture: a common size saved and given to the running engine at once; Custom
+/// shows a field whose number is saved once it reads, anything else said under it and not saved.
+#[gpui_kit::test]
+fn downloads_smallest_picture(cx: &mut TestAppContext) {
+    use gpui_kit::component::IndexPath;
+    use gpui_kit::component::select::SelectEvent;
+    use mezzotint_app::settings::{SMALLEST_CHOICES, SideControls};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    cx.simulate_resize(gpui_kit::size(px(1280.), px(2400.)));
+    for _ in 0..50 {
+        frames(cx);
+        if view.read_with(cx, |app, _| app.downloads.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    // focus and blur reach their subscribers only in an active window
+    cx.update(|window, _| window.activate_window());
+    click(cx, "settings-cat-downloads");
+    frames(cx);
+    for id in [
+        "settings-smallest-long-side",
+        "settings-smallest-width",
+        "settings-smallest-height",
+    ] {
+        assert!(has(cx, id), "{id}");
+    }
+    assert!(!has(cx, "settings-smallest-width-custom"), "no field until Custom");
+    let engine = view.read_with(cx, |app, _| app.downloads.clone()).unwrap();
+    assert!(engine.smallest().is_off(), "off by default");
+    let sides: Vec<SideControls> = view.read_with(cx, |app, _| app.settings.as_ref().unwrap().smallest.clone());
+    // as the select does: the row picked, then confirmed
+    let choose = |side: usize, label: &'static str, cx: &mut VisualTestContext| {
+        let at = SMALLEST_CHOICES.iter().position(|c| *c == label).unwrap();
+        cx.update(|window, cx| {
+            sides[side].0.update(cx, |s, cx| {
+                s.set_selected_index(Some(IndexPath::new(at)), window, cx);
+                cx.emit(SelectEvent::Confirm(Some(label)));
+            });
+        });
+        frames(cx);
+    };
+    choose(0, "1920 px", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.smallest.long_side == Some(1920));
+    assert_eq!(engine.smallest().long_side, Some(1920), "the engine has it at once");
+
+    choose(1, "Custom", cx);
+    assert!(has(cx, "settings-smallest-width-custom"));
+    let field = sides[1].1.clone();
+    let typed = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| field.update(cx, |s, cx| s.focus(window, cx)));
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-a backspace"
+        } else {
+            "ctrl-a backspace"
+        });
+        cx.simulate_input(text);
+        frames(cx);
+    };
+    typed("wide", cx);
+    assert!(has(cx, "smallest-width-bad"));
+    typed("0", cx);
+    assert!(has(cx, "smallest-width-bad"), "under the bound");
+    assert_eq!(
+        view.read_with(cx, |app, _| app.prefs.downloads.smallest.width),
+        None,
+        "not saved"
+    );
+    // saved as typed, as the other Downloads fields are: 10000 reads, the 1 after it doesn't
+    typed("100001", cx);
+    assert!(has(cx, "smallest-width-bad"), "over the bound");
+    assert_eq!(
+        view.read_with(cx, |app, _| app.prefs.downloads.smallest.width),
+        Some(10000),
+        "the last good value"
+    );
+    // left with a size that doesn't read: the field shows what is saved again
+    let search = view.read_with(cx, |app, _| app.settings.as_ref().unwrap().search.clone());
+    let leave = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| search.update(cx, |s, cx| s.focus(window, cx)));
+        frames(cx);
+    };
+    leave(cx);
+    assert_eq!(field.read_with(cx, |f, _| f.value().to_string()), "10000");
+    assert!(!has(cx, "smallest-width-bad"));
+    // Custom picked and left empty: the select goes back to what is saved (Off), its field away
+    choose(2, "Custom", cx);
+    assert!(has(cx, "settings-smallest-height-custom"));
+    cx.update(|window, cx| sides[2].1.update(cx, |s, cx| s.focus(window, cx)));
+    leave(cx);
+    assert!(!has(cx, "settings-smallest-height-custom"));
+    let shown = sides[2].0.read_with(cx, |s, cx| s.selected_index(cx).map(|i| i.row));
+    assert_eq!(shown, Some(0), "Off");
+    typed("1500", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.smallest.width == Some(1500));
+    assert!(!has(cx, "smallest-width-bad"));
+    assert_eq!(engine.smallest().width, Some(1500));
+
+    choose(0, "Off", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.smallest.long_side.is_none());
+    assert_eq!(engine.smallest().long_side, None);
+}
+
 fn has(cx: &mut VisualTestContext, id: &'static str) -> bool {
     cx.update(|w, _| w.try_find(id).is_some())
 }

@@ -425,7 +425,8 @@ has them), \"refused by the site\", \"kept out by the site's robots.txt\" (the s
 stay away), \"timed out\", \"too large to save\" and the like. When they failed for different reasons, the row names \
 the most common one. **Details** on the row lists each picture that didn't arrive with its reason and address \
 (Esc closes it), and **Retry** tries them again. A download that failed as a whole says why first, and the site's \
-status code after it, such as \"Not found on the site (HTTP 404)\".
+status code after it, such as \"Not found on the site (HTTP 404)\". Pictures smaller than the smallest picture you \
+chose in Settings are counted as \"too small\" and listed in **Details** with their size.
 
 To hold everything at once, see [pausing everything](help:pause-everything). To send a page from your browser instead of pasting, see [Send to Mezzotint](help:send-to-mezzotint). To cap how \
 fast downloads go, or choose the hours they run, see [speed and hours](help:speed-and-hours). Download only what \
@@ -1926,7 +1927,8 @@ without a web address.",
         title: "Download speed and hours",
         keywords: &[
             "speed", "limit", "bandwidth", "slow", "hours", "schedule", "night", "time", "kb", "requests", "rate",
-            "minute", "pages", "pictures",
+            "minute", "pages", "pictures", "smallest", "small", "size", "resolution", "low", "pixels", "width",
+            "height", "long", "side",
         ],
         body: "\
 In **Settings**, under **Downloads**, **Speed limit** caps how fast Mezzotint downloads, in KB/s, for every \
@@ -1942,7 +1944,13 @@ Outside them, no download starts its next request (one under way finishes), and 
 \"Waiting for download hours\". Retries at night wait for the hours too: when the two never meet, Settings says so. \
 Find its galleries and a Test in the definition editor still run when you ask.
 
-None of these ever makes Mezzotint faster than a site's [pace](help:pace): each only slows it down.",
+None of these ever makes Mezzotint faster than a site's [pace](help:pace): each only slows it down.
+
+Under **Smallest picture**, **Long side**, **Width** and **Height** keep small pictures out of every download, \
+watched check and retry: pick a common size, or Custom to type any number of pixels. Every size you set must \
+hold. Mezzotint stops reading a picture as soon as its first bytes tell its size, so a small one costs only those \
+bytes, and nothing of it is saved. On Downloads, the row counts them (\"3 too small\") and its Details lists each \
+with its size. Videos are never held back by it.",
         place: Some(Place::Settings),
         show_me: Some("speed-limit"),
         tour: None,
@@ -2172,6 +2180,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \
+any number. Smaller pictures aren't downloaded, and Mezzotint stops reading one as soon as it knows its size.",
             "Upscale…, in a picture's menu, adds a copy twice or four times as big, its detail filled in by a model; the \
 original stays. It needs a small upscale model, downloaded from Settings › Search by look.",
             "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \

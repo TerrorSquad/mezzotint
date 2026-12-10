@@ -698,6 +698,7 @@ impl Downloads {
                 settings,
                 own_pace,
                 streaks: Mutex::default(),
+                smallest: Mutex::new(own.smallest),
             },
             jar,
             env,
@@ -995,6 +996,12 @@ impl Downloads {
         self.inner.ctx.net.set_request_gaps(page_ms, image_ms);
     }
 
+    /// The smallest picture the engine downloads now (`apply_prefs`).
+    #[must_use]
+    pub fn smallest(&self) -> own_prefs::Smallest {
+        self.inner.ctx.smallest()
+    }
+
     /// What `set_request_gaps` gave: pages, then pictures (ms, 0 for none).
     #[must_use]
     pub fn request_gaps(&self) -> (u64, u64) {
@@ -1046,9 +1053,10 @@ impl Downloads {
         self.inner.ctx.net.paused()
     }
 
-    /// `prefs.json`'s `downloads` (`own_prefs`) given to the running engine: the limits, the requests a minute and
-    /// Pause everything.
+    /// `prefs.json`'s `downloads` (`own_prefs`) given to the running engine: the limits, the requests a minute, the
+    /// smallest picture and Pause everything.
     pub fn apply_prefs(&self, p: own_prefs::DownloadPrefs) {
+        *lock(&self.inner.ctx.smallest) = p.smallest;
         let (kbps, hours) = p.limits();
         self.set_limits(kbps, hours);
         let (page_gap, image_gap) = p.request_gaps();
@@ -2196,6 +2204,8 @@ impl Inner {
             j.error = None;
             j.reason = None;
             j.added = Some(0); // "new this time" on its card
+            // added again, retried or resumed: what the smallest picture no longer keeps out is fetched this time
+            super::job::let_back_too_small(&mut j, self.ctx.smallest());
         }
         let me = self.clone();
         let owned = id.to_string();

@@ -9,7 +9,7 @@
 
 use mezzotint_core::download::cookies::load;
 use mezzotint_core::download::fetch::{
-    Ctx, FetchError, Got, JobRun, RETRY_DELAY_MS, answered, download_item, fetch_image,
+    Ctx, FetchError, Got, JobRun, RETRY_DELAY_MS, SIZE_PREFIX, answered, download_item, fetch_image, size_from_prefix,
 };
 use mezzotint_core::download::job::{FailReason, ItemStatus, Job, JobItem, ONLY_THUMB};
 use mezzotint_core::download::meta::{FileRecord, MetaUpdate, file_entry, update_meta};
@@ -89,6 +89,7 @@ async fn env_with(settings: &Value, key: Option<&str>) -> Env {
         settings,
         own_pace,
         streaks: Mutex::default(),
+        smallest: Mutex::default(),
     };
     Env { _d: d, data, ctx, site }
 }
@@ -855,4 +856,102 @@ async fn download_stores_jxl() {
         assert_eq!((it.width, it.height), (Some(16), Some(12)), "{path}");
         assert_eq!(e.picture("g", &saved), small, "{path}");
     }
+}
+
+// --- the smallest picture ----------------------------------------------------------------------------
+
+/// Noise `w` × `h` as RGB: it hardly compresses, so a picture's header is a small part of it.
+fn noise(w: u32, h: u32) -> image::RgbImage {
+    let mut x: u32 = 0x9e37_79b9;
+    image::RgbImage::from_fn(w, h, |_, _| {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        image::Rgb([x.to_le_bytes()[0], x.to_le_bytes()[1], x.to_le_bytes()[2]])
+    })
+}
+
+fn encoded(w: u32, h: u32, format: image::ImageFormat) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(noise(w, h))
+        .write_to(&mut out, format)
+        .unwrap();
+    out.into_inner()
+}
+
+/// The first `n` bytes of `bytes` (a small part of it) tell its size.
+fn tells(bytes: &[u8], n: usize, size: (u32, u32)) {
+    assert!(n < bytes.len(), "{n} of {}", bytes.len());
+    assert_eq!(size_from_prefix(&bytes[..n]), Some(size), "from {n} bytes");
+}
+
+#[test]
+fn prefix_tells_the_size() {
+    use image::ImageFormat;
+    tells(&encoded(640, 480, ImageFormat::Png), 1 << 10, (640, 480));
+    tells(&encoded(200, 100, ImageFormat::Gif), 1 << 10, (200, 100));
+    tells(&encoded(300, 200, ImageFormat::WebP), 1 << 10, (300, 200));
+    let jxl = std::fs::read("tests/fixtures/pictures/small.jxl").unwrap();
+    tells(&jxl, 16, (16, 12));
+    // a JPEG whose size comes after 100 KiB of APP1 (EXIF) blocks: still told within the prefix read
+    let jpeg = encoded(640, 480, ImageFormat::Jpeg);
+    let app1 = |len: u16| {
+        let mut b = vec![0xFF, 0xE1];
+        b.extend_from_slice(&len.to_be_bytes());
+        b.extend(std::iter::repeat_n(0u8, usize::from(len) - 2));
+        b
+    };
+    let mut big = jpeg[..2].to_vec();
+    big.extend(app1(0xFFFF));
+    big.extend(app1(0x9000));
+    big.extend_from_slice(&jpeg[2..]);
+    assert!(big.len() - jpeg.len() > 100 << 10);
+    tells(&big, (100 << 10) + (4 << 10), (640, 480));
+    const { assert!((100 << 10) + (4 << 10) < SIZE_PREFIX) };
+    assert_eq!(
+        size_from_prefix(&big[..90 << 10]),
+        None,
+        "inside the EXIF block: not yet"
+    );
+}
+
+/// `downloads.smallest`: a picture under it is stopped once its first bytes tell its size (one request, most of it
+/// never sent, nothing on disk) and Details says so; one over it downloads through that same request.
+#[tokio::test]
+async fn smallest_stops_reading_a_small_picture() {
+    use mezzotint_core::download::job::{TOO_SMALL, failed_pictures, summarize};
+    use mezzotint_core::download::own_prefs::Smallest;
+    let e = env().await;
+    *e.ctx.smallest.lock().unwrap() = Smallest {
+        long_side: Some(800),
+        ..Smallest::default()
+    };
+    let small = "/sized/640x480.png";
+    let mut it = e.item(0, &[small]);
+    assert_eq!(e.download(&mut it).await.unwrap(), None);
+    assert_eq!(it.status, ItemStatus::Filtered);
+    assert_eq!(
+        (it.width, it.height, it.error.as_deref()),
+        (Some(640), Some(480), Some(TOO_SMALL))
+    );
+    assert_eq!(e.hits(small), 1);
+    let whole = mezzotint_fake_site::noise_png(640, 480).len() as u64;
+    assert!(e.site.streamed() < whole / 2, "{} of {whole} sent", e.site.streamed());
+    assert!(e.files("g").is_empty() && e.pieces().is_empty(), "{:?}", e.pieces());
+    let mut j = job("g");
+    j.items.push(it);
+    assert_eq!(summarize(&j).counts.too_small, 1);
+    let (listed, total) = failed_pictures(&j);
+    assert_eq!((listed[0].why().as_str(), total), ("Too small (640 × 480)", 1));
+
+    let big = "/sized/1000x800.png";
+    let mut it = e.item(1, &[big]);
+    let saved = e.download(&mut it).await.unwrap().unwrap();
+    assert_eq!(
+        (it.status, it.width, it.height),
+        (ItemStatus::Saved, Some(1000), Some(800))
+    );
+    assert_eq!(e.hits(big), 1, "the same request carried on");
+    assert_eq!(e.files("g"), [saved]);
+    assert!(e.pieces().is_empty());
 }

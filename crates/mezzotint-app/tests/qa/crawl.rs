@@ -1210,6 +1210,7 @@ fn download_details(w: &mut World) {
             reason: Some(FailReason::Missing),
             code: Some(404),
             waiting: false,
+            too_small: None,
         };
         v.details = Some(Details {
             id: "crawl-details".into(),
