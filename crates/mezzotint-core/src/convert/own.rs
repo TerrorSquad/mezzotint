@@ -74,6 +74,8 @@ const OWN_FILES: &[&str] = &[
     "site-health.json",
     "themes.json",
     "views.json",
+    // the rebuild file's folder, salt and derived key (ADR 0031)
+    "rebuild.json",
     // installed plugins and their grants (ADR 0023)
     "plugins.json",
     "plugins/*",

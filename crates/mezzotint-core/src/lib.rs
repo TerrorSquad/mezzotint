@@ -30,6 +30,7 @@ pub mod places;
 pub mod ports;
 pub mod query;
 pub mod query_sql;
+pub mod rebuild;
 pub mod regroup;
 pub mod rules;
 pub mod sealed;

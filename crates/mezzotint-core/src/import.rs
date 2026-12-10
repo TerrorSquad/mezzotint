@@ -256,7 +256,7 @@ impl OpenLibrary {
     }
 
     /// Makes an empty folder for a new gallery: a random id with a key, else a free slug of its title.
-    fn new_folder(&self, title: &str) -> Result<String, LibraryError> {
+    pub(crate) fn new_folder(&self, title: &str) -> Result<String, LibraryError> {
         let images = &self.paths().images_dir;
         self.paths().mkdir_in_library(images)?;
         loop {

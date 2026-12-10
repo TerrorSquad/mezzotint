@@ -540,6 +540,8 @@ fn nothing_plain_left() {
     std::fs::write(data.join("stillroom/plugins.json"), r#"{"plugins":[]}"#).unwrap();
     // the automation rules (ADR 0025)
     std::fs::write(data.join("stillroom/rules.json"), r#"{"version":1,"rules":[]}"#).unwrap();
+    // the rebuild file's folder and derived key (ADR 0031)
+    std::fs::write(data.join("stillroom/rebuild.json"), r#"{"dir":"/elsewhere"}"#).unwrap();
     run(&data, Kind::Encrypt, None, &k(K2));
     assert!(
         !data.join("stillroom/index.db").exists(),
@@ -560,6 +562,7 @@ fn nothing_plain_left() {
         "stillroom/plugins/tidy.wasm",
         "stillroom/plugins.json",
         "stillroom/rules.json",
+        "stillroom/rebuild.json",
         "sessions/example.com.json",
     ] {
         assert!(files.iter().any(|x| x == f), "{f} is in the fixture");
