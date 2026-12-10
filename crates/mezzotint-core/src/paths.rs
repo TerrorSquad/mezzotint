@@ -259,3 +259,34 @@ fn locked_words(state: crate::key::KeyState) -> &'static str {
         _ => "missing",
     }
 }
+
+/// Why a remembered library isn't where it was left: moved (renamed or deleted too), or on a removable drive
+/// that isn't plugged in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Missing {
+    Moved,
+    Unplugged,
+}
+
+/// Removable-drive mounts and how many components after each name the mount point (`/media/<user>/<disk>`).
+const MOUNTS: &[(&str, usize)] = &[("/run/media", 2), ("/media", 2), ("/mnt", 1), ("/Volumes", 1)];
+
+/// `Unplugged` only when `path` is inside a removable-drive mount whose mount point doesn't exist; anything else
+/// is `Moved`. `exists` is passed in so tests need no drives; it is asked about the mount point only.
+pub fn why_missing(path: &Path, exists: &impl Fn(&Path) -> bool) -> Missing {
+    for &(prefix, depth) in MOUNTS {
+        let Ok(rest) = path.strip_prefix(prefix) else {
+            continue;
+        };
+        let parts: Vec<_> = rest.components().take(depth).collect();
+        // the mount point itself (a library at a drive's top) or inside it; the folder above holds no drive
+        if parts.len() == depth {
+            let mount = parts[..depth].iter().fold(PathBuf::from(prefix), |p, c| p.join(c));
+            if !exists(&mount) {
+                return Missing::Unplugged;
+            }
+        }
+        return Missing::Moved;
+    }
+    Missing::Moved
+}
