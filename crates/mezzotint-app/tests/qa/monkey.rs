@@ -11,7 +11,7 @@
 
 use super::crawl::{
     HUNG_FRAME, NEVER_CLICK, NEVER_RUN, TRASHED_BY_UNDO, Trail, UNDO_EXEMPT, World, everything, open_world,
-    open_world_at, show, trail, trail_forget,
+    open_world_at, show, trail, trail_forget, trash_free_digest,
 };
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
@@ -280,7 +280,8 @@ fn checked(w: &mut World, step: &Step, chosen: Option<Control>, digests: bool) -
         });
     }
     w.undo();
-    let left: Vec<String> = walk::digest_diff(&before, &w.digest())
+    // an undone restore trashes the gallery again under a new Trash folder: compare by gallery, as the crawler does
+    let left: Vec<String> = walk::digest_diff(&trash_free_digest(before.clone()), &trash_free_digest(w.digest()))
         .into_iter()
         .filter(|l| !l.starts_with(TRASHED_BY_UNDO))
         .collect();
