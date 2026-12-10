@@ -574,7 +574,7 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
-  up: ADR 0031, `rebuild.rs`).
+  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too).
 - Format identifiers (ADR 0010): sealed files start `MZTSEAL1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
   labels `mezzotint/content|names|db` (`key.rs`), a file's key from `mezzotint/file`; `key-check` holds
   `mezzotint-key-check-v1` (`key::CHECK_TEXT`); the passphrase wrap's associated data is `mezzotint-passphrase-v1`
@@ -674,6 +674,10 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   (`ONLY_THUMB`) for the night retry.
 - A cookie value never reaches a log, a job file, a note, an error, `Debug` output or the screen (counts and names
   only). `cookies.json` is 0600 and sealed with a key.
+- Sign-ins come only from the jar. **Import cookies.txt…** (Settings › Sign-ins, `sign_ins_view.rs`; core
+  `cookies::read_cookies_txt`, `Jar::import`) reads a file the owner picks (at most 4 MiB and 10,000 cookies, UTF-8),
+  files each cookie under its own domain's site (domain endings such as `.com` or `co.uk` refused) and never writes
+  or copies the picked file. **Forget** asks in its row first, with no undo: the jar is the engine's, not an `Edit`.
 - A favourites read asks only for pages (folder pages and photo pages) through `Net::fetch_page`, on the same lanes
   as downloads: never a thumbnail, a picture or a gallery page. A check stops it at once. Nothing reads by itself
   (not after a restart, not when a folder is listed), and a read never queues a download: only the Find panel's

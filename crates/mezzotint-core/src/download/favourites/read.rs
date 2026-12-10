@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use url::Url;
 
 /// What a read stopped by a site's check tells the owner to do.
-pub const CHECK_ADVICE: &str = "Try again later with Carry on.";
+pub const CHECK_ADVICE: &str = "Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.";
 
 /// `MAX_PAGES` as a read uses it; tests lower it to reach the cap. Process-wide: assumes nextest's process per test.
 #[doc(hidden)]
@@ -529,7 +529,7 @@ async fn walk(
             "galleries"
         };
         return Err(ReadError::Plain(format!(
-            "No {what} on this {}: is it empty, or only shown when signed in?",
+            "No {what} on this {}: is it empty, or only shown when signed in? Settings › Sign-ins adds your sign-in.",
             run.kind.what
         )));
     }

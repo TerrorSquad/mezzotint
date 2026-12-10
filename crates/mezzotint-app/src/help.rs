@@ -583,6 +583,43 @@ A picture whose full size isn't there yet, or a download that didn't finish, is 
         tour: None,
     },
     Topic {
+        id: "sign-ins",
+        title: "Sign-ins and cookies",
+        keywords: &[
+            "sign in", "signed in", "login", "log in", "cookies", "cookies.txt", "account", "members", "guests",
+            "firefox", "chrome", "chromium",
+        ],
+        body: "\
+Some sites show their full galleries, or their pictures' full size, only to people signed in. Mezzotint never \
+signs in by itself: it can use the sign-in you already have in your browser, from that site's cookies.
+
+To add one, sign in to the site in your browser, then export its cookies as a cookies.txt file:
+
+- In Firefox, open Add-ons and themes, search for an extension that exports cookies.txt and add it. Open the site, \
+signed in, and export its cookies with the extension.
+- In Chrome or Chromium, open the Chrome Web Store, search for an extension that exports cookies.txt and add it. \
+Open the site, signed in, and export its cookies with the extension. Edge and Brave take the same extensions.
+
+Export only the sites you want Mezzotint to use. Then, in **Settings** under **Sign-ins**, press \
+**Import cookies.txt…** and pick the file. Mezzotint says how many sites and cookies came in, and how many lines it \
+couldn't use. Each site's row shows how many cookies it holds and when the soonest expires; when a sign-in has \
+expired, sign in again in your browser and import a new file.
+
+What Mezzotint keeps: only the cookies, in its own cookies.json file in the library, sealed with the library's key \
+when the library is encrypted. Each cookie goes only to its own site, with Mezzotint's requests there. A cookie is \
+never shown, written to a log or given to a plugin. The file you pick is read once and never changed, copied or \
+kept, so you can remove it after.
+
+To stop using a sign-in, press **Forget** on its site's row, then **Forget** again. Mezzotint forgets that site's \
+cookies; your browser keeps its own.
+
+Signed in, a site sees Mezzotint's downloads as your account's. Use your own judgement and keep to the site's \
+rules: some limit what an account may download. Mezzotint still asks each site at its usual [pace](help:pace).",
+        place: Some(Place::Settings),
+        show_me: Some("sign-ins"),
+        tour: None,
+    },
+    Topic {
         id: "archive",
         title: "Fetching pictures you deleted before",
         keywords: &["deleted", "again", "archive", "removed", "skip", "redownload"],
@@ -1220,7 +1257,8 @@ library can be downloaded again from it.",
         keywords: &["rebuild", "sync", "cloud", "dropbox", "onedrive", "syncthing", "addresses", "download again", "lost"],
         body: "\
 A rebuild file is a small, sealed list of every gallery's title and the addresses its pictures came from, with \
-its tags, note and hidden or safe marks, your collections and your subscriptions. It holds no pictures, so it \
+its tags, note and hidden or safe marks, your collections, your subscriptions and the downloads that hadn't \
+saved a picture yet. It holds no pictures, so it \
 stays a few megabytes even for a big library. Keep it in a folder your sync program uploads (Dropbox, OneDrive, \
 Google Drive or Syncthing), and a lost library can be downloaded again from it, as long as the sites still have \
 the pictures.
@@ -1237,9 +1275,10 @@ a new one and the next file opens with it.
 
 To rebuild, choose Open rebuild file… in the File menu or the command palette ({key:app.palette}), or Rebuild \
 from a file… on the first start, which makes the new library first. Pick the file, type its rebuild passphrase \
-and press Open: Mezzotint says how many galleries, sites and pictures it holds, and which galleries have no \
-address and can't be fetched. Download makes each gallery and fetches its pictures again, as Repair does, at each \
-site's usual pace. Undo sets the galleries aside. Stars, ratings, colour labels, picture order and covers aren't \
+and press Open: Mezzotint says how many galleries, sites, pictures and unfinished downloads it holds, and which \
+galleries have no address and can't be fetched. Download makes each gallery and fetches its pictures again, as \
+Repair does, at each site's usual pace, and adds the unfinished downloads to **Downloads** again. Undo sets the \
+galleries aside. Stars, ratings, colour labels, picture order and covers aren't \
 in a rebuild file.",
         place: Some(Place::Settings),
         show_me: Some("rebuild-write"),
@@ -2183,6 +2222,8 @@ with the earlier version first, then add it to a new library.",
 any number. Smaller pictures aren't downloaded, and Mezzotint stops reading one as soon as it knows its size.",
             "Download settings and site sign-ins now come only from Mezzotint's own settings: files other programs \
 left in the library folder are no longer read.",
+            "Settings › Sign-ins lists the sites Mezzotint uses your sign-in for, each with how many cookies it holds \
+and when they expire. Import cookies.txt… brings a sign-in in from your browser, and Forget takes one out.",
             "Upscale…, in a picture's menu, adds a copy twice or four times as big, its detail filled in by a model; the \
 original stays. It needs a small upscale model, downloaded from Settings › Search by look.",
             "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \

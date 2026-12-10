@@ -1,6 +1,6 @@
 //! The rebuild file (ADR 0031): a sealed record of what the library downloaded (every gallery's title, sources and
-//! picture addresses, its tags, note and marks, the collections and the subscriptions), written into a folder the
-//! owner's sync program uploads, from which a library can be rebuilt by downloading it again.
+//! picture addresses, its tags, note and marks, the collections, the subscriptions and the downloads that haven't
+//! made their gallery yet), written into a folder the owner's sync program uploads, from which a library can be rebuilt by downloading it again.
 //!
 //! It is always sealed with a rebuild passphrase (Argon2id + AES-256-GCM, `passphrase.rs`'s wrap and bounds), never
 //! the library key: a plain library has none, and a new machine shouldn't need the recovery key. To write on its own
@@ -34,8 +34,8 @@ pub const FILE: &str = "rebuild.json";
 /// Format identifiers (ADR 0031): changing either makes older rebuild files unreadable.
 pub const MAGIC: &[u8; 8] = b"MZREBLD1";
 const AAD: &[u8] = b"mezzotint-rebuild-v1";
-/// The plaintext's version this build writes and reads.
-pub const VERSION: u32 = 1;
+/// The plaintext's version this build writes. It reads every version up to it (2 added `downloads`).
+pub const VERSION: u32 = 2;
 /// A bigger file isn't read at all.
 pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 /// The newest rebuild files kept in the folder.
@@ -168,7 +168,7 @@ pub fn open(bytes: &[u8], passphrase: &str) -> Result<Zeroizing<Vec<u8>>, Rebuil
 
 // ---- the contents ----
 
-/// What a rebuild file holds (version 1). Unknown keys are ignored on read; a newer version is refused.
+/// What a rebuild file holds (version 2). Unknown keys are ignored on read; a newer version is refused.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Contents {
@@ -182,6 +182,16 @@ pub struct Contents {
     pub collections: Vec<Collection>,
     #[serde(default)]
     pub subscriptions: Vec<Subscription>,
+    /// Downloads queued, running, paused or failed that haven't made their gallery yet.
+    #[serde(default)]
+    pub downloads: Vec<Download>,
+}
+
+/// An unfinished download: the address it was added with. (Adding has no choice of gallery: an address already in
+/// the library goes into that gallery by itself.)
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct Download {
+    pub url: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
@@ -249,6 +259,8 @@ pub struct Summary {
     pub sites: usize,
     pub collections: usize,
     pub subscriptions: usize,
+    /// Unfinished downloads, queued again by a rebuild.
+    pub downloads: usize,
     /// The titles of the galleries with no address: listed, never made.
     pub no_source: Vec<String>,
 }
@@ -273,6 +285,7 @@ impl Contents {
             sites: sites.len(),
             collections: self.collections.len(),
             subscriptions: self.subscriptions.len(),
+            downloads: self.downloads.len(),
             no_source: without.iter().map(|g| g.title.clone()).collect(),
         }
     }
@@ -288,7 +301,7 @@ pub fn read(bytes: &[u8], passphrase: &str) -> Result<Contents, RebuildError> {
     let plain = open(bytes, passphrase)?;
     let head: Head = serde_json::from_slice(&plain).map_err(|_| RebuildError::Damaged)?;
     match head.version {
-        VERSION => serde_json::from_slice(&plain).map_err(|_| RebuildError::Damaged),
+        1..=VERSION => serde_json::from_slice(&plain).map_err(|_| RebuildError::Damaged),
         v if v > VERSION => Err(RebuildError::Newer),
         _ => Err(RebuildError::Damaged),
     }
@@ -305,12 +318,24 @@ pub fn read_file(path: &Path, passphrase: &str) -> Result<Contents, RebuildError
 
 /// The library's record as it is now (`made` 0). Every gallery, hidden or not: the rebuild file is the owner's own
 /// record, sealed, like a backup, so it reads through the engine-side `every_gallery` and carries each gallery's
-/// hidden and safe marks for a rebuild to set again. The Trash is left out.
+/// hidden and safe marks for a rebuild to set again. The Trash is left out. The downloads come from the job files:
+/// each one not done whose gallery folder isn't there yet (a Repair or a subscription's check is left out: the gallery
+/// or the subscription brings it back).
 pub fn contents(lib: &OpenLibrary) -> Result<Contents, RebuildError> {
     let galleries = lib.every_gallery()?;
+    let images = &lib.paths().images_dir;
+    let mut jobs: Vec<_> = crate::download::job::load_jobs(lib)?
+        .into_iter()
+        .filter(|j| j.status != crate::download::job::JobStatus::Done && !j.repair && j.watch.is_none())
+        .filter(|j| j.name.as_ref().is_none_or(|n| !images.join(n).is_dir()))
+        .collect();
+    // in the order they were added, so a rebuild queues them as they were
+    jobs.sort_by(|a, b| (&a.created_at, &a.url).cmp(&(&b.created_at, &b.url)));
+    let downloads = jobs.into_iter().map(|j| Download { url: j.url }).collect();
     let marks = lib.gallery_marks()?;
     let mut out = Contents {
         version: VERSION,
+        downloads,
         ..Contents::default()
     };
     let mut at: HashMap<String, usize> = HashMap::new();
@@ -568,6 +593,8 @@ pub struct Applied {
     pub without_source: Vec<String>,
     /// Subscriptions added (those already watched are left as they are).
     pub subscriptions: usize,
+    /// Unfinished downloads queued again (through `Downloads::add`, as a click adds them).
+    pub downloads: usize,
     /// Sets the made galleries aside and puts the collections back as they were, as an import's undo does. The
     /// subscriptions added stay. Covers what was made when it stopped part-way too.
     pub undo: Option<Edit>,
@@ -580,13 +607,14 @@ pub struct Applied {
 /// its `gallery.json` the title, sources and recorded picture addresses (`files` entries with `src` and `page` but
 /// no `file`: Repair counts them lost and fetches them past the archive); then tags, note and marks, and the
 /// collections, as one `Edit::Batch` through the library's ordinary writers; then the subscriptions not already
-/// watched, through the engine (`dl`), their first check one interval away so it doesn't race the Repair. Makes no
-/// request: the caller queues each made gallery's Repair. Writes the library: off the UI thread.
+/// watched, through the engine (`dl`), their first check one interval away so it doesn't race the Repair; then the
+/// unfinished downloads, added as ordinary downloads (`Downloads::add`), which start on the usual lanes and pace.
+/// The caller queues each made gallery's Repair. Writes the library: off the UI thread.
 ///
 /// A failure part-way (a full disk, a folder that can't be made) never loses what was made: it stops making
 /// galleries, says why in `failed`, and still returns the names made and an undo for them. Only a failure before
 /// anything was made is an `Err`.
-#[allow(clippy::too_many_lines)] // the steps in order: folders, their files, the batch, the subscriptions
+#[allow(clippy::too_many_lines)] // the steps in order: folders, their files, the batch, subscriptions, downloads
 pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Result<Applied, RebuildError> {
     let mut out = Applied {
         without_source: c
@@ -706,6 +734,9 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
     undo.reverse();
     out.undo = (!out.made.is_empty()).then_some(Edit::Batch(undo));
     out.subscriptions = add_subscriptions(dl, c, now_ms);
+    // after the galleries: an address one of them holds goes into it, as any added address does
+    let urls: Vec<String> = c.downloads.iter().map(|d| d.url.clone()).collect();
+    out.downloads = dl.add(&urls).iter().filter(|r| r.is_ok()).count();
     out.failed = failed.map(|e| sentence(&e.to_string()));
     Ok(out)
 }

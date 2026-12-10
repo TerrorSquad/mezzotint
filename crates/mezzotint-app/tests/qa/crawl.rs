@@ -90,6 +90,11 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
          opens and cancels it",
     ),
     (
+        "sign-in-confirm-",
+        "Forget takes a site's cookies out of the engine's jar after asking in its row: the jar isn't a library file an \
+         edit writes, and an undo would keep the cookies' values on the undo stack",
+    ),
+    (
         "downloads.clear_finished",
         "finished jobs are the engine's records, not library content; nothing to restore",
     ),
@@ -1135,7 +1140,7 @@ macro_rules! settings_route {
 pub(super) fn settings_routes() -> Vec<Route> {
     assert_eq!(
         mezzotint_app::settings::Category::ALL.len(),
-        13,
+        14,
         "a new Settings page needs its route"
     );
     vec![
@@ -1146,12 +1151,13 @@ pub(super) fn settings_routes() -> Vec<Route> {
         settings_route!("settings security", 4),
         settings_route!("settings backup", 5),
         settings_route!("settings downloads", 6),
-        settings_route!("settings looks", 7),
-        settings_route!("settings desktop", 8),
-        settings_route!("settings keyboard", 9),
-        settings_route!("settings customise", 10),
-        settings_route!("settings statistics", 11),
-        settings_route!("settings about", 12),
+        settings_route!("settings sign-ins", 7),
+        settings_route!("settings looks", 8),
+        settings_route!("settings desktop", 9),
+        settings_route!("settings keyboard", 10),
+        settings_route!("settings customise", 11),
+        settings_route!("settings statistics", 12),
+        settings_route!("settings about", 13),
     ]
 }
 

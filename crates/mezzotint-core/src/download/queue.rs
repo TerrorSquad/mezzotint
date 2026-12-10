@@ -185,7 +185,8 @@ const READ_NOTES: [&str; 6] = [
     "slideshow lists all",
     "had the same number as another one",
 ];
-const BOT_CHECK_NOTE: &str = "The site showed a check Mezzotint can't answer. Try again later with Retry.";
+const BOT_CHECK_NOTE: &str = "The site showed a check Mezzotint can't answer. Try again later with Retry; if the site \
+                              lets people signed in past it, add your sign-in in Settings › Sign-ins.";
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -928,6 +929,39 @@ impl Downloads {
     /// `jobAction`. `false` when there is no such job, or the engine is shutting down.
     pub fn act(&self, id: &str, a: Action) -> bool {
         self.inner.act(id, a)
+    }
+
+    /// Settings › Sign-ins: each site in the cookie jar, its cookie count and soonest expiry. In memory only, and
+    /// never a cookie's name or value.
+    #[must_use]
+    pub fn sign_ins(&self) -> Vec<super::cookies::SignIn> {
+        self.inner.jar.sign_ins()
+    }
+
+    /// **Import cookies.txt…**: the file's cookies into the jar, each under its own site, then the jar written
+    /// (`cookies.json`, 0600, sealed with a key). Reads and writes: off the UI thread. The error is plain words with
+    /// nothing of the file in it.
+    pub fn import_cookies(&self, path: &Path, now_ms: u64) -> Result<super::cookies::Imported, String> {
+        let (cookies, ignored) = super::cookies::read_cookies_txt(path, now_ms).map_err(|e| e.to_string())?;
+        let mut got = self.inner.jar.import(cookies, now_ms);
+        got.ignored += ignored;
+        if got.cookies == 0 {
+            return Err(super::cookies::ImportError::Empty.to_string());
+        }
+        self.inner
+            .jar
+            .save(&self.inner.ctx.lib)
+            .map_err(|e| format!("Couldn't save the sign-ins: {e}"))?;
+        Ok(got)
+    }
+
+    /// **Forget**: every cookie of `site` out of the jar, then the jar written. Off the UI thread.
+    pub fn forget_sign_in(&self, site: &str) -> Result<(), String> {
+        self.inner.jar.forget(site);
+        self.inner
+            .jar
+            .save(&self.inner.ctx.lib)
+            .map_err(|e| format!("Couldn't save the sign-ins: {e}"))
     }
 
     /// What the screen shows, newest first. An in-memory copy: no file, index or network is read.

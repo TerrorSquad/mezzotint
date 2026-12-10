@@ -31,12 +31,16 @@ Mezzotint writes a **rebuild file**, a sealed record of what the library downloa
     nonce, and the AES-256-GCM ciphertext with associated data `mezzotint-rebuild-v1`.
   - **Read bounds:** `m` <= 1 GiB, `t` <= 20, `p` <= 16, a 16-byte salt and at most 64 MiB in all. Anything else is
     "damaged".
-  - **Plaintext:** JSON, version 1, holding:
+  - **Plaintext:** JSON, version 2, holding:
     - every gallery's title, sources, files (`src`, `page`), tags, note, and its hidden and safe marks;
     - collections, by gallery index;
-    - subscriptions: address, kind, interval, night only.
+    - subscriptions: address, kind, interval, night only;
+    - unfinished downloads (version 2, 2026-12-10): the address of each download queued, running, paused or failed
+      whose gallery folder isn't there yet (a Repair or a subscription's check is left out: its gallery or
+      subscription brings it back), in the order they were added. Adding has no choice of gallery, so only the
+      address is kept: an address a gallery already holds goes into it.
 
-    Unknown keys are ignored, and a newer version is refused in plain words.
+    Unknown keys are ignored, and a newer version is refused in plain words. Version 1 still reads (no downloads).
 - **What it leaves out:** stars, ratings, colour labels, picture order and covers. Those key on content-id file names,
   which change when a site serves other bytes, so they need matching by `src` first.
 - **Writing.**
@@ -49,13 +53,15 @@ Mezzotint writes a **rebuild file**, a sealed record of what the library downloa
 - **Rebuilding.**
   - **Where it starts:** **Open rebuild file…** in the ☰ menu and the palette, and **Rebuild from a file…** on the
     first screen, which first makes the new library.
-  - **Before anything is written:** the file is read with its passphrase and a summary shows the counts and the
-    galleries with no address.
+  - **Before anything is written:** the file is read with its passphrase and a summary shows the counts (galleries,
+    sites, pictures and unfinished downloads) and the galleries with no address.
   - **On Download:**
     - every gallery is made under a free name, with its `gallery.json` as recorded;
     - then its tags, note and marks, collections and subscriptions, all through the library's ordinary writers;
+    - then the unfinished downloads are added again through `Downloads::add`, as a click adds them;
     - then each gallery's Repair is queued, on the usual lanes, pace and archive.
-  - **Undo:** one Undo removes only the folders it made, as an import's does.
+  - **Undo:** one Undo removes only the folders it made, as an import's does. The downloads and subscriptions it
+    added stay, as any download does.
   - **Not by itself:** opening a file never downloads; nothing reads one by itself.
 
 ## Consequences

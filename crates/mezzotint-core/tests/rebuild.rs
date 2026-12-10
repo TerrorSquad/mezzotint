@@ -120,7 +120,7 @@ fn damaged() {
 #[test]
 fn newer_version_refused() {
     let mut c = one_gallery();
-    c.version = 2;
+    c.version = rebuild::VERSION + 1;
     let e = read(&sealed(&c), PASS).unwrap_err();
     assert!(matches!(e, RebuildError::Newer));
     assert_eq!(e.to_string(), "this rebuild file was made by a newer Mezzotint");
@@ -512,4 +512,40 @@ fn rebuild_failing_at_once_is_an_error() {
     let faults = Faults::under(&b.data.join("images"));
     faults.add(&[Op::Open], 0, None, Fault::Full);
     assert!(rebuild::apply(&b.lib, &b.dl, &one_gallery(), NOW).is_err());
+}
+
+/// Downloads queued but not yet a gallery are in the file, and a rebuild queues them again as ordinary downloads,
+/// beside the galleries it makes. Both engines are paused: nothing is requested.
+#[test]
+fn unfinished_downloads_queued_again() {
+    cheap();
+    let d = tempfile::tempdir().unwrap();
+    let a = engine(&d.path().join("a"));
+    a.dl.set_paused_all(true);
+    let made = rebuild::apply(&a.lib, &a.dl, &one_gallery(), NOW).unwrap();
+    assert_eq!((made.made.len(), made.downloads), (1, 0));
+    let urls = [
+        "https://example.org/g/queued-1".to_string(),
+        "https://example.org/g/queued-2".to_string(),
+    ];
+    assert!(a.dl.add(&urls).iter().all(Result::is_ok));
+    let c = contents(&a.lib).unwrap();
+    assert_eq!(c.version, rebuild::VERSION);
+    assert_eq!(c.galleries.len(), 1);
+    let listed: Vec<&str> = c.downloads.iter().map(|d| d.url.as_str()).collect();
+    assert_eq!(listed, urls.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(c.summary().downloads, 2);
+    // through the sealed file and back
+    let back = read(&sealed(&c), PASS).unwrap();
+    assert_eq!(back, c);
+
+    let b = engine(&d.path().join("b"));
+    b.dl.set_paused_all(true);
+    let applied = rebuild::apply(&b.lib, &b.dl, &back, NOW).unwrap();
+    assert_eq!((applied.made.len(), applied.downloads), (1, 2));
+    let mut queued: Vec<String> = b.dl.snapshot().into_iter().map(|j| j.url).collect();
+    queued.sort();
+    assert_eq!(queued, urls);
+    a.dl.shutdown();
+    b.dl.shutdown();
 }
