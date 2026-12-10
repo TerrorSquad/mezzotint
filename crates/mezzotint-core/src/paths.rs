@@ -225,7 +225,9 @@ pub fn remember_data_dir(env: &impl Fn(&str) -> Option<String>, data_dir: &Path)
 
 /// Start over's last step (ADR 0028): forgets the remembered data folder, only when it names `data_dir` (as written or
 /// as the same real folder), then Mezzotint's per-user folder when that leaves it empty. True when it was forgotten.
+/// This library's row in the recent libraries goes first, whatever is remembered (the file with its last row).
 pub fn forget_data_dir(env: &impl Fn(&str) -> Option<String>, data_dir: &Path) -> std::io::Result<bool> {
+    crate::recents::forget(env, data_dir)?;
     let Some(file) = remembered_file(env) else {
         return Ok(false);
     };

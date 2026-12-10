@@ -55,6 +55,7 @@ mod ports;
 mod prepare;
 mod query;
 mod rebuild;
+mod recents;
 mod regroup;
 mod repair;
 mod repo_files;
