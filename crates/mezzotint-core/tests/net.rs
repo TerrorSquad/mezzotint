@@ -133,7 +133,7 @@ async fn pictures_at_once() {
         let site = start("127.0.0.1").await;
         let mut s = Setup::default();
         if let Some(n) = limit {
-            s.settings["sites"] = json!({ "127.0.0.1": { "imageConcurrency": n } });
+            s.settings["imageConcurrency"] = json!(n);
         }
         let e = env(s);
         let all = (0..8).map(|i| {
