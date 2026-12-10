@@ -6,6 +6,7 @@ pub mod cookies;
 pub mod favourites;
 pub mod fetch;
 pub mod health;
+pub mod history;
 pub mod job;
 pub mod merge;
 pub mod meta;

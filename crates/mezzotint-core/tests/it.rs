@@ -29,6 +29,7 @@ mod fuzz_corpus;
 mod gallery;
 mod health;
 mod histogram;
+mod history;
 mod import;
 mod index;
 mod jobs;

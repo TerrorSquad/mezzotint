@@ -537,6 +537,12 @@ fn nothing_plain_left() {
     std::fs::write(data.join("mezzotint/rules.json"), r#"{"version":1,"rules":[]}"#).unwrap();
     // the rebuild file's folder and derived key (ADR 0031)
     std::fs::write(data.join("mezzotint/rebuild.json"), r#"{"dir":"/elsewhere"}"#).unwrap();
+    // every address worked with (ADR 0035)
+    std::fs::write(
+        data.join("mezzotint/history.json"),
+        r#"{"v":1,"entries":[{"url":"https://example.org/g/1","kind":"gallery","at":1,"outcome":{"is":"queued"},"gallery":"alpha"}]}"#,
+    )
+    .unwrap();
     run(&data, Kind::Encrypt, None, &k(K2));
     assert!(
         !data.join("mezzotint/index.db").exists(),
@@ -556,6 +562,7 @@ fn nothing_plain_left() {
         "mezzotint/plugins.json",
         "mezzotint/rules.json",
         "mezzotint/rebuild.json",
+        "mezzotint/history.json",
         "mezzotint/cookies.json",
     ] {
         assert!(files.iter().any(|x| x == f), "{f} is in the fixture");
