@@ -48,7 +48,7 @@ library stays encrypted, and nothing leaves your computer unless you click.
 
 ## Install
 
-**macOS** (Apple silicon or Intel):
+**macOS** (Apple silicon):
 
 ```sh
 brew install --cask terrorsquad/tap/mezzotint

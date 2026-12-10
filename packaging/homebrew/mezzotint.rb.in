@@ -1,15 +1,12 @@
-# The Homebrew cask in TerrorSquad/homebrew-tap (Casks/mezzotint.rb), filled with the version and the two zips'
+# The Homebrew cask in TerrorSquad/homebrew-tap (Casks/mezzotint.rb), filled with the version and the Apple-silicon zip's
 # SHA-256 and pushed by tools/macos-release.sh (run on a Mac) on each release, without these top comment lines. The
-# zips are that script's Mezzotint-<version>-macos-<arch>.zip (cask_names_release_files). Mezzotint.app is signed
+# zips are that script's Mezzotint-<version>-macos-aarch64.zip (cask_names_release_files); no Intel build since 0.5.0. Mezzotint.app is signed
 # ad hoc only (ADR 0026): the caveat says how to open it the first time.
 cask "mezzotint" do
-  arch arm: "aarch64", intel: "x86_64"
-
   version "@VERSION@"
-  sha256 arm:   "@SHA256_AARCH64@",
-         intel: "@SHA256_X86_64@"
+  sha256 "@SHA256_AARCH64@"
 
-  url "https://github.com/TerrorSquad/mezzotint/releases/download/v#{version}/Mezzotint-#{version}-macos-#{arch}.zip"
+  url "https://github.com/TerrorSquad/mezzotint/releases/download/v#{version}/Mezzotint-#{version}-macos-aarch64.zip"
   name "Mezzotint"
   desc "Browse, view and download image galleries"
   homepage "https://github.com/TerrorSquad/mezzotint"
@@ -20,6 +17,7 @@ cask "mezzotint" do
   end
 
   # Info.plist asks for macOS 11 (install.rs), older than any Homebrew supports: no minimum to state
+  depends_on arch: :arm64
   depends_on :macos
 
   app "Mezzotint.app"

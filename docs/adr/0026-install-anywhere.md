@@ -42,6 +42,9 @@ it was written, for the reasoning.
   attestation: only CI can make one) and pushes the filled `packaging/homebrew/mezzotint.rb.in` with the owner's own
   git access. The tap's CI deploy key and `HOMEBREW_TAP_SSH_KEY` are gone. dist's combined `sha256.sum` therefore lists only dist's own files. The build commit reaches About through
   dist's `github-build-setup` (`.github/build-setup.yml`).
+  Amended 2026-12-10: no Intel build from 0.5.0 on (the owner: Apple silicon came out six years ago). The script
+  builds Apple silicon only, and the cask names one zip and says `depends_on arch: :arm64`, so Homebrew tells an Intel
+  Mac plainly instead of installing an app that won't run. Earlier releases keep their Intel zips.
 
 ## Context
 

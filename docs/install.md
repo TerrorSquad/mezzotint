@@ -24,8 +24,8 @@ xattr -dr com.apple.quarantine /Applications/Mezzotint.app
 
 (Right-click › Open no longer gets past this on macOS 15 Sequoia and later.)
 
-Without Homebrew: download `Mezzotint-<version>-macos-aarch64.zip` (Apple silicon) or `-x86_64.zip` (Intel) from
-the release, unzip it, move Mezzotint.app to Applications and open it the same way.
+Without Homebrew: download `Mezzotint-<version>-macos-aarch64.zip` from the release (Apple silicon only: there is no
+Intel build since 0.5.0), unzip it, move Mezzotint.app to Applications and open it the same way.
 
 ## Linux
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The macOS half of a release, run by hand on a Mac once the Release workflow has published the tag (CI builds only
-# Linux, to spare macOS minutes): builds Mezzotint for Apple silicon and Intel from the tag, packs Mezzotint.app per
-# architecture (signed ad hoc, ADR 0026), uploads Mezzotint-<version>-macos-<arch>.zip and its .sha256 to the release,
+# Linux, to spare macOS minutes): builds Mezzotint for Apple silicon from the tag (no Intel build since 0.5.0: ADR 0026,
+# amended 2026-12-10), packs Mezzotint.app (signed ad hoc), uploads Mezzotint-<version>-macos-aarch64.zip and its .sha256 to the release,
 # adds the macOS rows to the release notes and pushes the filled cask to TerrorSquad/homebrew-tap.
 #   tools/macos-release.sh v1.2.3
 # Needs: rustup, gh (signed in, write access here), git with push access to the tap. Builds in a clean worktree of
@@ -22,10 +22,10 @@ git fetch -q origin "refs/tags/$tag:refs/tags/$tag"
 git worktree add -q --detach "$work/src" "$tag"
 trap 'git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true' EXIT
 
-# the Rust mise.toml pins, both targets
+# the Rust mise.toml pins, for Apple silicon
 rust=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' "$work/src/mise.toml")
 rustup toolchain install "$rust" --profile minimal --no-self-update \
-  --target aarch64-apple-darwin --target x86_64-apple-darwin
+  --target aarch64-apple-darwin
 export RUSTUP_TOOLCHAIN=$rust
 MEZZOTINT_BUILD_COMMIT=$(git rev-parse "$tag^{commit}")
 export MEZZOTINT_BUILD_COMMIT
@@ -33,15 +33,15 @@ export MEZZOTINT_BUILD_COMMIT
 # Not --locked, like dist's Linux build: every dependency stays as Cargo.lock pins it, but a lock whose workspace
 # crates lag the tag's version (v0.2.0's: release-please bumped only two of them then) is brought up to date in place
 # instead of stopping the build.
-for arch in aarch64 x86_64; do
+for arch in aarch64; do
   target=$arch-apple-darwin
   (cd "$work/src" && cargo build --release --target "$target" -p mezzotint-app --features cli --bin mezzotint --bin mezzotint-cli)
 done
 
-# Mezzotint.app per architecture: the bundle `mezzotint --install-app` writes (by this Mac's own build), each
-# architecture's two binaries put in, then signed ad hoc again, the CLI first (nested code)
+# Mezzotint.app: the bundle `mezzotint --install-app` writes (by this Mac's own build), the
+# two binaries put in, then signed ad hoc again, the CLI first (nested code)
 host=$(uname -m | sed 's/arm64/aarch64/')
-for arch in aarch64 x86_64; do
+for arch in aarch64; do
   bins=$work/src/target/$arch-apple-darwin/release
   "$work/src/target/$host-apple-darwin/release/mezzotint" --install-app --to "$work/out/$arch"
   app=$work/out/$arch/Mezzotint.app
@@ -60,8 +60,7 @@ gh release upload "$tag" --repo "$repo" --clobber "$work"/out/Mezzotint-*-macos-
 notes=$(gh release view "$tag" --repo "$repo" --json body --jq .body)
 if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
   url="https://github.com/$repo/releases/download/$tag"
-  rows="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-aarch64.zip]($url/Mezzotint-$version-macos-aarch64.zip) |
-| macOS, Intel | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-x86_64.zip]($url/Mezzotint-$version-macos-x86_64.zip) |"
+  rows="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-aarch64.zip]($url/Mezzotint-$version-macos-aarch64.zip) |"
   # through the environment: macOS's awk refuses a newline in a -v value
   ROWS=$rows awk '{ print } /^\| --- \| --- \|$/ && !done { print ENVIRON["ROWS"]; done = 1 }' <<<"$notes" \
     | sed 's|^Every file has|The macOS app isn'"'"'t signed by an Apple Developer ID: the first time, click Open Anyway in System Settings › Privacy \& Security, or run `xattr -dr com.apple.quarantine /Applications/Mezzotint.app`. Every file has|' \
@@ -73,7 +72,7 @@ fi
 sha() { cut -d' ' -f1 "$work/out/Mezzotint-$version-macos-$1.zip.sha256"; }
 git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
 mkdir -p "$work/tap/Casks"
-sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" -e "s/@SHA256_X86_64@/$(sha x86_64)/" \
+sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" \
   "$root/packaging/homebrew/mezzotint.rb.in" >"$work/tap/Casks/mezzotint.rb"
 if grep -n '@[A-Z0-9_]*@' "$work/tap/Casks/mezzotint.rb"; then echo "macos-release: an unfilled placeholder" >&2; exit 1; fi
 cd "$work/tap"
