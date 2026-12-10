@@ -1,6 +1,11 @@
 # The Mezzotint website
 
-Plain HTML, one stylesheet (`style.css`), no scripts, no build step. Everything the pages load is in this folder.
+Plain HTML, one stylesheet (`style.css`), no scripts. Everything the pages load is in this folder.
+
+`guide/*.html` and `whats-new.html` are made by `tools/site.py` (`mise run site`, Python's standard library only)
+from `docs/guide/*.md` and `CHANGELOG.md`. The guide's pages are committed (edit the Markdown, run it, commit both;
+`mise run check` fails when they are stale); `whats-new.html` isn't, since release-please changes the changelog, and
+the `pages` workflow makes it before it uploads. The rest is written by hand.
 
 Published by the `pages` workflow (started by hand).
 

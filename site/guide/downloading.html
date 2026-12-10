@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Downloading · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: downloading." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/downloading.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>Downloading</h1>
+<p>Go to <strong>Downloads</strong>, paste a gallery address in the box and press <strong>Download</strong>. Ctrl+L puts the cursor in the box. Download only what you have the right to save.</p>
+<p>Pasting several addresses, or text with addresses in it, lists them above the box to pick from: those Mezzotint recognises as galleries come ticked. Untick what you don't want and press <strong>Download</strong>. <strong>Open a list of addresses…</strong>, under <strong>Options</strong> below the box, does the same with a text file (up to 1 MB, 1000 addresses).</p>
+<h2 id="your-downloads">Your downloads</h2>
+<p>Each download gets a row under <strong>Recent</strong> with its progress and buttons to stop, resume, retry or remove it; a finished one's <strong>Open</strong> shows its gallery. The pills list <strong>All</strong>, <strong>Active</strong>, <strong>Failed</strong> or <strong>Done</strong>, and <strong>Clear finished</strong> takes the done and failed ones off the list (their galleries stay). Downloads carry on after a restart.</p>
+<p>When pictures don't arrive, the row says why in plain words ("3 not found on the site", "kept out by the site's robots.txt", "too small"). <strong>Details</strong> lists each with its reason, and <strong>Retry</strong> tries them again. A strip above the list says what needs you (a site asking for a check, downloads that found nothing, a full disk, a big download waiting for your yes), and the sidebar's Downloads row counts them. <strong>Retry all</strong> tries every failed one again.</p>
+<h2 id="full-size-only">Full size only</h2>
+<p>Mezzotint downloads every picture at full size, never a thumbnail in its place: a picture whose full size isn't there yet waits and is tried again at night.</p>
+<h2 id="the-pace">The pace</h2>
+<p>Mezzotint asks each site politely, so the site doesn't slow you down or block you: one page at a time per site, a few pictures at once at most, with a pause between requests. It follows robots.txt and its crawl delay, and when a site says "too many requests" it waits as long as asked. What didn't finish is tried again at night, between 01:00 and 06:00, once an hour, up to ten times. All of this can be slowed further in <a href="download-settings.html">Download settings</a>, never made faster.</p>
+<h2 id="send-to-mezzotint">Send to Mezzotint</h2>
+<p>On Downloads, press <strong>Send to Mezzotint</strong>, then <strong>Copy bookmarklet</strong>, and paste it as a bookmark's address. On a gallery the bookmark sends that gallery; on a page of galleries, every gallery link that looks like <strong>Gallery links look like</strong>; on a favourites folder, the folder. What arrives waits on Downloads with a tick beside each address: nothing downloads until you press <strong>Download</strong>.</p>
+<h2 id="pictures-you-deleted-before">Pictures you deleted before</h2>
+<p>Mezzotint remembers every picture it saved, so one you deleted isn't downloaded again. To fetch them anyway, open <strong>Options</strong> under the box and tick <strong>Fetch pictures I deleted before</strong>: it counts for that one download.</p>
+<h2 id="repair">Repair</h2>
+<p><strong>Repair</strong>, in a gallery's right-click menu, downloads what the gallery is missing from the pages it came from: pictures that failed or waited, and pictures lost on disk. A picture you moved to the Trash stays away.</p>
+<h2 id="pause-everything">Pause everything</h2>
+<p><strong>Pause downloads</strong>, the switch at the foot of the sidebar (also in the Downloads menu, the tray and the palette), holds every download, Find read and watched check, and is remembered after a restart. Pictures under way finish; nothing new starts. <strong>Resume</strong> lets them go.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

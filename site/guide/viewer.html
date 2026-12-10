@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The viewer · Mezzotint</title>
+    <meta name="description" content="The Mezzotint guide: the viewer." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="canonical" href="https://terrorsquad.github.io/mezzotint/guide/viewer.html" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href=".././"><img src="../icon.svg" alt="" width="28" height="28" /><span>Mezzotint</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href=".././#features">Features</a></li>
+            <li><a href="../guide/" aria-current="page">Guide</a></li>
+            <li><a href="../whats-new.html">What's new</a></li>
+            <li><a href="../privacy.html">Privacy</a></li>
+            <li><a href="../faq.html">FAQ</a></li>
+            <li><a href=".././#install">Install</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="wrap narrow">
+<p class="lede"><a href="./">Guide</a></p>
+<h1>The viewer</h1>
+<p>Click a picture in a gallery to open it. The viewer is always dark, whatever the theme, and the sidebar folds away while it shows (B brings it back).</p>
+<ul><li>Left and Right show the previous and next picture, Home and End the first and last; Shift with an arrow goes to the previous or next gallery. Pointing at a side shows an arrow for the same step.</li><li>Scroll to zoom and drag to move round. F switches between fitting, filling and the picture's own size.</li><li>I shows the details, Shift+F full screen, H hides the controls, Esc closes a panel, zooms out or leaves.</li><li>Right-click for the star, the details, tags, <strong>Copy picture</strong>, <strong>Open the source page</strong>, setting aside and more.</li><li>R and Shift+R turn the picture, X mirrors it: only what you see, never the file, and the next picture opens upright.</li></ul>
+<p>Press <strong>?</strong> in the viewer for every key.</p>
+<h2 id="details">Details</h2>
+<p>The details show the <strong>Aspect ratio</strong>, when it was <strong>Taken</strong>, the <strong>Camera</strong>, the <strong>Exposure</strong>, a generated picture's <strong>Generation</strong> data (prompt, seed, model) and a <strong>Histogram</strong>. Where a picture was taken shows only after <strong>Show location</strong>, as text, until the next picture. Mezzotint reads this only while the details show and never saves, searches or sends it. Downloads and imports have their camera data removed, so most show none.</p>
+<h2 id="animations">Animations</h2>
+<p>GIF, animated WebP and animated PNG play while on screen; grids show the first frame. K pauses or plays, comma and full stop step a frame. When the system asks for less motion, animations start paused. A very large one shows as a still.</p>
+<h2 id="spread-and-strip">Spread and strip</h2>
+<p>V goes through <strong>Single</strong>, <strong>Spread</strong> (two pages side by side, like a book) and <strong>Strip</strong> (every picture one under another); the <strong>View</strong> button in the top bar names them too. A spread can read <strong>Right to left</strong> and show the <strong>Cover alone</strong>. Both draw stills at fit: no zoom, turning or animation.</p>
+<h2 id="trackpad-mouse-and-bars">Trackpad, mouse and bars</h2>
+<p>A sideways swipe shows the next or previous picture, once per swipe; a pinch zooms; the mouse's side buttons step. A click on the picture hides the top bar and the filmstrip, another brings them back. On the Viewer &amp; Slideshow page of Settings choose what the <strong>Filmstrip and bars</strong> do (fade when idle, or stay), what happens <strong>At the last picture</strong> (stop, or go back to the first), what the <strong>Mouse wheel</strong> and a <strong>Double-click</strong> do and whether <strong>Swipe to change pictures</strong> is on.</p>
+<h2 id="copy-picture">Copy picture</h2>
+<p><strong>Copy picture</strong> (Ctrl+C in the viewer, or a picked picture in a gallery) puts it on the clipboard as a PNG, never through a file. From an encrypted library it leaves the clipboard after a minute, at a lock, at the panic key and when Mezzotint quits, unless you copied something else since. A clipboard manager may keep its own copy. On Wayland other programs can't paste it yet.</p>
+<h2 id="the-source-page">The source page</h2>
+<p><strong>Open the source page</strong> opens the web page a picture or gallery was downloaded from in your browser: only web pages, one per click, never under the cover.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
+        <ul>
+          <li><a href="../guide/">Guide</a></li>
+          <li><a href="../privacy.html">Privacy</a></li>
+          <li><a href="../faq.html">FAQ</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

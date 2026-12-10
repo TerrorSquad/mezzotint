@@ -107,11 +107,16 @@ run = [
   "typos",
   "tools/scrub/tree.sh",
   "tools/check-dist.sh",
+  "python3 tools/site.py --check",
   "cargo clippy --workspace --all-targets -- -D warnings",
   "cargo machete",
   "cargo deny check",
   "tools/check-tests.sh",
 ]
+
+[tasks.site]
+description = "Build the site's guide (docs/guide/) and What's new (CHANGELOG.md) into site/; commit the guide"
+run = "python3 tools/site.py"
 
 [tasks.scrub]
 description = "Scan every commit of every ref for secrets, personal paths, big blobs and images: report in target/scrub/ (read only)"

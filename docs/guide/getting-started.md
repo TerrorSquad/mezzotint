@@ -1,0 +1,50 @@
+# Getting started
+
+Mezzotint keeps your galleries in a library: a folder on your computer.
+
+## The first start
+
+Mezzotint offers two choices: **Start a new library** makes the folder it suggests and opens it, and **Open a
+library…** picks one you already have. **Rebuild from a file…** makes a new library from a
+[rebuild file](backup.md#the-rebuild-file).
+
+To use another library later, choose **Switch library…** (the More menu on Galleries, the File menu or the palette).
+The library open now closes, as a lock closes it.
+
+A new library isn't encrypted. While Galleries is empty it offers to encrypt it: the easiest time to do it. See
+[Encryption](encryption.md).
+
+## Getting around
+
+The sidebar takes you round: **Galleries** (every gallery), **Starred** (every starred picture), **Downloads**
+(paste gallery addresses), **Import**, **Duplicates**, **Trash** and **Settings**. Privacy, Help and **Find
+anything** sit at its foot. **Find anything** (Ctrl+K) finds an action, a gallery or a setting by typing: see
+[Keyboard](keyboard.md).
+
+On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button at the foot
+of the sidebar, or F10.
+
+The first time a library opens, a one-line welcome says where to begin: **Take the tour** shows you round and
+**Skip** puts it away.
+
+## Tours
+
+A tour shows you round one part of Mezzotint a control at a time: it goes where the control is, rings it, and a
+card says what it does. There are four: First look, Downloading, Privacy and Organising. Start one with **Take a
+tour…** (the Help menu, ☰ or the palette). Next, the right arrow or Enter go on; Back or the left arrow go back;
+Skip tour or Esc ends it, and you are back where you began. The cover, the panic key and a lock end a tour at once.
+
+## Where your files are
+
+Inside the library folder, `images` holds a folder per gallery with its pictures (named by their content) and small
+files for stars, order and details; `thumbs` holds thumbnails; `mezzotint` holds Mezzotint's own files (the index,
+settings, downloads in progress, watched sites and your site definitions). Back up the whole folder to keep
+everything. To use another folder, start Mezzotint with `MEZZOTINT_DATA_DIR` set to it.
+
+Mezzotint never deletes a picture you have by itself: deleting sets it aside in the [Trash](trash-and-undo.md) for
+30 days.
+
+## What it opens
+
+JPEG, PNG, GIF, WebP, TIFF, BMP and JPEG XL. Animated GIF, WebP and PNG play; an animated JPEG XL shows its first
+frame. HEIC and AVIF aren't supported. A [plugin](plugins.md) can add a format.
