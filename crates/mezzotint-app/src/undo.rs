@@ -486,6 +486,7 @@ mod tests {
         let add = Edit::AddPictures {
             gallery: "g".into(),
             pictures: vec![PictureBytes::new(vec![1]), PictureBytes::new(vec![2])],
+            after: None,
         };
         assert_eq!(describe(&add), "Added 2 pictures");
         let made = Edit::Imported {

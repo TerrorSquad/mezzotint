@@ -108,8 +108,12 @@ fn file_len(p: &Path) -> Option<u64> {
 /// Ready only when every file has its pinned size; Missing when nothing (not even a piece) is there yet.
 #[must_use]
 pub fn model_state(own_dir: &Path) -> ModelState {
-    let dir = own_dir.join(DIR);
-    let files = files();
+    state_of(&own_dir.join(DIR), files())
+}
+
+/// `model_state` for any pinned files in `dir` (the face model's too, `faces.rs`).
+#[must_use]
+pub fn state_of(dir: &Path, files: &[ModelFile]) -> ModelState {
     let ready = files
         .iter()
         .filter(|f| file_len(&dir.join(f.name)) == Some(f.bytes))
@@ -124,20 +128,20 @@ pub fn model_state(own_dir: &Path) -> ModelState {
     }
 }
 
-/// Fetches each file that isn't at its pinned size, one after another. `done` and `total` count bytes over all four
-/// files (files already in place count as done).
+/// Fetches each of `files` into `dir` that isn't at its pinned size, one after another. `done` and `total` count
+/// bytes over all the files (files already in place count as done).
 pub async fn fetch_missing(
     net: &Net,
-    own_dir: &Path,
+    dir: &Path,
+    files: &[ModelFile],
     done: &AtomicU64,
     total: &AtomicU64,
     stop: &Stop,
 ) -> Result<(), NetError> {
     use std::sync::atomic::Ordering::SeqCst;
-    let dir = own_dir.join(DIR);
-    std::fs::create_dir_all(&dir).map_err(|e| NetError::Network(e.to_string()))?;
-    total.store(download_bytes(), SeqCst);
-    let todo: Vec<&ModelFile> = files()
+    std::fs::create_dir_all(dir).map_err(|e| NetError::Network(e.to_string()))?;
+    total.store(files.iter().map(|f| f.bytes).sum(), SeqCst);
+    let todo: Vec<&ModelFile> = files
         .iter()
         .filter(|f| file_len(&dir.join(f.name)) != Some(f.bytes))
         .collect();
@@ -150,20 +154,22 @@ pub async fn fetch_missing(
 }
 
 /// Reads a file and checks it against its pin; a damaged one is removed, so Settings offers the download again.
-fn read_pinned(dir: &Path, f: &ModelFile) -> Result<Vec<u8>, LooksError> {
+/// `what` names the model in the error ("look-search model").
+pub(super) fn read_pinned(dir: &Path, f: &ModelFile, what: &str) -> Result<Vec<u8>, LooksError> {
     let path: PathBuf = dir.join(f.name);
-    let bytes =
-        std::fs::read(&path).map_err(|_| LooksError::Model("The look-search model isn't downloaded yet".into()))?;
+    let bytes = std::fs::read(&path).map_err(|_| LooksError::Model(format!("The {what} isn't downloaded yet")))?;
     if bytes.len() as u64 != f.bytes || crate::key::hex(&Sha256::digest(&bytes)) != f.sha256 {
         let _ = std::fs::remove_file(&path);
-        return Err(LooksError::Model(
-            "A file of the look-search model was damaged and has been removed: download it again in Settings".into(),
-        ));
+        return Err(LooksError::Model(format!(
+            "A file of the {what} was damaged and has been removed: download it again in Settings"
+        )));
     }
     Ok(bytes)
 }
 
-type Plan = TypedRunnableModel;
+const WHAT: &str = "look-search model";
+
+pub(super) type Plan = TypedRunnableModel;
 
 fn plan(onnx: &[u8], input: InferenceFact) -> Result<Arc<Plan>, LooksError> {
     let run = || -> TractResult<Arc<Plan>> {
@@ -190,12 +196,15 @@ pub struct Model {
 
 fn vision_plan(dir: &Path) -> Result<Arc<Plan>, LooksError> {
     // the file's bytes go as soon as the plan is built
-    plan(&read_pinned(dir, &FILES[0])?, f32::fact([1, 3, SIDE, SIDE]).into())
+    plan(
+        &read_pinned(dir, &FILES[0], WHAT)?,
+        f32::fact([1, 3, SIDE, SIDE]).into(),
+    )
 }
 
 fn text_plan(dir: &Path) -> Result<(Arc<Plan>, Tokenizer), LooksError> {
     // every file read before any error returns: each damaged one is removed in the same go
-    let [text, vocab, merges] = [1, 2, 3].map(|i| read_pinned(dir, &FILES[i]));
+    let [text, vocab, merges] = [1, 2, 3].map(|i| read_pinned(dir, &FILES[i], WHAT));
     let tokenizer = Tokenizer::from_files(&vocab?, &merges?)?;
     Ok((plan(&text?, i64::fact([1, CONTEXT]).into())?, tokenizer))
 }

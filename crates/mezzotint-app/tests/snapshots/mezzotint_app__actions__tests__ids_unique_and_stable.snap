@@ -187,3 +187,5 @@ viewer.copy
 selection.copy
 app.pause_everything
 app.hide_from_sharing
+viewer.blur_faces
+pictures.blur_faces

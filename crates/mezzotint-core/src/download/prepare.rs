@@ -144,7 +144,7 @@ fn upright(bytes: &[u8]) -> Option<DynamicImage> {
 }
 
 /// libwebp's lossy encoding of one still picture, as 8-bit RGB(A).
-fn webp_still(img: &DynamicImage, quality: f32) -> Option<Vec<u8>> {
+pub(crate) fn webp_still(img: &DynamicImage, quality: f32) -> Option<Vec<u8>> {
     let (w, h) = (img.width(), img.height());
     if w > WEBP_MAX || h > WEBP_MAX {
         return None;

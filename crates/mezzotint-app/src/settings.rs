@@ -223,6 +223,7 @@ pub const ENTRIES: &[Entry] = &[
         Only::Engine,
     ),
     entry("Search by look", Category::Looks, "looks-on", Only::Always),
+    entry("Face model", Category::Looks, "blur-faces", Only::Always),
     entry(KEEP_RUNNING, Category::Desktop, "keep-running", Only::Tray),
     entry(START_AT_LOGIN, Category::Desktop, "start-at-login", Only::LoginItem),
     entry(PLAIN_TRAY_ICON, Category::Desktop, "plain-tray-icon", Only::Tray),
@@ -1561,7 +1562,10 @@ fn sections(
             .chain(crate::rebuild_view::section(app, window, cx))
             .collect(),
         Category::Downloads => vec![downloads(app, state, cx)],
-        Category::Looks => vec![crate::looks_settings::section(app, cx)],
+        Category::Looks => vec![
+            crate::looks_settings::section(app, cx),
+            crate::faces_view::section(app, cx),
+        ],
         Category::Desktop => desktop(app, cx).into_iter().collect(),
         Category::Keyboard => crate::keys_settings::section(app, window, cx).into_iter().collect(),
         Category::Customise => crate::customise::settings(app, cx),

@@ -29,6 +29,7 @@ pub mod dock;
 pub mod downloads;
 pub mod duplicates_screen;
 pub mod export_view;
+pub mod faces_view;
 pub mod filter_bar;
 pub mod find;
 pub mod galleries;

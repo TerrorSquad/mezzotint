@@ -22,6 +22,7 @@ mod directory;
 mod dock;
 mod downloads;
 mod duplicates;
+mod faces;
 mod filter;
 mod find;
 mod fuzz_corpus;

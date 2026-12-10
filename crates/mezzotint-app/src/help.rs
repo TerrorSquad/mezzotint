@@ -1456,6 +1456,24 @@ remove the model, remove that models folder.",
         tour: None,
     },
     Topic {
+        id: "blur-faces",
+        title: "Blurring faces",
+        keywords: &["face", "faces", "blur", "hide", "people", "privacy", "anonymous", "copy"],
+        body: "\
+Blur faces, in a picture's menu in the viewer or a gallery, adds a copy of the picture with every face it finds \
+blurred past recognition. The original stays as it was; the copy sits right after it when the gallery has its own \
+order. Undo takes the copy away again. When no face is found, nothing is added.
+
+It needs the face model, downloaded once (under 1 MB) from **Face model** in Settings under **Blur faces**, beside \
+Search by look; it needn't be turned on. Faces are found on this computer only, and nothing about them is kept: only \
+the new picture is written. The model is YuNet from OpenCV, under the MIT licence.
+
+A face turned away, very small or half hidden may be missed: look the copy over before you share it.",
+        place: Some(Place::Settings),
+        show_me: Some("blur-faces"),
+        tour: None,
+    },
+    Topic {
         id: "search-by-colour",
         title: "Searching by colour",
         keywords: &["colour", "color", "same", "similar", "swatch", "red", "blue", "dominant"],
@@ -2132,6 +2150,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \
+It needs a small face model, downloaded from Settings › Search by look.",
             "Ken Burns moves toward what stands out in each picture, a face, bright colour or fine detail, instead of one \
 of its corners.",
             "Settings › Backup can write a rebuild file each day: a small sealed list of where every gallery came \

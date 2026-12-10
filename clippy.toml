@@ -1,5 +1,5 @@
 allow-unwrap-in-tests = true
-doc-valid-idents = ["WordPress", "ComfyUI", "NovelAI", "InvokeAI", "AppImage", ".."]
+doc-valid-idents = ["WordPress", "ComfyUI", "NovelAI", "InvokeAI", "AppImage", "OpenCV", "YuNet", ".."]
 # The network goes only through `download/net.rs` (its lanes, robots.txt, the private-network guard), which allows these.
 disallowed-types = [{ path = "reqwest::Client", reason = "requests go through Net in download/net.rs" }]
 disallowed-methods = [{ path = "reqwest::get", reason = "requests go through Net in download/net.rs" }]
