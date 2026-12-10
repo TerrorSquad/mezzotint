@@ -2170,6 +2170,91 @@ fn stats_screenshots() {
     shot.twins("stats");
 }
 
+/// The History screen (ADR 0035) with an address of each kind and outcome, alpha's hidden: `history.png`, light and
+/// dark. Fixed hosts and a fixed past time, so the pixels hold (the fake site's port changes per run).
+#[test]
+fn history_screenshots() {
+    use mezzotint_core::download::history::{History, Kind, Outcome};
+    use mezzotint_core::edits::Edit;
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    // 2026-03-04 14:00 UTC, a minute apart
+    let at = |n: u64| 1_772_632_800_000 + n * 60_000;
+    let rows: [(Kind, &str, Option<&str>, Outcome); 7] = [
+        (
+            Kind::Gallery,
+            "https://photos.example.org/g/alpha",
+            Some("alpha"),
+            Outcome::Downloaded { pictures: 60 },
+        ),
+        (
+            Kind::Gallery,
+            "https://photos.example.org/g/beta",
+            Some("beta"),
+            Outcome::Downloaded { pictures: 60 },
+        ),
+        (
+            Kind::Favourites,
+            "https://photos.example.org/favourites?folder=2",
+            None,
+            Outcome::Found { galleries: 12 },
+        ),
+        (
+            Kind::Organizer,
+            "https://photos.example.org/organizer/4",
+            None,
+            Outcome::Found { galleries: 3 },
+        ),
+        (
+            Kind::Gallery,
+            "https://museum.example.net/collection/1885",
+            None,
+            Outcome::Failed {
+                why: "The site answered 404 Not found".into(),
+            },
+        ),
+        (
+            Kind::List,
+            "https://museum.example.net/search?q=etching",
+            None,
+            Outcome::Stopped,
+        ),
+        (
+            Kind::Subscription,
+            "https://photos.example.org/g/gamma",
+            Some("gamma"),
+            Outcome::Watching,
+        ),
+    ];
+    let mut h = History::default();
+    for (n, (kind, url, gallery, outcome)) in (0u64..).zip(rows) {
+        h.record(kind, url, gallery, outcome, at(n));
+    }
+    let lib = OpenLibrary::open(data.clone(), &|_: &str| None, None).unwrap();
+    h.save(&lib).unwrap();
+    lib.apply(&Edit::Hide(vec![("alpha".into(), true)]), 0).unwrap();
+    drop(lib);
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::History, cx));
+    shot.frames();
+    shot.twins("history");
+}
+
+/// The History screen with nothing in it yet: `history-empty.png`, light and dark.
+#[test]
+fn history_empty_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::History, cx));
+    shot.frames();
+    shot.twins("history-empty");
+}
+
 /// The Rules screen with two rules (one off), then the rule editor on the first: `rules.png` and `rule-editor.png`,
 /// light and dark.
 #[test]

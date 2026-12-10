@@ -145,7 +145,7 @@ pub struct HistoryView {
 
 impl HistoryView {
     pub fn new(dl: Arc<Downloads>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search sites and addresses"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search addresses"));
         let kind_select =
             cx.new(|cx| SelectState::new(KINDS.map(|(l, _)| l).to_vec(), Some(IndexPath::new(0)), window, cx));
         let outcome_select = cx.new(|cx| SelectState::new(OUTCOMES.to_vec(), Some(IndexPath::new(0)), window, cx));
@@ -384,6 +384,7 @@ impl HistoryView {
         let meta = self
             .rows
             .as_ref()
+            .filter(|_| any)
             .map(|_| crate::listing::plural(self.shown.len(), "address", "addresses"));
         chrome::toolbar(
             "History",
