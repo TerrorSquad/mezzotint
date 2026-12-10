@@ -581,3 +581,72 @@ fn second_read_again_after_the_window_forgets() {
         "a legitimate second Read again, later"
     );
 }
+
+/// The page requests one site answered, with when each arrived (robots.txt left out).
+fn page_hits(site: &Site) -> Vec<(String, Instant)> {
+    site.hits()
+        .into_iter()
+        .filter(|h| !h.path_and_query.starts_with("/p/") && h.path_and_query != "/robots.txt")
+        .map(|h| (h.path_and_query, h.at))
+        .collect()
+}
+
+/// When a site's first and last slow photo page arrived.
+fn photo_span(site: &Site) -> (Instant, Instant) {
+    let at: Vec<Instant> = page_hits(site)
+        .into_iter()
+        .filter(|(p, _)| p.contains("?slow=1"))
+        .map(|(_, at)| at)
+        .collect();
+    (*at.iter().min().unwrap(), *at.iter().max().unwrap())
+}
+
+/// Several folders at once (the Find panel's several rows): folders on two sites read side by side, each on its own
+/// site's page lane.
+#[test]
+fn folders_on_two_sites_read_side_by_side() {
+    let t = setup();
+    let other = t._rt.block_on(start("localhost"));
+    other.set(|k| k.photo_delay = Duration::from_millis(300));
+    let a = t.find(&slow(11), GO);
+    let b = t.dl().find(&other.url(&slow(12)), GO).unwrap();
+    let (va, vb) = (t.finished(&a.id), t.finished(&b.id));
+    assert_eq!((va.galleries.len(), vb.galleries.len()), (4, 4), "{va:?} {vb:?}");
+    let ((a0, a1), (b0, b1)) = (photo_span(&t.site), photo_span(&other));
+    assert!(
+        a0 < b1 && b0 < a1,
+        "one site waited for the other: a {a0:?}..{a1:?}, b {b0:?}..{b1:?}"
+    );
+}
+
+/// Two folders on one site take turns on its page lane: never two page requests on their way at once, and each
+/// folder's state saved under its own file.
+#[test]
+fn folders_on_one_site_take_turns() {
+    let t = setup();
+    let a = t.find(&slow(13), GO);
+    let b = t.find(&slow(14), GO);
+    assert_ne!(a.id, b.id, "a read each");
+    let (va, vb) = (t.finished(&a.id), t.finished(&b.id));
+    assert_eq!((va.galleries.len(), vb.galleries.len()), (4, 4), "{va:?} {vb:?}");
+    let pages = page_hits(&t.site);
+    let photos: Vec<Instant> = pages
+        .iter()
+        .filter(|(p, _)| p.contains("?slow=1"))
+        .map(|(_, at)| *at)
+        .collect();
+    assert_eq!(photos.len(), 10, "{pages:?}");
+    // a photo page takes 300 ms to answer: no other page is asked for meanwhile
+    for &at in &photos {
+        let during: Vec<&String> = pages
+            .iter()
+            .filter(|(_, other)| *other > at && *other < at + Duration::from_millis(250))
+            .map(|(p, _)| p)
+            .collect();
+        assert!(during.is_empty(), "asked while a photo page was on its way: {during:?}");
+    }
+    assert_eq!(t.site.max_in_flight(), 1, "one request at a time");
+    let (fa, fb) = (t.file(&slow(13)), t.file(&slow(14)));
+    assert_ne!(fa, fb);
+    assert!(fa.is_file() && fb.is_file(), "{fa:?} {fb:?}");
+}
