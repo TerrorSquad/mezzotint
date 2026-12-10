@@ -28,7 +28,7 @@ use gpui_kit::{
     ParentElement as _, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
     TestSupportExt as _, TextSystem, Window, div, px, rems, transparent_black,
 };
-use mezzotint_core::download::own_prefs::{PAGES_PER_MINUTE, PICTURES_PER_MINUTE};
+use mezzotint_core::download::own_prefs::{PAGES_PER_MINUTE, PICTURES_PER_MINUTE, SMALLEST_PX, Smallest};
 use std::ops::RangeInclusive;
 use std::sync::OnceLock;
 
@@ -222,6 +222,15 @@ pub const ENTRIES: &[Entry] = &[
         "download-hours",
         Only::Engine,
     ),
+    entry(
+        "Smallest picture",
+        Category::Downloads,
+        "smallest-long-side",
+        Only::Engine,
+    ),
+    entry("Long side", Category::Downloads, "smallest-long-side", Only::Engine),
+    entry("Width", Category::Downloads, "smallest-width", Only::Engine),
+    entry("Height", Category::Downloads, "smallest-height", Only::Engine),
     entry("Search by look", Category::Looks, "looks-on", Only::Always),
     entry("Face model", Category::Looks, "blur-faces", Only::Always),
     entry("Upscale model", Category::Looks, "upscale", Only::Always),
@@ -287,6 +296,8 @@ pub const ORDERS: [Order; 2] = [Order::Gallery, Order::Shuffle];
 pub const TRANSITIONS: [Transition; 3] = [Transition::Fade, Transition::KenBurns, Transition::None];
 
 pub type Labels = SelectState<Vec<&'static str>>;
+/// One **Smallest picture** row: its select and its **Custom** field.
+pub type SideControls = (Entity<Labels>, Entity<InputState>);
 type Fonts = SelectState<SearchableVec<SharedString>>;
 
 /// The controls that keep their own state (the slider and the selects), made when Settings opens.
@@ -304,6 +315,8 @@ pub struct SettingsState {
     pub pictures_per_minute: Entity<InputState>,
     pub from_hour: Entity<Labels>,
     pub to_hour: Entity<Labels>,
+    /// **Smallest picture**: each side's select and its **Custom** field, in `SMALLEST_SIDES`' order.
+    pub smallest: Vec<SideControls>,
     /// **Search settings**: finds rows on every page by their labels.
     pub search: Entity<InputState>,
     /// The page's scroll, so Show me can bring a row below the fold into the window.
@@ -476,6 +489,8 @@ impl SettingsState {
             cx,
         );
         watch.extend([pages_watch, pictures_watch]);
+        let (smallest, smallest_watch) = smallest_controls(app, window, cx);
+        watch.extend(smallest_watch);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(SEARCH_SETTINGS));
         watch.push(
             cx.subscribe_in(&search, window, |app, input, e: &InputEvent, window, cx| match e {
@@ -553,6 +568,7 @@ impl SettingsState {
             pictures_per_minute,
             from_hour,
             to_hour,
+            smallest,
             speed,
             order,
             transition,
@@ -655,6 +671,184 @@ fn per_minute_field(
         cx.notify();
     });
     (field, watch)
+}
+
+/// **Smallest picture**'s choices: off, the common sizes, then `CUSTOM_SIZE`, which shows a field for any number.
+pub const SMALLEST_CHOICES: [&str; 8] = [
+    "Off",
+    "800 px",
+    "1080 px",
+    "1280 px",
+    "1920 px",
+    "2560 px",
+    "3840 px",
+    CUSTOM_SIZE,
+];
+pub const CUSTOM_SIZE: &str = "Custom";
+/// **Smallest picture**'s rows: their labels and ids (`settings-<id>`, its field `settings-<id>-custom`, its note
+/// `<id>-bad`), in `Smallest`'s order.
+pub const SMALLEST_SIDES: [(&str, &str); 3] = [
+    ("Long side", "smallest-long-side"),
+    ("Width", "smallest-width"),
+    ("Height", "smallest-height"),
+];
+/// A **Custom** field's note when what's typed isn't a size.
+pub const NOT_PIXELS: &str = "A whole number of pixels, from 1 to 100000";
+
+/// One side of `Smallest` (`SMALLEST_SIDES`' order); 0 is off.
+#[must_use]
+pub fn smallest_side(s: Smallest, side: usize) -> Option<u32> {
+    [s.long_side, s.width, s.height]
+        .get(side)
+        .copied()
+        .flatten()
+        .filter(|n| *n > 0)
+}
+
+fn with_side(mut s: Smallest, side: usize, v: Option<u32>) -> Smallest {
+    match side {
+        0 => s.long_side = v,
+        1 => s.width = v,
+        _ => s.height = v,
+    }
+    s
+}
+
+/// The choice a saved side shows: off, its common size, or **Custom**.
+#[must_use]
+pub fn smallest_choice(v: Option<u32>) -> usize {
+    v.map_or(0, |n| {
+        SMALLEST_CHOICES
+            .iter()
+            .position(|c| c.strip_suffix(" px").and_then(|c| c.parse().ok()) == Some(n))
+            .unwrap_or(SMALLEST_CHOICES.len() - 1)
+    })
+}
+
+/// A **Custom** field as typed: `Ok(None)` empty (nothing saved yet), `Ok(Some(n))` a size within `SMALLEST_PX`;
+/// anything else is the field's note, and the last good value stays.
+pub fn parse_pixels(text: &str) -> Result<Option<u32>, &'static str> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    t.parse::<u32>()
+        .ok()
+        .filter(|n| SMALLEST_PX.contains(n))
+        .map(Some)
+        .ok_or(NOT_PIXELS)
+}
+
+fn custom_chosen(select: &Entity<Labels>, cx: &gpui_kit::App) -> bool {
+    select.read(cx).selected_index(cx).map(|ix| ix.row) == Some(SMALLEST_CHOICES.len() - 1)
+}
+
+/// **Smallest picture**'s three selects and their **Custom** fields. A common size or Off saves at once; Custom shows
+/// the field (holding the size saved, when it is one) and saves what is typed there once it reads.
+fn smallest_controls(
+    app: &MezzotintApp,
+    window: &mut Window,
+    cx: &mut Context<MezzotintApp>,
+) -> (Vec<SideControls>, Vec<Subscription>) {
+    let mut controls = Vec::new();
+    let mut watch = Vec::new();
+    for side in 0..SMALLEST_SIDES.len() {
+        let now = smallest_side(app.prefs.downloads.smallest, side);
+        let at = smallest_choice(now);
+        let select = cx.new(|cx| SelectState::new(SMALLEST_CHOICES.to_vec(), Some(IndexPath::new(at)), window, cx));
+        let field = cx.new(|cx| {
+            let mut state = InputState::new(window, cx).placeholder("Pixels");
+            if let Some(n) = now.filter(|_| at == SMALLEST_CHOICES.len() - 1) {
+                state.set_value(n.to_string(), window, cx);
+            }
+            state
+        });
+        let typed = field.clone();
+        watch.push(cx.subscribe_in(
+            &select,
+            window,
+            move |app, _, e: &SelectEvent<Vec<&'static str>>, window, cx| {
+                let SelectEvent::Confirm(Some(label)) = e else { return };
+                if *label == CUSTOM_SIZE {
+                    let saved = smallest_side(app.prefs.downloads.smallest, side);
+                    typed.update(cx, |f, cx| {
+                        if f.value().trim().is_empty()
+                            && let Some(n) = saved
+                        {
+                            f.set_value(n.to_string(), window, cx);
+                        }
+                        f.focus(window, cx);
+                    });
+                } else {
+                    let v = label.strip_suffix(" px").and_then(|n| n.parse().ok());
+                    let d = DownloadPrefs {
+                        smallest: with_side(app.prefs.downloads.smallest, side, v),
+                        ..app.prefs.downloads
+                    };
+                    app.set_download_prefs(d, cx);
+                }
+                cx.notify();
+            },
+        ));
+        let chosen = select.clone();
+        watch.push(cx.subscribe(&field, move |app, input, e: &InputEvent, cx| {
+            if matches!(e, InputEvent::Change)
+                && custom_chosen(&chosen, cx)
+                && let Ok(Some(n)) = parse_pixels(&input.read(cx).value())
+            {
+                let d = DownloadPrefs {
+                    smallest: with_side(app.prefs.downloads.smallest, side, Some(n)),
+                    ..app.prefs.downloads
+                };
+                app.set_download_prefs(d, cx);
+            }
+            cx.notify();
+        }));
+        controls.push((select, field));
+    }
+    (controls, watch)
+}
+
+/// Settings › Downloads' **Smallest picture**: a row per side, each a select with **Custom**'s field beside it.
+fn smallest_section(state: &SettingsState, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let mut rows = Vec::new();
+    let mut notes = Vec::new();
+    for ((label, id), (select, field)) in SMALLEST_SIDES.iter().zip(&state.smallest) {
+        let custom = custom_chosen(select, cx);
+        let control = div()
+            .id(SharedString::from(format!("settings-{id}")))
+            .test_support()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(div().w(rems(7.)).child(Select::new(select).accessibility_label(*label)))
+            .when(custom, |d| d.child(unit_field(&format!("{id}-custom"), field, "px")));
+        rows.push(anchor(id, row(label, control, cx)).into_any_element());
+        if custom && parse_pixels(&field.read(cx).value()).is_err() {
+            notes.push(
+                div()
+                    .id(SharedString::from(format!("{id}-bad")))
+                    .test_support()
+                    .text_color(cx.theme().danger)
+                    .text_size(rems(0.875))
+                    .child(NOT_PIXELS)
+                    .into_any_element(),
+            );
+        }
+    }
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(section_title_help("Smallest picture", "speed-and-hours"))
+        .child(boxed_list(None, rows, cx))
+        .children(notes)
+        .child(crate::chrome::meta(
+            "Pictures smaller than this aren't downloaded: Mezzotint stops reading one as soon as it knows its size. \
+             Every size you set must hold.",
+            cx,
+        ))
+        .into_any_element()
 }
 
 /// A segment of a segmented control.
@@ -1562,7 +1756,7 @@ fn sections(
             .into_iter()
             .chain(crate::rebuild_view::section(app, window, cx))
             .collect(),
-        Category::Downloads => vec![downloads(app, state, cx)],
+        Category::Downloads => vec![downloads(app, state, cx), smallest_section(state, cx)],
         Category::Looks => vec![
             crate::looks_settings::section(app, cx),
             crate::faces_view::section(app, cx),
@@ -1735,6 +1929,20 @@ pub fn render(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzotin
 #[cfg(test)]
 mod tests {
     use super::{Category, ENTRIES, Only, category_of, matching, speed_step, step_interval};
+
+    #[test]
+    fn smallest_choices_and_custom_sizes() {
+        use super::{NOT_PIXELS, SMALLEST_CHOICES, parse_pixels, smallest_choice};
+        assert_eq!(SMALLEST_CHOICES[smallest_choice(None)], "Off");
+        assert_eq!(SMALLEST_CHOICES[smallest_choice(Some(1920))], "1920 px");
+        assert_eq!(SMALLEST_CHOICES[smallest_choice(Some(1500))], "Custom");
+        assert_eq!(parse_pixels(" "), Ok(None));
+        assert_eq!(parse_pixels(" 1 "), Ok(Some(1)));
+        assert_eq!(parse_pixels("100000"), Ok(Some(100_000)));
+        for bad in ["0", "100001", "-5", "1.5", "big"] {
+            assert_eq!(parse_pixels(bad), Err(NOT_PIXELS), "{bad}");
+        }
+    }
 
     #[test]
     fn per_minute_parses_within_bounds() {
