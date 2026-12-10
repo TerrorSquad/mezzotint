@@ -815,9 +815,10 @@ impl Downloads {
         // recorded, but neither there nor set aside nor purged: lost (removed by hand, a failed disk), so fetched
         // past the archive. A `.deleted` copy or a purge's tombstone is the owner's choice and stays away.
         let purged = lib.purged(gallery);
-        let lost = |f: &serde_json::Map<String, Value>| {
-            let file = f.get("file").and_then(Value::as_str).unwrap_or_default();
-            lost_on_disk(lib, gallery, file, purged.as_ref())
+        let lost = |f: &serde_json::Map<String, Value>| match f.get("file").and_then(Value::as_str) {
+            Some(file) => lost_on_disk(lib, gallery, file, purged.as_ref()),
+            // a rebuild's record (ADR 0031): an address with no picture yet, never fetched into this gallery
+            None => true,
         };
         let srcs = meta
             .files

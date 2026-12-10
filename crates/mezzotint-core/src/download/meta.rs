@@ -166,6 +166,15 @@ pub fn update_meta(lib: &Library, key: Option<&Key>, gallery: &str, u: MetaUpdat
         meta.sources.retain(|s| s.get("url") != url.as_ref());
         meta.sources.push(source);
     }
+    // a rebuild's record of an address with no picture yet (ADR 0031) gives way to the picture saved from it
+    let saved: std::collections::HashSet<&Value> = u
+        .files
+        .iter()
+        .filter(|f| f.contains_key("file"))
+        .filter_map(|f| f.get("src"))
+        .collect();
+    meta.files
+        .retain(|f| f.contains_key("file") || f.get("src").is_none_or(|s| !saved.contains(s)));
     // by file name, the last entry winning, as the reference's Map; a name is keyed by its JSON so "1" and 1 differ
     let name = |f: &Map<String, Value>| f.get("file").map(Value::to_string);
     let mut known: std::collections::HashMap<Option<String>, usize> =
