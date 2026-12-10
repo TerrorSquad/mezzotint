@@ -1326,3 +1326,78 @@ fn retry_all_from_strip_and_toolbar(cx: &mut TestAppContext) {
     idle(&view, cx);
     assert!(hits() > before, "the toolbar's too");
 }
+
+/// A wheel over the box with more addresses than it shows scrolls the box, never the screen around it; a box whose
+/// lines all show leaves the wheel to the screen.
+#[gpui_kit::test]
+fn wheel_over_the_box_scrolls_only_the_box(cx: &mut TestAppContext) {
+    use gpui_kit::{ScrollDelta, ScrollEvent, point, px};
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    // a column taller than the window, so it can scroll at all
+    seed(
+        &view,
+        cx,
+        (0..30).map(|i| job(&format!("r{i}"), JobStatus::Done)).collect(),
+    );
+    let v = screen(&view, cx);
+    let sites = v.read_with(cx, |v, _| v.sites.clone());
+    if !sites.read_with(cx, |s, _| s.open) {
+        sites.update(cx, mezzotint_app::sites::SitesSection::toggle);
+    }
+    // a box whose lines all show leaves the wheel to the screen
+    paste(&view, cx, "https://example.org/g/1");
+    frame(cx);
+    let column = v.read_with(cx, |v, _| v.column_scroll.clone());
+    let (before, over) = (column.offset(), cx.debug_bounds("downloads-box-text").unwrap().center());
+    cx.simulate_event(ScrollEvent {
+        position: over,
+        delta: ScrollDelta::Lines(point(0., -3.)),
+        ..Default::default()
+    });
+    frame(cx);
+    assert_ne!(column.offset(), before, "a short box doesn't hold the wheel");
+    column.set_offset(point(px(0.), px(0.)));
+    let lines: Vec<String> = (0..40).map(|i| format!("https://example.org/g/{i}")).collect();
+    paste(&view, cx, &lines.join("\n"));
+    frame(cx);
+    let column = v.read_with(cx, |v, _| v.column_scroll.clone());
+    assert!(column.max_offset().y > px(0.), "the column scrolls");
+    let input = v.read_with(cx, |v, _| v.input.clone());
+    // the box has the keyboard, as after a paste
+    cx.update(|window, cx| input.update(cx, |s, cx| s.focus(window, cx)));
+    frame(cx);
+    let box_offset = |cx: &mut VisualTestContext| input.read_with(cx, |s, _| s.scroll_offset());
+    let at = cx.debug_bounds("downloads-box-text").unwrap().center();
+    let column_before = column.offset();
+    let mut wheel = |cx: &mut VisualTestContext, delta: ScrollDelta| {
+        let before = box_offset(cx);
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta,
+            ..Default::default()
+        });
+        frame(cx);
+        assert_eq!(column.offset(), column_before, "the screen didn't scroll ({delta:?})");
+        box_offset(cx) != before
+    };
+    // up at the box's top, then down past its end, by a mouse wheel's lines and a trackpad's pixels
+    assert!(!wheel(cx, ScrollDelta::Lines(point(0., 3.))));
+    assert!(
+        wheel(cx, ScrollDelta::Pixels(point(px(0.), px(-60.)))),
+        "the box scrolled"
+    );
+    for _ in 0..20 {
+        wheel(cx, ScrollDelta::Lines(point(0., -3.)));
+    }
+    assert!(!wheel(cx, ScrollDelta::Lines(point(0., -3.))), "at its end");
+    // beside the box the screen scrolls as ever (the wheel reaches it here at all)
+    let below = cx.debug_bounds("downloads-box-text").unwrap().bottom_left() + point(px(4.), px(20.));
+    cx.simulate_event(ScrollEvent {
+        position: below,
+        delta: ScrollDelta::Lines(point(0., -3.)),
+        ..Default::default()
+    });
+    frame(cx);
+    assert_ne!(column.offset(), column_before, "the screen scrolls under the box");
+}

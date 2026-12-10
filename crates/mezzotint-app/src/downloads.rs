@@ -46,6 +46,8 @@ pub const POLL: Duration = Duration::from_millis(500);
 /// How often it reads it off screen while something is running or queued: the sidebar count and the galleries grid
 /// keep up, and nothing is read once all is idle.
 pub const SLOW_POLL: Duration = Duration::from_secs(2);
+/// The addresses box grows to this many lines, then scrolls.
+const BOX_LINES: usize = 8;
 /// "Read before" shows this many rows before it scrolls.
 const FOLDER_ROWS_SHOWN: usize = 4;
 const CARRY_ON: FindHow = FindHow {
@@ -842,7 +844,7 @@ impl DownloadsView {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .placeholder("Paste gallery addresses, one per line")
-                .auto_grow(3, 8)
+                .auto_grow(3, BOX_LINES)
         });
         let input_watch = cx.observe(&input, |v, _, cx| {
             v.ask_lists(cx);
@@ -2349,7 +2351,24 @@ impl DownloadsView {
             .border_1()
             .border_color(theme.border)
             .bg(theme.secondary)
-            .child(Textarea::new(&self.input).appearance(false))
+            .child(
+                // a wheel over a box with more lines than it shows is the box's, never the screen's: the field
+                // scrolls its own lines first (its listener is the inner one), then the wheel stops here, short of
+                // the column around it, even where the field would let it go (at either end of its lines). A box
+                // whose lines all show leaves the wheel to the screen.
+                div()
+                    .id("downloads-box-text")
+                    .debug_selector(|| "downloads-box-text".into())
+                    .on_scroll({
+                        let input = self.input.clone();
+                        move |_, _, cx| {
+                            if input.read(cx).value().lines().count() > BOX_LINES {
+                                cx.stop_propagation();
+                            }
+                        }
+                    })
+                    .child(Textarea::new(&self.input).appearance(false)),
+            )
             .child(
                 // too narrow for one line (the Find panel open beside it), the buttons move down a line, whole,
                 // rather than squeezing into each other
