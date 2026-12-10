@@ -428,6 +428,14 @@ the most common one. **Details** on the row lists each picture that didn't arriv
 status code after it, such as \"Not found on the site (HTTP 404)\". Pictures smaller than the smallest picture you \
 chose in Settings are counted as \"too small\" and listed in **Details** with their size.
 
+When something needs you, a strip above the downloads says what, one line for each kind of problem, in counts \
+only: sites that asked for a check (**Open Sign-ins** adds your sign-in for them), downloads that found no \
+pictures (**Show** lists only those; Esc or **Show all** lists every download again), failed downloads and \
+pictures, a full disk or a missing library folder, and big downloads waiting for your yes. The **Downloads** row \
+in the sidebar counts them in a small badge, never while the window is covered or locked. **Retry all**, in the \
+toolbar and on the strip, tries every failed download and picture again at the usual pace; downloads waiting on \
+their site's check are left until you get past it.
+
 To hold everything at once, see [pausing everything](help:pause-everything). To send a page from your browser instead of pasting, see [Send to Mezzotint](help:send-to-mezzotint). To cap how \
 fast downloads go, or choose the hours they run, see [speed and hours](help:speed-and-hours). Download only what \
 you have the right to save.",
@@ -2217,6 +2225,10 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Downloads says what needs you in a strip at the top, in counts: sites that asked for a check, downloads \
+that found no pictures, failed pictures, a full disk. The sidebar's Downloads row counts them in a small badge.",
+            "Retry all, on Downloads and in the command palette, tries every failed download and picture again; \
+downloads waiting on their site's check are left.",
             "Finding a folder's galleries no longer stops at a check when the site offers more pages than the \
 folder has: empty pages at the end are the folder's end.",
             "A new folder or organizer address always shows its own galleries, never those of another one read \

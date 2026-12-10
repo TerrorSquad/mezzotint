@@ -65,6 +65,8 @@ const PROPER: &[&str] = &[
     "Plugins",
     "Collections",
     "Smart folders",
+    // Settings' page, which Needs attention's Open Sign-ins goes to
+    "Sign-ins",
     "Sites and site definitions",
     "Viewer & Slideshow",
 ];
@@ -75,9 +77,9 @@ const VERBS: &[&str] = &[
     "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Export", "Fade", "Fetch", "Find",
     "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge", "Move",
     "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Remove", "Rename", "Repair", "Reset",
-    "Restore", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select", "Send", "Set", "Show",
-    "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test", "Turn", "Undo", "Unhide",
-    "Unmark", "Unstar", "Upscale", "Use", "Watch", "Zoom",
+    "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select", "Send", "Set",
+    "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test", "Turn", "Undo",
+    "Unhide", "Unmark", "Unstar", "Upscale", "Use", "Watch", "Zoom",
 ];
 
 /// Buttons and rows that keep a noun: places the sidebar and menus go to, on/off modes named by the state they turn

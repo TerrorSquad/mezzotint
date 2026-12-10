@@ -10,7 +10,7 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, PatternChanged, Retiring};
+use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring};
 use crate::duplicates_screen::{DuplicatesProblem, DuplicatesView, NotSameMarked};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::BlurAsk;
@@ -332,6 +332,8 @@ pub struct MezzotintApp {
     downloads_watch: Option<Subscription>,
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
+    /// Needs attention's Open Sign-ins.
+    sign_ins_watch: Option<Subscription>,
     pattern_watch: Option<Subscription>,
     /// Why the engine didn't start (a sealed job or settings file that won't open), shown on the Downloads screen.
     downloads_problem: Option<String>,
@@ -1188,6 +1190,7 @@ impl MezzotintApp {
             downloads_view: None,
             downloads_watch: None,
             open_gallery_watch: None,
+            sign_ins_watch: None,
             pattern_watch: None,
             downloads_problem: None,
             retiring: Arc::default(),
@@ -1427,6 +1430,7 @@ impl MezzotintApp {
         self.retire_views(cx);
         self.downloads_watch = None;
         self.open_gallery_watch = None;
+        self.sign_ins_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
         self.site_editor = None;
@@ -2650,6 +2654,7 @@ impl MezzotintApp {
     fn retire_downloads(&mut self, cx: &mut App) {
         self.downloads_watch = None;
         self.open_gallery_watch = None;
+        self.sign_ins_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
         self.site_editor = None;
@@ -2714,6 +2719,9 @@ impl MezzotintApp {
             }));
             self.open_gallery_watch = Some(cx.subscribe(&view, |app, _, OpenJobGallery(name), cx| {
                 app.go(Screen::Gallery(name.clone()), cx);
+            }));
+            self.sign_ins_watch = Some(cx.subscribe(&view, |app, _, OpenSignIns, cx| {
+                app.open_settings(settings::Category::SignIns, cx);
             }));
             let sites = view.read(cx).sites.clone();
             self.sites_watch = Some(cx.subscribe(&sites, |app, _, e: &EditSite, cx| {
@@ -6839,6 +6847,7 @@ impl MezzotintApp {
         };
         // the busy count as a badge, from the same number as the label that names the row
         let busy = self.downloads_busy(cx);
+        let problems = self.downloads_problems(cx);
         let downloads = entry(
             "nav-downloads",
             "app.go_downloads",
@@ -6854,6 +6863,21 @@ impl MezzotintApp {
                     .id("downloads-badge")
                     .child(Tag::secondary().small().rounded_full().child(busy.to_string()))
                     .test_support(),
+            )
+        })
+        // what needs the owner (Needs attention's count): the warning colour and its sign, never the colour alone
+        .when(problems > 0, |d| {
+            d.child(
+                div().id("downloads-problems-badge").test_support().child(
+                    Tag::warning().small().rounded_full().child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .child(Icon::new(IconName::TriangleAlert).xsmall())
+                            .child(problems.to_string()),
+                    ),
+                ),
             )
         });
         let mut footer = self.sidebar_footer(window, cx);
@@ -7431,7 +7455,7 @@ impl MezzotintApp {
     }
 
     /// New definition and Import…, wherever the engine runs, except over the editor itself; Open a list of addresses…,
-    /// Watch and Clear finished on Downloads.
+    /// Watch, Clear finished and (with something to try again) Retry all on Downloads.
     fn site_actions(&self, root: Stateful<gpui_kit::Div>, cx: &mut Context<Self>) -> Stateful<gpui_kit::Div> {
         root.when(
             self.downloads.is_some() && !matches!(self.screen, Screen::SiteEditor(_)),
@@ -7448,6 +7472,7 @@ impl MezzotintApp {
             self.downloads_view.clone().filter(|_| self.screen == Screen::Downloads),
             |r, view| {
                 let (watch, clear) = (view.clone(), view.clone());
+                let can_retry = view.read(cx).can_retry();
                 r.on_action(Self::held(cx, move |_, _: &actions::OpenAddressList, _, cx| {
                     view.update(cx, DownloadsView::open_list);
                 }))
@@ -7458,6 +7483,10 @@ impl MezzotintApp {
                 .on_action(Self::held(cx, move |_, _: &actions::ClearFinished, _, cx| {
                     clear.update(cx, DownloadsView::clear_finished);
                 }))
+                // only with something to try again: the palette leaves it out otherwise, as the button is disabled
+                .when(can_retry, |r| {
+                    r.on_action(Self::held(cx, |app, _: &actions::RetryAll, _, cx| app.retry_all(cx)))
+                })
             },
         )
     }
@@ -7883,6 +7912,39 @@ impl MezzotintApp {
         .detach();
     }
 
+    /// **Retry all** (`downloads.retry_all`): the engine's Retry for every download with something to try again,
+    /// off the UI thread, then a toast saying how many went and how many wait on their site's check. Never under the
+    /// cover or while locked.
+    pub fn retry_all(&mut self, cx: &mut Context<Self>) {
+        if self.hidden || self.locked {
+            return;
+        }
+        let (Some(dl), Some(view)) = (self.downloads.clone(), self.downloads_view.clone()) else {
+            return;
+        };
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let got = cx.background_spawn(async move { dl.retry_all() }).await;
+            let _ = this.update(cx, |app, cx| {
+                view.update(cx, |v, cx| {
+                    v.refresh(cx);
+                    v.recount(true, cx);
+                });
+                app.show_toast(crate::downloads::retried_words(got), false, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// How many downloads and watched addresses need the owner (Needs attention's), for the sidebar's badge: none
+    /// under the cover or while locked.
+    #[must_use]
+    pub fn downloads_problems(&self, cx: &App) -> usize {
+        if self.hidden || self.locked {
+            return 0;
+        }
+        self.downloads_view.as_ref().map_or(0, |v| v.read(cx).problems.count)
+    }
+
     /// How many downloads are running or queued in the last snapshot.
     fn downloads_busy(&self, cx: &App) -> usize {
         self.downloads_view.as_ref().map_or(0, |v| {
@@ -7897,9 +7959,13 @@ impl MezzotintApp {
     /// "Downloads", with how many are running or queued in the last snapshot: the row's accessible name.
     #[must_use]
     pub fn downloads_label(&self, cx: &App) -> SharedString {
-        match self.downloads_busy(cx) {
-            0 => "Downloads".into(),
-            busy => format!("Downloads · {busy}").into(),
+        let label = match self.downloads_busy(cx) {
+            0 => "Downloads".to_string(),
+            busy => format!("Downloads · {busy}"),
+        };
+        match self.downloads_problems(cx) {
+            0 => label.into(),
+            n => format!("{label}, {n} need attention").into(),
         }
     }
 }

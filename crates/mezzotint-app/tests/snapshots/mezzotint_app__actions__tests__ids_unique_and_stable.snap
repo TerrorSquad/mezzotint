@@ -162,6 +162,7 @@ editor.close
 downloads.open_list
 downloads.watch
 downloads.clear_finished
+downloads.retry_all
 viewer.anim_toggle
 viewer.anim_prev
 viewer.anim_next

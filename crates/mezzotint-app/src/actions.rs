@@ -42,7 +42,7 @@ actions!(pictures, [StarredOnly, SearchPictures]);
 
 actions!(galleries, [ShowPictures]);
 
-actions!(downloads, [FocusAddresses, OpenAddressList, ClearFinished]);
+actions!(downloads, [FocusAddresses, OpenAddressList, ClearFinished, RetryAll]);
 
 /// Watches a finished download's gallery (by its address) for new pictures.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -873,6 +873,9 @@ table! {
         "Watch", "Checks a downloaded gallery every day and downloads the pictures added to it.";
     "downloads.clear_finished" => ClearFinished, Downloads, None, [], None,
         "Clear finished", "Takes finished downloads off the Recent list; their galleries and pictures stay.";
+    "downloads.retry_all" => RetryAll, Downloads, None, [], Some(IconName::RefreshCw),
+        "Retry all", "Tries every failed download and picture again at the usual pace; downloads waiting on a \
+        site's check are left.";
     "viewer.anim_toggle" => AnimToggle, Viewer, V, ["k"], Some(IconName::CirclePause),
         "Pause or play the animation", "Pauses an animated picture, or plays it again.";
     "viewer.anim_prev" => AnimPrev, Viewer, V, [","], Some(IconName::StepBack),
