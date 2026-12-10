@@ -468,7 +468,7 @@ and shows what a folder's and an organizer's addresses look like: check the addr
 
 A folder read before stays listed under **Read before**, to read again or forget: Forget is behind the ⋯ button \
 beside Read again. A gallery whose title has one of your skip words starts unticked and says which word. If \
-the site shows a check, reading stops, and you can carry on later. Pages with no photos at the end of a folder are \
+the site shows a check, reading stops, and you can carry on later. Pages with no pictures at the end of a folder are \
 its end, not a check: some sites offer more pages than there are.",
         place: Some(Place::Downloads),
         show_me: Some("downloads-box"),
