@@ -140,8 +140,8 @@ duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
 search_save=(973 23) # Galleries' Save (the bookmark) beside the search, left of the sort
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-collection_new=(179 382) # the + beside Collections (the filter step's smart folder undone)
-collection_0=(100 411) # the first collection's row
+collection_new=(179 317) # the + beside Collections, under Tidy's Duplicates and Trash
+collection_0=(100 346) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
 galleries_more=(1255 24) # Galleries' More (the … button), last on its toolbar
@@ -399,8 +399,6 @@ xdotool mousemove 700 700
 shot x-saved.png 2
 grep -qs 'shape:landscape' "$data/stillroom/smart-folders.json" ||
   { echo "xvfb: the saved search wasn't written as a smart folder" >&2; exit 1; }
-xdotool key ctrl+z
-sleep 6
 # a gallery tagged from its header: Edit tags, a tag and Enter, then Enter in the empty field is Done (x-tags.png)
 xdotool mousemove "${card[@]}" click 1
 sleep 3
