@@ -12,7 +12,7 @@ use gpui_kit::{Entity, OperatingSystem, TestAppContext, VisualTestContext};
 use image::{Rgb, RgbImage};
 use mezzotint_app::actions;
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::duplicates_screen::{DuplicatesView, Finding};
+use mezzotint_app::duplicates_screen::{Decision, DuplicatesView, Finding};
 use mezzotint_core::looks::duplicates::Pair;
 use std::path::{Path, PathBuf};
 
@@ -74,7 +74,12 @@ fn scene(seed: u32, width: u32, height: u32) -> RgbImage {
 
 /// Two near-copy pairs in "alpha": pictures 0 and 1 are one scene at two sizes, 2 and 3 another.
 fn copies(dir: &Path, key: Option<&str>) -> PathBuf {
-    library_painted(dir, key, &[("alpha", 4)], &|i, _| {
+    copies_of(dir, key, 2)
+}
+
+/// `pairs` near-copy pairs in "alpha", each one scene at two sizes.
+fn copies_of(dir: &Path, key: Option<&str>, pairs: usize) -> PathBuf {
+    library_painted(dir, key, &[("alpha", pairs * 2)], &|i, _| {
         let seed = u32::try_from(i / 2).unwrap() + 1;
         if i % 2 == 0 {
             scene(seed, 96, 72)
@@ -143,7 +148,7 @@ fn keep_left_sets_right_aside_and_undo(cx: &mut TestAppContext) {
     assert!(!aside(&data, &first.a), "the left one stays");
     let (next, at, of) = pair(&view, cx).expect("the next pair");
     assert_ne!(next, first);
-    assert_eq!((at, of), (1, 1));
+    assert_eq!((at, of), (2, 2), "the decided pair keeps its row; the next one shows");
     assert!(
         painted(cx).contains("Moved 1 picture to the Trash"),
         "the toast says so: {}",
@@ -154,9 +159,9 @@ fn keep_left_sets_right_aside_and_undo(cx: &mut TestAppContext) {
     keys(cx, &z);
     assert!(!aside(&data, &first.b), "undo puts it back");
     assert_eq!(
-        pair(&view, cx).map(|p| (p.0, p.2)),
-        Some((first, 2)),
-        "and its pair is listed again"
+        pair(&view, cx).map(|p| (p.0, p.1)),
+        Some((first, 1)),
+        "and its pair shows again"
     );
 }
 
@@ -170,11 +175,16 @@ fn not_same_hides_pair(cx: &mut TestAppContext) {
     find(&view, cx);
     let (first, _, _) = pair(&view, cx).unwrap();
     click(cx, "duplicate-not-same");
-    assert_eq!(pair(&view, cx).map(|p| p.2), Some(1), "the pair left the list");
+    assert_eq!(pair(&view, cx).map(|p| p.1), Some(2), "on to the next pair");
+    let dups = screen_view(&view, cx);
+    assert_eq!(
+        dups.read_with(cx, |d, _| d.decision(0)),
+        Some(Decision::NotSame),
+        "its row says so"
+    );
     assert!(painted(cx).contains("Marked as not the same"));
 
     find(&view, cx);
-    let dups = screen_view(&view, cx);
     let listed = |cx: &mut VisualTestContext| dups.read_with(cx, |d, _| d.pairs.clone());
     assert_eq!(listed(cx).len(), 1, "Find again leaves it out");
     assert!(!listed(cx).contains(&first));
@@ -337,4 +347,251 @@ fn undo_after_not_same_clears_the_mark(cx: &mut TestAppContext) {
     find(&view, cx);
     let listed = screen_view(&view, cx).read_with(cx, |d, _| d.pairs.clone());
     assert!(listed.contains(&first), "Undo cleared the mark");
+}
+
+fn decision(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, i: usize) -> Option<Decision> {
+    screen_view(view, cx).read_with(cx, |d, _| d.decision(i))
+}
+
+fn at(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<usize> {
+    pair(view, cx).map(|p| p.1)
+}
+
+fn row_drawn(cx: &mut VisualTestContext, i: usize) -> bool {
+    cx.update(|window, _| window.try_find(("duplicate-row", i)).is_some())
+}
+
+/// The strip lists every pair; ↓ ↑ and a click on a row change the pair on show, and a row clicked takes the
+/// keyboard for the strip.
+#[gpui_kit::test]
+fn strip_lists_and_moves(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let n = screen_view(&view, cx).read_with(cx, |d, _| d.pairs.len());
+    assert_eq!(n, 3);
+    for i in 0..n {
+        assert!(row_drawn(cx, i), "row {i}");
+    }
+    assert_eq!(at(&view, cx), Some(1));
+    keys(cx, "down");
+    assert_eq!(at(&view, cx), Some(2));
+    keys(cx, "down down");
+    assert_eq!(at(&view, cx), Some(3), "no wrap past the last");
+    keys(cx, "up");
+    assert_eq!(at(&view, cx), Some(2));
+    cx.update(|window, cx| window.click(("duplicate-row", 0usize), cx));
+    frames(cx);
+    assert_eq!(at(&view, cx), Some(1), "a click shows its pair");
+    let dups = screen_view(&view, cx);
+    assert!(
+        cx.update(|window, cx| dups.read(cx).strip_focus.is_focused(window)),
+        "the strip has the keyboard"
+    );
+    keys(cx, "down");
+    assert_eq!(at(&view, cx), Some(2), "and the arrows still move");
+    // the strip reads thumbnails only: at most a placeholder and a thumbnail for each of its pictures
+    let loads = dups.read_with(cx, DuplicatesView::strip_loads);
+    assert!(loads > 0 && loads <= n * 2 * 2, "{loads}");
+    assert!(
+        dups.read_with(cx, |d, _| d.compare().is_none()),
+        "nothing decoded at full size"
+    );
+}
+
+/// A decision marks the pair's row and moves on to the next undecided pair; rows stay; undo takes the mark away and
+/// puts the picture back; with every pair decided the screen says so.
+#[gpui_kit::test]
+fn decided_pairs_keep_their_rows(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let first = pair(&view, cx).unwrap().0;
+    // the middle one first: the choice then moves on below it, then round to the top
+    keys(cx, "down 3");
+    assert_eq!(decision(&view, cx, 1), Some(Decision::KeptBoth));
+    assert_eq!(at(&view, cx), Some(3));
+    keys(cx, "1");
+    assert_eq!(decision(&view, cx, 2), Some(Decision::KeptLeft));
+    assert_eq!(at(&view, cx), Some(1), "round to the first undecided");
+    keys(cx, "2");
+    assert!(aside(&data, &first.a), "Keep right set the left one aside");
+    assert_eq!(decision(&view, cx, 0), Some(Decision::KeptRight));
+    assert_eq!(at(&view, cx), None, "every pair decided");
+    let text = painted(cx);
+    assert!(text.contains("All pairs looked at."), "{text}");
+    assert!(text.contains("Kept right") && text.contains("Kept both"), "{text}");
+    for i in 0..3 {
+        assert!(row_drawn(cx, i), "row {i} stays");
+    }
+    // undo: the mark goes, the picture is back, and its pair shows
+    let z = secondary("z", cx);
+    keys(cx, &z);
+    assert!(!aside(&data, &first.a));
+    assert_eq!(decision(&view, cx, 0), None);
+    assert_eq!(at(&view, cx), Some(1));
+    assert_eq!(decision(&view, cx, 2), Some(Decision::KeptLeft), "the one before stays");
+}
+
+/// The toolbar's choices are the registry's actions: each button runs the same action as its key.
+#[gpui_kit::test]
+fn toolbar_choices_are_the_keys(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let noted: Vec<(String, Option<&str>)> = cx.update(|window, cx| {
+        begin_frame(window);
+        window.render_frame(cx);
+        mezzotint_app::qa::noted()
+            .into_iter()
+            .map(|c| (format!("{}", c.id), c.action))
+            .collect()
+    });
+    for (id, action) in [
+        ("duplicate-keep-left", "duplicates.keep_left"),
+        ("duplicate-keep-right", "duplicates.keep_right"),
+        ("duplicate-keep-both", "duplicates.keep_both"),
+        ("duplicate-not-same", "duplicates.not_same"),
+        ("duplicate-compare", "duplicates.compare"),
+    ] {
+        assert!(
+            noted.iter().any(|(n, a)| n.contains(id) && *a == Some(action)),
+            "{id} runs {action}: {noted:?}"
+        );
+    }
+    click(cx, "duplicate-keep-both");
+    assert_eq!(decision(&view, cx, 0), Some(Decision::KeptBoth));
+    keys(cx, "3");
+    assert_eq!(decision(&view, cx, 1), Some(Decision::KeptBoth), "its key the same");
+    click(cx, "duplicate-keep-left");
+    assert_eq!(decision(&view, cx, 2), Some(Decision::KeptLeft));
+    // a decided pair's choices wait for an undo: nothing sets its other picture aside too
+    assert_eq!(at(&view, cx), None, "every pair decided");
+    keys(cx, "up 2");
+    assert_eq!(at(&view, cx), Some(3), "↑ with none on show: the last");
+    assert_eq!(
+        decision(&view, cx, 2),
+        Some(Decision::KeptLeft),
+        "Keep right did nothing"
+    );
+    assert!(!aside(
+        &data,
+        &screen_view(&view, cx).read_with(cx, |d, _| d.pairs[2].a.clone())
+    ));
+}
+
+/// The toast after a Keep (bottom centre of the column) clears both pictures and the details under them, at the
+/// smallest window and the smoke's: the room under the pair is kept for it (the owner's note, 2026-12-10).
+#[gpui_kit::test]
+fn toast_clears_the_details(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    keys(cx, "1");
+    assert!(painted(cx).contains("Moved 1 picture to the Trash"));
+    for (w, h) in [(1024., 700.), (1280., 800.)] {
+        cx.simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(h)));
+        frames(cx);
+        cx.update(|window, _| {
+            let toast = window.try_find("toast").expect("the toast").bounds();
+            for id in ["duplicate-left", "duplicate-right"] {
+                let side = window.try_find(id).expect(id).bounds();
+                assert!(
+                    !side.intersects(&toast),
+                    "{w}x{h}: the toast {toast:?} over {id} {side:?}"
+                );
+                // the details directly under their picture, not far below it at the area's foot
+                let picture = window.find(format!("{id}-picture")).bounds();
+                let details = window.find(format!("{id}-details")).bounds();
+                assert!(
+                    picture.size.height > gpui_kit::px(40.),
+                    "{w}x{h}: {id}'s picture {picture:?}"
+                );
+                let gap = details.top() - picture.bottom();
+                assert!(
+                    gap >= gpui_kit::px(0.) && gap <= window.rem_size(),
+                    "{w}x{h}: {id}'s details {details:?} {gap:?} under its picture {picture:?}"
+                );
+            }
+            let strip = window.try_find("duplicates-strip").expect("the strip").bounds();
+            assert!(
+                !strip.intersects(&toast),
+                "{w}x{h}: the toast {toast:?} over the strip {strip:?}"
+            );
+        });
+    }
+}
+
+/// The toolbar says where you are ("Pair 1 of 3") whole in the smallest window, and at Larger text, where the count
+/// gives way first (as every toolbar's does), keeps every choice whole and on screen.
+#[gpui_kit::test]
+fn toolbar_fits_at_larger_text(cx: &mut TestAppContext) {
+    use mezzotint_app::look::{self, Look, TextSize};
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let meta = screen_view(&view, cx).read_with(cx, |d, _| d.where_text());
+    assert_eq!(meta.as_deref(), Some("Pair 1 of 3"));
+    for (w, h) in [(1024., 700.), (1280., 800.)] {
+        cx.simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(h)));
+        frames(cx);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let rem = window.rem_size();
+            let meta = window.find("toolbar-meta").bounds();
+            let keep = window.find("duplicate-keep-left").bounds();
+            // whole, with room to spare for "Pair 1 of 2,000" (three more characters, under 2 rem)
+            assert!(meta.size.width >= rem * 4., "{w}x{h}: the count cut short: {meta:?}");
+            assert!(
+                keep.left() - meta.right() >= rem * 3.,
+                "{w}x{h}: no room for a longer count: {meta:?} beside {keep:?}"
+            );
+        });
+    }
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1024.), gpui_kit::px(700.)));
+    cx.update(|window, cx| {
+        let look = Look {
+            text_size: TextSize::Larger,
+            ..Look::default()
+        };
+        look::apply(look, window.appearance(), cx);
+    });
+    frames(cx);
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        let width = window.viewport_size().width;
+        let rem = window.rem_size();
+        for id in [
+            "duplicate-keep-left",
+            "duplicate-keep-right",
+            "duplicate-keep-both",
+            "duplicate-not-same",
+            "duplicate-compare",
+            "duplicates-find",
+        ] {
+            let b = window.find(id).bounds();
+            assert!(
+                b.left() >= gpui_kit::px(0.) && b.right() <= width,
+                "{id} off screen: {b:?} in {width:?}"
+            );
+            // Find duplicates is an icon once the pairs are listed
+            let least = if id == "duplicates-find" { rem * 1.5 } else { rem * 3. };
+            assert!(b.size.width > least, "{id} squeezed: {b:?}");
+        }
+    });
 }

@@ -17,7 +17,7 @@ import sys
 import tempfile
 import time
 
-FIXTURES = ("plain", "fresh", "keyed", "keyless", "none")
+FIXTURES = ("plain", "copies", "fresh", "keyed", "keyless", "none")
 ONE_ID = ("click", "right-click", "wait", "expect", "expect-not", "shot")
 WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick")
 PICKS = ("empty", "library", "zed-theme")
@@ -125,7 +125,12 @@ class Walk:
             with open(os.path.join(self.data, "settings.json"), "w") as f:
                 json.dump({"pageDelayMs": 50, "imageDelayMs": 10}, f)
             env["MEZZOTINT_DATA_DIR"] = self.data
-        if name == "plain":
+        if name == "copies":
+            # plain, with a gallery of two near copies for the Duplicates screen
+            shutil.copytree(
+                os.path.join(self.repo, "tools/qa/fixtures/copies"), os.path.join(self.data, "images", "copies")
+            )
+        if name in ("plain", "copies"):
             os.makedirs(os.path.join(self.data, "mezzotint"), exist_ok=True)
             with open(os.path.join(self.data, "mezzotint", "prefs.json"), "w") as f:
                 json.dump({"welcomed": True}, f)

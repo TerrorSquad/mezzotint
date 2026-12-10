@@ -71,7 +71,7 @@ fn copy_tree(from: &Path, to: &Path) {
 }
 
 /// `walk.py`'s fixtures, made the same way: a copy of the core's fixture library with short site gaps, past the
-/// welcome for `plain`, its key in the environment for `keyed` (and nowhere for `keyless`).
+/// welcome for `plain` (and `copies`, with its gallery of near copies), its key in the environment for `keyed` (and nowhere for `keyless`).
 fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
     let mut vars = vec![
         ("MEZZOTINT_ALLOW_PRIVATE_NETWORK".to_string(), "1".to_string()),
@@ -88,7 +88,14 @@ fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
     };
     copy_tree(&Path::new(FIXTURES).join(src), &data);
     std::fs::write(data.join("settings.json"), r#"{"pageDelayMs":50,"imageDelayMs":10}"#).unwrap();
-    if name == "plain" {
+    if name == "copies" {
+        // plain, with a gallery of two near copies for the Duplicates screen
+        copy_tree(
+            &Path::new(WALKS).join("../fixtures/copies"),
+            &data.join("images/copies"),
+        );
+    }
+    if name == "plain" || name == "copies" {
         std::fs::create_dir_all(data.join("stillroom")).unwrap();
         std::fs::write(data.join("stillroom/prefs.json"), r#"{"welcomed":true}"#).unwrap();
     }
@@ -326,5 +333,6 @@ mod click_budgets_hold {
         take_tour => "take-tour",
         import_zed_theme => "import-zed-theme",
         fold_sidebar => "fold-sidebar",
+        keep_duplicate => "keep-duplicate",
     }
 }

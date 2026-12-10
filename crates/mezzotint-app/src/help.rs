@@ -1456,23 +1456,32 @@ To find copies of the same picture, open **Duplicates** in the sidebar: see [dup
         keywords: &["duplicate", "copies", "same picture", "near copy", "keep", "dedupe", "twin"],
         body: "\
 **Duplicates** in the sidebar finds near copies: the same picture resized, saved again or kept in two galleries. \
-Press **Find duplicates**; **Stop** ends it early. Then each pair shows side by side with its gallery, size in \
+Press **Find duplicates** (its search icon finds again once pairs are listed); **Stop** ends it early. The pairs \
+are listed in the strip on the left, each with two small thumbnails and how alike they are; the one picked shows \
+large beside it. Click a row, or press \
+{key:duplicates.prev} and {key:duplicates.next}, to go from pair to pair. Under each picture are its gallery, size in \
 pixels, file size and type, and the bigger one is marked.
+
+The choices are on the toolbar; pointing at one shows its key:
 
 - **Keep left** ({key:duplicates.keep_left}) or **Keep right** ({key:duplicates.keep_right}) sets the other \
 aside from the gallery named under it: it waits in [the Trash](help:trash) for 30 days, and {key:edit.undo} brings \
 it back. A copy kept in other galleries too stays there.
-- **Keep both** ({key:duplicates.keep_both}) goes to the next pair.
-- **Not the same** ({key:duplicates.not_same}) says they are different pictures, so the pair isn't shown again. \
+- **Keep both** ({key:duplicates.keep_both}) keeps the two.
+- **Not the same** ({key:duplicates.not_same}) says they are different pictures, so the pair isn't found again. \
 Undo on the note takes that back.
+
+A pair you decided keeps its row with a tick and what you chose, and the next undecided pair shows. Undo takes the \
+tick away again. Once every pair is decided the screen says so; pick a row to see one again.
 
 **Compare** ({key:duplicates.compare}) opens the pair at full size on a dark stage. **Side by side** shows the \
 two next to each other; **Overlay** ({key:compare.mode} switches) lays the right one over the left, scaled to the \
 left's size, and says when their sizes differ. In Overlay, **Split** shows the left picture left of a line you drag \
 and the right one beyond it; **Fade** shows the right one over the left at the amount its slider sets \
 ({key:compare.fade_less} and {key:compare.fade_more} step it). Hold {key:compare.blink} to see the other picture \
-whole. The wheel zooms and a drag pans both pictures together. The four choices stay under it; **Back** \
-({key:compare.back}) returns to the pair. With thumbnail blur on, each side is blurred until the pointer is over it.
+whole. The wheel zooms and a drag pans both pictures together. The choices on the toolbar work there too; **Back** \
+({key:compare.back}) returns to the pair. With thumbnail blur on, each side is blurred until the pointer is over it, \
+and the strip shows only blurs.
 
 Only the closest pairs are listed at once; choose, then find again for more. It works without Search by look.",
         place: Some(Place::Duplicates),
@@ -2088,6 +2097,9 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Duplicates lists every pair in a strip on the left: click one, or use the up and down arrows, to go from \
+pair to pair. The choices moved to the toolbar, each picture's details sit under it clear of the notes, and a pair you \
+decided keeps its row with a tick until you undo it.",
             "Saved searches are smart folders now: Save beside a search makes a smart folder, and the searches you \
 saved are in the sidebar under Smart folders, each opening where you saved it.",
             "Statistics moved to Settings, as its own page: open it there or from the palette. Galleries' More \

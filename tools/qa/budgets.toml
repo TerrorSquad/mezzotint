@@ -138,3 +138,9 @@ keys = 4
 [lost-key]
 clicks = 3
 keys = 1
+
+# keep-duplicate (the Duplicates strip, 2026-12-10): Duplicates, Find duplicates, Keep left on the toolbar; the arrows
+# move through the strip and Ctrl+Z takes the choice back.
+[keep-duplicate]
+clicks = 3
+keys = 3
