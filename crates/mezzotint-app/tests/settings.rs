@@ -470,7 +470,7 @@ fn downloads_speed_and_hours(cx: &mut TestAppContext) {
         app.set_download_prefs(
             DownloadPrefs {
                 hours: Some([9, 17]),
-                ..app.prefs.downloads
+                ..app.prefs.downloads.clone()
             },
             cx,
         );

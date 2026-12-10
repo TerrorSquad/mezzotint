@@ -597,6 +597,8 @@ impl Jobs {
 
 struct Inner {
     ctx: Ctx,
+    /// `prefs.json`'s `downloads` as last given (`apply_prefs`), laid over the built-in settings at each read.
+    prefs: Mutex<own_prefs::DownloadPrefs>,
     jar: Arc<Jar>,
     jobs: Mutex<Jobs>,
     /// Running jobs; `changed` is told whenever one starts or ends.
@@ -694,7 +696,9 @@ impl Downloads {
             .enable_all()
             .build()?;
         let env_fn = |k: &str| env(k);
-        let settings = Arc::new(RwLock::new(read_settings(lib.paths(), lib.key())?));
+        // a pause or limits saved earlier hold the engine before its first request
+        let own = own_prefs::read(&lib)?;
+        let settings = Arc::new(RwLock::new(own.over(read_settings(lib.paths(), lib.key())?)));
         // before anything is written: a segment that won't open stops the start
         let archive = Arc::new(Mutex::new(Archive::open(&lib)?));
         let own_pace = Arc::new(Mutex::new(load_own_pace(&lib)));
@@ -712,8 +716,6 @@ impl Downloads {
             })
         }
         .map_err(|e| std::io::Error::other(e.to_string()))?;
-        // a pause or limits saved earlier hold the engine before its first request
-        let own = own_prefs::read(&lib)?;
         let (kbps, hours) = own.limits();
         net.set_rate(kbps.saturating_mul(1024));
         net.set_hours(hours);
@@ -746,6 +748,7 @@ impl Downloads {
                 streaks: Mutex::default(),
                 smallest: Mutex::new(own.smallest),
             },
+            prefs: Mutex::new(own),
             jar,
             jobs: Mutex::new(jobs),
             active: Mutex::default(),
@@ -1097,6 +1100,12 @@ impl Downloads {
         self.inner.ctx.net.set_request_gaps(page_ms, image_ms);
     }
 
+    /// The settings the engine runs with now: the built-in ones with Settings › Downloads' laid over.
+    #[must_use]
+    pub fn settings(&self) -> DownloadSettings {
+        self.inner.settings()
+    }
+
     /// The smallest picture the engine downloads now (`apply_prefs`).
     #[must_use]
     pub fn smallest(&self) -> own_prefs::Smallest {
@@ -1154,15 +1163,25 @@ impl Downloads {
         self.inner.ctx.net.paused()
     }
 
-    /// `prefs.json`'s `downloads` (`own_prefs`) given to the running engine: the limits, the requests a minute, the
-    /// smallest picture and Pause everything.
-    pub fn apply_prefs(&self, p: own_prefs::DownloadPrefs) {
+    /// `prefs.json`'s `downloads` (`own_prefs`) given to the running engine at once: the limits, the requests a
+    /// minute, the smallest picture, Pause everything and the rest of Settings › Downloads (`DownloadPrefs::over`).
+    /// A job already running keeps the gallery counts it started under; the queue looks again now.
+    pub fn apply_prefs(&self, p: &own_prefs::DownloadPrefs) {
         *lock(&self.inner.ctx.smallest) = p.smallest;
+        *lock(&self.inner.prefs) = p.clone();
+        let counts = |s: &DownloadSettings| (s.galleries_at_once, s.galleries_per_site);
+        let was = counts(&self.inner.settings());
+        // a test build's overlay file that won't read keeps the settings as they were
+        let more = self.inner.fresh_settings().is_ok_and(|s| counts(&s) != was);
         let (kbps, hours) = p.limits();
         self.set_limits(kbps, hours);
         let (page_gap, image_gap) = p.request_gaps();
         self.set_request_gaps(page_gap, image_gap);
         self.set_paused_all(p.pause_all);
+        if more {
+            // galleries waiting for a free place may start now
+            self.inner.run_queue();
+        }
     }
 
     /// A copy of one job as it is now.
@@ -1806,11 +1825,11 @@ impl Inner {
         self.ctx.settings.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// The settings read again at each job start (a test may change them meanwhile); the lanes see a new pace on
-    /// their next request.
+    /// The settings read again at each job start (a test may change them meanwhile), Settings › Downloads' laid
+    /// over; the lanes see a new pace on their next request.
     fn fresh_settings(&self) -> Result<DownloadSettings, LibraryError> {
         let lib = &self.ctx.lib;
-        let s = read_settings(lib.paths(), lib.key())?;
+        let s = lock(&self.prefs).over(read_settings(lib.paths(), lib.key())?);
         *self.ctx.settings.write().unwrap_or_else(PoisonError::into_inner) = s.clone();
         Ok(s)
     }

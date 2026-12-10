@@ -289,7 +289,7 @@ fn requests_a_minute_read_at_start() {
         &json!({ "downloads": { "pagesPerMinute": 30, "picturesPerMinute": 99_999 } }),
     ));
     assert_eq!(e.dl.request_gaps(), (2000, 0));
-    e.dl.apply_prefs(DownloadPrefs {
+    e.dl.apply_prefs(&DownloadPrefs {
         pictures_per_minute: Some(120),
         ..DownloadPrefs::default()
     });
@@ -310,7 +310,7 @@ fn smallest_read_at_start() {
             height: Some(0),
         }
     );
-    e.dl.apply_prefs(DownloadPrefs::default());
+    e.dl.apply_prefs(&DownloadPrefs::default());
     assert!(e.dl.smallest().is_off());
 }
 
@@ -395,7 +395,7 @@ fn too_small_comes_back_when_allowed() {
     e.dl.add(std::slice::from_ref(&url));
     assert!(e.dl.wait_idle(Duration::from_secs(30)));
     assert_eq!((row(&e).too_small, pictures()), (1, 1));
-    e.dl.apply_prefs(DownloadPrefs::default());
+    e.dl.apply_prefs(&DownloadPrefs::default());
     e.dl.add(std::slice::from_ref(&url));
     assert!(e.dl.wait_idle(Duration::from_secs(30)));
     assert_eq!((row(&e).too_small, row(&e).saved), (0, 1));

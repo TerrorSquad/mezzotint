@@ -593,7 +593,7 @@ fn download_controls(
     window: &mut Window,
     cx: &mut Context<MezzotintApp>,
 ) -> (Entity<InputState>, Entity<Labels>, Entity<Labels>, Vec<Subscription>) {
-    let d = app.prefs.downloads;
+    let d = &app.prefs.downloads;
     let speed_limit = cx.new(|cx| {
         let mut state = InputState::new(window, cx).placeholder("No limit");
         if let Some(k) = d.max_kbps {
@@ -620,7 +620,7 @@ fn download_controls(
             {
                 let d = DownloadPrefs {
                     max_kbps,
-                    ..app.prefs.downloads
+                    ..app.prefs.downloads.clone()
                 };
                 app.set_download_prefs(d, cx);
             }
@@ -632,7 +632,7 @@ fn download_controls(
             {
                 let d = DownloadPrefs {
                     hours: Some([h, to]),
-                    ..app.prefs.downloads
+                    ..app.prefs.downloads.clone()
                 };
                 app.set_download_prefs(d, cx);
             }
@@ -643,7 +643,7 @@ fn download_controls(
             {
                 let d = DownloadPrefs {
                     hours: Some([from, h]),
-                    ..app.prefs.downloads
+                    ..app.prefs.downloads.clone()
                 };
                 app.set_download_prefs(d, cx);
             }
@@ -672,7 +672,7 @@ fn per_minute_field(
         if matches!(e, InputEvent::Change)
             && let Ok(n) = parse_per_minute(&input.read(cx).value(), &bounds)
         {
-            app.set_download_prefs(with(app.prefs.downloads, n), cx);
+            app.set_download_prefs(with(app.prefs.downloads.clone(), n), cx);
         }
         cx.notify();
     });
@@ -789,7 +789,7 @@ fn smallest_controls(
                     let v = label.strip_suffix(" px").and_then(|n| n.parse().ok());
                     let d = DownloadPrefs {
                         smallest: with_side(app.prefs.downloads.smallest, side, v),
-                        ..app.prefs.downloads
+                        ..app.prefs.downloads.clone()
                     };
                     app.set_download_prefs(d, cx);
                 }
@@ -809,7 +809,7 @@ fn smallest_controls(
                         if let Ok(Some(n)) = typed {
                             let d = DownloadPrefs {
                                 smallest: with_side(app.prefs.downloads.smallest, side, Some(n)),
-                                ..app.prefs.downloads
+                                ..app.prefs.downloads.clone()
                             };
                             app.set_download_prefs(d, cx);
                         }
@@ -1386,7 +1386,7 @@ fn unit_field(id: &str, state: &Entity<InputState>, unit: &'static str) -> impl 
 
 /// Settings › Downloads: the speed limit and the download hours. Shown with the engine running (an open library).
 fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<MezzotintApp>) -> AnyElement {
-    let d = app.prefs.downloads;
+    let d = &app.prefs.downloads;
     let typed = state.speed_limit.read(cx).value();
     let bad = parse_speed(&typed).is_err();
     let field = unit_field("speed-limit", &state.speed_limit, "KB/s");
@@ -1398,7 +1398,7 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
             let hours = on.then(|| app.settings_hours(cx));
             let d = DownloadPrefs {
                 hours,
-                ..app.prefs.downloads
+                ..app.prefs.downloads.clone()
             };
             app.set_download_prefs(d, cx);
         }));

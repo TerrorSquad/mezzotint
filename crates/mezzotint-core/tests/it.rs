@@ -14,6 +14,7 @@ mod decoders;
 mod demo;
 mod directory;
 mod download_e2e;
+mod download_settings;
 mod duplicates;
 mod edits;
 mod export;
