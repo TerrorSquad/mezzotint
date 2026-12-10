@@ -228,11 +228,9 @@ fn preflight(
     if thumbs_overlap(&lib) {
         return Err(ConvertError::ThumbsOverlap);
     }
-    // the data folder's sealed files are sealed again in place: a link would reach outside it
-    for f in ["settings.json", "profiles.json", "collections.json", "sessions"] {
-        if std::fs::symlink_metadata(data_dir.join(f)).is_ok_and(|m| m.file_type().is_symlink()) {
-            return Err(ConvertError::Symlink);
-        }
+    // the data folder's sealed file is sealed again in place: a link would reach outside it
+    if std::fs::symlink_metadata(data_dir.join("collections.json")).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(ConvertError::Symlink);
     }
     // a link among the own files would stop the own pass after every gallery was done: refused now instead
     own::check_links(&lib.own_dir)?;

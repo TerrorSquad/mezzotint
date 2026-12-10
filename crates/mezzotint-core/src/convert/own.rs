@@ -102,8 +102,8 @@ fn converted(own: &Path, rel: &str) -> bool {
     }
 }
 
-/// Every folder under `<data>/stillroom/` (the own files' folders), the data folder and `sessions/` synced, so the
-/// files the own pass renamed into place survive a power cut before the journal records the pass.
+/// Every folder under `<data>/stillroom/` (the own files' folders) and the data folder synced, so the files the own
+/// pass renamed into place survive a power cut before the journal records the pass.
 pub(super) fn sync_written(lib: &crate::paths::Library) -> Result<(), ConvertError> {
     fn walk(dir: &Path) -> Result<(), ConvertError> {
         let Ok(rd) = std::fs::read_dir(dir) else { return Ok(()) };
@@ -115,9 +115,6 @@ pub(super) fn sync_written(lib: &crate::paths::Library) -> Result<(), ConvertErr
         sync_dir(dir)
     }
     walk(&lib.own_dir)?;
-    if lib.data_dir.join("sessions").is_dir() {
-        sync_dir(&lib.data_dir.join("sessions"))?;
-    }
     sync_dir(&lib.data_dir)
 }
 
@@ -495,54 +492,34 @@ fn empty_partial(own: &Path) -> Result<(), ConvertError> {
     Ok(())
 }
 
-/// The data folder's own sealed files: `collections.json` (Mezzotint writes it: sealed by an encryption too, its
-/// galleries renamed) and `sessions/*.json` (a site's sign-in cookies: an encryption seals them, so no cookie stays
-/// readable); `settings.json` and `profiles.json` only sealed again when sealed (they are read, never made, so a
-/// plain one stays plain), or the library wouldn't read them after the key changed.
+/// The data folder's own sealed file, `collections.json`: sealed by an encryption too, its galleries renamed.
 fn data_files(c: &Ctx<'_>, folders: &BTreeMap<String, String>) -> Result<(), ConvertError> {
-    let data = &c.lib.data_dir;
-    let mut list = vec![
-        ("collections.json".to_string(), true),
-        ("settings.json".into(), false),
-        ("profiles.json".into(), false),
-    ];
-    if let Ok(rd) = std::fs::read_dir(data.join("sessions")) {
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().into_owned();
-            if n.ends_with(".json") && e.file_type().is_ok_and(|t| t.is_file()) {
-                list.push((format!("sessions/{n}"), true));
-            }
-        }
+    let rel = "collections.json";
+    let path = c.lib.data_dir.join(rel);
+    // a symbolic link is never followed: it would seal a file outside the data folder
+    if std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(ConvertError::Symlink);
     }
-    for (rel, ours) in list {
-        let path = data.join(&rel);
-        // a symbolic link is never followed: it would seal a file outside the data folder
-        if std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
-            return Err(ConvertError::Symlink);
-        }
-        let Ok(raw) = std::fs::read(&path) else { continue };
-        if !ours && !is_sealed(&raw) {
-            continue;
-        }
-        let bytes = match read_unconverted(&path, c.old, c.new) {
-            Ok(Some(b)) => b,
-            Ok(None) => continue,
-            Err(e) if unreadable(&e) => {
-                c.progress.carried(rel);
-                continue;
-            }
-            Err(e) => return Err(e),
-        };
-        let out = match serde_json::from_slice::<Value>(&bytes) {
-            Ok(mut v) if ours && rel == "collections.json" => {
-                map_folders(&rel, &mut v, folders);
-                serde_json::to_vec(&v).expect("JSON values serialize")
-            }
-            _ => bytes,
-        };
-        write_checked(c, &path, &out, rel.starts_with("sessions/"))?;
+    if !path.is_file() {
+        return Ok(());
     }
-    Ok(())
+    let bytes = match read_unconverted(&path, c.old, c.new) {
+        Ok(Some(b)) => b,
+        Ok(None) => return Ok(()),
+        Err(e) if unreadable(&e) => {
+            c.progress.carried(rel.to_string());
+            return Ok(());
+        }
+        Err(e) => return Err(e),
+    };
+    let out = match serde_json::from_slice::<Value>(&bytes) {
+        Ok(mut v) => {
+            map_folders(rel, &mut v, folders);
+            serde_json::to_vec(&v).expect("JSON values serialize")
+        }
+        Err(_) => bytes,
+    };
+    write_checked(c, &path, &out, false)
 }
 
 #[cfg(test)]

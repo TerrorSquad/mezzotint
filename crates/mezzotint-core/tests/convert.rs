@@ -94,11 +94,10 @@ fn library(name: &str) -> (tempfile::TempDir, PathBuf, Option<Key>) {
         own.join("site-health.json"),
         &json!({"sites": {"example.com": {"ok": 1, "recent": [{"at": 1}]}}}),
     );
-    // a site's sign-in cookies, brought over from elsewhere: an encryption seals them
-    std::fs::create_dir_all(data.join("sessions")).unwrap();
+    // a site's sign-in cookies: an encryption seals them
     w(
-        data.join("sessions/example.com.json"),
-        &json!({"cookies": [{"name": "sid", "value": "secret-cookie"}], "userAgent": "x"}),
+        own.join("cookies.json"),
+        &json!({"example.com": {"cookies": [{"name": "sid", "value": "secret-cookie"}]}}),
     );
     std::fs::write(own.join("partial/abc.part"), b"half a picture").unwrap();
     std::fs::write(own.join("sites/mine.toml"), b"# the owner's own\n").unwrap();
@@ -550,7 +549,6 @@ fn nothing_plain_left() {
     let mut files = Vec::new();
     all_files(&data.join("images"), &data, &mut files);
     all_files(&data.join("stillroom"), &data, &mut files);
-    all_files(&data.join("sessions"), &data, &mut files);
     files.push("collections.json".into());
     for f in [
         "stillroom/searches.json",
@@ -563,7 +561,7 @@ fn nothing_plain_left() {
         "stillroom/plugins.json",
         "stillroom/rules.json",
         "stillroom/rebuild.json",
-        "sessions/example.com.json",
+        "stillroom/cookies.json",
     ] {
         assert!(files.iter().any(|x| x == f), "{f} is in the fixture");
     }
