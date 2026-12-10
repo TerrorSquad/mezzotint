@@ -477,7 +477,14 @@ and shows what a folder's and an organizer's addresses look like: check the addr
 A folder read before stays listed under **Read before**, to read again or forget: Forget is behind the ⋯ button \
 beside Read again. A gallery whose title has one of your skip words starts unticked and says which word. If \
 the site shows a check, reading stops, and you can carry on later. Pages with no pictures at the end of a folder are \
-its end, not a check: some sites offer more pages than there are.",
+its end, not a check: some sites offer more pages than there are.
+
+To read several folders at once, put their addresses in the box, one per line, and press the button, which then \
+says how many folders it finds galleries in; several pasted together arrive above the box, with a button to find \
+the galleries of them all. Each folder gets its own row with how its read goes, and its galleries are listed under \
+its address in one list, a gallery two folders share only once. Tick across all of them and press **Download** \
+once. Folders on different sites are read at the same time; folders on one site take turns, at that site's usual \
+pace. Up to 20 folders are read at a time; the rest wait for the next press.",
         place: Some(Place::Downloads),
         show_me: Some("downloads-box"),
         tour: None,
@@ -2225,6 +2232,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Find galleries reads several favourites folders or organizers at once: a row for each, their galleries \
+in one list to tick, and one Download, a gallery two folders share downloading once.",
             "Downloads says what needs you in a strip at the top, in counts: sites that asked for a check, downloads \
 that found no pictures, failed pictures, a full disk. The sidebar's Downloads row counts them in a small badge.",
             "Retry all, on Downloads and in the command palette, tries every failed download and picture again; \
