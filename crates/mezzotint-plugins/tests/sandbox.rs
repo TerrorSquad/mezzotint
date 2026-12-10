@@ -203,6 +203,15 @@ fn not_a_plugin_refused() {
     assert!(matches!(rt.load(&core), Err(LoadError::NotComponent)));
     let bare = wat::parse_str("(component)").expect("parses");
     assert!(matches!(rt.load(&bare), Err(LoadError::NoManifest)));
+    // A manifest under any other section name (a plugin built for an earlier interface) is no manifest at all:
+    // the same plain refusal, nothing read from it.
+    let other = wat::parse_str(format!(r#"(component (@custom "plugin" "{MANIFEST}"))"#)).expect("parses");
+    let err = rt.load(&other).err().expect("refused");
+    assert!(matches!(err, LoadError::NoManifest), "{err:?}");
+    assert_eq!(
+        err.to_string(),
+        "this isn't a Mezzotint plugin (no mezzotint-plugin section)"
+    );
 }
 
 /// wasmtime and cranelift are "Apache-2.0 WITH LLVM-exception": deny.toml must allow it for the tree to pass.
