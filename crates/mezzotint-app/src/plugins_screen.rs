@@ -876,8 +876,12 @@ impl PluginsView {
 }
 
 impl PluginsView {
-    /// **Installed** and **Directory**, as two buttons, the shown one selected.
-    fn tabs(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// **Installed** and **Directory**, as two buttons, the shown one selected; none while the directory is off in
+    /// this build (`directory_view::open`), where the screen is the installed list alone.
+    fn tabs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !directory_view::open() {
+            return None;
+        }
         let tab = |id: &'static str, label: &'static str, which: Tab, cx: &mut Context<Self>| {
             crate::chrome::button(id, crate::qa::Kind::Navigates)
                 .label(label)
@@ -894,6 +898,7 @@ impl PluginsView {
             .child(installed)
             .child(crate::showme::anchor("plugins-directory", directory))
             .into_any_element()
+            .into()
     }
 }
 
@@ -919,7 +924,7 @@ impl Render for PluginsView {
         let card = self.install_card(cx);
         let tabs = self.tabs(cx);
         let list = match &self.installed {
-            _ if self.tab == Tab::Directory => self.directory_tab(cx),
+            _ if self.tab == Tab::Directory && directory_view::open() => self.directory_tab(cx),
             None => crate::screens::message("Reading…"),
             Some(Err(e)) => crate::screens::message(format!("The plugins couldn't be read: {e}")),
             // an empty state like every other screen's: what a plugin is, and where to read more (Install… is on
@@ -955,7 +960,7 @@ impl Render for PluginsView {
                         .gap_4()
                         .p_4()
                         .max_w(rems(48.))
-                        .child(tabs)
+                        .children(tabs)
                         .children(problem)
                         .children(card)
                         .child(list),

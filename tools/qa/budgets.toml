@@ -52,8 +52,10 @@ keys = 0
 clicks = 2
 keys = 1
 
+# install-plugin: the Plugins screen from the palette; the directory's tab is gone while it is off (Install from
+# file… opens a picker the harness doesn't answer).
 [install-plugin]
-clicks = 1
+clicks = 0
 keys = 3
 
 # linux-menu (M31 T7): F10 opens the ☰ menu, then View and Zoom in.

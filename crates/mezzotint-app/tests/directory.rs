@@ -229,26 +229,45 @@ fn installed(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Install
     })
 }
 
+/// Switched off in this build: Plugins draws no Directory tab, the palette offers none of its actions, and one
+/// dispatched anyway asks nothing and remembers nothing.
 #[gpui_kit::test]
-fn directory_closed_message_when_disabled(cx: &mut TestAppContext) {
+fn directory_hidden_when_disabled(cx: &mut TestAppContext) {
     // no test seam: the pinned directory, switched off in this build
     assert!(!directory_view::open());
     let d = tempfile::tempdir().unwrap();
     let (view, cx) = open(cx, d.path(), false);
-    let screen = directory_tab(&view, cx);
-    assert!(drawn(cx, "directory-closed"));
-    assert!(
-        painted(cx).iter().any(|t| t.starts_with(directory::CLOSED)),
-        "the tab says so"
-    );
-    assert!(!drawn(cx, "directory-refresh"), "and offers nothing to press");
-    // the action from the palette asks nothing either
-    cx.update(|window, cx| window.dispatch_action(Box::new(mezzotint_app::actions::DirectoryRefresh), cx));
+    view.update(cx, |a, cx| a.go(Screen::Plugins, cx));
     frames(cx);
+    assert!(drawn(cx, "plugins-install"), "the Plugins screen");
+    assert!(!drawn(cx, "plugins-tab-directory"), "no Directory tab");
+    let offered: Vec<&str> = cx.update(|window, cx| {
+        mezzotint_app::actions::available(window, cx)
+            .iter()
+            .map(|d| d.id)
+            .collect()
+    });
+    for id in [
+        "plugins.directory",
+        "plugins.directory_refresh",
+        "plugins.install_from_directory",
+    ] {
+        assert!(!offered.contains(&id), "{id} offered");
+    }
+    for action in [
+        Box::new(mezzotint_app::actions::OpenDirectory) as Box<dyn gpui_kit::Action>,
+        Box::new(mezzotint_app::actions::DirectoryRefresh),
+    ] {
+        cx.update(|window, cx| window.dispatch_action(action, cx));
+        frames(cx);
+    }
+    let screen = view.read_with(cx, |a, _| a.plugins.clone()).unwrap();
+    assert_eq!(screen.read_with(cx, |v, _| v.tab), Tab::Installed);
     screen.read_with(cx, |v, cx| {
         let d = v.directory.read(cx);
         assert!(d.index.is_none() && !d.fetching && d.problem.is_none());
     });
+    assert!(!drawn(cx, "directory-refresh"), "nothing to press");
     assert!(!view.read_with(cx, |a, _| a.prefs.directory.on), "nothing remembered");
 }
 

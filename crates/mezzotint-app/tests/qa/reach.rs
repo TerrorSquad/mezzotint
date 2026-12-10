@@ -44,11 +44,6 @@ const BURIED_OK: &[(&str, &str)] = &[
         "plugins are installed on the Plugins screen, beside what is installed: 3 from Galleries (More › Plugins › \
          Install…), one more from elsewhere, and the palette runs it from anywhere",
     ),
-    (
-        "plugins.directory",
-        "the directory is browsed from the Plugins screen: 3 from Galleries (More › Plugins › the directory), one \
-         more from elsewhere, and the palette runs it from anywhere",
-    ),
 ];
 
 /// The routes each kind of screen is measured from.
@@ -108,8 +103,14 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
          (picture_facts.rs)",
     ),
     (
+        "plugins.directory",
+        "the plugin directory is off in this build (directory::ENABLED): no tab, no action (tests/directory.rs drives \
+         it through TEST_SOURCE)",
+    ),
+    (
         "plugins.directory_refresh",
-        "Refresh shows only with the plugin directory turned on (directory.rs)",
+        "the plugin directory is off in this build (directory::ENABLED): no tab, no action (tests/directory.rs drives \
+         it through TEST_SOURCE)",
     ),
     ("plugins.cancel", "Cancel shows only while a plugin runs (plugins.rs)"),
     (

@@ -2455,8 +2455,8 @@ fn start_over_screenshots() {
 
 /// The Plugins screen with the sample installed and opened to its permissions, the site it asks to read pages from,
 /// its sites and formats (`plugins.png`), the install card for a picked file (`plugin-install.png`: the unsigned
-/// warning, `net` and its host unticked), the same card with them ticked (`plugin-hosts.png`), the Directory tab while
-/// the directory is switched off (`plugin-directory.png`), and Import from's chooser listing the sample's importer
+/// warning, `net` and its host unticked), the same card with them ticked (`plugin-hosts.png`; no Directory tab while the
+/// directory is off in this build), and Import from's chooser listing the sample's importer
 /// beside "A folder…" (`import-from.png`), light and dark.
 #[cfg(feature = "plugins")]
 #[test]
@@ -2500,12 +2500,11 @@ fn plugins_screenshots() {
     shot.frames();
     shot.twins("plugin-hosts");
     view.update(&mut shot.cx, mezzotint_app::plugins_screen::PluginsView::cancel_install);
-    view.update(&mut shot.cx, |v, cx| {
-        v.show_tab(mezzotint_app::plugins_screen::Tab::Directory, cx);
-    });
-    shot.frames();
-    assert!(!mezzotint_app::directory_view::open(), "switched off in this build");
-    shot.twins("plugin-directory");
+    let tab = shot
+        .cx
+        .update_window(shot.window, |_, w, _| w.try_find("plugins-tab-directory").is_some())
+        .unwrap();
+    assert!(!tab, "no Directory tab while the directory is off in this build");
     shot.act(|app, cx| {
         app.go(Screen::Galleries, cx);
         app.refresh_plugin_offers(cx);

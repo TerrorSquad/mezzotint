@@ -1748,8 +1748,7 @@ downloads, or a picture format Mezzotint doesn't read. Open \
 
 **Install from file…** picks a plugin file (`.wasm`). Before anything is installed, Mezzotint shows what the plugin \
 is and what it asks to do, with nothing ticked: tick only what you want it to have. A plugin file isn't signed, so \
-Mezzotint can't tell who made one or whether it was changed: install only plugins you trust. Plugins can also come \
-from the [plugin directory](help:plugin-directory), each checked against its signed list.
+Mezzotint can't tell who made one or whether it was changed: install only plugins you trust.
 
 A plugin runs sealed off from your computer: no files, no network of its own, nothing kept between runs. What it may do is up \
 to you, one permission at a time:
@@ -1787,32 +1786,6 @@ when hidden galleries are hidden again or Safe mode goes on; none starts while t
 [rule](help:rules) can run a plugin's action on each arriving gallery it matches, while that plugin is on.",
         place: Some(Place::Plugins),
         show_me: Some("plugins-install"),
-        tour: None,
-    },
-    #[cfg(feature = "plugins")]
-    Topic {
-        id: "plugin-directory",
-        title: "The plugin directory",
-        keywords: &[
-            "directory", "plugin", "plugins", "list", "catalogue", "store", "install", "update", "checked", "signed",
-        ],
-        body: "\
-The **Directory** tab on **Plugins** lists plugins from the Mezzotint plugin directory, a public list of plugins \
-other people made. It isn't open yet: until it is, the tab says so and Mezzotint never asks for the list.
-
-Once it is open, Mezzotint asks for the list only when you press **Check the directory** (later **Refresh**): never \
-when it starts and never by itself. Nothing about you or your plugins is sent, and the list is kept only until the \
-library locks or closes. Mezzotint checks the list's signature before reading it, and checks each plugin's file \
-against the list (its size and fingerprint) before showing anything about it; a list or a file that doesn't check \
-out is refused.
-
-**Install…** beside a listed plugin shows the same card as installing from a file, with nothing ticked; it says the \
-file was checked against the directory instead of warning that it isn't signed. A file that asks for other \
-permissions than the list says is refused. After a **Refresh**, a plugin you installed from the directory that has \
-a newer version listed says **Update available**; it updates only when you press **Update…** and confirm on the \
-card. Nothing updates by itself. Installing from a file stays possible as before.",
-        place: Some(Place::Plugins),
-        show_me: Some("plugins-directory"),
         tour: None,
     },
     #[cfg(not(feature = "plugins"))]
@@ -2127,6 +2100,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Plugins no longer shows a Directory tab: the plugin directory isn't open yet, and the tab only said so. \
+It comes back when the directory opens.",
             "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it. A key you gave \
 Surprise mix now runs Surprise me.",
             "Same colour and Similar colour are one action, Find this colour: pictures mostly the colour you picked or \

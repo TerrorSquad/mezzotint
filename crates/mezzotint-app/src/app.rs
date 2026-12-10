@@ -7110,25 +7110,29 @@ impl MezzotintApp {
                     view.update(cx, |v, cx| v.grant_host(&a.id, &a.host, false, cx));
                 }
             }))
-            .on_action(Self::held(cx, |app, _: &actions::OpenDirectory, _, cx| {
-                app.open_directory(cx);
-            }))
-            .on_action(Self::held(cx, |app, _: &actions::DirectoryRefresh, _, cx| {
-                if let Some(view) = app.open_directory(cx) {
-                    if crate::directory_view::open() && !app.prefs.directory.on {
-                        app.prefs.directory.on = true;
-                        app.save_prefs(cx);
+            // the directory's actions only where it may be asked (`directory::ENABLED`, or a test's list): while it is
+            // off its tab isn't drawn and the palette doesn't offer them
+            .when(crate::directory_view::open(), |r| {
+                r.on_action(Self::held(cx, |app, _: &actions::OpenDirectory, _, cx| {
+                    app.open_directory(cx);
+                }))
+                .on_action(Self::held(cx, |app, _: &actions::DirectoryRefresh, _, cx| {
+                    if let Some(view) = app.open_directory(cx) {
+                        if !app.prefs.directory.on {
+                            app.prefs.directory.on = true;
+                            app.save_prefs(cx);
+                        }
+                        let dl = app.downloads.clone();
+                        view.update(cx, |v, cx| v.refresh_directory(dl, cx));
                     }
-                    let dl = app.downloads.clone();
-                    view.update(cx, |v, cx| v.refresh_directory(dl, cx));
-                }
-            }))
-            .on_action(Self::held(cx, |app, a: &actions::InstallFromDirectory, _, cx| {
-                if let Some(view) = app.plugins_screen(cx) {
-                    let dl = app.downloads.clone();
-                    view.update(cx, |v, cx| v.install_from_directory(&a.id, dl, cx));
-                }
-            }))
+                }))
+                .on_action(Self::held(cx, |app, a: &actions::InstallFromDirectory, _, cx| {
+                    if let Some(view) = app.plugins_screen(cx) {
+                        let dl = app.downloads.clone();
+                        view.update(cx, |v, cx| v.install_from_directory(&a.id, dl, cx));
+                    }
+                }))
+            })
             .on_action(Self::held(cx, |app, _: &actions::CancelPlugin, _, cx| {
                 app.cancel_plugin(cx);
             }))
