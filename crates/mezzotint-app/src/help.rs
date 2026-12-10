@@ -1474,6 +1474,27 @@ A face turned away, very small or half hidden may be missed: look the copy over 
         tour: None,
     },
     Topic {
+        id: "upscale",
+        title: "Upscaling a picture",
+        keywords: &["upscale", "enlarge", "bigger", "larger", "resolution", "sharpen", "small", "size", "copy"],
+        body: "\
+Upscale…, in a picture's menu in the viewer or a gallery, adds a copy of the picture twice or four times as big, \
+its detail filled in by a model rather than only stretched. Pick the size in the dialog: it says how big the copy \
+will be and about how long it takes, and offers only sizes Mezzotint can open. While it runs a bar shows how far it \
+got, with Stop; a stopped upscale adds nothing. The original stays as it was; the copy sits right after it when the \
+gallery has its own order, and Undo takes it away again.
+
+It needs the upscale model, downloaded once (about 5 MB) from **Upscale model** in Settings under **Upscale**, \
+beside Search by look; it needn't be turned on. Pictures are upscaled on this computer only. The model is \
+Real-ESRGAN General x4v3 as Qualcomm AI Hub publishes it, under the BSD 3-Clause licence.
+
+The model guesses at detail the picture never had: good for a small picture, but the copy isn't a truer record \
+than the original.",
+        place: Some(Place::Settings),
+        show_me: Some("upscale"),
+        tour: None,
+    },
+    Topic {
         id: "search-by-colour",
         title: "Searching by colour",
         keywords: &["colour", "color", "same", "similar", "swatch", "red", "blue", "dominant"],
@@ -2150,6 +2171,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Upscale…, in a picture's menu, adds a copy twice or four times as big, its detail filled in by a model; the \
+original stays. It needs a small upscale model, downloaded from Settings › Search by look.",
             "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \
 It needs a small face model, downloaded from Settings › Search by look.",
             "Ken Burns moves toward what stands out in each picture, a face, bright colour or fine detail, instead of one \
