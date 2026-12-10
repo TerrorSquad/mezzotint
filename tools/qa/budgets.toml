@@ -144,3 +144,8 @@ keys = 1
 [keep-duplicate]
 clicks = 3
 keys = 3
+
+# rebuild (M35, ADR 0031): from the palette, Choose… and the file, its passphrase (Enter opens it), Download.
+[rebuild]
+clicks = 3
+keys = 5

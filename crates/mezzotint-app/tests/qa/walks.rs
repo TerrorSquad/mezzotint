@@ -45,6 +45,7 @@ pub(super) const TASKS: &[&str] = &[
     "import-zed-theme",
     "fold-sidebar",
     "keep-duplicate",
+    "rebuild",
 ];
 
 fn walks() -> PathBuf {

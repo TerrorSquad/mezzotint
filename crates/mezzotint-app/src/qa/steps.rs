@@ -12,7 +12,8 @@
 //! - `type <text>`: typed into the focused field: one entry, no clicks.
 //! - `wait <id>`: until the control is drawn (up to 10 s); `expect <id>` / `expect-not <id>`: it is / isn't, now.
 //! - `pick <folder>`: the desktop's folder picker, answered with `empty` (a new empty folder), `library` (another
-//!   library) or `zed-theme` (a file: a Zed theme family written for the tests): the harness answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
+//!   library) `zed-theme` (a file: a Zed theme family written for the tests) or `rebuild-file` (a
+//!   rebuild file of one gallery on the fake site, sealed with `correct horse battery`): the harness answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
 //!   under Xvfb, so a real walk ends there. One click: the picker's own button.
 //! - `shot <name>`, `note <text>`: a screenshot; what a newcomer is trying to do (the report's narration).
 //! - `stall <text>`: where a first-time user would stall here, written down by the script's author.
@@ -23,7 +24,7 @@
 pub const FIXTURES: &[&str] = &["plain", "copies", "fresh", "keyed", "keyless", "none"];
 
 /// Folders `pick` answers the desktop's picker with.
-pub const PICKS: &[&str] = &["empty", "library", "zed-theme"];
+pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
