@@ -29,6 +29,7 @@ use gpui_kit::{
     TestSupportExt as _, TextSystem, Window, div, px, rems, transparent_black,
 };
 use mezzotint_core::download::own_prefs::{PAGES_PER_MINUTE, PICTURES_PER_MINUTE, SMALLEST_PX, Smallest};
+use mezzotint_core::download::settings::{DownloadSettings, RetryMode};
 use std::ops::RangeInclusive;
 use std::sync::OnceLock;
 
@@ -227,6 +228,39 @@ pub const ENTRIES: &[Entry] = &[
         Only::Engine,
     ),
     entry(
+        "Galleries at once",
+        Category::Downloads,
+        "galleries-at-once",
+        Only::Engine,
+    ),
+    entry(
+        "From one site at once",
+        Category::Downloads,
+        "galleries-per-site",
+        Only::Engine,
+    ),
+    entry(
+        "Slow down when a site refuses",
+        Category::Downloads,
+        "slow-down",
+        Only::Engine,
+    ),
+    entry("Convert to WebP", Category::Downloads, "webp", Only::Engine),
+    entry(
+        "Remove camera and location data",
+        Category::Downloads,
+        "strip-exif",
+        Only::Engine,
+    ),
+    entry(
+        "Skip similar pictures",
+        Category::Downloads,
+        "skip-similar",
+        Only::Engine,
+    ),
+    entry("Largest video", Category::Downloads, "largest-video", Only::Engine),
+    entry("Keep free on the disk", Category::Downloads, "keep-free", Only::Engine),
+    entry(
         "Smallest picture",
         Category::Downloads,
         "smallest-long-side",
@@ -235,6 +269,19 @@ pub const ENTRIES: &[Entry] = &[
     entry("Long side", Category::Downloads, "smallest-long-side", Only::Engine),
     entry("Width", Category::Downloads, "smallest-width", Only::Engine),
     entry("Height", Category::Downloads, "smallest-height", Only::Engine),
+    entry("More pictures than", Category::Downloads, "ask-pictures", Only::Engine),
+    entry("Bigger than", Category::Downloads, "ask-size", Only::Engine),
+    entry(
+        "Try failed downloads again",
+        Category::Downloads,
+        "retry-mode",
+        Only::Engine,
+    ),
+    entry("At night between", Category::Downloads, "retry-hours", Only::Engine),
+    entry("Every", Category::Downloads, "retry-every", Only::Engine),
+    entry("At most", Category::Downloads, "retry-tries", Only::Engine),
+    entry("Skip titles with", Category::Downloads, "skip-words", Only::Engine),
+    entry("Only titles with", Category::Downloads, "only-words", Only::Engine),
     entry("Search by look", Category::Looks, "looks-on", Only::Always),
     entry("Face model", Category::Looks, "blur-faces", Only::Always),
     entry("Upscale model", Category::Looks, "upscale", Only::Always),
@@ -323,6 +370,12 @@ pub struct SettingsState {
     pub to_hour: Entity<Labels>,
     /// **Smallest picture**: each side's select and its **Custom** field, in `SMALLEST_SIDES`' order.
     pub smallest: Vec<SideControls>,
+    /// **Retries**' night window: its two selects.
+    pub retry_from: Entity<Labels>,
+    pub retry_to: Entity<Labels>,
+    /// **Skip titles with** and **Only titles with**: words separated by commas.
+    pub skip_words: Entity<InputState>,
+    pub only_words: Entity<InputState>,
     /// **Search settings**: finds rows on every page by their labels.
     pub search: Entity<InputState>,
     /// The page's scroll, so Show me can bring a row below the fold into the window.
@@ -497,6 +550,8 @@ impl SettingsState {
         watch.extend([pages_watch, pictures_watch]);
         let (smallest, smallest_watch) = smallest_controls(app, window, cx);
         watch.extend(smallest_watch);
+        let (retry_from, retry_to, skip_words, only_words, more_watch) = more_download_controls(app, window, cx);
+        watch.extend(more_watch);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(SEARCH_SETTINGS));
         watch.push(
             cx.subscribe_in(&search, window, |app, input, e: &InputEvent, window, cx| match e {
@@ -575,6 +630,10 @@ impl SettingsState {
             from_hour,
             to_hour,
             smallest,
+            retry_from,
+            retry_to,
+            skip_words,
+            only_words,
             speed,
             order,
             transition,
@@ -867,7 +926,7 @@ fn smallest_section(state: &SettingsState, cx: &mut Context<MezzotintApp>) -> An
         .flex()
         .flex_col()
         .gap_2()
-        .child(section_title_help("Smallest picture", "speed-and-hours"))
+        .child(crate::chrome::section_title("Smallest picture"))
         .child(boxed_list(None, rows, cx))
         .children(notes)
         .child(crate::chrome::meta(
@@ -876,6 +935,400 @@ fn smallest_section(state: &SettingsState, cx: &mut Context<MezzotintApp>) -> An
             cx,
         ))
         .into_any_element()
+}
+
+/// Settings › Downloads' choices beyond the speed and the hours, each a list of (value, label) for a segmented row.
+pub const GALLERIES_AT_ONCE: [(usize, &str); 6] = [(1, "1"), (2, "2"), (3, "3"), (4, "4"), (5, "5"), (6, "6")];
+pub const FROM_ONE_SITE: [(usize, &str); 3] = [(1, "1"), (2, "2"), (3, "3")];
+/// **Skip similar pictures**: how many of 64 bits a near copy may differ by (`downloads.skipSimilar`).
+pub const SIMILAR: [(u32, &str); 4] = [(0, "Off"), (3, "Close copies"), (6, "Near copies"), (10, "Similar")];
+/// **Largest video**, in MB.
+pub const LARGEST_VIDEO: [(u64, &str); 5] = [
+    (512, "512 MB"),
+    (1024, "1 GB"),
+    (2048, "2 GB"),
+    (4096, "4 GB"),
+    (8192, "8 GB"),
+];
+/// **Keep free on the disk**, in GB (the engine counts MB).
+pub const KEEP_FREE: [(u64, &str); 5] = [(1, "1 GB"), (2, "2 GB"), (5, "5 GB"), (10, "10 GB"), (20, "20 GB")];
+/// **More pictures than**: 0 never asks.
+pub const ASK_PICTURES: [(u64, &str); 5] = [(0, "Never"), (100, "100"), (250, "250"), (500, "500"), (1000, "1000")];
+/// **Bigger than**, in MB: 0 never asks.
+pub const ASK_SIZE: [(u64, &str); 5] = [
+    (0, "Never"),
+    (250, "250 MB"),
+    (1024, "1 GB"),
+    (2048, "2 GB"),
+    (5120, "5 GB"),
+];
+/// **Try failed downloads again**.
+pub const RETRY_MODES: [(RetryMode, &str); 3] = [
+    (RetryMode::Off, "Off"),
+    (RetryMode::Night, "At night"),
+    (RetryMode::Always, "Any time"),
+];
+/// **Every**, in minutes.
+pub const RETRY_EVERY: [(u32, &str); 4] = [(15, "15 min"), (30, "30 min"), (60, "1 hour"), (120, "2 hours")];
+/// **At most**, in tries.
+pub const RETRY_TRIES: [(u32, &str); 4] = [(3, "3 tries"), (5, "5 tries"), (10, "10 tries"), (20, "20 tries")];
+/// The word fields' placeholder.
+pub const WORDS_HINT: &str = "Words, separated by commas";
+
+/// A word field as typed: each word or phrase between commas, trimmed, empty ones left out.
+#[must_use]
+pub fn parse_words(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+impl MezzotintApp {
+    /// One change to Settings › Downloads: saved, and given to the running engine at once.
+    pub fn change_downloads(&mut self, change: impl FnOnce(&mut DownloadPrefs), cx: &mut Context<MezzotintApp>) {
+        let mut d = self.prefs.downloads.clone();
+        change(&mut d);
+        self.set_download_prefs(d, cx);
+    }
+}
+
+/// The retry window's two selects and the two word fields, each saving as it changes.
+#[allow(clippy::type_complexity)] // the four controls, made together like `download_controls`'
+fn more_download_controls(
+    app: &MezzotintApp,
+    window: &mut Window,
+    cx: &mut Context<MezzotintApp>,
+) -> (
+    Entity<Labels>,
+    Entity<Labels>,
+    Entity<InputState>,
+    Entity<InputState>,
+    Vec<Subscription>,
+) {
+    let retry = app.downloads.as_ref().map_or_default(|dl| dl.settings().auto_retry);
+    let hour = |h: u32, window: &mut Window, cx: &mut Context<MezzotintApp>| {
+        let at = usize::try_from(h).ok().filter(|h| *h < 24).map(IndexPath::new);
+        cx.new(|cx| SelectState::new(HOURS.to_vec(), at, window, cx))
+    };
+    let (from, to) = (hour(retry.from, window, cx), hour(retry.to, window, cx));
+    let words = |now: &[String], window: &mut Window, cx: &mut Context<MezzotintApp>| {
+        cx.new(|cx| {
+            let mut state = InputState::new(window, cx).placeholder(WORDS_HINT);
+            if !now.is_empty() {
+                state.set_value(now.join(", "), window, cx);
+            }
+            state
+        })
+    };
+    let skip = words(&app.prefs.downloads.skip_words, window, cx);
+    let only = words(&app.prefs.downloads.only_words, window, cx);
+    let picked = |label: &str| {
+        HOURS
+            .iter()
+            .position(|h| *h == label)
+            .and_then(|h| u32::try_from(h).ok())
+    };
+    // a pick of one end keeps the other as the select shows it
+    let window_hours = |app: &MezzotintApp, cx: &gpui_kit::App| {
+        let at = |s: &Entity<Labels>| s.read(cx).selected_index(cx).and_then(|i| u32::try_from(i.row).ok());
+        app.settings
+            .as_ref()
+            .and_then(|st| Some([at(&st.retry_from)?, at(&st.retry_to)?]))
+    };
+    let watch = vec![
+        cx.subscribe(&from, move |app, _, e: &SelectEvent<Vec<&'static str>>, cx| {
+            if let SelectEvent::Confirm(Some(label)) = e
+                && let (Some(h), Some([_, to])) = (picked(label), window_hours(app, cx))
+            {
+                app.change_downloads(|d| d.retry_hours = Some([h, to]), cx);
+            }
+        }),
+        cx.subscribe(&to, move |app, _, e: &SelectEvent<Vec<&'static str>>, cx| {
+            if let SelectEvent::Confirm(Some(label)) = e
+                && let (Some(h), Some([from, _])) = (picked(label), window_hours(app, cx))
+            {
+                app.change_downloads(|d| d.retry_hours = Some([from, h]), cx);
+            }
+        }),
+        cx.subscribe(&skip, |app, input, e: &InputEvent, cx| {
+            if matches!(e, InputEvent::Change) {
+                let words = parse_words(&input.read(cx).value());
+                app.change_downloads(|d| d.skip_words = words, cx);
+            }
+        }),
+        cx.subscribe(&only, |app, input, e: &InputEvent, cx| {
+            if matches!(e, InputEvent::Change) {
+                let words = parse_words(&input.read(cx).value());
+                app.change_downloads(|d| d.only_words = words, cx);
+            }
+        }),
+    ];
+    (from, to, skip, only, watch)
+}
+
+/// A segmented row's segments, `<id>-<n>` each.
+fn choices<T: Copy>(id: &str, list: &[(T, &'static str)]) -> Vec<(T, Toggle)> {
+    list.iter()
+        .enumerate()
+        .map(|(i, (v, label))| (*v, option(&format!("{id}-{i}")).label(*label)))
+        .collect()
+}
+
+/// A switch row of Settings › Downloads (`<id>-switch`, ringed as `<id>`).
+fn switch_row(
+    id: &'static str,
+    label: &'static str,
+    on: bool,
+    set: fn(&mut DownloadPrefs, bool),
+    cx: &mut Context<MezzotintApp>,
+) -> AnyElement {
+    let switch = Switch::new(SharedString::from(format!("{id}-switch")))
+        .checked(on)
+        .accessibility_label(label)
+        .on_click(cx.listener(move |app, on: &bool, _, cx| {
+            let on = *on;
+            app.change_downloads(|d| set(d, on), cx);
+        }));
+    anchor(id, row(label, switch, cx)).into_any_element()
+}
+
+/// A segmented row of Settings › Downloads (`settings-<id>`, ringed as `<id>`).
+fn choice_row<T: Copy + PartialEq + 'static>(
+    id: &'static str,
+    label: &'static str,
+    now: T,
+    list: &[(T, &'static str)],
+    set: fn(&mut DownloadPrefs, T),
+    cx: &mut Context<MezzotintApp>,
+) -> AnyElement {
+    let control = segmented(
+        id,
+        now,
+        choices(&format!("settings-{id}"), list),
+        move |app, v, cx| app.change_downloads(|d| set(d, v), cx),
+        cx,
+    );
+    anchor(id, row(label, control, cx)).into_any_element()
+}
+
+/// A titled section of Settings › Downloads with a note under its rows.
+fn download_section(
+    title: &'static str,
+    rows: Vec<AnyElement>,
+    note: &'static str,
+    cx: &Context<MezzotintApp>,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        // one `?` on the page, on its first section: a link per section would be the same control again
+        .child(crate::chrome::section_title(title))
+        .child(boxed_list(None, rows, cx))
+        .child(crate::chrome::meta(note, cx))
+        .into_any_element()
+}
+
+/// **Pace**: how many galleries download together, and slowing down by itself.
+fn pace_section(now: &DownloadSettings, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let rows = vec![
+        choice_row(
+            "galleries-at-once",
+            "Galleries at once",
+            now.galleries_at_once,
+            &GALLERIES_AT_ONCE,
+            |d, n| d.galleries_at_once = u32::try_from(n).ok(),
+            cx,
+        ),
+        choice_row(
+            "galleries-per-site",
+            "From one site at once",
+            now.galleries_per_site,
+            &FROM_ONE_SITE,
+            |d, n| d.galleries_per_site = u32::try_from(n).ok(),
+            cx,
+        ),
+        switch_row(
+            "slow-down",
+            "Slow down when a site refuses",
+            now.auto_slow_down,
+            |d, on| d.slow_down = on,
+            cx,
+        ),
+    ];
+    download_section(
+        "Pace",
+        rows,
+        "Galleries from one site share its pace, so more at once never asks a site faster.",
+        cx,
+    )
+}
+
+/// **Saving**: what a picture is stored as, near copies, videos and the room kept free.
+fn saving_section(now: &DownloadSettings, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let rows = vec![
+        switch_row("webp", "Convert to WebP", now.convert_to_webp, |d, on| d.webp = on, cx),
+        switch_row(
+            "strip-exif",
+            "Remove camera and location data",
+            now.strip_exif,
+            |d, on| d.strip_exif = on,
+            cx,
+        ),
+        choice_row(
+            "skip-similar",
+            "Skip similar pictures",
+            now.skip_similar,
+            &SIMILAR,
+            |d, n| d.skip_similar = Some(n),
+            cx,
+        ),
+        choice_row(
+            "largest-video",
+            "Largest video",
+            now.max_video_mb,
+            &LARGEST_VIDEO,
+            |d, n| d.max_video_mb = u32::try_from(n).ok(),
+            cx,
+        ),
+        choice_row(
+            "keep-free",
+            "Keep free on the disk",
+            now.min_free_mb / 1024,
+            &KEEP_FREE,
+            |d, n| d.min_free_gb = u32::try_from(n).ok(),
+            cx,
+        ),
+    ];
+    download_section(
+        "Saving",
+        rows,
+        "Removing camera and location data takes the camera, the place and the time a picture was taken out of it. \
+         A similar picture already in the library is skipped, unless the new one is bigger. A download stops before \
+         the disk has less free than this.",
+        cx,
+    )
+}
+
+/// **Ask first**: a download this big waits for your yes.
+fn ask_section(now: &DownloadSettings, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let rows = vec![
+        choice_row(
+            "ask-pictures",
+            "More pictures than",
+            now.confirm_pictures,
+            &ASK_PICTURES,
+            |d, n| d.ask_pictures = u32::try_from(n).ok(),
+            cx,
+        ),
+        choice_row(
+            "ask-size",
+            "Bigger than",
+            now.confirm_mb,
+            &ASK_SIZE,
+            |d, n| d.ask_mb = u32::try_from(n).ok(),
+            cx,
+        ),
+    ];
+    download_section(
+        "Ask first",
+        rows,
+        "A download this big waits on Downloads until you say yes.",
+        cx,
+    )
+}
+
+/// **Retries**: failed downloads tried again by themselves.
+fn retry_section(now: &DownloadSettings, state: &SettingsState, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let r = now.auto_retry;
+    let night = r.mode == RetryMode::Night;
+    let hours = div()
+        .id("settings-retry-hours")
+        .test_support()
+        .flex()
+        .items_center()
+        .gap_2()
+        .when(!night, |d| d.opacity(0.5))
+        .child(
+            div().w(rems(6.5)).child(
+                Select::new(&state.retry_from)
+                    .accessibility_label("From")
+                    .disabled(!night),
+            ),
+        )
+        .child("and")
+        .child(
+            div().w(rems(6.5)).child(
+                Select::new(&state.retry_to)
+                    .accessibility_label("Until")
+                    .disabled(!night),
+            ),
+        );
+    let rows = vec![
+        choice_row(
+            "retry-mode",
+            "Try failed downloads again",
+            r.mode,
+            &RETRY_MODES,
+            |d, m| d.retry_mode = Some(m),
+            cx,
+        ),
+        anchor("retry-hours", row("At night between", hours, cx)).into_any_element(),
+        choice_row(
+            "retry-every",
+            "Every",
+            r.every_min,
+            &RETRY_EVERY,
+            |d, n| d.retry_every_min = Some(n),
+            cx,
+        ),
+        choice_row(
+            "retry-tries",
+            "At most",
+            r.max_tries,
+            &RETRY_TRIES,
+            |d, n| d.retry_tries = Some(n),
+            cx,
+        ),
+    ];
+    download_section(
+        "Retries",
+        rows,
+        "A download that didn't finish, or a picture whose full size isn't there yet, is tried again by itself.",
+        cx,
+    )
+}
+
+/// **Find's titles**: the word lists Find and watched folders tick galleries by.
+fn words_section(state: &SettingsState, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let field = |id: &str, input: &Entity<InputState>| {
+        div()
+            .id(SharedString::from(format!("settings-{id}")))
+            .test_support()
+            .w(rems(16.))
+            .child(Input::new(input))
+    };
+    let rows = vec![
+        anchor(
+            "skip-words",
+            row("Skip titles with", field("skip-words", &state.skip_words), cx),
+        )
+        .into_any_element(),
+        anchor(
+            "only-words",
+            row("Only titles with", field("only-words", &state.only_words), cx),
+        )
+        .into_any_element(),
+    ];
+    download_section(
+        "Found galleries",
+        rows,
+        "Find its galleries and a watched folder leave a gallery unticked when its title has a skip word, or none of \
+         the only words when you set some.",
+        cx,
+    )
 }
 
 /// A segment of a segmented control.
@@ -1783,7 +2236,18 @@ fn sections(
             .into_iter()
             .chain(crate::rebuild_view::section(app, window, cx))
             .collect(),
-        Category::Downloads => vec![downloads(app, state, cx), smallest_section(state, cx)],
+        Category::Downloads => {
+            let now = app.downloads.as_ref().map_or_default(|dl| dl.settings());
+            vec![
+                downloads(app, state, cx),
+                pace_section(&now, cx),
+                saving_section(&now, cx),
+                smallest_section(state, cx),
+                ask_section(&now, cx),
+                retry_section(&now, state, cx),
+                words_section(state, cx),
+            ]
+        }
         Category::SignIns => crate::sign_ins_view::section(app, window, cx).into_iter().collect(),
         Category::Looks => vec![
             crate::looks_settings::section(app, cx),

@@ -649,6 +649,87 @@ fn downloads_smallest_picture(cx: &mut TestAppContext) {
     assert_eq!(engine.smallest().long_side, None);
 }
 
+/// Settings › Downloads' Pace, Saving, Ask first, Retries and Found galleries: drawn with what prefs.json holds, and a
+/// change saved and given to the running engine at once.
+#[gpui_kit::test]
+fn downloads_more_settings(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    let saved_before = serde_json::json!({ "downloads": {
+        "galleriesAtOnce": 2, "stripExif": true, "skipWords": ["sketch", "study"], "retryMode": "night"
+    }});
+    std::fs::write(data.join("mezzotint/prefs.json"), saved_before.to_string()).unwrap();
+    let (view, cx) = settings(cx, &data, d.path());
+    cx.simulate_resize(gpui_kit::size(px(1280.), px(4000.)));
+    for _ in 0..50 {
+        frames(cx);
+        if view.read_with(cx, |app, _| app.downloads.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    click(cx, "settings-cat-downloads");
+    frames(cx);
+    for id in [
+        "settings-galleries-at-once-0",
+        "settings-galleries-per-site-0",
+        "slow-down-switch",
+        "webp-switch",
+        "strip-exif-switch",
+        "settings-skip-similar-0",
+        "settings-largest-video-0",
+        "settings-keep-free-0",
+        "settings-ask-pictures-0",
+        "settings-ask-size-0",
+        "settings-retry-mode-0",
+        "settings-retry-hours",
+        "settings-retry-every-0",
+        "settings-retry-tries-0",
+        "settings-skip-words",
+        "settings-only-words",
+    ] {
+        assert!(has(cx, id), "{id}");
+    }
+    let engine = view.read_with(cx, |app, _| app.downloads.clone()).unwrap();
+    let s = engine.settings();
+    assert_eq!(s.galleries_at_once, 2, "the engine started with what was saved");
+    assert!(s.strip_exif);
+    let (skip, only) = view.read_with(cx, |app, _| {
+        let s = app.settings.as_ref().unwrap();
+        (s.skip_words.clone(), s.only_words.clone())
+    });
+    assert_eq!(
+        skip.read_with(cx, |f, _| f.value().to_string()),
+        "sketch, study",
+        "drawn as saved"
+    );
+
+    click(cx, "settings-galleries-at-once-4");
+    wait_for_prefs(&data, cx, |p| p.downloads.galleries_at_once == Some(5));
+    assert_eq!(engine.settings().galleries_at_once, 5, "the engine has it at once");
+    click(cx, "strip-exif-switch");
+    wait_for_prefs(&data, cx, |p| !p.downloads.strip_exif);
+    assert!(!engine.settings().strip_exif);
+    click(cx, "webp-switch");
+    wait_for_prefs(&data, cx, |p| p.downloads.webp);
+    assert!(engine.settings().convert_to_webp);
+    click(cx, "settings-keep-free-3");
+    wait_for_prefs(&data, cx, |p| p.downloads.min_free_gb == Some(10));
+    assert_eq!(engine.min_free_mb(), 10 * 1024);
+    assert_eq!(engine.retry_window(), Some((1, 6)), "at night by default");
+    click(cx, "settings-retry-mode-2");
+    wait_for_prefs(&data, cx, |p| {
+        p.downloads.retry_mode == Some(mezzotint_core::download::settings::RetryMode::Always)
+    });
+    assert_eq!(engine.retry_window(), None, "any time");
+    cx.update(|window, cx| only.update(cx, |f, cx| f.focus(window, cx)));
+    cx.simulate_input("sea, harbour ,");
+    frames(cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.only_words == ["sea", "harbour"]);
+    assert_eq!(engine.settings().only_words, ["sea", "harbour"]);
+}
+
 fn has(cx: &mut VisualTestContext, id: &'static str) -> bool {
     cx.update(|w, _| w.try_find(id).is_some())
 }
