@@ -48,7 +48,7 @@ library stays encrypted, and nothing leaves your computer unless you click.
 
 ## Install
 
-**macOS** (Apple silicon or Intel):
+**macOS** (Apple silicon):
 
 ```sh
 brew install --cask terrorsquad/tap/mezzotint
@@ -104,11 +104,17 @@ and building from source: [docs/install.md](docs/install.md).
 
 - **Paste a gallery address,** or a page of them, and Mezzotint saves the full-size pictures: one page at a time per
   site, with robots.txt, Retry-After and pauses between requests. Jobs survive a restart.
-- **Find a favourites folder's galleries,** then watch a gallery or a folder for what's new.
+- **Find a favourites folder's galleries,** several folders or organizers at once, then watch a gallery or a folder
+  for what's new.
+- **Signed in where you are,** from a cookies.txt your browser exports (Settings › Sign-ins).
+- **Problems in one place:** a **Needs attention** strip on Downloads, **Retry all**, a **History** of every address
+  you worked with, and a **Log** of each download's requests, with a copy for bug reports that hides every address.
 - **Knows the software galleries run** (WordPress, Lychee, Piwigo), and a small TOML file teaches it another site,
   written and tested in the window.
 - **A "Send to Mezzotint" bookmark** lists a page's galleries in the window; nothing is fetched until you click.
-- **A speed limit and download hours,** and a download archive so a picture you deleted is never fetched again.
+- **Your rules for saving:** a speed limit and download hours, the smallest picture worth keeping, WebP and
+  camera-data removal, similar pictures skipped, night retries, and a download archive so a picture you deleted is
+  never fetched again.
 
   ![Find its galleries: an organizer's galleries ticked beside the Downloads screen](docs/screenshots/find.png)
 

@@ -594,10 +594,12 @@ Mezzotint asks each site politely, so the site doesn't slow down or block you:
 - It follows the site's robots.txt, and its crawl delay when it gives one.
 - When a site answers \"too many requests\" or \"busy\", it waits as long as the site asks (Retry-After) before \
 asking that site again, and tries at most twice more.
-- After a check or a refused picture, it slows down for that site by itself.
+- After a check or a refused picture, it can slow down for that site by itself: turn that on in the \
+[download settings](help:speed-and-hours).
 
 A picture whose full size isn't there yet, or a download that didn't finish, is tried again at night, between \
-01:00 and 06:00, once an hour, up to ten times. Its row says it tries again tonight.",
+01:00 and 06:00, once an hour, up to ten times, unless you changed that in the \
+[download settings](help:speed-and-hours). Its row says it tries again tonight.",
         place: None,
         show_me: None,
         tour: None,
@@ -2037,11 +2039,13 @@ without a web address.",
     },
     Topic {
         id: "speed-and-hours",
-        title: "Download speed and hours",
+        title: "Download settings",
         keywords: &[
             "speed", "limit", "bandwidth", "slow", "hours", "schedule", "night", "time", "kb", "requests", "rate",
             "minute", "pages", "pictures", "smallest", "small", "size", "resolution", "low", "pixels", "width",
-            "height", "long", "side",
+            "height", "long", "side", "galleries", "at once", "pace", "webp", "exif", "camera", "location", "gps",
+            "similar", "copies", "video", "disk", "free", "space", "ask", "big", "retry", "retries", "tries", "words",
+            "titles", "skip", "only",
         ],
         body: "\
 In **Settings**, under **Downloads**, **Speed limit** caps how fast Mezzotint downloads, in KB/s, for every \
@@ -2063,7 +2067,31 @@ Under **Smallest picture**, **Long side**, **Width** and **Height** keep small p
 watched check and retry: pick a common size, or Custom to type any number of pixels. Every size you set must \
 hold. Mezzotint stops reading a picture as soon as its first bytes tell its size, so a small one costs only those \
 bytes, and nothing of it is saved. On Downloads, the row counts them (\"3 too small\") and its Details lists each \
-with its size. Videos are never held back by it.",
+with its size. Videos are never held back by it.
+
+Under **Pace**, **Galleries at once** sets how many galleries download together, and **From one site at once** how \
+many of them may come from one site. Galleries from one site take turns on its one pace, so more at once never asks \
+a site faster. **Slow down when a site refuses** makes Mezzotint wait longer between a site's pages, and ask for its \
+pictures one at a time, after the site shows a check or refuses a picture; it eases back after many clean pictures.
+
+Under **Saving**, **Convert to WebP** stores each downloaded picture as WebP, smaller on disk (an animated GIF stays \
+animated, and JPEG XL is kept as it came). **Remove camera and location data** takes out the EXIF details a camera \
+or phone writes into a picture: the camera, the place it was taken (GPS) and the time. **Skip similar pictures** \
+leaves out a picture that looks like one already in the library, unless the new one is bigger: then it is kept and \
+the smaller one goes to the Trash. **Close copies** catches only near-identical ones, **Similar** the most. \
+**Largest video** is the biggest video a download saves; a bigger one isn't saved. **Keep free on the disk** \
+stops a download before the disk has less free space than this.
+
+Under **Ask first**, a download with **More pictures than** or **Bigger than** the size you pick waits on \
+Downloads for your yes; **Never** asks for none.
+
+Under **Retries**, **Try failed downloads again** tries an unfinished download, or a picture whose full size isn't \
+there yet, again by itself: **At night** only between the hours you pick, **Any time**, or **Off**. **Every** is \
+the time between two tries, and **At most** how many tries before it stays failed.
+
+Under **Found galleries**, **Skip titles with** and **Only titles with** take words separated by commas. Find its \
+galleries and a watched folder leave a gallery unticked when its title has a skip word, or, when you set only \
+words, none of them; a watched folder then doesn't download it.",
         place: Some(Place::Settings),
         show_me: Some("speed-limit"),
         tour: None,
@@ -2299,6 +2327,10 @@ download or find an address again, or clear it all or one site's.",
             "Log, beside History, shows what each download and Find read did, a step at a time: what was asked \
 for, how the site answered and what it waited for. Show log on a download shows its steps alone, and Copy for a bug \
 report copies them with every address replaced.",
+            "Settings › Downloads has more to set: how many galleries download at once and from one site, slowing \
+down when a site refuses, saving as WebP, removing camera and location data, skipping similar pictures, the largest \
+video, the room kept free on the disk, when to ask before a big download, the automatic retries, and the title words \
+Find ticks galleries by.",
         ],
     },
     WhatsNew {

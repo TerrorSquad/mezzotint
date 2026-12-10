@@ -195,7 +195,7 @@ fn fixture(key: Option<&str>) -> Fixture {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), key, &[("alpha", 3)]);
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "confirmMB": 0,
-                           "sites": { "127.0.0.1": { "imageConcurrency": 1 } } });
+                           "imageConcurrency": 1 });
     let k = key.map(|k| Key::parse(k).unwrap());
     write_stored(
         &data.join("test-downloads.json"),

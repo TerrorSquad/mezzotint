@@ -1307,7 +1307,7 @@ fn site_health_screenshot() {
 }
 
 /// Settings › Downloads with a speed limit and office hours that never meet the night window
-/// (`settings-downloads.png`), light and dark.
+/// (`settings-downloads.png`, its top, and `settings-downloads-2.png`, scrolled to its end), light and dark.
 #[test]
 fn settings_downloads_screenshot() {
     let d = tempfile::tempdir().unwrap();
@@ -1334,6 +1334,13 @@ fn settings_downloads_screenshot() {
     });
     shot.frames();
     shot.twins("settings-downloads");
+    // the page is longer than the window: its end too, scrolled to the bottom
+    let scroll = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.settings.as_ref().unwrap().scroll.clone());
+    scroll.set_offset(gpui_kit::point(gpui_kit::px(0.), -scroll.max_offset().y));
+    shot.frames();
+    shot.twins("settings-downloads-2");
 }
 
 /// Settings › Sign-ins: empty, then with two sites imported from a cookies.txt (one expiring in days, one with

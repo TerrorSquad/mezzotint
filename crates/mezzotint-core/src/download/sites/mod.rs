@@ -201,7 +201,6 @@ pub fn hints(def: &SiteDef) -> Option<SitePace> {
         page_delay_ms: p.page_delay_ms,
         image_delay_ms: p.image_delay_ms,
         image_concurrency: p.pictures_at_once.and_then(|n| usize::try_from(n).ok()),
-        auto: None,
     })
 }
 

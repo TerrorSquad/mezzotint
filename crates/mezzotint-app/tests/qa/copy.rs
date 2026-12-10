@@ -52,6 +52,9 @@ const PROPER: &[&str] = &[
     "APNG",
     "ZIP",
     "CBZ",
+    // sizes on Settings › Downloads' choices (Largest video, Keep free on the disk, Bigger than)
+    "MB",
+    "GB",
     "Ken Burns",
     "Galleries",
     "Starred",

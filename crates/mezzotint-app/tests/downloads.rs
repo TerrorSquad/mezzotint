@@ -195,7 +195,7 @@ fn start_notes_shown(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn stop_and_resume(cx: &mut TestAppContext) {
-    let f = fixture(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let f = fixture(&json!({ "imageConcurrency": 1 }));
     let (view, cx) = open(cx, &f);
     paste(&view, cx, &f.site.url("/g/s-6-800-120"));
     click(cx, "download-add");
@@ -273,7 +273,7 @@ fn refresh_runs_on_executor_timer(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn window_title_stays(cx: &mut TestAppContext) {
-    let f = fixture(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let f = fixture(&json!({ "imageConcurrency": 1 }));
     let (view, cx) = open(cx, &f);
     paste(&view, cx, &f.site.url("/g/t-4-800-100?title=SecretHoliday"));
     click(cx, "download-add");
@@ -320,7 +320,7 @@ fn locked_library_starts_no_engine(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn remove_running_stops_it(cx: &mut TestAppContext) {
-    let f = fixture(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let f = fixture(&json!({ "imageConcurrency": 1 }));
     let (view, cx) = open(cx, &f);
     paste(&view, cx, &f.site.url("/g/rr-8-800-150"));
     click(cx, "download-add");
@@ -347,7 +347,7 @@ fn remove_running_stops_it(cx: &mut TestAppContext) {
 /// a click there opens Downloads.
 #[gpui_kit::test]
 fn hidden_downloads_keep_their_count(cx: &mut TestAppContext) {
-    let f = fixture(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let f = fixture(&json!({ "imageConcurrency": 1 }));
     let (view, cx) = open(cx, &f);
     paste(&view, cx, &f.site.url("/g/hd-3-800-100"));
     click(cx, "download-add");
@@ -371,7 +371,7 @@ fn hidden_downloads_keep_their_count(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn slow_poll_off_screen_while_busy(cx: &mut TestAppContext) {
-    let f = fixture(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let f = fixture(&json!({ "imageConcurrency": 1 }));
     let (view, cx) = open(cx, &f);
     paste(&view, cx, &f.site.url("/g/sp-3-800-100"));
     click(cx, "download-add");
@@ -409,7 +409,7 @@ fn slow_poll_off_screen_while_busy(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn reopen_hands_running_jobs_to_the_new_engine(cx: &mut TestAppContext) {
-    let f = fixture(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let f = fixture(&json!({ "imageConcurrency": 1 }));
     let (view, cx) = open(cx, &f);
     paste(&view, cx, &f.site.url("/g/ro-6-800-150"));
     click(cx, "download-add");

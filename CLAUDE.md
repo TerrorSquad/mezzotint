@@ -175,7 +175,9 @@ opens the old shape.
   Watching section), `lock.rs` (auto-lock's rules, pure: when it applies, the idle maths, `unlock_sources`, the one
   policy for where a key may come from) and `unlock.rs` (the presence-checked keychain item, macOS only; ADR 0008).
 - On the desktop (M23, ADR 0022): core `download/own_prefs.rs` (the engine's part of `prefs.json`, `downloads`: the
-  limits and `pauseAll`; the window and the CLI read it alike) and `instance.rs` / `send.rs` (the CLI's hand-off);
+  limits, `pauseAll` and the rest of Settings › Downloads, laid over the engine's built-in `DownloadSettings` by
+  `DownloadPrefs::over`, clamped so none asks a site faster than the built-in gaps or more than four pictures at
+  once; the window and the CLI read it alike) and `instance.rs` / `send.rs` (the CLI's hand-off);
   `bin/mezzotint-cli.rs` and `docs/cli.md` (`tests/cli_docs.rs` checks the page against the commands). App: `tray.rs`
   (a pure menu over `TrayState`, counts and flags only, and two backends: `ksni` on its own thread on Linux,
   `tray-icon` on macOS), `background.rs` (`keep_running`, `desktop.json`, start at login), `dock.rs` (the overall
@@ -820,9 +822,9 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   dist custom jobs (0.34.0 writes their `uses:` as `$/…`). CI builds Linux only (dist's one target; macOS minutes
   are dear): `release-extras.yml` is started by hand with the tag once the Release workflow is done, packs that
   release's Linux binaries into the AppImage, uploads it with its `.sha256` and attestation, and writes the release
-  notes. The macOS half is `tools/macos-release.sh <tag>`, run by the owner on a Mac: it builds both architectures
-  from the tag with the pinned Rust, packs `Mezzotint.app` zips per architecture (the bundle from `--install-app
-  --to`, the CLI added, signed ad hoc), uploads them with their `.sha256`, adds the macOS rows to the notes and
+  notes. The macOS half is `tools/macos-release.sh <tag>`, run by the owner on a Mac: it builds Apple silicon only (no Intel since 0.5.0)
+  from the tag with the pinned Rust, packs the `Mezzotint.app` zip (the bundle from `--install-app
+  --to`, the CLI added, signed ad hoc), uploads it with its `.sha256`, adds the macOS row to the notes and
   pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
   the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the metainfo's release (`extra-files`). macOS
   stays unsigned: the cask's caveat and the README say Open Anyway in Privacy & Security, or `xattr -dr

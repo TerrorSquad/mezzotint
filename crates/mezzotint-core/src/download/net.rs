@@ -810,7 +810,6 @@ impl Net {
             page_delay_ms: max(a.page_delay_ms, b.page_delay_ms),
             image_delay_ms: max(a.image_delay_ms, b.image_delay_ms),
             image_concurrency: min(a.image_concurrency, b.image_concurrency),
-            auto: None,
         })
     }
 

@@ -21,17 +21,18 @@ fn release_yml_generated() {
     assert!(check.contains("dist generate --check"));
 }
 
-/// The cask's address, per architecture, is a zip tools/macos-release.sh makes and uploads, and the binaries it links
+/// The cask's address is the Apple-silicon zip (no Intel build since 0.5.0, ADR 0026) tools/macos-release.sh makes and uploads, and the binaries it links
 /// are the two the script puts in the bundle. CI builds no macOS: release.yml and release-extras.yml name none.
 #[test]
 fn cask_names_release_files() {
     let cask = repo_file("packaging/homebrew/mezzotint.rb.in");
     let extras = repo_file("tools/macos-release.sh");
-    assert!(cask.contains(r#"arch arm: "aarch64", intel: "x86_64""#));
-    assert!(cask.contains("/releases/download/v#{version}/Mezzotint-#{version}-macos-#{arch}.zip\""));
-    assert!(extras.contains("for arch in aarch64 x86_64; do"));
+    assert!(cask.contains("depends_on arch: :arm64"));
+    assert!(cask.contains("/releases/download/v#{version}/Mezzotint-#{version}-macos-aarch64.zip\""));
+    assert!(extras.contains("for arch in aarch64; do"));
+    assert!(!cask.contains("x86_64") && !extras.contains("x86_64"), "no Intel build");
     assert!(extras.contains("zip=Mezzotint-$version-macos-$arch.zip"));
-    for placeholder in ["@VERSION@", "@SHA256_AARCH64@", "@SHA256_X86_64@"] {
+    for placeholder in ["@VERSION@", "@SHA256_AARCH64@"] {
         assert!(
             cask.contains(placeholder) && extras.contains(placeholder),
             "{placeholder}"

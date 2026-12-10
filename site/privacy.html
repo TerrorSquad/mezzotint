@@ -57,8 +57,9 @@
           <li>Thumbnails, made on your computer the first time a picture is shown.</li>
           <li>
             Mezzotint's own files in <code>mezzotint/</code> inside the library: the index (a cache it can rebuild),
-            your preferences, download jobs, the download archive, the galleries you watch, and cookies sites set
-            (saved with owner-only permissions).
+            your preferences, download jobs and each one's log of requests, the download archive, the galleries you
+            watch, the history of addresses you worked with (until you clear it), and the sign-ins you imported or
+            sites set (saved with owner-only permissions).
           </li>
         </ul>
         <p>
@@ -73,7 +74,7 @@
           one exception, site definitions you write yourself, is below):
         </p>
         <ul>
-          <li>Pictures, thumbnails, <code>gallery.json</code>, preferences, jobs, partial downloads and saved cookies are sealed with AES-256-GCM.</li>
+          <li>Pictures, thumbnails, <code>gallery.json</code>, preferences, jobs and their logs, partial downloads, the history and saved cookies are sealed with AES-256-GCM.</li>
           <li>The index is a SQLCipher database, keyed from the same key.</li>
           <li>Picture files are named by a keyed hash and new gallery folders get a random name, with the title kept inside the sealed <code>gallery.json</code>. Folder and file names say nothing about what is in them.</li>
         </ul>
@@ -160,7 +161,7 @@
           <li>They go to the site you named and to the hosts its pages point to for the pictures (often a separate image server). Nothing goes anywhere else. The User-Agent says Mezzotint, so sites can see what is asking.</li>
           <li>Requests are paced per site and follow robots.txt, Crawl-delay and Retry-After.</li>
           <li>
-            Cookies a site sets are kept in the library and sent only to their own site.
+            Cookies you import or a site sets are kept in the library and sent only to their own site.
             Cookie values are never shown, logged or written into a job.
           </li>
           <li>

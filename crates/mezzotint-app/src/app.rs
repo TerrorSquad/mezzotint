@@ -2638,7 +2638,7 @@ impl MezzotintApp {
                 match started {
                     Ok(dl) if current => {
                         // the engine read them from prefs.json as it started; the window's own may be newer
-                        dl.apply_prefs(app.prefs.downloads);
+                        dl.apply_prefs(&app.prefs.downloads);
                         if paused {
                             let engine = dl.clone();
                             cx.background_spawn(async move { crate::downloads::pause_all(&engine) })
@@ -6738,10 +6738,10 @@ impl MezzotintApp {
     /// Settings › Downloads: saved, and given to the running engine at once.
     pub fn set_download_prefs(&mut self, d: crate::prefs::DownloadPrefs, cx: &mut Context<Self>) {
         if d != self.prefs.downloads {
-            self.prefs.downloads = d;
             if let Some(dl) = &self.downloads {
-                dl.apply_prefs(d);
+                dl.apply_prefs(&d);
             }
+            self.prefs.downloads = d;
             if let Some(view) = &self.downloads_view {
                 // the paused banner and the cards' lines at once, not at the next poll
                 view.update(cx, DownloadsView::refresh);
@@ -6772,7 +6772,7 @@ impl MezzotintApp {
         }
         let d = crate::prefs::DownloadPrefs {
             pause_all: on,
-            ..self.prefs.downloads
+            ..self.prefs.downloads.clone()
         };
         self.set_download_prefs(d, cx);
     }

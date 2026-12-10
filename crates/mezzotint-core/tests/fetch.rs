@@ -654,6 +654,26 @@ async fn prepared_on_save() {
     assert_eq!((img.width(), img.height()), (600, 800));
 }
 
+/// Settings › Downloads' **Remove camera and location data** (`downloads.stripExif`) laid over the engine's settings:
+/// a JPEG with EXIF is stored as a JPEG with none, turned upright.
+#[tokio::test]
+async fn strip_exif_from_settings() {
+    use mezzotint_core::download::own_prefs::DownloadPrefs;
+    let e = env().await;
+    let on = DownloadPrefs {
+        strip_exif: true,
+        ..DownloadPrefs::default()
+    };
+    let laid = on.over(e.ctx.settings.read().unwrap().clone());
+    *e.ctx.settings.write().unwrap() = laid;
+    let mut it = e.item(0, &["/exif6.jpg"]);
+    let saved = e.download(&mut it).await.unwrap().unwrap();
+    assert!(Path::new(&saved).extension().unwrap() == "jpg", "{saved}");
+    let bytes = e.picture("g", &saved);
+    assert!(!bytes.windows(6).any(|w| w == b"Exif\0\0"), "no EXIF left");
+    assert_eq!((it.width, it.height), (Some(600), Some(800)), "upright");
+}
+
 // --- carried from the queue's task: safer resume, the disk check, set-aside results, refreshes, old pieces ----
 
 #[tokio::test]

@@ -1,5 +1,5 @@
-//! How fast a site may be asked: the slowest of Mezzotint's own slow-down, the settings' and the site definition's
-//! hints (`gap_for`, `pictures_at_once`, `raise_gap`, `ease_pace`), and the night window for retries
+//! How fast a site may be asked: the slowest of Mezzotint's own slow-down, the settings' pace and the site
+//! definition's hints (`gap_for`, `pictures_at_once`, `raise_gap`, `ease_pace`), and the night window for retries
 //! (`next_retry_at`). Every rule takes
 //! the clock and the random number as arguments.
 
@@ -56,58 +56,37 @@ fn gap_of(a: &AutoPace, kind: Kind) -> Option<u64> {
 }
 
 impl Pace<'_> {
-    fn site(&self, site: &str) -> Option<&SitePace> {
-        self.settings.sites.get(site)
-    }
-
-    /// The gap you set for the site, else the global one (`yourGap`).
-    fn your_gap(&self, site: &str, kind: Kind) -> u64 {
-        let own = self.site(site).and_then(|s| match kind {
-            Kind::Page => s.page_delay_ms,
-            Kind::Image => s.image_delay_ms,
-        });
-        own.unwrap_or(match kind {
+    /// The settings' gap (`yourGap`).
+    fn your_gap(&self, kind: Kind) -> u64 {
+        match kind {
             Kind::Page => self.settings.page_delay_ms,
             Kind::Image => self.settings.image_delay_ms,
-        })
+        }
     }
 
-    fn your_at_once(&self, site: &str) -> usize {
-        self.site(site)
-            .and_then(|s| s.image_concurrency)
-            .unwrap_or(LIMITS.image_concurrency)
+    /// The settings' pictures at once, never over `LIMITS.image_concurrency`.
+    fn your_at_once(&self) -> usize {
+        self.settings.pictures_at_once.clamp(1, LIMITS.image_concurrency)
     }
 
     /// The gap between requests to this site: the slowest of the three (`gapFor`).
     #[must_use]
     pub fn gap_for(&self, site: &str, kind: Kind) -> u64 {
         let ours = self.own.get(site).and_then(|a| gap_of(a, kind));
-        let theirs = self
-            .site(site)
-            .and_then(|s| s.auto.as_ref())
-            .and_then(|a| gap_of(a, kind));
         let hint = self.hints.and_then(|h| match kind {
             Kind::Page => h.page_delay_ms,
             Kind::Image => h.image_delay_ms,
         });
-        ours.unwrap_or(0)
-            .max(theirs.unwrap_or(0))
-            .max(self.your_gap(site, kind))
-            .max(hint.unwrap_or(0))
+        ours.unwrap_or(0).max(self.your_gap(kind)).max(hint.unwrap_or(0))
     }
 
     /// How many of the site's pictures are asked for at once: the fewest of the three (`picturesAtOnce`).
     #[must_use]
     pub fn pictures_at_once(&self, site: &str) -> usize {
         let ours = self.own.get(site).and_then(|a| a.image_concurrency);
-        let theirs = self
-            .site(site)
-            .and_then(|s| s.auto.as_ref())
-            .and_then(|a| a.image_concurrency);
         let hint = self.hints.and_then(|h| h.image_concurrency);
         ours.unwrap_or(usize::MAX)
-            .min(theirs.unwrap_or(usize::MAX))
-            .min(self.your_at_once(site))
+            .min(self.your_at_once())
             .min(hint.unwrap_or(usize::MAX))
     }
 }
@@ -151,12 +130,12 @@ pub fn ease_pace(p: &Pace, site: &str) -> Option<(Option<AutoPace>, Eased)> {
             Kind::Image => &mut next.image_delay_ms,
         };
         let Some(raised) = *slot else { continue };
-        let yours = p.your_gap(site, kind);
+        let yours = p.your_gap(kind);
         let extra = raised.saturating_sub(yours) / 2;
         *slot = if extra < 100 { None } else { Some(yours + extra) };
     }
     if let Some(n) = next.image_concurrency {
-        next.image_concurrency = (n + 1 < p.your_at_once(site)).then_some(n + 1);
+        next.image_concurrency = (n + 1 < p.your_at_once()).then_some(n + 1);
     }
     let mut own = p.own.clone();
     let left = (!next.is_empty()).then_some(next);
@@ -334,24 +313,12 @@ mod tests {
     use jiff::{civil, tz};
     use proptest::prelude::*;
 
-    fn settings(page: u64, image: u64, sites: &[(&str, SitePace)]) -> DownloadSettings {
+    fn settings(page: u64, image: u64) -> DownloadSettings {
         DownloadSettings {
             page_delay_ms: page,
             image_delay_ms: image,
-            galleries_at_once: 3,
-            galleries_per_site: 1,
-            min_free_mb: 1024,
-            convert_to_webp: false,
-            strip_exif: false,
-            auto_retry: AutoRetry::default(),
-            sites: sites.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
-            skip_similar: 0,
-            confirm_pictures: 500,
-            confirm_mb: 1024,
-            max_video_mb: 2048,
             auto_slow_down: true,
-            skip_words: Vec::new(),
-            only_words: Vec::new(),
+            ..DownloadSettings::default()
         }
     }
 
@@ -371,7 +338,7 @@ mod tests {
             image_concurrency: Some(1),
             ..SitePace::default()
         };
-        let s = settings(500, 0, &[]);
+        let s = settings(500, 0);
         let p = Pace {
             settings: &s,
             own: &none,
@@ -387,7 +354,7 @@ mod tests {
             image_concurrency: Some(4),
             ..SitePace::default()
         };
-        let s = settings(1000, 0, &[]);
+        let s = settings(1000, 0);
         let p = Pace {
             settings: &s,
             own: &none,
@@ -399,72 +366,52 @@ mod tests {
 
     #[test]
     fn gap_is_slowest() {
-        let theirs = SitePace {
-            page_delay_ms: Some(2000),
+        let s = settings(1000, 100);
+        let own = BTreeMap::from([("a.com".to_string(), auto(Some(3000), Some(900), Some(1)))]);
+        let hint = SitePace {
+            page_delay_ms: Some(4000),
             image_concurrency: Some(3),
-            auto: Some(auto(Some(4000), Some(700), Some(2))),
             ..SitePace::default()
         };
-        let s = settings(1000, 100, &[("a.com", theirs)]);
-        let own = BTreeMap::from([("a.com".to_string(), auto(Some(3000), Some(900), Some(1)))]);
         let p = Pace {
             settings: &s,
             own: &own,
-            hints: None,
+            hints: Some(&hint),
         };
         assert_eq!(
             p.gap_for("a.com", Kind::Page),
             4000,
-            "the settings' auto beats ours and the site's"
+            "the hint beats ours and the settings'"
         );
-        assert_eq!(
-            p.gap_for("a.com", Kind::Image),
-            900,
-            "ours beats the settings' and the global"
-        );
+        assert_eq!(p.gap_for("a.com", Kind::Image), 900, "ours beats the settings'");
         assert_eq!(p.pictures_at_once("a.com"), 1);
-        assert_eq!(p.gap_for("b.com", Kind::Page), 1000, "other sites: the global pace");
-        assert_eq!(p.gap_for("b.com", Kind::Image), 100);
-        assert_eq!(p.pictures_at_once("b.com"), 4);
         let none = BTreeMap::new();
         let p = Pace {
             settings: &s,
             own: &none,
             hints: None,
         };
-        assert_eq!(
-            p.pictures_at_once("a.com"),
-            2,
-            "the settings' auto, then the site's (3), then 4"
-        );
-        let yours_only = settings(
-            1000,
-            100,
-            &[(
-                "c.com",
-                SitePace {
-                    image_delay_ms: Some(5000),
-                    ..SitePace::default()
-                },
-            )],
-        );
+        assert_eq!(p.gap_for("b.com", Kind::Page), 1000, "other sites: the settings' pace");
+        assert_eq!(p.gap_for("b.com", Kind::Image), 100);
+        assert_eq!(p.pictures_at_once("b.com"), 4);
+        // the settings never ask for more than four at once
+        let many = DownloadSettings {
+            pictures_at_once: 50,
+            ..settings(1000, 100)
+        };
         let p = Pace {
-            settings: &yours_only,
+            settings: &many,
             own: &none,
             hints: None,
         };
-        assert_eq!(
-            p.gap_for("c.com", Kind::Image),
-            5000,
-            "the site's own pace replaces the global one"
-        );
+        assert_eq!(p.pictures_at_once("b.com"), LIMITS.image_concurrency);
     }
 
     /// Raising a gap after a check and easing it after clean pages, step by step, with the settings in memory.
     #[test]
     #[allow(clippy::too_many_lines, clippy::many_single_char_names)]
     fn raise_and_ease_step_by_step() {
-        let mut s = settings(0, 0, &[]);
+        let mut s = settings(0, 0);
         let mut own = BTreeMap::new();
         for want in [500, 1000, 2000] {
             let (a, gap) = raise_gap(
@@ -490,13 +437,7 @@ mod tests {
             4,
             "a page check leaves pictures at full speed"
         );
-        s.sites.insert(
-            "a.com".into(),
-            SitePace {
-                page_delay_ms: Some(25_000),
-                ..SitePace::default()
-            },
-        );
+        s.page_delay_ms = 25_000;
         let p = Pace {
             settings: &s,
             own: &own,
@@ -518,7 +459,7 @@ mod tests {
         );
 
         // yours already past the cap: never lowered
-        let s2 = settings(60_000, 0, &[]);
+        let s2 = settings(60_000, 0);
         let none = BTreeMap::new();
         assert_eq!(
             raise_gap(
@@ -535,7 +476,7 @@ mod tests {
         );
 
         // the real defaults: pages 1000 -> 2000 -> 4000 ... stays at 30000; pictures 100 -> 600 (+500 wins)
-        let s3 = settings(1000, 100, &[]);
+        let s3 = settings(1000, 100);
         let mut own = BTreeMap::new();
         let mut gaps = vec![];
         for _ in 0..7 {
@@ -619,7 +560,7 @@ mod tests {
 
     #[test]
     fn raise_gap_never_shrinks_on_overflow() {
-        let s = settings(u64::MAX, u64::MAX, &[]);
+        let s = settings(u64::MAX, u64::MAX);
         let own = BTreeMap::new();
         let p = Pace {
             settings: &s,
