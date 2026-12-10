@@ -562,15 +562,18 @@ fn prune(dir: &Path) -> std::io::Result<()> {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Applied {
     /// The new galleries' folder names, in the file's order: the app queues each one's Repair
-    /// (`Downloads::repair`) and records `undo`.
+    /// (`Downloads::repair`) and records `undo`. Always every gallery made, even when `failed` says it stopped.
     pub made: Vec<String>,
     /// Titles of the galleries with no address: not made.
     pub without_source: Vec<String>,
     /// Subscriptions added (those already watched are left as they are).
     pub subscriptions: usize,
     /// Sets the made galleries aside and puts the collections back as they were, as an import's undo does. The
-    /// subscriptions added stay.
+    /// subscriptions added stay. Covers what was made when it stopped part-way too.
     pub undo: Option<Edit>,
+    /// Why it stopped part-way, in plain words: the galleries in `made` stay (Repair and Undo still reach them),
+    /// the rest weren't made, or their tags, notes, marks or collections weren't all set.
+    pub failed: Option<String>,
 }
 
 /// Rebuilds from `c` into `lib`: each gallery with a source a new folder under a free name (a random id with a key),
@@ -579,20 +582,35 @@ pub struct Applied {
 /// collections, as one `Edit::Batch` through the library's ordinary writers; then the subscriptions not already
 /// watched, through the engine (`dl`), their first check one interval away so it doesn't race the Repair. Makes no
 /// request: the caller queues each made gallery's Repair. Writes the library: off the UI thread.
+///
+/// A failure part-way (a full disk, a folder that can't be made) never loses what was made: it stops making
+/// galleries, says why in `failed`, and still returns the names made and an undo for them. Only a failure before
+/// anything was made is an `Err`.
 pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Result<Applied, RebuildError> {
-    let mut out = Applied::default();
+    let mut out = Applied {
+        without_source: c
+            .galleries
+            .iter()
+            .filter(|g| !g.has_source())
+            .map(|g| g.title.clone())
+            .collect(),
+        ..Applied::default()
+    };
     let mut folder_of: HashMap<usize, String> = HashMap::new();
     let mut parts = Vec::new();
     let (mut tags, mut hide, mut safe) = (Vec::new(), Vec::new(), Vec::new());
+    let mut failed: Option<RebuildError> = None;
     let scraped =
         iso(jiff::Timestamp::from_millisecond(i64::try_from(now_ms).unwrap_or(0))
             .unwrap_or(jiff::Timestamp::UNIX_EPOCH));
-    for (i, g) in c.galleries.iter().enumerate() {
-        if !g.has_source() {
-            out.without_source.push(g.title.clone());
-            continue;
-        }
-        let name = lib.new_folder(&g.title)?;
+    for (i, g) in c.galleries.iter().enumerate().filter(|(_, g)| g.has_source()) {
+        let name = match lib.new_folder(&g.title) {
+            Ok(n) => n,
+            Err(e) => {
+                failed = Some(e.into());
+                break;
+            }
+        };
         let meta = GalleryMeta {
             title: Some(crate::organise::clean_title(&g.title)).filter(|t| !t.is_empty()),
             sources: g
@@ -624,7 +642,8 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
         if let Err(e) = written {
             // no gallery.json, no gallery: the empty folder this call made goes again
             let _ = crate::fsio::remove_dir(&lib.paths().images_dir.join(&name));
-            return Err(e.into());
+            failed = Some(e.into());
+            break;
         }
         if !g.tags.is_empty() {
             tags.push((name.clone(), g.tags.clone()));
@@ -641,8 +660,15 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
         folder_of.insert(i, name.clone());
         out.made.push(name);
     }
+    if out.made.is_empty()
+        && let Some(e) = failed
+    {
+        return Err(e);
+    }
     for name in &out.made {
-        lib.sync_gallery(name)?;
+        if let Err(e) = lib.sync_gallery(name) {
+            failed.get_or_insert(e.into());
+        }
     }
     if !tags.is_empty() {
         parts.push(Edit::Tags(tags));
@@ -653,19 +679,46 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
     if !safe.is_empty() {
         parts.push(Edit::Safe(safe));
     }
-    if let Some(list) = merged_collections(lib, c, &folder_of)? {
-        parts.push(Edit::Collections(list));
+    match merged_collections(lib, c, &folder_of) {
+        Ok(Some(list)) => parts.push(Edit::Collections(list)),
+        Ok(None) => {}
+        Err(e) => {
+            failed.get_or_insert(e);
+        }
     }
     let mut undo = vec![Edit::TrashGalleries(out.made.clone())];
     if !parts.is_empty() {
-        let applied = lib.apply(&Edit::Batch(parts), now_ms)?;
-        undo.push(applied.undo);
+        // a batch that stops part-way still returns the undo of what it did; one that does nothing is an error
+        match lib.apply(&Edit::Batch(parts), now_ms) {
+            Ok(applied) => {
+                if let Some(e) = applied.stopped {
+                    failed.get_or_insert(e.into());
+                }
+                undo.push(applied.undo);
+            }
+            Err(e) => {
+                failed.get_or_insert(e.into());
+            }
+        }
     }
     // the batch's undo first (collections as they were), then the galleries aside
     undo.reverse();
     out.undo = (!out.made.is_empty()).then_some(Edit::Batch(undo));
     out.subscriptions = add_subscriptions(dl, c, now_ms);
+    out.failed = failed.map(|e| sentence(&e.to_string()));
     Ok(out)
+}
+
+/// An error's words as a sentence: a capital first, a full stop last.
+fn sentence(s: &str) -> String {
+    let mut c = s.chars();
+    let mut out = c
+        .next()
+        .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect());
+    if !out.ends_with('.') {
+        out.push('.');
+    }
+    out
 }
 
 /// The library's collections with the file's added: into one of the same name when there is one, else a new one.

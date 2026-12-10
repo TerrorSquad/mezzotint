@@ -456,3 +456,60 @@ fn rebuild_on_the_fake_site() {
     assert_eq!(b.lib.collections().unwrap().len(), 0);
     drop(rt);
 }
+
+/// A disk that fails part-way: the gallery made before it is still reported, with an undo for it and the reason in
+/// plain words, so the window can queue its Repair and offer Undo; the rest isn't made.
+#[test]
+fn partial_rebuild_keeps_what_it_made() {
+    use mezzotint_core::fsio::{Fault, Faults, Op};
+    cheap();
+    let d = tempfile::tempdir().unwrap();
+    let b = engine(d.path());
+    let mut c = one_gallery();
+    for t in ["Hill", "Wood"] {
+        let mut g = c.galleries[0].clone();
+        g.title = t.into();
+        c.galleries.push(g);
+    }
+    c.collections.push(rebuild::Collection {
+        name: "Trips".into(),
+        galleries: vec![0, 1, 2],
+    });
+    let faults = Faults::under(&b.data.join("images"));
+    // the first gallery.json goes through; the second fails, as on a full disk
+    faults.add(&[Op::Open], 1, None, Fault::Full);
+    let applied = rebuild::apply(&b.lib, &b.dl, &c, NOW).unwrap();
+    drop(faults);
+    assert_eq!(applied.made.len(), 1, "{applied:?}");
+    let failed = applied.failed.clone().unwrap();
+    assert!(
+        failed.starts_with(char::is_uppercase) && failed.ends_with('.'),
+        "{failed}"
+    );
+    b.lib.sync().unwrap();
+    let all = b.lib.every_gallery().unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].name, applied.made[0]);
+    let entries: Vec<_> = std::fs::read_dir(b.data.join("images"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .filter(|n| !n.to_string_lossy().starts_with('.'))
+        .collect();
+    assert_eq!(entries.len(), 1, "no empty folder left behind: {entries:?}");
+    b.lib.apply(&applied.undo.unwrap(), NOW).unwrap();
+    b.lib.sync().unwrap();
+    assert!(b.lib.every_gallery().unwrap().is_empty());
+}
+
+/// Nothing made at all: an error, nothing to undo.
+#[test]
+fn rebuild_failing_at_once_is_an_error() {
+    use mezzotint_core::fsio::{Fault, Faults, Op};
+    cheap();
+    let d = tempfile::tempdir().unwrap();
+    let b = engine(d.path());
+    let faults = Faults::under(&b.data.join("images"));
+    faults.add(&[Op::Open], 0, None, Fault::Full);
+    assert!(rebuild::apply(&b.lib, &b.dl, &one_gallery(), NOW).is_err());
+}
