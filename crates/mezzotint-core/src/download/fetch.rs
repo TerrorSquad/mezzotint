@@ -7,10 +7,13 @@
 //! one, waits (`ONLY_THUMB`) for a later try.
 
 use super::archive::{ARCHIVED, Archive, archive_ids};
-use super::job::{ATTEMPTS, FailReason, ImageFilter, ItemStatus, Job, JobItem, ONLY_THUMB, Similar, is_video_type};
+use super::job::{
+    ATTEMPTS, FailReason, ImageFilter, ItemStatus, Job, JobItem, ONLY_THUMB, Similar, TOO_SMALL, is_video_type,
+};
 use super::meta::{MetaUpdate, update_meta};
 use super::net::HeaderMap;
 use super::net::{MAX_PAGE_BYTES, Net, NetError, captcha_sign};
+use super::own_prefs::Smallest;
 use super::pace::{LIMITS, Pace, ease_pace, raise_gap, save_own_pace};
 use super::prepare::{DECODABLE, decodes, prepare_for_disk};
 use super::settings::{AutoPace, DownloadSettings};
@@ -79,6 +82,43 @@ pub enum Got {
     NotImage,
     /// It is, or leads to, a thumbnail address: never asked for.
     Thumbnail,
+    /// Smaller than `downloads.smallest`, told by its first bytes: the rest was never read, nothing was written.
+    TooSmall {
+        width: u32,
+        height: u32,
+    },
+}
+
+/// How much of a picture's start is read for its size before the smallest picture is let be and it downloads as
+/// usual (a JPEG's size can come after a big EXIF block).
+pub const SIZE_PREFIX: usize = 256 << 10;
+
+/// A picture's width and height from its first bytes, once they tell (`None` while they don't).
+#[must_use]
+pub fn size_from_prefix(prefix: &[u8]) -> Option<(u32, u32)> {
+    dims_of(prefix).filter(|(w, h)| *w > 0 && *h > 0)
+}
+
+/// What `write_piece` does with a body's start: written first when the size check let it through.
+type Head = Vec<u8>;
+
+/// A picture's first bytes, read until they tell its size (at most `SIZE_PREFIX`, or the whole body when shorter):
+/// its size when they told it, and the bytes read, to be written ahead of the rest.
+async fn read_head(res: &mut super::net::Response, stop: &Stop) -> Result<(Option<(u32, u32)>, Head), FetchError> {
+    let mut head = Vec::new();
+    while head.len() < SIZE_PREFIX {
+        match res.chunk(stop).await {
+            Ok(Some(c)) => {
+                head.extend_from_slice(&c);
+                if let Some(d) = size_from_prefix(&head) {
+                    return Ok((Some(d), head));
+                }
+            }
+            Ok(None) => break,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok((None, head))
 }
 
 /// A failure worth another try, or (`disk-full`, `folder`) one that stops the job.
@@ -157,11 +197,18 @@ pub struct Ctx {
     pub own_pace: Arc<Mutex<BTreeMap<String, AutoPace>>>,
     /// Pictures in a row each slowed-down site gave without a refusal (`streaks`).
     pub streaks: Mutex<HashMap<String, u32>>,
+    /// `prefs.json` `downloads.smallest`: pictures under it aren't downloaded (`Downloads::apply_prefs`).
+    pub smallest: Mutex<Smallest>,
 }
 
 impl Ctx {
     fn settings(&self) -> DownloadSettings {
         self.settings.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    #[must_use]
+    pub fn smallest(&self) -> Smallest {
+        *lock(&self.smallest)
     }
 }
 
@@ -324,6 +371,7 @@ async fn write_piece(
     resumed: bool,
     res: &mut super::net::Response,
     stop: &Stop,
+    head: Head,
     (n, max): (&mut u64, u64),
 ) -> Result<(), FetchError> {
     let (tx, rx) = tokio::sync::mpsc::channel::<bytes::Bytes>(8);
@@ -333,6 +381,15 @@ async fn write_piece(
     });
     // `tx` goes with the feed: when the body ends (or fails) the disk side sees the end and finishes the piece
     let feed = async move {
+        if !head.is_empty() {
+            *n += head.len() as u64;
+            if *n > max {
+                return Some(fail(format!("larger than {} MB", max / MB), FailReason::TooBig));
+            }
+            if tx.send(head.into()).await.is_err() {
+                return None;
+            }
+        }
         loop {
             match res.chunk(stop).await {
                 Ok(Some(c)) => {
@@ -422,8 +479,21 @@ fn piece_to_disk(
 ///
 /// A captcha instead of the picture stops the run (`stop` gets `StopWhy::BotCheck`) and comes back as a refusal; a
 /// stop comes back as an error too: callers look at `stop` first.
-#[allow(clippy::too_many_lines)] // one function, in the reference's order
 pub async fn fetch_image(ctx: &Ctx, url: &str, from: Option<&str>, stop: &Stop) -> Result<Got, FetchError> {
+    fetch_sized(ctx, url, from, stop, Smallest::default()).await
+}
+
+/// `fetch_image`, a picture under `smallest` stopped as soon as its first bytes tell its size (`Got::TooSmall`): the
+/// connection dropped, nothing written. A resumed piece, a video or a size its first `SIZE_PREFIX` bytes don't tell
+/// downloads as usual; the check after the decode still holds it.
+#[allow(clippy::too_many_lines)] // one function, in the reference's order
+pub async fn fetch_sized(
+    ctx: &Ctx,
+    url: &str,
+    from: Option<&str>,
+    stop: &Stop,
+    smallest: Smallest,
+) -> Result<Got, FetchError> {
     let part = piece_of(&ctx.lib, url);
     let json = suffixed(&part, "json");
     let (kept, have) = blocking({
@@ -520,6 +590,17 @@ pub async fn fetch_image(ctx: &Ctx, url: &str, from: Option<&str>, stop: &Stop) 
     if content_length(&res.headers).is_some_and(|len| (if resumed { have } else { 0 }).saturating_add(len) > max) {
         return Err(fail(format!("larger than {} MB", max / MB), FailReason::TooBig));
     }
+    // its size from its first bytes, before anything is written: too small, and the rest is never read
+    let head = if media == Media::Image && !resumed && !smallest.is_off() {
+        let (size, head) = read_head(&mut res, stop).await?;
+        if let Some((width, height)) = size.filter(|(w, h)| !smallest.holds(*w, *h)) {
+            drop(res);
+            return Ok(Got::TooSmall { width, height });
+        }
+        head
+    } else {
+        Head::new()
+    };
     // weak ETags can't vouch for byte ranges; without a validator a piece isn't resumed
     let validator = if resumed {
         kept
@@ -546,7 +627,7 @@ pub async fn fetch_image(ctx: &Ctx, url: &str, from: Option<&str>, stop: &Stop) 
     .await??;
     let src = res.url.clone();
     let mut n = if resumed { have } else { 0 };
-    write_piece(&ctx.lib, &part, resumed, &mut res, stop, (&mut n, max)).await?;
+    write_piece(&ctx.lib, &part, resumed, &mut res, stop, head, (&mut n, max)).await?;
     drop(res);
     if media == Media::Video {
         // kept on disk, never read into memory, not decoded
@@ -987,6 +1068,16 @@ pub async fn download_item(
     }
 }
 
+/// Under `downloads.smallest`: filtered, its size kept for Details ("Too small (640 × 480)"). Not archived: a lower
+/// setting downloads it on a later try.
+fn too_small(item: &mut JobItem, width: u32, height: u32) {
+    item.status = ItemStatus::Filtered;
+    item.width = Some(width);
+    item.height = Some(height);
+    item.error = Some(TOO_SMALL.into());
+    item.reason = None;
+}
+
 fn wait(item: &mut JobItem, error: &str) -> Once {
     item.status = ItemStatus::Waiting;
     item.error = Some(error.to_string());
@@ -1010,6 +1101,7 @@ async fn download_once(
             job.ignore_archive,
         )
     };
+    let smallest = ctx.smallest();
     let Some(name) = name else {
         return Err(StopWhy::Failed {
             message: "The download has no gallery folder yet".into(),
@@ -1193,11 +1285,16 @@ async fn download_once(
                     continue;
                 }
                 asked.clone_from(&url);
-                match fetch_image(ctx, &url, Some(&from), stop).await? {
+                match fetch_sized(ctx, &url, Some(&from), stop, smallest).await? {
                     Got::Image(i) => {
                         piece.clone_from(&i.piece);
                         img = Some(i);
                         break;
+                    }
+                    Got::TooSmall { width, height } => {
+                        answered(ctx, Some(run), &site(&asked)).await;
+                        too_small(item, width, height);
+                        return Ok(None);
                     }
                     Got::Thumbnail => led_to_thumb = true,
                     Got::Missing => {
@@ -1268,6 +1365,12 @@ async fn download_once(
             item.width = img.info.width;
             item.height = img.info.height;
             item.bytes = img.info.bytes;
+            if let (Some(w), Some(h)) = (img.info.width, img.info.height)
+                && !smallest.holds(w, h)
+            {
+                too_small(item, w, h);
+                return Ok(None);
+            }
             if !super::job::matches_filter(&img.info, &filter) {
                 item.status = ItemStatus::Filtered;
                 return Ok(None);

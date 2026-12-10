@@ -80,6 +80,7 @@ async fn env_with(settings: &Value) -> Env {
         settings,
         own_pace,
         streaks: Mutex::default(),
+        smallest: Mutex::default(),
     };
     Env { _d: d, ctx, site }
 }

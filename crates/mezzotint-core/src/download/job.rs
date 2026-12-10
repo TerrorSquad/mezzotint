@@ -19,6 +19,9 @@ use std::path::PathBuf;
 /// A waiting picture's error (the reference's `ONLY_THUMB`): what it says on the download card.
 pub const ONLY_THUMB: &str = "Only a thumbnail was there; the full-size picture is fetched on a later try";
 
+/// A picture under `downloads.smallest`'s item error: how `summarize` and Details tell it from other filtered ones.
+pub const TOO_SMALL: &str = "Too small";
+
 /// How many tries a picture gets (`jobLimits.attempts`).
 pub const ATTEMPTS: u32 = 3;
 
@@ -460,6 +463,8 @@ pub struct Counts {
     pub duplicate: u64,
     pub similar: u64,
     pub filtered: u64,
+    /// Of `filtered`, the pictures under `downloads.smallest`.
+    pub too_small: u64,
     pub failed: u64,
     pub waiting: u64,
     pub pending: u64,
@@ -494,12 +499,17 @@ pub struct FailedPicture {
     pub code: Option<u16>,
     /// Only a thumbnail was there: tried again later, not failed for good.
     pub waiting: bool,
+    /// Under `downloads.smallest`: its width and height, as its first bytes told them.
+    pub too_small: Option<(u32, u32)>,
 }
 
 impl FailedPicture {
     /// Why, in plain words, the code after them.
     #[must_use]
     pub fn why(&self) -> String {
+        if let Some((w, h)) = self.too_small {
+            return format!("{TOO_SMALL} ({w} × {h})");
+        }
         let words = if self.waiting {
             "Only a thumbnail was there: tried again later".to_string()
         } else {
@@ -516,12 +526,15 @@ impl FailedPicture {
 /// The most pictures Details lists for one job; the rest are counted.
 pub const FAILED_LISTED: usize = 200;
 
-/// A job's failed pictures, then the ones waiting for their full size, at most `FAILED_LISTED`, and how many there
-/// are in all.
+/// A job's failed pictures, then the ones waiting for their full size, then the ones too small, at most
+/// `FAILED_LISTED`, and how many there are in all.
 #[must_use]
 pub fn failed_pictures(job: &Job) -> (Vec<FailedPicture>, usize) {
     let picked = |status: ItemStatus| job.items.iter().filter(move |i| i.status == status);
-    let all = picked(ItemStatus::Failed).chain(picked(ItemStatus::Waiting));
+    let small = picked(ItemStatus::Filtered).filter(|i| i.error.as_deref() == Some(TOO_SMALL));
+    let all = picked(ItemStatus::Failed)
+        .chain(picked(ItemStatus::Waiting))
+        .chain(small);
     let total = all.clone().count();
     let list = all
         .take(FAILED_LISTED)
@@ -536,6 +549,9 @@ pub fn failed_pictures(job: &Job) -> (Vec<FailedPicture>, usize) {
                 reason: i.reason,
                 code: i.error.as_deref().and_then(status_in),
                 waiting: i.status == ItemStatus::Waiting,
+                too_small: (i.status == ItemStatus::Filtered)
+                    .then(|| i.width.zip(i.height))
+                    .flatten(),
             }
         })
         .collect();
@@ -621,7 +637,12 @@ pub fn summarize(job: &Job) -> JobSummary {
             ItemStatus::Saved => c.saved += 1,
             ItemStatus::Duplicate => c.duplicate += 1,
             ItemStatus::Similar => c.similar += 1,
-            ItemStatus::Filtered => c.filtered += 1,
+            ItemStatus::Filtered => {
+                c.filtered += 1;
+                if i.error.as_deref() == Some(TOO_SMALL) {
+                    c.too_small += 1;
+                }
+            }
             ItemStatus::Failed => {
                 c.failed += 1;
                 if let Some(r) = i.reason {
