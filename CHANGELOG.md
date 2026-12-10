@@ -1,5 +1,72 @@
 # Changelog
 
+## [0.3.0](https://github.com/TerrorSquad/mezzotint/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* **app:** the rebuild file: Settings section, daily write, Open rebuild file… and Rebuild from a file… ([3c1d9da](https://github.com/TerrorSquad/mezzotint/commit/3c1d9dac9c612846a334d8f6711fe466f3c57413))
+* **core:** the rebuild file: seal, write when changed, rebuild a library from it ([bc9eec2](https://github.com/TerrorSquad/mezzotint/commit/bc9eec236ab672a5da21b53ddaa964098780e8b0))
+* **download:** Repair fetches recorded addresses with no picture yet ([5d4874a](https://github.com/TerrorSquad/mezzotint/commit/5d4874a94dd4d639e976d6f94ed8b9762d9daf63))
+* **downloads:** pages and pictures a minute ([0769bda](https://github.com/TerrorSquad/mezzotint/commit/0769bda5764b0ad7297e96cb70bfa7c127ee6cab))
+* **downloads:** pages and pictures a minute as a floor on each host's lanes ([08d6cc6](https://github.com/TerrorSquad/mezzotint/commit/08d6cc697efd9b8736b035dffff406613e3441b2))
+* **download:** stop the downloads writing to given galleries, waiting for them to let go ([199c1d7](https://github.com/TerrorSquad/mezzotint/commit/199c1d7d363be8a6ba0b81864e1a84cfe6ff70d6))
+* **duplicates:** a strip of pairs, choices on the toolbar ([1a11cb5](https://github.com/TerrorSquad/mezzotint/commit/1a11cb5db6c96ad7bb02ec5d4f725e5ed1b01a41))
+* **duplicates:** a strip of pairs, choices on the toolbar, decided pairs keep their rows ([a0a84c7](https://github.com/TerrorSquad/mezzotint/commit/a0a84c717d82c6ec85b9df3d101bda27da73e7a5))
+* **faces:** Blur faces (YuNet), a blurred copy beside the picture ([89c19c0](https://github.com/TerrorSquad/mezzotint/commit/89c19c0eaf7ec7e9a4ef52030144a501070ef938))
+* **faces:** YuNet face finder and blur, pinned like CLIP's model; AddPictures can place a copy after its original ([a2471e2](https://github.com/TerrorSquad/mezzotint/commit/a2471e2e294198aaa4dccad601b26e3255bdaef5))
+* **find:** a click anywhere on a found gallery's row ticks it ([4b7c6ff](https://github.com/TerrorSquad/mezzotint/commit/4b7c6ff02ca55bcc5ac8926ffac7c224f92578c7))
+* **focus:** where the eye goes in a picture, libvips' attention ported ([e91496f](https://github.com/TerrorSquad/mezzotint/commit/e91496f6db52f532f41a4ebf3b0bed0d5f02b3c5))
+* **looks:** fold Same colour and Similar colour into Find this colour ([f4c710f](https://github.com/TerrorSquad/mezzotint/commit/f4c710ffd2a8c191d2221a662e060ad20e7178b7))
+* **places:** fold Surprise mix into Surprise me ([b090a4a](https://github.com/TerrorSquad/mezzotint/commit/b090a4a99a6d03025eb559c98051510cbef90342))
+* **plugins:** hide the Directory tab while the directory is off ([263b039](https://github.com/TerrorSquad/mezzotint/commit/263b0396cf6080cfd430a3da87966fa873fbe4ba))
+* **settings:** move Statistics to its own Settings page ([f2bb312](https://github.com/TerrorSquad/mezzotint/commit/f2bb3123b48e03347ae5a8af046ba0f4433026f1))
+* **settings:** Pages a minute and Pictures a minute on Settings › Downloads ([0547823](https://github.com/TerrorSquad/mezzotint/commit/05478239d845e6b76afd64496fe3ff2a7cde88a4))
+* **site:** download the AppImage in one click or three lines ([840b823](https://github.com/TerrorSquad/mezzotint/commit/840b8239a9f8f28a2c131bf0002993ca7c9ec165))
+* **site:** download the AppImage in one click or three lines ([c759ae6](https://github.com/TerrorSquad/mezzotint/commit/c759ae62c59f55542718ae1b8824fa0f3754b632))
+* **slideshow:** Ken Burns aims at each picture's focus ([4185aa7](https://github.com/TerrorSquad/mezzotint/commit/4185aa7d5079ce1fc5c93a4c02b0199763c62762))
+* **slideshow:** Ken Burns aims at what stands out ([e4fae95](https://github.com/TerrorSquad/mezzotint/commit/e4fae9563aa8b0681589f106bdaccfa37d1243e0))
+* **smart:** saved searches become smart folders ([121a80a](https://github.com/TerrorSquad/mezzotint/commit/121a80a5166bed95c9916da5c46bd6b5579f128a))
+* **smart:** saved searches become smart folders ([3ba8c5f](https://github.com/TerrorSquad/mezzotint/commit/3ba8c5f013593536c815348f6ffa2770ce425279))
+* the rebuild file (ADR 0031) ([2ba62b3](https://github.com/TerrorSquad/mezzotint/commit/2ba62b33e688cca9dd4db6b6bc5d25b881deaf00))
+* **upscale:** Real-ESRGAN x4v3 from one pinned zip, tiled in tract on a few threads, held to the decode caps ([65e9a4c](https://github.com/TerrorSquad/mezzotint/commit/65e9a4c0f7a9096d26c376e29cc5ff3c766db4e5))
+* **upscale:** Upscale… adds a sharper copy twice or four times as big ([8ab7ed3](https://github.com/TerrorSquad/mezzotint/commit/8ab7ed35981307dcf1315ebb611de5e66ef3d8cf))
+* **viewer:** Blur faces adds a blurred copy beside the picture; the face model's row in Settings ([22f14aa](https://github.com/TerrorSquad/mezzotint/commit/22f14aa4cd18dd94f9c43cdd5251094be946406b))
+* **viewer:** the bars fade by default, and a click on the picture hides or shows them ([644bc94](https://github.com/TerrorSquad/mezzotint/commit/644bc947e705d585a554031d018f60fff0fd5314))
+* **viewer:** Upscale… adds a copy twice or four times as big beside the picture; the upscale model's row in Settings ([9eaa463](https://github.com/TerrorSquad/mezzotint/commit/9eaa46383206d07b36d0e29c304d3021857b01e9))
+
+
+### Bug Fixes
+
+* audit quick wins (reasons in menus, one Import, fewer settings) ([5ffc98b](https://github.com/TerrorSquad/mezzotint/commit/5ffc98bf8c56acec9c756f6c39e75de76223b9f8))
+* **core:** a rebuild that fails part-way still reports what it made, with its undo ([a8b741e](https://github.com/TerrorSquad/mezzotint/commit/a8b741ec2f7c43e61ffbdf865e86e3369cabb48d))
+* **core:** rebuild apply's length allowed, one step after another ([3ad1a0c](https://github.com/TerrorSquad/mezzotint/commit/3ad1a0c969b96a3e8812566cdce1df539c775b8e))
+* **duplicates:** details under each picture, where you are on the toolbar, a clear current row ([2c633ab](https://github.com/TerrorSquad/mezzotint/commit/2c633ab1ed72a6e1ba8b3a4b428115dc7b8921a0))
+* **first start:** Rebuild from a file… on its own row, the usual two together ([c494730](https://github.com/TerrorSquad/mezzotint/commit/c494730a02199c0dd670fa89cbe9326f43b82b07))
+* **focus:** match libvips' attention exactly, resizes included, from the full-size decode ([afe7a27](https://github.com/TerrorSquad/mezzotint/commit/afe7a27298f7c860a756619c80284b8909ff3028))
+* **galleries:** grey out Rename, Merge into… and Move to new gallery with the reason while a download writes ([4cef98b](https://github.com/TerrorSquad/mezzotint/commit/4cef98b9be09a01145028741910db51a4eb2cc14))
+* **galleries:** list Import once in the More menu ([a6dd4f6](https://github.com/TerrorSquad/mezzotint/commit/a6dd4f6ff1379dea860e110591d5be5e74680d03))
+* **galleries:** Move to Trash no longer greys out for a selection with a gallery downloading ([36efcaa](https://github.com/TerrorSquad/mezzotint/commit/36efcaaee5810c48397c43bc85dd3ec592d3cdcf))
+* **rebuild:** the daily check redraws only when it has something to show ([5e35cee](https://github.com/TerrorSquad/mezzotint/commit/5e35ceeda9358c5541221bbd9f93914ed261c77b))
+* **release:** Release Please bumps every crate's version in Cargo.lock ([07880f1](https://github.com/TerrorSquad/mezzotint/commit/07880f1c8e2378ab237f4f8652abcd2c6ad98552))
+* **release:** Release Please bumps every crate's version in Cargo.lock ([94269c4](https://github.com/TerrorSquad/mezzotint/commit/94269c42171ad538941d00f72e32c658945208c3))
+* **release:** the Mac build fixes a lagging lock's own crate versions instead of stopping ([150488a](https://github.com/TerrorSquad/mezzotint/commit/150488a1dc83c74a44b4313cd76583c5ebd64760))
+* **release:** the Mac build fixes a lagging lock's own crate versions instead of stopping ([65bcf71](https://github.com/TerrorSquad/mezzotint/commit/65bcf716df57556a0bfe595f4c72a3114da63f45))
+* **release:** the Mac script builds the CLI with its feature; the cask's rmdir names the kept stillroom folder ([525ad6c](https://github.com/TerrorSquad/mezzotint/commit/525ad6c628e57a86575eef3fb03c54e8246aaf6b))
+* **release:** the Mac script builds the CLI with its feature; the cask's rmdir names the kept stillroom folder ([bd721b0](https://github.com/TerrorSquad/mezzotint/commit/bd721b0b7f587700cf945dad1af921fdd6d57de9))
+* **release:** the Mac script passes the notes' rows to awk through the environment ([2eb1ab9](https://github.com/TerrorSquad/mezzotint/commit/2eb1ab9b2f26664ada2468e183b009ba4fb8946f))
+* **release:** the Mac script passes the notes' rows to awk through the environment ([19f75d6](https://github.com/TerrorSquad/mezzotint/commit/19f75d6f17a9aac2666ae1808fa1573a84c8a8f9))
+* **scrub:** a git@ address is allowed, not only the bare git@ ([#15](https://github.com/TerrorSquad/mezzotint/issues/15)) ([777e7bf](https://github.com/TerrorSquad/mezzotint/commit/777e7bf7bc66ee4b6fc7015c5079fac01fec13ea))
+* **settings:** hide Lock after and the sleep switch for a plain library ([e4cba39](https://github.com/TerrorSquad/mezzotint/commit/e4cba3963e2a003f86fe4477d85b5c4df04b156a))
+* **settings:** the Statistics page has its title like every page ([f0ff995](https://github.com/TerrorSquad/mezzotint/commit/f0ff99575f15d9f4c886f99bb99946b5201aeac4))
+* small things from using it (Start over, Trash, Find rows, fading bars) ([75538f4](https://github.com/TerrorSquad/mezzotint/commit/75538f46688b55f7b65361bf58c7bc4c37439fa9))
+* **smoke:** Collections clicks for the shorter sidebar ([3cd8de6](https://github.com/TerrorSquad/mezzotint/commit/3cd8de6087ce2246fdd03c7274bdb4734290a40d))
+* **smoke:** the Collections clicks follow the shorter sidebar; drop the Ctrl+Z the search box took ([0b8e653](https://github.com/TerrorSquad/mezzotint/commit/0b8e653497e3c825863fed47f39d6d379ce8f936))
+* **start-over:** the phrase field's hint follows the phrase asked for, shown in bold ([7a4c531](https://github.com/TerrorSquad/mezzotint/commit/7a4c5317affe7b6b7c1bbfa10f9e899e5b349562))
+* **upscale:** progress and Stop over the viewer, a toast in full screen, and a slideshow stops an upscale ([e3cfb2c](https://github.com/TerrorSquad/mezzotint/commit/e3cfb2cb98c40607c5e787a600371349e862295b))
+* **upscale:** zip's deflate on flate2's own backend, so png's zTXt and every other flate2 user keep theirs ([5300226](https://github.com/TerrorSquad/mezzotint/commit/530022606a5750e44e7ae090045c0bc7498064b3))
+* **viewer:** draw small pictures through an edged copy, so their edges never sample the atlas beside them ([7ab8b1a](https://github.com/TerrorSquad/mezzotint/commit/7ab8b1ae1351696cb2f2bc976c1c4d014ae29bd9))
+
 ## [0.2.0](https://github.com/TerrorSquad/mezzotint/compare/v0.1.1...v0.2.0) (2026-12-09)
 
 
