@@ -208,16 +208,15 @@ fn add_same_address_reuses_job() {
 #[test]
 fn galleries_at_once_and_per_site() {
     // pictures one at a time, so a gallery's requests span its whole run
-    let one = json!({ "127.0.0.1": { "imageConcurrency": 1 }, "localhost": { "imageConcurrency": 1 } });
     // one gallery at a time in all: two sites, still one after the other
-    let t = setup(&json!({ "galleriesAtOnce": 1, "sites": one }));
+    let t = setup(&json!({ "galleriesAtOnce": 1, "imageConcurrency": 1 }));
     let other = t.rt.block_on(start("localhost"));
     t.dl().add(&[t.url("/g/a-3-800-60"), other.url("/g/b-3-800-60")]);
     t.idle();
     assert!(one_after_another(window(&t.site, "a"), window(&other, "b")));
 
     // one at a time per site: two sites side by side, two on one site one after the other
-    let t = setup(&json!({ "galleriesAtOnce": 3, "galleriesPerSite": 1, "sites": one }));
+    let t = setup(&json!({ "galleriesAtOnce": 3, "galleriesPerSite": 1, "imageConcurrency": 1 }));
     let other = t.rt.block_on(start("localhost"));
     t.dl().add(&[
         t.url("/g/c-3-800-60"),
@@ -241,7 +240,7 @@ fn galleries_at_once_and_per_site() {
 #[test]
 fn jobs_resume_after_restart() {
     // one picture at a time, each half sent then the rest a moment later
-    let mut t = setup(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let mut t = setup(&json!({ "imageConcurrency": 1 }));
     t.site.set(|k| k.trickle = Some(Duration::from_millis(200)));
     let id = t.add("/g/r-6-800-0");
     // the picture on its way when the app closes has its first half kept in a piece
@@ -279,7 +278,7 @@ fn jobs_resume_after_restart() {
 
 #[test]
 fn stop_resume_retry_remove() {
-    let t = setup(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let t = setup(&json!({ "imageConcurrency": 1 }));
     // Stop, then Resume finishes
     let id = t.add("/g/s-6-800-120");
     until("one saved", || t.summary(&id).counts.saved >= 1);
@@ -444,7 +443,7 @@ fn job_fails_when_unplugged() {
     let outer = tempfile::tempdir().unwrap();
     let custom = outer.path().join("drive");
     std::fs::create_dir_all(&custom).unwrap();
-    let t = setup(&json!({ "imagesDir": custom, "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let t = setup(&json!({ "imagesDir": custom, "imageConcurrency": 1 }));
     let id = t.add("/g/u-6-800-150");
     until("one saved", || t.summary(&id).counts.saved >= 1);
     std::fs::remove_dir_all(&custom).unwrap(); // the drive is unplugged
@@ -559,7 +558,7 @@ fn one_job_never_runs_twice() {
 
 #[test]
 fn removed_and_added_again_while_winding_down() {
-    let t = setup(&json!({ "sites": { "127.0.0.1": { "imageConcurrency": 1 } } }));
+    let t = setup(&json!({ "imageConcurrency": 1 }));
     let id = t.add("/g/w-4-800-150");
     until("one saved", || t.summary(&id).counts.saved >= 1);
     assert!(t.dl().act(&id, Action::Remove));

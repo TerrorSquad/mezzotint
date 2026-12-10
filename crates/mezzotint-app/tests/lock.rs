@@ -45,7 +45,7 @@ fn fixture(key: Option<&str>) -> Fixture {
     let data = common::library(d.path(), key, &[("alpha", 3), ("beta", 2)]);
     // confirmMB 0: no size sample before a big download, so every request for a picture is a download of it
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "confirmMB": 0,
-                           "sites": { "127.0.0.1": { "imageConcurrency": 1 } } });
+                           "imageConcurrency": 1 });
     let k = key.map(|k| Key::parse(k).unwrap());
     write_stored(
         &data.join("test-downloads.json"),
