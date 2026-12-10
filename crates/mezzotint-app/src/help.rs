@@ -779,7 +779,7 @@ saved before.
 - what Search by look notes of each picture (its colours and its look), kept in the index, and the pairs you \
 marked not the same.
 
-Each sealed file is AES-256-GCM and starts `STILLRM1`; a changed or cut file won't open, and a wrong key opens \
+Each sealed file is AES-256-GCM and starts `MZTSEAL1`; a changed or cut file won't open, and a wrong key opens \
 nothing. A passphrase wraps the key under Argon2id (m 64 MiB, t 3, p 4). A [backup](help:backup) carries that \
 passphrase file, so whoever holds the backup can try passphrases against it, each guess slowed by Argon2id: a new \
 passphrase is at least 12 characters.
@@ -2177,6 +2177,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "A library made by an earlier version of Mezzotint doesn't open in this one: export what you want to keep \
+with the earlier version first, then add it to a new library.",
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \
 any number. Smaller pictures aren't downloaded, and Mezzotint stops reading one as soon as it knows its size.",
             "Download settings and site sign-ins now come only from Mezzotint's own settings: files other programs \
