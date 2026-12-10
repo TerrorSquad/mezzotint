@@ -226,36 +226,58 @@ impl History {
     }
 }
 
-/// The rows the window may show, newest first, through the one filter (`OpenLibrary::out_of_sight`, `in_sight`): an
-/// entry whose gallery is out of sight now is a row with no address. In safe mode (or with the marks unknown and no
-/// reveal) an entry naming no gallery hides too, as only galleries marked safe show there.
+/// The one filter for the engine's own records (the history, the log): whether a record naming `gallery` (or none) is
+/// out of sight now (`OpenLibrary::out_of_sight`, `in_sight`). In safe mode (or with the marks unknown and no reveal)
+/// a record naming no gallery hides too, as only galleries marked safe show there.
+pub(crate) struct Sight<'a> {
+    lib: &'a OpenLibrary,
+    narrowed: bool,
+    out: std::collections::HashSet<String>,
+    // ponytail: one index read per gallery named, only in safe mode; a set of the safe ones if that gets slow
+    asked: HashMap<String, bool>,
+}
+
+impl<'a> Sight<'a> {
+    pub(crate) fn new(lib: &'a OpenLibrary) -> Result<Sight<'a>, LibraryError> {
+        let shown = lib.shown();
+        Ok(Sight {
+            lib,
+            narrowed: shown.safe_only || (lib.marks_unknown() && !shown.reveal),
+            out: lib.out_of_sight()?,
+            asked: HashMap::new(),
+        })
+    }
+
+    pub(crate) fn hides(&mut self, gallery: Option<&str>) -> Result<bool, LibraryError> {
+        Ok(match gallery {
+            Some(g) if self.narrowed => {
+                if let Some(h) = self.asked.get(g) {
+                    *h
+                } else {
+                    let h = !self.lib.in_sight(g)?;
+                    self.asked.insert(g.to_string(), h);
+                    h
+                }
+            }
+            Some(g) => self.out.contains(g),
+            None => self.narrowed,
+        })
+    }
+}
+
+/// The rows the window may show, newest first, through the one filter (`Sight`): an entry whose gallery is out of
+/// sight now is a row with no address.
 pub fn rows<'a>(
     lib: &OpenLibrary,
     entries: impl DoubleEndedIterator<Item = &'a Entry>,
 ) -> Result<Vec<Row>, LibraryError> {
-    let shown = lib.shown();
-    let narrowed = shown.safe_only || (lib.marks_unknown() && !shown.reveal);
-    let out = lib.out_of_sight()?;
-    // ponytail: one index read per gallery named, only in safe mode; a set of the safe ones if that gets slow
-    let mut asked: HashMap<&str, bool> = HashMap::new();
+    let mut sight = Sight::new(lib)?;
     // Open only while the gallery's folder is in the library (a trashed one has moved into `.trash`)
     let images = &lib.paths().images_dir;
     let mut live: HashMap<&str, bool> = HashMap::new();
     let mut rows = Vec::new();
     for e in entries.rev() {
-        let hidden = match e.gallery.as_deref() {
-            Some(g) if narrowed => {
-                if let Some(h) = asked.get(g) {
-                    *h
-                } else {
-                    let h = !lib.in_sight(g)?;
-                    asked.insert(g, h);
-                    h
-                }
-            }
-            Some(g) => out.contains(g),
-            None => narrowed,
-        };
+        let hidden = sight.hides(e.gallery.as_deref())?;
         rows.push(if hidden {
             Row {
                 kind: e.kind,
