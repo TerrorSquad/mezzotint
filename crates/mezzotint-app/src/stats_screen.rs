@@ -1,6 +1,6 @@
-//! The Statistics screen (Galleries › More › **Statistics**, or the palette): the library's numbers, the largest
-//! galleries and sites, and how the library grew month by month as a plain bar list. Read off the UI thread from the
-//! index when the screen opens; let go (and the read stopped) when it closes. A gallery row opens that gallery; a site
+//! Settings › **Statistics** (or the palette's Statistics): the library's numbers, the largest galleries and sites,
+//! and how the library grew month by month as a plain bar list. Read off the UI thread from the index when the page
+//! opens; let go (and the read stopped) when it closes. A gallery row opens that gallery; a site
 //! row shows Galleries searched by that site.
 
 use crate::chrome;
@@ -122,7 +122,7 @@ fn galleries_word(n: usize) -> String {
 }
 
 impl StatsView {
-    #[allow(clippy::too_many_lines)] // the screen's sections, top to bottom
+    #[allow(clippy::too_many_lines)] // the page's sections, top to bottom
     fn body(s: &Stats, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let figures = div()
@@ -224,48 +224,34 @@ impl StatsView {
         let list = |title: &'static str, rows: Vec<AnyElement>, cx: &App| {
             (!rows.is_empty()).then(|| chrome::boxed_list(Some(title), rows, cx))
         };
+        // Settings' column scrolls and sets the width
         div()
             .id("stats-body")
-            .flex_1()
-            .overflow_y_scroll()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_6()
-                    .p_4()
-                    .max_w(rems(48.))
-                    .child(figures)
-                    .children(list("Largest galleries", largest.collect(), cx))
-                    .children(list("Sites", sites.collect(), cx))
-                    .children(list("Growth", months.collect(), cx))
-                    .when(!s.by_month.is_empty(), |d| {
-                        d.child(chrome::meta("By when each picture was saved here.", cx))
-                    })
-                    .children(list("File types", types.collect(), cx)),
-            )
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(figures)
+            .children(list("Largest galleries", largest.collect(), cx))
+            .children(list("Sites", sites.collect(), cx))
+            .children(list("Growth", months.collect(), cx))
+            .when(!s.by_month.is_empty(), |d| {
+                d.child(chrome::meta("By when each picture was saved here.", cx))
+            })
+            .children(list("File types", types.collect(), cx))
             .into_any_element()
     }
 }
 
 impl Render for StatsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let toolbar = chrome::toolbar("Statistics", None, [], cx);
         let body = match &self.stats {
-            None => crate::screens::message("Counting…"),
-            Some(Err(e)) => crate::screens::message(format!("The numbers couldn't be read: {e}")),
+            None => chrome::meta("Counting…", cx),
+            Some(Err(e)) => chrome::meta(format!("The numbers couldn't be read: {e}"), cx),
             Some(Ok(s)) => {
                 let s = s.clone();
                 Self::body(&s, cx)
             }
         };
-        div()
-            .id("stats-screen")
-            .flex()
-            .flex_col()
-            .size_full()
-            .child(toolbar)
-            .child(body)
-            .test_support()
+        div().id("stats-screen").child(body).test_support()
     }
 }

@@ -44,11 +44,6 @@ const BURIED_OK: &[(&str, &str)] = &[
         "plugins are installed on the Plugins screen, beside what is installed: 3 from Galleries (More › Plugins › \
          Install…), one more from elsewhere, and the palette runs it from anywhere",
     ),
-    (
-        "plugins.directory",
-        "the directory is browsed from the Plugins screen: 3 from Galleries (More › Plugins › the directory), one \
-         more from elsewhere, and the palette runs it from anywhere",
-    ),
 ];
 
 /// The routes each kind of screen is measured from.
@@ -99,10 +94,6 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
         "Clear finished shows only with finished downloads; the fixture has none (downloads.rs)",
     ),
     (
-        "looks.same_colour",
-        "the look controls show only with Search by look on and its model fetched (looks.rs)",
-    ),
-    (
         "looks.similar_colour",
         "the look controls show only with Search by look on and its model fetched (looks.rs)",
     ),
@@ -112,8 +103,14 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
          (picture_facts.rs)",
     ),
     (
+        "plugins.directory",
+        "the plugin directory is off in this build (directory::ENABLED): no tab, no action (tests/directory.rs drives \
+         it through TEST_SOURCE)",
+    ),
+    (
         "plugins.directory_refresh",
-        "Refresh shows only with the plugin directory turned on (directory.rs)",
+        "the plugin directory is off in this build (directory::ENABLED): no tab, no action (tests/directory.rs drives \
+         it through TEST_SOURCE)",
     ),
     ("plugins.cancel", "Cancel shows only while a plugin runs (plugins.rs)"),
     (
@@ -1122,11 +1119,7 @@ fn galleries_more_rows_run(cx: &mut TestAppContext) {
     let mut w = open_world(cx, dir.path(), None);
     let r = routes();
     // with no plugin that imports, More's one Import row is Import a folder (Import from… stands in once one does)
-    let mut rows = vec![
-        ("Rules", Some("rules")),
-        ("Statistics", Some("statistics")),
-        ("Import a folder", Some("import")),
-    ];
+    let mut rows = vec![("Rules", Some("rules")), ("Import a folder", Some("import"))];
     if cfg!(feature = "plugins") {
         rows.push(("Plugins", Some("plugins")));
     }

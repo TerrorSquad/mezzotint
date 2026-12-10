@@ -60,7 +60,6 @@ fn needs(screen: &Screen) -> Needs {
         | Screen::Trash
         | Screen::Duplicates
         | Screen::Import
-        | Screen::Statistics
         | Screen::Rules
         | Screen::SiteEditor(_) => Needs::Library,
         #[cfg(feature = "plugins")]
@@ -82,7 +81,6 @@ fn library_routes() -> Vec<Screen> {
         Screen::Trash,
         Screen::Duplicates,
         Screen::Import,
-        Screen::Statistics,
         Screen::Rules,
         #[cfg(feature = "plugins")]
         Screen::Plugins,
@@ -269,7 +267,7 @@ fn controls_listed_on_galleries(cx: &mut TestAppContext) {
         rows.iter().all(|r| r.action.is_some() && r.bounds.is_some()),
         "{rows:#?}"
     );
-    assert!(rows.iter().any(|r| r.action == Some("library.statistics")), "{rows:#?}");
+    assert!(rows.iter().any(|r| r.action == Some("rules.open")), "{rows:#?}");
 }
 
 /// Every clickable element on every screen an open library reaches, and in Galleries' More menu, is a noted control

@@ -3,7 +3,8 @@
 //! library locks or closes. A listed plugin installs through the same install card as a file, which then says it was
 //! checked instead of the unsigned warning; an installed one with a newer entry says **Update available**, and
 //! nothing updates by itself. While `directory::ENABLED` is false (the list's repository isn't public yet) the tab
-//! says only that the directory isn't open, and asks nothing.
+//! isn't drawn and its actions aren't offered (`open`); the release that turns it on brings back Help's
+//! `plugin-directory` topic (removed 2026-12-09) and a What's new line.
 
 use crate::chrome;
 use crate::plugins_screen::PluginsView;
@@ -106,19 +107,6 @@ pub fn offer(e: &Entry, installed: &[grants::Plugin]) -> Offer {
 impl PluginsView {
     /// The tab's body: closed, or the button and the list.
     pub(crate) fn directory_tab(&self, cx: &mut Context<Self>) -> AnyElement {
-        if !open() {
-            return div()
-                .id("directory-closed")
-                .child(chrome::meta(
-                    format!(
-                        "{}. When it opens, the plugins it lists will show here, each checked before it installs.",
-                        directory::CLOSED
-                    ),
-                    cx,
-                ))
-                .test_support()
-                .into_any_element();
-        }
         let dir = self.directory.read(cx);
         let (fetching, problem, index) = (dir.fetching, dir.problem.clone(), dir.index.clone());
         let label = if self.directory_on || index.is_some() {

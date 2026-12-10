@@ -303,7 +303,7 @@ fn every_empty_state_explains(cx: &mut TestAppContext) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Surprise me and Surprise mix are greyed out (the menus) and left out (the palette) with no gallery to pick, and
+/// Surprise me is greyed out (the menus) and left out (the palette) with no gallery to pick, and
 /// offered again once one is there (the owner's note of 2026-12-01).
 #[gpui_kit::test]
 fn surprise_greyed_without_galleries(cx: &mut TestAppContext) {
@@ -319,10 +319,7 @@ fn surprise_greyed_without_galleries(cx: &mut TestAppContext) {
         })
     };
     let now = available(cx);
-    assert!(
-        !now.contains(&"library.surprise") && !now.contains(&"library.surprise_mix"),
-        "{now:?}"
-    );
+    assert!(!now.contains(&"library.surprise"), "{now:?}");
     let d2 = tempfile::tempdir().unwrap();
     let full = library(d2.path(), None, &[("alpha", 1)]);
     view.update(cx, |a, cx| a.open(full.clone(), cx));
@@ -336,10 +333,7 @@ fn surprise_greyed_without_galleries(cx: &mut TestAppContext) {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     let now = available(cx);
-    assert!(
-        now.contains(&"library.surprise") && now.contains(&"library.surprise_mix"),
-        "{now:?}"
-    );
+    assert!(now.contains(&"library.surprise"), "{now:?}");
 }
 
 /// **Lock now** locks an encrypted library at once, and is greyed out (left out of the palette) for a plain one,

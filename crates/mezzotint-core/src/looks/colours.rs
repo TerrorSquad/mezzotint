@@ -14,27 +14,10 @@ const K: usize = 5;
 const ROUNDS: usize = 12;
 const MIN_SHARE: f32 = 0.03;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Closeness {
-    Same,
-    Similar,
-}
-
-impl Closeness {
-    /// The largest Oklab distance (ΔE) that still counts.
-    #[must_use]
-    pub fn limit(self) -> f32 {
-        match self {
-            Closeness::Same => 0.06,
-            Closeness::Similar => 0.14,
-        }
-    }
-
-    #[must_use]
-    pub fn holds(self, a: Oklab, b: Oklab) -> bool {
-        distance(a, b) < self.limit()
-    }
-}
+/// The largest Oklab distance (ΔE) that counts as the colour itself: these matches rank first.
+pub const SAME: f32 = 0.06;
+/// The largest Oklab distance (ΔE) that a colour search still finds.
+pub const SIMILAR: f32 = 0.14;
 
 #[must_use]
 pub fn distance(a: Oklab, b: Oklab) -> f32 {
@@ -255,12 +238,10 @@ mod tests {
     fn closeness_table() {
         let base = [0.5, 0.0, 0.0];
         let at = |d: f32| [0.5 + d, 0.0, 0.0];
-        assert!(Closeness::Same.holds(base, at(0.059)));
-        assert!(!Closeness::Same.holds(base, at(0.061)));
-        assert!(Closeness::Similar.holds(base, at(0.139)));
-        assert!(!Closeness::Similar.holds(base, at(0.141)));
+        assert!(distance(base, at(0.059)) < SAME && distance(base, at(0.061)) >= SAME);
+        assert!(distance(base, at(0.139)) < SIMILAR && distance(base, at(0.141)) >= SIMILAR);
         // the distance runs over all three axes
-        assert!(!Closeness::Same.holds(base, [0.54, 0.04, 0.03]));
-        assert!(Closeness::Similar.holds(base, [0.54, 0.04, 0.03]));
+        let off = distance(base, [0.54, 0.04, 0.03]);
+        assert!((SAME..SIMILAR).contains(&off));
     }
 }

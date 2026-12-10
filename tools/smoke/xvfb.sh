@@ -10,7 +10,8 @@
 # palette (x-import.png: the folder picker itself is the desktop's, which Xvfb has none of; tests/smoke.rs draws
 # the screen with a folder's galleries), then a search opening the filter bar (x-filter.png) and saved to the
 # sidebar (x-saved.png), a gallery tagged from its header (x-tags.png), a collection made and opened
-# (x-collections.png), a picture rated and a smart folder made (x-smart.png) and Statistics from the More menu
+# (x-collections.png), a picture rated and a smart folder made (x-smart.png), Galleries' More menu (x-more.png) and
+# Settings › Statistics
 # (x-stats.png), then a gallery hidden, revealed and shown again (x-hide-menu.png, x-hid.png, x-revealed.png,
 # x-unhidden.png), Safe mode (x-safe.png) and the panic key (x-panic.png), then Downloads paused by the panic
 # (x-paused.png), resumed from the palette, Settings at Desktop (x-desktop.png) and About (x-about.png), Start over's
@@ -20,7 +21,7 @@
 # watched from its row (x-watching.png).
 # Between the slideshow and Downloads: two tiles picked (x-selected.png), set aside with Delete, the Trash screen
 # (x-trash.png), the palette finding it (x-palette.png), then Ctrl+Z puts them back. With Search by look on (set in
-# prefs.json), Similar colour (from the palette; it sits in More) finds the start colour (x-colour.png), and the Duplicates screen
+# prefs.json), Find this colour (from the palette; it sits in More) finds the start colour (x-colour.png), and the Duplicates screen
 # finds the fixture's look-alike pictures (x-duplicates.png) and C compares the first pair (x-compare.png).
 # Last, with SMOKE_LOCK=1 only, a keyed library: first with no key anywhere, its passphrase typed on Key needed
 # (x-passphrase.png); then opened with MEZZOTINT_KEY, "Lock after" 5 minutes in Settings, five real minutes with no
@@ -144,8 +145,6 @@ collection_0=(100 411) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
 galleries_more=(1255 24) # Galleries' More (the … button), last on its toolbar
-more_statistics=(1200 230) # Statistics, the ninth row of that menu (after Play all, Show pictures, the colour and
-# import and export rows)
 editor_text=(580 250) # the definition editor's text
 editor_address=(1115 105) # and its Address box
 lock_5=(850 372)    # Settings > Security > Lock after > 5 min, under the Security rows (SMOKE_LOCK only)
@@ -161,6 +160,7 @@ menu_hide=(420 369) # Hide in the first card's right-click menu (opened at the c
 settings_security=(250 250)
 settings_desktop=(250 390)
 settings_customise=(250 461)
+settings_statistics=(250 496) # the page after Customise
 tour_first=(300 140) # Help's first tour, First look, at the top of its Tours list
 # a palette entry run: Ctrl+K, the words, Enter
 palette() {
@@ -269,7 +269,7 @@ xdotool key ctrl+1
 sleep 2
 xdotool key ctrl+k
 sleep 1
-xdotool type --delay 20 "similar colour"
+xdotool type --delay 20 "find this colour"
 xdotool key Return
 shot x-colour.png 3
 xdotool mousemove "${nav_duplicates[@]}" click 1
@@ -463,14 +463,17 @@ xdotool key Return
 xdotool mousemove 700 700
 shot x-smart.png 2
 grep -qs '"Opened"' "$data/stillroom/smart-folders.json" || { echo "xvfb: the smart folder wasn't written" >&2; exit 1; }
-# Statistics, from the Galleries toolbar's More menu (x-stats.png)
+# Galleries' More menu (x-more.png), then Settings › Statistics (x-stats.png)
 # (after the "Made a smart folder" notice goes)
 sleep 5
 xdotool key ctrl+1
 sleep 1
 xdotool mousemove "${galleries_more[@]}" click 1
 shot x-more.png 1
-xdotool mousemove "${more_statistics[@]}" click 1
+xdotool key Escape
+xdotool key ctrl+comma
+sleep 1
+xdotool mousemove "${settings_statistics[@]}" click 1
 xdotool mousemove 700 700
 shot x-stats.png 2
 # Out of sight: the first gallery hidden from its right-click menu (x-hide-menu.png, then x-hid.png without it),

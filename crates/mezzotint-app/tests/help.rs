@@ -228,31 +228,6 @@ const ELSEWHERE: &[(&str, &str, &str)] = &[
         "the Galleries banner, once a check found a newer release (dismiss_remembers_version, tests/about.rs)",
     ),
     (
-        "plugin-directory",
-        "Check the directory",
-        "Plugins › Directory, once the directory is open (nothing_fetched_without_click, tests/directory.rs)",
-    ),
-    (
-        "plugin-directory",
-        "Refresh",
-        "Plugins › Directory, once checked (nothing_fetched_without_click, tests/directory.rs)",
-    ),
-    (
-        "plugin-directory",
-        "Install…",
-        "Plugins › Directory, beside a listed plugin (install_goes_through_card, tests/directory.rs)",
-    ),
-    (
-        "plugin-directory",
-        "Update available",
-        "Plugins › Directory, after a Refresh lists a newer version (update_available_after_refresh, tests/directory.rs)",
-    ),
-    (
-        "plugin-directory",
-        "Update…",
-        "Plugins › Directory, beside a plugin with an update (update_available_after_refresh, tests/directory.rs)",
-    ),
-    (
         "rules",
         "When",
         "the rule editor (preview_counts_matches, tests/rules.rs)",
@@ -381,11 +356,6 @@ const ELSEWHERE: &[(&str, &str, &str)] = &[
     (
         "surprise-me",
         "Surprise me",
-        "the More menu on Galleries and the palette (tests/places.rs)",
-    ),
-    (
-        "surprise-me",
-        "Surprise mix",
         "the More menu on Galleries and the palette (tests/places.rs)",
     ),
     (

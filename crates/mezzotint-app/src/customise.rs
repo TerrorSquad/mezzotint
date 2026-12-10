@@ -68,12 +68,7 @@ pub fn defaults(p: Place) -> &'static [&'static str] {
 #[must_use]
 pub fn candidates(p: Place) -> Vec<&'static str> {
     match p {
-        Place::Galleries => vec![
-            "galleries.select",
-            "galleries.play_all",
-            "galleries.show_pictures",
-            "library.statistics",
-        ],
+        Place::Galleries => vec!["galleries.select", "galleries.play_all", "galleries.show_pictures"],
         Place::Pictures => vec![
             "pictures.select",
             "pictures.starred_only",

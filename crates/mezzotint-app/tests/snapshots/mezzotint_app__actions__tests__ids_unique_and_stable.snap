@@ -86,7 +86,6 @@ compare.fade_less
 compare.fade_more
 compare.blink
 compare.back
-looks.same_colour
 looks.similar_colour
 galleries.import
 galleries.export
@@ -174,7 +173,6 @@ viewer.strip_down
 viewer.strip_up
 gallery.continue
 library.surprise
-library.surprise_mix
 pictures.open
 selection.hide
 selection.unhide

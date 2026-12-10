@@ -54,7 +54,6 @@ pub fn screen_name(screen: &Screen) -> &'static str {
         Screen::Import => "import",
         Screen::Collection(_) => "collection",
         Screen::SmartFolder(_) => "smart-folder",
-        Screen::Statistics => "statistics",
         Screen::Rules => "rules",
         #[cfg(feature = "plugins")]
         Screen::Plugins => "plugins",

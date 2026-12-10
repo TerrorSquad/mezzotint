@@ -1,7 +1,7 @@
 //! Remember where I was and Surprise me (ADR 0020): a gallery's viewer leaves its place (picture and mode), the grid
 //! opens there with the keyboard on it, Continue where I was opens the viewer there; places come only from a
 //! gallery's own viewer, go with Clear what I've seen and are never written after a lock. Surprise me opens a random
-//! gallery, Surprise mix plays ten shuffled, and this session's picks wait until every other gallery was picked.
+//! gallery, and this session's picks wait until every other gallery was picked.
 #![allow(clippy::unwrap_used)]
 
 use crate::common;
@@ -13,10 +13,8 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use mezzotint_app::actions::{self, GALLERIES_MORE, GALLERY_MENU};
 use mezzotint_app::app::{MezzotintApp, SEEN_EVERY, Screen};
 use mezzotint_app::galleries::GalleriesView;
-use mezzotint_app::pictures::{OpenViewer, PicturesView, PlaySource};
+use mezzotint_app::pictures::{OpenViewer, PicturesView};
 use mezzotint_app::reading::Mode;
-use mezzotint_app::slideshow::Order;
-use mezzotint_app::viewer::Viewer;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::places::Place;
 use std::collections::BTreeSet;
@@ -315,7 +313,8 @@ fn surprise_with_nothing(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, &data, d.path(), &[]);
     galleries(&view, cx);
     // with no gallery to pick from, neither is offered (the menu bar and the palette grey them out) and nothing opens
-    for id in ["library.surprise", "library.surprise_mix"] {
+    {
+        let id = "library.surprise";
         assert!(!run(id, cx), "{id} not offered");
         assert_eq!(screen(&view, cx), Screen::Galleries);
         assert_eq!(toast(&view, cx), None);
@@ -345,66 +344,6 @@ fn surprise_respects_recent(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn surprise_mix_plays(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let names = gallery_names(12);
-    let spec: Vec<(&str, usize)> = names.iter().map(|n| (n.as_str(), 1)).collect();
-    let data = library(d.path(), None, &spec);
-    let (view, cx) = open(cx, &data, d.path(), &[]);
-    galleries(&view, cx);
-    assert!(run("library.surprise_mix", cx));
-    let Screen::Play(PlaySource::Galleries(mix)) = screen(&view, cx) else {
-        panic!("a mix plays: {:?}", screen(&view, cx));
-    };
-    assert_eq!(mix.iter().collect::<BTreeSet<_>>().len(), mezzotint_core::surprise::MIX);
-    let v = view.read_with(cx, |a, _| a.viewer.clone()).expect("playing");
-    assert!(v.read_with(cx, |v, _| v.playing && v.prefs.order == Order::Shuffle));
-    // the owner's own order is left as it was
-    assert_eq!(view.read_with(cx, |a, _| a.prefs.viewer.order), Order::Gallery);
-}
-
-/// Shuffle off and on again in a mix is the mix's own: the owner's saved order never changes, while a change of
-/// speed is still theirs.
-#[gpui_kit::test]
-fn surprise_mix_keeps_owner_order(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let names = gallery_names(12);
-    let spec: Vec<(&str, usize)> = names.iter().map(|n| (n.as_str(), 1)).collect();
-    let data = library(d.path(), None, &spec);
-    let (view, cx) = open(cx, &data, d.path(), &[]);
-    view.update(cx, |a, cx| {
-        let p = a.prefs.viewer;
-        a.set_slide_prefs(
-            mezzotint_app::slideshow::SlidePrefs {
-                order: Order::Gallery,
-                ..p
-            },
-            cx,
-        );
-    });
-    galleries(&view, cx);
-    assert!(run("library.surprise_mix", cx));
-    let v = view.read_with(cx, |a, _| a.viewer.clone()).expect("playing");
-    let owner = |cx: &mut VisualTestContext| view.read_with(cx, |a, _| a.prefs.viewer);
-    v.update(cx, Viewer::toggle_shuffle);
-    frames(cx);
-    assert_ne!(
-        v.read_with(cx, |v, _| v.prefs.order),
-        Order::Shuffle,
-        "the mix stops shuffling"
-    );
-    assert_eq!(owner(cx).order, Order::Gallery, "Shuffle off in a mix isn't saved");
-    v.update(cx, Viewer::toggle_shuffle);
-    frames(cx);
-    assert_eq!(owner(cx).order, Order::Gallery, "nor on again");
-    let before = owner(cx).interval;
-    v.update(cx, |v, cx| v.change_speed(1, cx));
-    frames(cx);
-    assert_ne!(owner(cx).interval, before, "the speed is the owner's");
-    assert_eq!(owner(cx).order, Order::Gallery);
-}
-
-#[gpui_kit::test]
 fn every_action_dispatches(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 2), ("beta", 1)]);
@@ -416,7 +355,8 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
     pick_gallery(&view, cx, "alpha");
     assert!(run("gallery.continue", cx), "gallery.continue");
     assert!(view.read_with(cx, |a, _| a.viewer.is_some()));
-    for id in ["library.surprise", "library.surprise_mix"] {
+    {
+        let id = "library.surprise";
         galleries(&view, cx);
         assert!(run(id, cx), "{id}");
         assert_ne!(screen(&view, cx), Screen::Galleries, "{id} did something");
@@ -426,13 +366,8 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
 #[test]
 fn menu_ids_in_registry() {
     assert!(GALLERY_MENU.contains(&"gallery.continue"));
-    assert!(GALLERIES_MORE.contains(&"library.surprise") && GALLERIES_MORE.contains(&"library.surprise_mix"));
-    for id in [
-        "gallery.continue",
-        "library.surprise",
-        "library.surprise_mix",
-        "pictures.open",
-    ] {
+    assert!(GALLERIES_MORE.contains(&"library.surprise"));
+    for id in ["gallery.continue", "library.surprise", "pictures.open"] {
         let def = actions::find(id).unwrap_or_else(|| panic!("{id} in the registry"));
         if id != "pictures.open" {
             assert!(def.keys.is_empty(), "{id} has no default key");
@@ -448,16 +383,16 @@ fn leave_a_place(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) {
     keys(cx, "escape");
 }
 
-/// Quick-hide pressed while Surprise mix is still choosing: the result lands under the cover and does nothing.
+/// Quick-hide pressed while Surprise me is still choosing: the result lands under the cover and does nothing.
 #[gpui_kit::test]
-fn surprise_mix_dropped_under_the_cover(cx: &mut TestAppContext) {
+fn surprise_dropped_under_the_cover(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let names = gallery_names(12);
     let spec: Vec<(&str, usize)> = names.iter().map(|n| (n.as_str(), 1)).collect();
     let data = library(d.path(), None, &spec);
     let (view, cx) = open(cx, &data, d.path(), &[]);
     galleries(&view, cx);
-    assert!(cx.update(|window, cx| actions::run("library.surprise_mix", window, cx)));
+    assert!(cx.update(|window, cx| actions::run("library.surprise", window, cx)));
     view.update(cx, MezzotintApp::toggle_hidden);
     frames(cx);
     assert_eq!(screen(&view, cx), Screen::Galleries, "nothing opened under the cover");
@@ -479,29 +414,6 @@ fn continue_dropped_under_the_cover(cx: &mut TestAppContext) {
         view.read_with(cx, |a, _| a.viewer.is_none()),
         "no viewer under the cover"
     );
-}
-
-/// A slideshow setting changed during a Surprise mix saves that one setting, not the mix's Shuffle.
-#[gpui_kit::test]
-fn mix_shuffle_never_saved(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let names = gallery_names(12);
-    let spec: Vec<(&str, usize)> = names.iter().map(|n| (n.as_str(), 1)).collect();
-    let data = library(d.path(), None, &spec);
-    let (view, cx) = open(cx, &data, d.path(), &[]);
-    galleries(&view, cx);
-    assert!(run("library.surprise_mix", cx));
-    let v = view.read_with(cx, |a, _| a.viewer.clone()).expect("playing");
-    v.update(cx, |v, cx| v.change_speed(-1, cx));
-    frames(cx);
-    assert_eq!(
-        v.read_with(cx, |v, _| v.prefs.order),
-        Order::Shuffle,
-        "the mix still shuffles"
-    );
-    let saved = view.read_with(cx, |a, _| a.prefs.viewer);
-    assert_eq!(saved.order, Order::Gallery, "the owner's order is left as it was");
-    assert_eq!(saved.interval, 2000, "the change itself is saved");
 }
 
 /// Clear what I've seen while a write holds the flush guard: the write ends first, then Clear empties the file.
@@ -596,7 +508,7 @@ fn grid_scrolls_to_its_place(cx: &mut TestAppContext) {
     assert!(bounds.origin.y >= gpui_kit::px(0.0) && bounds.bottom_right().y <= window.height);
 }
 
-/// Hide again while Continue where I was, Surprise me or Surprise mix is still on its way from a revealed hidden
+/// Hide again while Continue where I was or Surprise me is still on its way from a revealed hidden
 /// gallery: nothing opens, then or when the next gallery lists (ADR 0019).
 #[gpui_kit::test]
 fn narrowing_drops_picks_and_continue(cx: &mut TestAppContext) {
@@ -626,7 +538,8 @@ fn narrowing_drops_picks_and_continue(cx: &mut TestAppContext) {
         view.read_with(cx, |a, _| a.viewer.is_none()),
         "Continue's place opened no viewer in the next gallery"
     );
-    for id in ["library.surprise", "library.surprise_mix"] {
+    {
+        let id = "library.surprise";
         reveal(&view, true, cx);
         galleries(&view, cx);
         assert!(cx.update(|window, cx| actions::run(id, window, cx)));

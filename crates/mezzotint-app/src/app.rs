@@ -5,7 +5,7 @@ use crate::actions::{
     OpenHelp, OpenSettings, Palette as PaletteAction, PlayAll, Quit, Redo, SelectPictures, ShowKeys, ShowMe,
     ShowPictures, StarredOnly, StartSelect, ToggleBlur, ZoomIn, ZoomOut, ZoomReset,
 };
-use crate::actions::{DeleteSearch, RenameSearch, RunSearch, SameColour, SimilarColour, ToggleFilter};
+use crate::actions::{DeleteSearch, RenameSearch, RunSearch, SimilarColour, ToggleFilter};
 use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
@@ -40,7 +40,7 @@ use crate::settings::{self, SettingsState};
 use crate::showme::{self, NOT_ON_SCREEN, RING_FOR, Ring, Seen};
 use crate::site_editor::SiteEditor;
 use crate::sites::EditSite;
-use crate::slideshow::{Order, SlidePrefs};
+use crate::slideshow::SlidePrefs;
 use crate::smart_view::{self, SmartClosed, SmartDialog};
 use crate::startup::{self, DataDir, KEYCHAIN_URL, KEYCHAIN_USER};
 use crate::stats_screen::{OpenGallery, SearchSite, StatsView};
@@ -72,7 +72,6 @@ use mezzotint_core::key::{Key, KeyState};
 use mezzotint_core::labels::{Colour, TagGroup};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::looks::LookSearch;
-use mezzotint_core::looks::colours::Closeness;
 use mezzotint_core::looks::duplicates::Picture;
 use mezzotint_core::paths::{LibraryError, remember_data_dir, remembered_data_dir};
 use mezzotint_core::places::{Place as Spot, PlaceWriter};
@@ -176,8 +175,6 @@ pub enum Screen {
     Collection(String),
     /// A smart folder's galleries (its id): the Galleries grid limited to what its rules match now.
     SmartFolder(String),
-    /// The library's numbers.
-    Statistics,
     /// The automation rules (ADR 0025).
     Rules,
     /// The installed plugins, their permissions, and Install from file… (ADR 0023).
@@ -404,7 +401,7 @@ pub struct MezzotintApp {
     /// The Trash screen, made when it opens and let go when it closes.
     pub trash: Option<Entity<TrashView>>,
     trash_watch: Option<Subscription>,
-    /// The Statistics screen, made when it opens and let go (its read stopped) when it closes.
+    /// Settings › Statistics' view, made when the page opens and let go (its read stopped) when it closes.
     pub stats: Option<Entity<StatsView>>,
     stats_watch: Vec<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
@@ -506,10 +503,6 @@ pub struct MezzotintApp {
     surprised: Vec<String>,
     /// Continue where I was: the viewer to open at this place once the gallery's grid has listed.
     continue_at: Option<Spot>,
-    /// The next viewer plays shuffled (Surprise mix), whatever order the owner chose.
-    shuffle_next: bool,
-    /// The open viewer plays a Surprise mix: its order (Shuffle on or off, or another) is the mix's own, never saved.
-    mix_order: bool,
     /// The colour picker over these galleries (folder names), while open, and what had the keyboard before.
     pub colour_picker: Option<(Vec<String>, Option<FocusHandle>)>,
     colour_focus: FocusHandle,
@@ -1277,8 +1270,6 @@ impl MezzotintApp {
             places: Arc::default(),
             surprised: Vec::new(),
             continue_at: None,
-            shuffle_next: false,
-            mix_order: false,
             colour_picker: None,
             colour_focus: cx.focus_handle(),
             update: crate::about::UpdateState::default(),
@@ -2440,12 +2431,12 @@ impl MezzotintApp {
         Some(screens::plugin_running(&run.label, cx))
     }
 
-    /// The Statistics screen while it shows, made once the library is synced.
-    fn stats_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<StatsView>> {
-        if self.screen != Screen::Statistics {
+    /// Settings › Statistics' view while that page shows, made once the library is synced.
+    fn stats_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.stats_shown() {
             self.stats_watch.clear();
             self.stats = None;
-            return None;
+            return;
         }
         if self.stats.is_none()
             && !self.busy
@@ -2463,7 +2454,11 @@ impl MezzotintApp {
             ];
             self.stats = Some(view);
         }
-        self.stats.clone()
+    }
+
+    /// Settings is up at its Statistics page.
+    fn stats_shown(&self) -> bool {
+        self.screen == Screen::Settings && settings::page(self) == settings::Category::Statistics
     }
 
     /// The Rules screen while it shows, made once the library is synced; given the rules and the plugin actions on
@@ -2783,7 +2778,6 @@ impl MezzotintApp {
 
     /// Lets the viewer go; its images leave the atlas on the next frame.
     fn retire_viewer(&mut self, cx: &mut App) {
-        self.mix_order = false;
         self.viewer_events.clear();
         if let Some(viewer) = self.viewer.take() {
             self.retired.extend(viewer.update(cx, |v, cx| v.take_images(cx)));
@@ -2830,12 +2824,6 @@ impl MezzotintApp {
             title,
             sources,
         };
-        let mut open = open;
-        if std::mem::take(&mut self.shuffle_next) {
-            // a Surprise mix plays shuffled; the owner's own order is left as it was
-            open.prefs.order = Order::Shuffle;
-            self.mix_order = true;
-        }
         let seen = self.seen.clone();
         // only a gallery's own viewer leaves a place: not a mix, Starred, a search or a look's results
         let places = from_gallery.then(|| self.places.clone());
@@ -2924,15 +2912,7 @@ impl MezzotintApp {
                 self.entered_fullscreen = false;
                 self.seen_fullscreen = false;
             }
-            ViewerEvent::Prefs(p) => {
-                let mut p = *p;
-                if self.mix_order {
-                    // a mix's order is the mix's own: Shuffle off or on (or another order) never reaches the
-                    // owner's setting, while speed, transition and loop still do
-                    p.order = self.prefs.viewer.order;
-                }
-                self.set_slide_prefs(p, cx);
-            }
+            ViewerEvent::Prefs(p) => self.set_slide_prefs(*p, cx),
             ViewerEvent::Spread(p) => {
                 if *p != self.prefs.spread {
                     self.prefs.spread = *p;
@@ -3364,7 +3344,6 @@ impl MezzotintApp {
         }
         self.open_first = None;
         self.continue_at = None;
-        self.shuffle_next = false;
         // a saved Starred search's text is for the Starred grid about to be made, not a later visit
         if screen != Screen::Starred {
             self.pending_query = None;
@@ -4286,7 +4265,7 @@ impl MezzotintApp {
                 .as_ref()
                 .is_none_or(|p| p.read(cx).gallery.is_none() && p.read(cx).problem.is_none())
             // the numbers too, read off the UI thread when Statistics opens
-            || self.screen == Screen::Statistics && self.stats.as_ref().is_none_or(|s| s.read(cx).stats.is_none());
+            || self.stats_shown() && self.stats.as_ref().is_none_or(|s| s.read(cx).stats.is_none());
         showme::ring(
             self.ring
                 .filter(|r| r.until > cx.background_executor().now() && !listing),
@@ -5018,8 +4997,6 @@ impl MezzotintApp {
         }
     }
 
-    /// **Surprise me** (a gallery's grid) or **Surprise mix** (`MIX` galleries playing, shuffled): picked at random
-    /// off the UI thread, unseen galleries four times as likely, this session's picks last.
     /// A library is open and its listing, once read, has a gallery (before the first read: yes, Surprise me says so
     /// itself when there's none).
     fn has_galleries(&self, cx: &App) -> bool {
@@ -5049,7 +5026,9 @@ impl MezzotintApp {
         }
     }
 
-    fn surprise(&mut self, mix: bool, cx: &mut Context<Self>) {
+    /// **Surprise me**: a gallery's grid, picked at random off the UI thread, unseen galleries four times as likely,
+    /// this session's picks last.
+    fn surprise(&mut self, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         let recent = self.surprised.clone();
         let (generation, rand) = (self.generation, rand::random::<u64>());
@@ -5065,28 +5044,21 @@ impl MezzotintApp {
                 {
                     return;
                 }
-                let count = if mix { surprise::MIX } else { 1 };
-                let picks = match found {
-                    Ok(c) => surprise::pick(&c, &recent, count, rand),
+                let pick = match found {
+                    Ok(c) => surprise::pick(&c, &recent, rand),
                     Err(e) => {
                         app.show_toast(format!("Couldn't pick a gallery: {}", edit_problem(&e)), false, cx);
                         return;
                     }
                 };
-                if picks.is_empty() {
+                let Some(name) = pick else {
                     app.show_toast("Nothing to pick from yet".into(), false, cx);
                     return;
-                }
-                app.surprised.extend(picks.iter().cloned());
+                };
+                app.surprised.push(name.clone());
                 let over = app.surprised.len().saturating_sub(surprise::RECENT);
                 app.surprised.drain(..over);
-                if mix {
-                    app.go(Screen::Play(PlaySource::Galleries(picks)), cx);
-                    app.open_first = Some(true);
-                    app.shuffle_next = true;
-                } else if let Some(name) = picks.into_iter().next() {
-                    app.go(Screen::Gallery(name), cx);
-                }
+                app.go(Screen::Gallery(name), cx);
             });
         })
         .detach();
@@ -5609,10 +5581,9 @@ impl MezzotintApp {
             if let Some(s) = self.looks.as_ref().and_then(|h| h.suggest.as_ref()) {
                 s.reset();
             }
-            // a Play all, Surprise mix or Continue still waiting for its grid opens nothing
+            // a Play all or Continue still waiting for its grid opens nothing
             self.open_first = None;
             self.continue_at = None;
-            self.shuffle_next = false;
             // a Copy picture still being made never lands, and one made during the reveal leaves the clipboard
             self.copying = None;
             if let Some(c) = self.copied.take_if(|c| c.revealed) {
@@ -5787,10 +5758,9 @@ impl MezzotintApp {
             // quick-hide drops what was seen since the last write, as a lock does, and the places set
             self.seen.drop_pending();
             self.places.drop_pending();
-            // a Play all, Surprise mix or Continue still waiting for its grid doesn't open under the cover
+            // a Play all or Continue still waiting for its grid doesn't open under the cover
             self.open_first = None;
             self.continue_at = None;
-            self.shuffle_next = false;
             self.colour_picker = None;
             self.clear_seen_ask = false;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
@@ -7038,7 +7008,7 @@ impl MezzotintApp {
         Some(section.into_any_element())
     }
 
-    /// More's Same colour and Similar colour on Galleries: the colour picked beside its search.
+    /// More's Find this colour on Galleries: the colour picked beside its search.
     fn colour_actions(
         root: Stateful<gpui_kit::Div>,
         controls: Option<Entity<LookControls>>,
@@ -7050,12 +7020,8 @@ impl MezzotintApp {
             return root;
         }
         let Some(c) = controls else { return root };
-        let same = c.clone();
-        root.on_action(Self::held(cx, move |_, _: &SameColour, _, cx| {
-            same.update(cx, |c, cx| c.search_colour(Closeness::Same, cx));
-        }))
-        .on_action(Self::held(cx, move |_, _: &SimilarColour, _, cx| {
-            c.update(cx, |c, cx| c.search_colour(Closeness::Similar, cx));
+        root.on_action(Self::held(cx, move |_, _: &SimilarColour, _, cx| {
+            c.update(cx, LookControls::search_colour);
         }))
     }
 
@@ -7146,25 +7112,29 @@ impl MezzotintApp {
                     view.update(cx, |v, cx| v.grant_host(&a.id, &a.host, false, cx));
                 }
             }))
-            .on_action(Self::held(cx, |app, _: &actions::OpenDirectory, _, cx| {
-                app.open_directory(cx);
-            }))
-            .on_action(Self::held(cx, |app, _: &actions::DirectoryRefresh, _, cx| {
-                if let Some(view) = app.open_directory(cx) {
-                    if crate::directory_view::open() && !app.prefs.directory.on {
-                        app.prefs.directory.on = true;
-                        app.save_prefs(cx);
+            // the directory's actions only where it may be asked (`directory::ENABLED`, or a test's list): while it is
+            // off its tab isn't drawn and the palette doesn't offer them
+            .when(crate::directory_view::open(), |r| {
+                r.on_action(Self::held(cx, |app, _: &actions::OpenDirectory, _, cx| {
+                    app.open_directory(cx);
+                }))
+                .on_action(Self::held(cx, |app, _: &actions::DirectoryRefresh, _, cx| {
+                    if let Some(view) = app.open_directory(cx) {
+                        if !app.prefs.directory.on {
+                            app.prefs.directory.on = true;
+                            app.save_prefs(cx);
+                        }
+                        let dl = app.downloads.clone();
+                        view.update(cx, |v, cx| v.refresh_directory(dl, cx));
                     }
-                    let dl = app.downloads.clone();
-                    view.update(cx, |v, cx| v.refresh_directory(dl, cx));
-                }
-            }))
-            .on_action(Self::held(cx, |app, a: &actions::InstallFromDirectory, _, cx| {
-                if let Some(view) = app.plugins_screen(cx) {
-                    let dl = app.downloads.clone();
-                    view.update(cx, |v, cx| v.install_from_directory(&a.id, dl, cx));
-                }
-            }))
+                }))
+                .on_action(Self::held(cx, |app, a: &actions::InstallFromDirectory, _, cx| {
+                    if let Some(view) = app.plugins_screen(cx) {
+                        let dl = app.downloads.clone();
+                        view.update(cx, |v, cx| v.install_from_directory(&a.id, dl, cx));
+                    }
+                }))
+            })
             .on_action(Self::held(cx, |app, _: &actions::CancelPlugin, _, cx| {
                 app.cancel_plugin(cx);
             }))
@@ -7288,7 +7258,7 @@ impl MezzotintApp {
                 app.go(Screen::Duplicates, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::ShowStatistics, _, cx| {
-                app.go(Screen::Statistics, cx);
+                app.open_settings(settings::Category::Statistics, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::OpenRules, _, cx| {
                 app.go(Screen::Rules, cx);
@@ -7346,10 +7316,7 @@ impl MezzotintApp {
             // only with galleries to pick from, so the menu bar and the palette grey them out otherwise
             .when(self.has_galleries(cx), |r| {
                 r.on_action(Self::held(cx, |app, _: &actions::Surprise, _, cx| {
-                    app.surprise(false, cx);
-                }))
-                .on_action(Self::held(cx, |app, _: &actions::SurpriseMix, _, cx| {
-                    app.surprise(true, cx);
+                    app.surprise(cx);
                 }))
             })
             .on_action(Self::held(cx, |app, _: &actions::RevealHidden, window, cx| {
@@ -8392,7 +8359,7 @@ impl MezzotintApp {
         let pictures = self.pictures_grid(window, cx);
         let downloads = self.downloads_screen(window, cx);
         let trash = self.trash_screen(cx);
-        let stats = self.stats_screen(window, cx);
+        self.stats_screen(window, cx);
         let rules = self.rules_screen(cx);
         let duplicates = self.duplicates_screen(window, cx);
         let import = self.import_screen(cx);
@@ -8489,7 +8456,6 @@ impl MezzotintApp {
             Screen::Settings => settings::render(self, window, cx),
             Screen::Help(open) => help_screen::render(self, open.as_deref(), window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
-            Screen::Statistics => stats.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::Rules => rules.map_or_else(screens::opening, IntoElement::into_any_element),
             #[cfg(feature = "plugins")]
             Screen::Plugins => self

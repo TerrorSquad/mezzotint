@@ -250,7 +250,7 @@ fn keys_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Overrides, D::Error> 
     let Value::Object(map) = Value::deserialize(d)? else {
         return Ok(Overrides::new());
     };
-    Ok(map
+    let mut keys: Overrides = map
         .into_iter()
         .filter_map(|(id, keys)| {
             let Value::Array(keys) = keys else { return None };
@@ -259,7 +259,13 @@ fn keys_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Overrides, D::Error> 
                 .collect::<Option<Vec<_>>>()
                 .map(|keys| (id, keys))
         })
-        .collect())
+        .collect();
+    for (old, new) in crate::actions::RETIRED {
+        if let Some(k) = keys.remove(*old) {
+            keys.entry((*new).to_string()).or_insert(k);
+        }
+    }
+    Ok(keys)
 }
 
 fn kind(e: &LibraryError) -> &'static str {
@@ -668,6 +674,37 @@ mod tests {
             assert_eq!(Prefs::load(&lib), p);
             let raw = std::fs::read(&file).unwrap();
             assert_eq!(mezzotint_core::sealed::is_sealed(&raw), key.is_some(), "{key:?}");
+        }
+    }
+
+    /// A key saved for an action folded into another moves to that one, unless it has its own; saved, the old id is
+    /// gone from the file.
+    #[test]
+    fn retired_action_keys_move() {
+        let d = tempfile::tempdir().unwrap();
+        let lib = open(d.path(), None);
+        let file = d.path().join("stillroom/prefs.json");
+        for &(old, new) in crate::actions::RETIRED {
+            assert!(
+                crate::actions::find(new).is_some() && crate::actions::find(old).is_none(),
+                "{old}"
+            );
+            std::fs::write(&file, format!(r#"{{"keys":{{"{old}":["ctrl-k"]}}}}"#)).unwrap();
+            let p = Prefs::load(&lib);
+            assert_eq!(p.keys.get(new), Some(&vec!["ctrl-k".to_string()]), "{old}");
+            p.save(&lib).unwrap();
+            let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+            assert!(raw["keys"].get(old).is_none(), "{old}");
+            std::fs::write(
+                &file,
+                format!(r#"{{"keys":{{"{old}":["ctrl-k"],"{new}":["ctrl-j"]}}}}"#),
+            )
+            .unwrap();
+            assert_eq!(
+                Prefs::load(&lib).keys.get(new),
+                Some(&vec!["ctrl-j".to_string()]),
+                "its own wins"
+            );
         }
     }
 }

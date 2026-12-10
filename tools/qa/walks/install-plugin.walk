@@ -1,10 +1,11 @@
-# Install a plugin from the directory.
+# Install a plugin. The directory is off until it opens (directory::ENABLED), so its tab isn't drawn: a plugin comes
+# from a file, whose picker the harness doesn't answer.
 open plain
 note I heard a plugin can do this for me; I want to install one.
 key ctrl+k
 type plugins
 key Return
 shot plugins
-click plugins-tab-directory
-shot directory
-stall The Directory tab says the directory "isn't open yet" and offers no way to open it.
+expect plugins-install
+expect-not plugins-tab-directory
+stall Installing needs a plugin file I already have: until the directory opens, nothing here says where to find one.

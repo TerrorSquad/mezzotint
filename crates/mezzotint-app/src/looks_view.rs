@@ -22,7 +22,6 @@ use image::DynamicImage;
 use mezzotint_core::download::queue::ModelFetch;
 use mezzotint_core::download::{Stop, StopWhy};
 use mezzotint_core::library::OpenLibrary;
-use mezzotint_core::looks::colours::Closeness;
 use mezzotint_core::looks::model::{DIM, Model, ModelState, model_state};
 use mezzotint_core::looks::{DROP_BYTES, Embed, LookSearch, Progress, Vectors};
 use mezzotint_core::paths::LibraryError;
@@ -261,7 +260,7 @@ impl Asked {
     pub fn of(q: &LookSearch) -> Asked {
         match q {
             LookSearch::Words(w) => Asked::Words(w.trim().to_string()),
-            LookSearch::Colour(rgb, _) => Asked::Colour(*rgb),
+            LookSearch::Colour(rgb) => Asked::Colour(*rgb),
             LookSearch::Image(_) => Asked::Dropped,
             LookSearch::LikeThis(..) => Asked::LikeThis,
         }
@@ -327,7 +326,7 @@ pub fn thousands(n: usize) -> String {
     out
 }
 
-/// The colour the button starts at, so its swatch is never blank and Same / Similar always have one to search.
+/// The colour the button starts at, so its swatch is never blank and Find this colour always has one to search.
 pub const START_COLOUR: [u8; 3] = [0xc3, 0x33, 0x00];
 
 fn hsla([r, g, b]: [u8; 3]) -> gpui_kit::Hsla {
@@ -346,7 +345,7 @@ pub struct LookAsk(pub LookSearch);
 /// By look, the colour button and the drop target, beside a search box.
 pub struct LookControls {
     pub by_look: bool,
-    /// The colour shown on the button, for Same and Similar (`START_COLOUR` until one is picked).
+    /// The colour shown on the button, for Find this colour (`START_COLOUR` until one is picked).
     pub picked: Option<[u8; 3]>,
     colour: Entity<ColorPickerState>,
     /// The search box whose words By look sends (Galleries'); none where there is no box.
@@ -399,9 +398,9 @@ impl LookControls {
     }
 
     /// Searches for the picked colour.
-    pub fn search_colour(&mut self, closeness: Closeness, cx: &mut Context<Self>) {
+    pub fn search_colour(&mut self, cx: &mut Context<Self>) {
         if let Some(rgb) = self.picked {
-            cx.emit(LookAsk(LookSearch::Colour(rgb, closeness)));
+            cx.emit(LookAsk(LookSearch::Colour(rgb)));
         }
     }
 
@@ -508,19 +507,15 @@ impl Render for LookControls {
             .flex_shrink_0()
             .children(toggle)
             .child(colour)
-            // beside a gallery's box; Galleries has them in More (`looks.same_colour`), for room at 1024 px
+            // beside a gallery's box; Galleries has it in More (`looks.similar_colour`), for room at 1024 px
             .when(picked && self.search.is_none(), |d| {
                 d.child(
-                    chrome::icon_button("search-same", IconName::Equal, "Same: pictures mostly this colour")
-                        .on_click(cx.listener(|c, _, _, cx| c.search_colour(Closeness::Same, cx))),
-                )
-                .child(
                     chrome::icon_button(
                         "search-similar",
                         IconName::Blend,
-                        "Similar: pictures mostly this colour or one close to it",
+                        "Find this colour: pictures mostly this colour or one close to it",
                     )
-                    .on_click(cx.listener(|c, _, _, cx| c.search_colour(Closeness::Similar, cx))),
+                    .on_click(cx.listener(|c, _, _, cx| c.search_colour(cx))),
                 )
             })
             .into_any_element()

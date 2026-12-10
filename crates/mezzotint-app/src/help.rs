@@ -14,7 +14,6 @@ pub enum Place {
     Settings,
     Trash,
     Duplicates,
-    Statistics,
     Rules,
     /// The Plugins screen (only in a build with the plugin host).
     #[cfg(feature = "plugins")]
@@ -33,7 +32,6 @@ impl Place {
             Place::Settings => Screen::Settings,
             Place::Trash => Screen::Trash,
             Place::Duplicates => Screen::Duplicates,
-            Place::Statistics => Screen::Statistics,
             Place::Rules => Screen::Rules,
             #[cfg(feature = "plugins")]
             Place::Plugins => Screen::Plugins,
@@ -136,7 +134,7 @@ search with fields such as `site:example.org` or `w>2000` (see [searching with f
 **Save** keeps the search in the sidebar (see [saved searches](help:saved-searches)).
 - The sort beside it orders the cards: **Newest**, **Largest**, **Most pictures** or **Name**.
 - **More** (the … button) holds **Play all**, which plays a slideshow of every gallery (see \
-[slideshows](help:slideshow)), **Show pictures** and [Statistics](help:statistics).
+[slideshows](help:slideshow)) and **Show pictures**.
 - **Select** lets you pick galleries by clicking their cards, then play them, set them aside or open the page \
 they came from. {key:galleries.leave_select} stops selecting. See [picking many at once](help:selecting).
 - Picked galleries can be renamed, merged or kept in a [collection](help:collections); see \
@@ -286,8 +284,7 @@ picture at its fitted size that you haven't zoomed yourself, and not in a spread
 holds the picture where it is, and playing again carries on from there. When the system asks for less motion, a \
 Ken Burns show crossfades and doesn't move.
 
-A slideshow in a spread or a strip goes back to showing one picture at a time. Surprise mix plays ten \
-galleries picked for you (see [Surprise me](help:surprise-me)).",
+A slideshow in a spread or a strip goes back to showing one picture at a time.",
         place: Some(Place::Settings),
         show_me: None,
         tour: None,
@@ -400,15 +397,12 @@ too.",
     Topic {
         id: "surprise-me",
         title: "Surprise me",
-        keywords: &["random", "surprise", "mix", "shuffle", "pick", "lucky", "discover"],
+        keywords: &["random", "surprise", "shuffle", "pick", "lucky", "discover"],
         body: "\
 **Surprise me**, in the **More** menu on **Galleries** and in the palette, opens a gallery picked for you, more likely \
 one you haven't looked at yet. The last twenty it picked come up again only once every other gallery has had a turn.
 
-**Surprise mix** plays a slideshow of ten galleries picked the same way, shuffled together. Your own order \
-setting is left as it was.
-
-Neither has a key. Nothing is picked from an empty library.",
+It has no key. Nothing is picked from an empty library.",
         place: Some(Place::Galleries),
         show_me: None,
         tour: None,
@@ -867,8 +861,8 @@ On the **Appearance** page of **Settings**:
 - **Text size**: bigger or smaller text. Beside it, the window's zoom, which makes everything bigger or smaller: {key:app.zoom_in} zooms in, {key:app.zoom_out} zooms out and {key:app.zoom_reset} goes back to 100%, from anywhere (also in the View menu and the palette). **Reset zoom** does the same as the last.
 - **Font**: the typeface.
 
-On the **Browsing** page, **Density** and **Thumbnail size** give the grids more or less room and bigger or smaller \
-thumbnails, and **Layout** sets how pictures sit in a grid; see [grid layouts](help:grid-layouts).
+On the **Browsing** page, **Density** makes the toolbars, lists and grids tighter or roomier on every screen, \
+**Thumbnail size** makes the grids' thumbnails bigger or smaller, and **Layout** sets how pictures sit in a grid; see [grid layouts](help:grid-layouts).
 
 The viewer stays dark whatever the theme.",
         place: Some(Place::Settings),
@@ -1452,11 +1446,11 @@ remove the model, remove that models folder.",
         keywords: &["colour", "color", "same", "similar", "swatch", "red", "blue", "dominant"],
         body: "\
 With Search by look on in Settings, a colour button sits beside **Search galleries**. Click it to pick a colour, \
-then choose Same colour in More (the … button) for pictures mostly that colour, or Similar colour for that \
-colour or one close to it. In a gallery, Same (an equals sign) and Similar (two overlapping circles) sit beside the \
-colour button; point at a button to see its name.
+then choose Find this colour in More (the … button) for pictures mostly that colour or one close to it. In a \
+gallery, Find this colour (two overlapping circles) sits beside the colour button.
 
-A colour counts when it covers about a fifth of the picture or more. The best matches come first. Pictures not \
+A colour counts when it covers about a fifth of the picture or more. Pictures of the colour itself come first, \
+the most of it first, then those of a colour close to it. Pictures not \
 looked at yet are left out until Mezzotint has seen them; the results say how many are still to go.",
         place: Some(Place::Galleries),
         show_me: Some("search-colour"),
@@ -1702,14 +1696,14 @@ too (see [Where I was](help:where-i-was)); that can't be undone.",
         title: "Statistics",
         keywords: &["statistics", "stats", "numbers", "size", "disk", "space", "largest", "growth", "sites", "types"],
         body: "\
-**Statistics**, in the **More** menu (the … button) on **Galleries** or in the palette ({key:app.palette}), shows \
-the library's numbers: its galleries and pictures, the room they take on disk, how many pictures are rated and \
+The **Statistics** page of **Settings** (also Statistics in the palette, {key:app.palette}) shows the library's \
+numbers: its galleries and pictures, the room they take on disk, how many pictures are rated and \
 how many galleries you haven't opened yet.
 
 Below them: the **Largest galleries** (click one to open it), the **Sites** they came from (click one to see its galleries, \
 searched with `site:`), the library's \
 **Growth** month by month and its **File types**. Growth counts each picture in the month it was saved here.",
-        place: Some(Place::Statistics),
+        place: Some(Place::Settings),
         show_me: Some("stats"),
         tour: None,
     },
@@ -1752,8 +1746,7 @@ downloads, or a picture format Mezzotint doesn't read. Open \
 
 **Install from file…** picks a plugin file (`.wasm`). Before anything is installed, Mezzotint shows what the plugin \
 is and what it asks to do, with nothing ticked: tick only what you want it to have. A plugin file isn't signed, so \
-Mezzotint can't tell who made one or whether it was changed: install only plugins you trust. Plugins can also come \
-from the [plugin directory](help:plugin-directory), each checked against its signed list.
+Mezzotint can't tell who made one or whether it was changed: install only plugins you trust.
 
 A plugin runs sealed off from your computer: no files, no network of its own, nothing kept between runs. What it may do is up \
 to you, one permission at a time:
@@ -1791,32 +1784,6 @@ when hidden galleries are hidden again or Safe mode goes on; none starts while t
 [rule](help:rules) can run a plugin's action on each arriving gallery it matches, while that plugin is on.",
         place: Some(Place::Plugins),
         show_me: Some("plugins-install"),
-        tour: None,
-    },
-    #[cfg(feature = "plugins")]
-    Topic {
-        id: "plugin-directory",
-        title: "The plugin directory",
-        keywords: &[
-            "directory", "plugin", "plugins", "list", "catalogue", "store", "install", "update", "checked", "signed",
-        ],
-        body: "\
-The **Directory** tab on **Plugins** lists plugins from the Mezzotint plugin directory, a public list of plugins \
-other people made. It isn't open yet: until it is, the tab says so and Mezzotint never asks for the list.
-
-Once it is open, Mezzotint asks for the list only when you press **Check the directory** (later **Refresh**): never \
-when it starts and never by itself. Nothing about you or your plugins is sent, and the list is kept only until the \
-library locks or closes. Mezzotint checks the list's signature before reading it, and checks each plugin's file \
-against the list (its size and fingerprint) before showing anything about it; a list or a file that doesn't check \
-out is refused.
-
-**Install…** beside a listed plugin shows the same card as installing from a file, with nothing ticked; it says the \
-file was checked against the directory instead of warning that it isn't signed. A file that asks for other \
-permissions than the list says is refused. After a **Refresh**, a plugin you installed from the directory that has \
-a newer version listed says **Update available**; it updates only when you press **Update…** and confirm on the \
-card. Nothing updates by itself. Installing from a file stays possible as before.",
-        place: Some(Place::Plugins),
-        show_me: Some("plugins-directory"),
         tour: None,
     },
     #[cfg(not(feature = "plugins"))]
@@ -2131,6 +2098,14 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Statistics moved to Settings, as its own page: open it there or from the palette. Galleries' More \
+menu no longer lists it.",
+            "Plugins no longer shows a Directory tab: the plugin directory isn't open yet, and the tab only said so. \
+It comes back when the directory opens.",
+            "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it. A key you gave \
+Surprise mix now runs Surprise me.",
+            "Same colour and Similar colour are one action, Find this colour: pictures mostly the colour you picked or \
+one close to it, with the colour itself first. A key you gave Same colour now runs it.",
             "Settings, Downloads has Pages a minute and Pictures a minute: how many requests Mezzotint makes to \
 each site a minute, pages and pictures apart. Both are off until you set them.",
             "Start over shows the words to type in bold, and the field's hint now reads delete everything when \
