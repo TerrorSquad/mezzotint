@@ -15,11 +15,22 @@ a job with progress and Stop, Resume, Retry and Remove; jobs survive a restart a
   an on/off switch and a Test button. A small TOML file in `<data>/mezzotint/sites/` teaches it another site:
   see [docs/sites.md](sites.md). Definitions can't carry passwords or keys, ask only the site's own pages, and
   save only full-size pictures. Use them for content you have the right to save.
-- **Speed and hours.** Settings › Downloads caps the download rate (KB/s) and keeps downloads and watched checks
-  to the hours you choose. Both only slow downloads down; Find and a Test still run when you ask.
-- **Cookies.** The cookies in `<data>/mezzotint/cookies.json` (mode 0600, sealed in an encrypted library) are sent
-  with their own site's requests, and what that site sets is kept there; cookie values are never shown, logged or
-  written into a job.
+- **Settings › Downloads.** The download rate (KB/s) and the hours downloads and watched checks keep to; galleries at
+  once and from one site at once; the smallest picture worth keeping; convert to WebP and remove camera and location
+  data; skip similar pictures; ask first for big downloads; the largest video; free space to keep; retrying failed
+  downloads at night; and title words to skip or require for found galleries. Pace settings only slow Mezzotint
+  down: none goes under a site's own pace, robots.txt or Retry-After.
+- **Sign-ins.** Settings › Sign-ins imports a cookies.txt your browser exports and files each cookie under its own
+  site; **Forget** removes a site's. The cookies live in `<data>/mezzotint/cookies.json` (mode 0600, sealed in an
+  encrypted library), go only to their own site, and their values are never shown, logged or written into a job.
+- **When something goes wrong.** A **Needs attention** strip on Downloads counts what needs you (a site asking for
+  a check, a download that found no pictures, failed pictures, a full disk) with the button that deals with it;
+  **Retry all** tries every failed download again, leaving the ones a site's check holds. **Log** shows each
+  download's requests and answers step by step (a row's **Show log** for one), and **Copy for a bug report** copies
+  them with every address replaced.
+- **History.** Every address you downloaded, found galleries in or watched, with what came of it, kept after its
+  gallery is gone and sealed in an encrypted library; **Download again** or **Find again** from its row, **Clear
+  history…** to forget it.
 - **Encrypted libraries stay encrypted.** Pictures, `gallery.json`, jobs and partial downloads are sealed, and new
   gallery folders get a random name with the title inside `gallery.json`. Site definitions you write in
   `<data>/mezzotint/sites/` are plain text (they name sites, not pictures); which site uses which family is kept in
