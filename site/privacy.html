@@ -74,7 +74,7 @@
           one exception, site definitions you write yourself, is below):
         </p>
         <ul>
-          <li>Pictures, thumbnails, <code>gallery.json</code>, preferences, jobs, partial downloads and saved cookies are sealed with AES-256-GCM.</li>
+          <li>Pictures, thumbnails, <code>gallery.json</code>, preferences, jobs and their logs, partial downloads, the history and saved cookies are sealed with AES-256-GCM.</li>
           <li>The index is a SQLCipher database, keyed from the same key.</li>
           <li>Picture files are named by a keyed hash and new gallery folders get a random name, with the title kept inside the sealed <code>gallery.json</code>. Folder and file names say nothing about what is in them.</li>
         </ul>
