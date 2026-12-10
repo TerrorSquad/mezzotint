@@ -4,6 +4,7 @@
 //! screen sees of a job (summary.ts, estimate.ts). The queue that runs jobs is `queue.rs`.
 
 use super::fetch::ImageInfo;
+use super::own_prefs::Smallest;
 use super::walk::GalleryItem;
 use crate::key::{Key, hex};
 use crate::library::OpenLibrary;
@@ -556,6 +557,23 @@ pub fn failed_pictures(job: &Job) -> (Vec<FailedPicture>, usize) {
         })
         .collect();
     (list, total)
+}
+
+/// Pictures held back as too small that `smallest` lets through now (it was lowered, or turned off): pending again,
+/// as new, so this run fetches them. One still too small stays as it is, asked for nothing. How many came back.
+pub fn let_back_too_small(job: &mut Job, smallest: Smallest) -> usize {
+    let mut back = 0;
+    for i in &mut job.items {
+        if i.status == ItemStatus::Filtered
+            && i.error.as_deref() == Some(TOO_SMALL)
+            && let (Some(w), Some(h)) = (i.width, i.height)
+            && smallest.holds(w, h)
+        {
+            i.reset();
+            back += 1;
+        }
+    }
+    back
 }
 
 /// A big download waiting for your yes: what is left of it.

@@ -367,3 +367,33 @@ fn own_prefs_lenient() {
         "sealed, read without its key: an error naming the file: {e}"
     );
 }
+
+/// A picture held back as too small comes back when the smallest picture no longer keeps it out: the same address
+/// added again fetches it (one request) and its row stops counting it; while it is still too small, it is asked for
+/// nothing.
+#[test]
+fn too_small_comes_back_when_allowed() {
+    let e = engine(Some(&json!({ "downloads": { "smallest": { "width": 1000 } } })));
+    let url = e.site.url("/g/tiny-1-640-0");
+    let pictures = || {
+        e.site
+            .hits()
+            .iter()
+            .filter(|h| h.path_and_query.starts_with("/p/"))
+            .count()
+    };
+    let id = e.dl.add(std::slice::from_ref(&url)).remove(0).unwrap().id;
+    assert!(e.dl.wait_idle(Duration::from_secs(30)));
+    let row = |e: &E| e.dl.snapshot().into_iter().find(|s| s.id == id).unwrap().counts;
+    assert_eq!((row(&e).too_small, row(&e).saved), (1, 0));
+    assert_eq!(pictures(), 1);
+    // still too small: added again, nothing asked for
+    e.dl.add(std::slice::from_ref(&url));
+    assert!(e.dl.wait_idle(Duration::from_secs(30)));
+    assert_eq!((row(&e).too_small, pictures()), (1, 1));
+    e.dl.apply_prefs(DownloadPrefs::default());
+    e.dl.add(std::slice::from_ref(&url));
+    assert!(e.dl.wait_idle(Duration::from_secs(30)));
+    assert_eq!((row(&e).too_small, row(&e).saved), (0, 1));
+    assert_eq!(pictures(), 2, "one request for it");
+}

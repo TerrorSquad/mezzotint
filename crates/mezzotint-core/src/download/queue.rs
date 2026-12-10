@@ -2204,6 +2204,8 @@ impl Inner {
             j.error = None;
             j.reason = None;
             j.added = Some(0); // "new this time" on its card
+            // added again, retried or resumed: what the smallest picture no longer keeps out is fetched this time
+            super::job::let_back_too_small(&mut j, self.ctx.smallest());
         }
         let me = self.clone();
         let owned = id.to_string();
