@@ -43,6 +43,7 @@ pub enum Category {
     Security,
     Backup,
     Downloads,
+    SignIns,
     Looks,
     Desktop,
     Keyboard,
@@ -52,7 +53,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 13] = [
+    pub const ALL: [Category; 14] = [
         Category::Appearance,
         Category::Browsing,
         Category::Viewer,
@@ -60,6 +61,7 @@ impl Category {
         Category::Security,
         Category::Backup,
         Category::Downloads,
+        Category::SignIns,
         Category::Looks,
         Category::Desktop,
         Category::Keyboard,
@@ -79,6 +81,7 @@ impl Category {
             Category::Security => "Security",
             Category::Backup => "Backup",
             Category::Downloads => "Downloads",
+            Category::SignIns => "Sign-ins",
             Category::Looks => "Search by look",
             Category::Desktop => "Desktop",
             Category::Keyboard => "Keyboard",
@@ -99,6 +102,7 @@ impl Category {
             Category::Security => "settings-cat-security",
             Category::Backup => "settings-cat-backup",
             Category::Downloads => "settings-cat-downloads",
+            Category::SignIns => "settings-cat-sign-ins",
             Category::Looks => "settings-cat-looks",
             Category::Desktop => "settings-cat-desktop",
             Category::Keyboard => "settings-cat-keyboard",
@@ -234,6 +238,8 @@ pub const ENTRIES: &[Entry] = &[
     entry("Search by look", Category::Looks, "looks-on", Only::Always),
     entry("Face model", Category::Looks, "blur-faces", Only::Always),
     entry("Upscale model", Category::Looks, "upscale", Only::Always),
+    entry("Sign-ins", Category::SignIns, "sign-ins", Only::Engine),
+    entry("Import cookies.txt", Category::SignIns, "sign-ins-import", Only::Engine),
     entry(KEEP_RUNNING, Category::Desktop, "keep-running", Only::Tray),
     entry(START_AT_LOGIN, Category::Desktop, "start-at-login", Only::LoginItem),
     entry(PLAIN_TRAY_ICON, Category::Desktop, "plain-tray-icon", Only::Tray),
@@ -1683,7 +1689,7 @@ impl MezzotintApp {
     #[must_use]
     pub fn settings_category_shown(&self, category: Category) -> bool {
         match category {
-            Category::Downloads => self.settings_row_shown(Only::Engine),
+            Category::Downloads | Category::SignIns => self.settings_row_shown(Only::Engine),
             Category::Desktop => self.settings_row_shown(Only::Tray) || self.settings_row_shown(Only::LoginItem),
             Category::Statistics => self.library.is_some(),
             _ => true,
@@ -1778,6 +1784,7 @@ fn sections(
             .chain(crate::rebuild_view::section(app, window, cx))
             .collect(),
         Category::Downloads => vec![downloads(app, state, cx), smallest_section(state, cx)],
+        Category::SignIns => crate::sign_ins_view::section(app, window, cx).into_iter().collect(),
         Category::Looks => vec![
             crate::looks_settings::section(app, cx),
             crate::faces_view::section(app, cx),
@@ -2026,6 +2033,7 @@ mod tests {
             ("tag-groups", Category::Browsing),
             ("verify-run", Category::Security),
             ("desktop-section", Category::Desktop),
+            ("sign-ins", Category::SignIns),
             ("updates-section", Category::About),
             ("stats", Category::Statistics),
             ("appearance", Category::Appearance),

@@ -61,6 +61,7 @@ mod samples;
 mod search;
 mod select;
 mod settings;
+mod sign_ins;
 mod site_editor;
 mod sites;
 mod sites_health;

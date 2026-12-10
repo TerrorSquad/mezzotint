@@ -76,6 +76,7 @@ pub mod send;
 pub mod settings;
 pub mod sharing;
 pub mod showme;
+pub mod sign_ins_view;
 pub mod site_editor;
 pub mod sites;
 pub mod slideshow;
