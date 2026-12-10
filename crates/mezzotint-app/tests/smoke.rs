@@ -1336,6 +1336,49 @@ fn settings_downloads_screenshot() {
     shot.twins("settings-downloads");
 }
 
+/// Settings › Sign-ins: empty, then with two sites imported from a cookies.txt (one expiring in days, one with
+/// session cookies only), then with Forget's ask open on a row.
+#[test]
+fn settings_sign_ins_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    shot.act(|app, cx| app.open_settings(mezzotint_app::settings::Category::SignIns, cx));
+    shot.twins("sign-ins-empty");
+
+    // half a day past 12 days, so the row reads "expires in 12 days" whenever the shot is drawn
+    let soon = mezzotint_app::undo::now_ms() / 1000 + 12 * 86_400 + 43_200;
+    let txt = d.path().join("cookies.txt");
+    std::fs::write(
+        &txt,
+        format!(
+            ".example.org\tTRUE\t/\tTRUE\t{soon}\tsid\tone\n\
+             www.example.org\tFALSE\t/\tFALSE\t{soon}\tcsrf\ttwo\n\
+             .example.net\tTRUE\t/\tFALSE\t0\tsession\tthree\n"
+        ),
+    )
+    .unwrap();
+    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
+    let got = dl.import_cookies(&txt, mezzotint_app::undo::now_ms()).unwrap();
+    assert_eq!((got.sites, got.cookies), (2, 3));
+    shot.frames();
+    shot.twins("sign-ins");
+
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click("sign-in-forget-example.org", cx))
+        .unwrap();
+    shot.frames();
+    shot.twins("sign-ins-forget");
+}
+
 /// The definition editor after a Test of the fake site's album, then Sites with an import's preview.
 #[test]
 fn site_editor_screenshot() {
