@@ -527,20 +527,15 @@ impl Edged {
 /// Focus points the viewer keeps: a few hundred pairs of floats, far more than one show looks ahead.
 const FOCUS_KEPT: usize = 512;
 
-/// Where the eye goes in a picture the viewer already decoded (GPUI's BGRA frame): no second decode. Sampled down
-/// to at most 128 a side first (the nearest pixel), so a large picture is never copied whole; the 32 x 32 map
-/// `focus` works on sees no difference.
+/// Where the eye goes in a picture the viewer already decoded (GPUI's BGRA frame), read in place: no second decode,
+/// no copy. The whole picture, as sharp read it for Loupe: a smaller stand-in moves the point.
 fn focus_of(image: &RenderImage) -> Option<(f32, f32)> {
-    const MOST: u32 = 128;
-    let (width, height) = image_size(image);
+    let (w, h) = image_size(image);
     let bytes = image.as_bytes(0)?;
-    let (w, h) = (width.min(MOST), height.min(MOST));
-    let small = image::RgbaImage::from_fn(w, h, |x, y| {
-        let at = 4 * ((y * height / h.max(1)) * width + x * width / w.max(1)) as usize;
-        let p = bytes.get(at..at + 4).unwrap_or(&[0; 4]);
-        image::Rgba([p[2], p[1], p[0], p[3]])
-    });
-    mezzotint_core::focus::focus(&small)
+    mezzotint_core::focus::focus_with(w, h, |x, y| {
+        let at = 4 * (y * w + x) as usize;
+        bytes.get(at..at + 3).map_or([0; 3], |p| [p[2], p[1], p[0]])
+    })
 }
 
 /// `image` with its edge pixels repeated once round it (still BGRA, as GPUI holds it).
@@ -2182,16 +2177,15 @@ impl Viewer {
         self.aims.get(&(file.clone(), self.orient(i))).copied()
     }
 
-    /// Works out where Ken Burns aims in picture `i`, off the UI thread, from what's decoded of it (the full size,
-    /// else its thumbnail), once per picture and turn. Only while Ken Burns is the transition.
+    /// Works out where Ken Burns aims in picture `i`, off the UI thread, from its full-size decode (a thumbnail
+    /// would move the point: the show waits for the full size anyway), once per picture and turn. Only while Ken
+    /// Burns is the transition.
     fn sync_focus(&mut self, i: usize, cx: &mut Context<Self>) {
         if self.prefs.transition != Transition::KenBurns {
             return;
         }
-        let Some((key, image)) = [Kind::Full, Kind::Thumb]
-            .into_iter()
-            .find_map(|k| self.cache.get(&(i, k)).map(|img| ((i, k), img.clone())))
-        else {
+        let key = (i, Kind::Full);
+        let Some(image) = self.cache.get(&key).cloned() else {
             return;
         };
         let Some((_, p)) = self.items.get(i) else { return };
