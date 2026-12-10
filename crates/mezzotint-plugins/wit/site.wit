@@ -1,11 +1,11 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// A hook (ADR 0025): a site the site-definition format can't describe, read by a plugin. The plugin only reads:
-/// Stillroom makes every request (pages on the address' own site, through its polite downloader; pictures through
+/// Mezzotint makes every request (pages on the address' own site, through its polite downloader; pictures through
 /// its own picture fetch) and hands back the pages the plugin asked for. Full size only: a `full` address that looks
 /// like a thumbnail is never fetched, and `thumb` is kept, never fetched.
 interface site {
-  /// A page for Stillroom to fetch, on the address' own site.
+  /// A page for Mezzotint to fetch, on the address' own site.
   record page-request {
     url: string,
     /// Asks for JSON (`Accept: application/json`).
@@ -40,7 +40,7 @@ interface site {
     tags: list<string>,
     /// At most 10 000 over the whole gallery.
     pictures: list<picture-ref>,
-    /// The gallery's next list page: Stillroom fetches it and calls `read` with it.
+    /// The gallery's next list page: Mezzotint fetches it and calls `read` with it.
     next: option<string>,
   }
 

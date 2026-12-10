@@ -48,7 +48,7 @@ nothing reads by itself, and nothing new written into the per-gallery files.
   archive only answers "was this saved?", never "what was saved?": a stolen disk doesn't list every address the
   owner ever saved.
 - **Segments plus compaction, not one rewritten file.** Records go into new segment files under
-  `<data>/stillroom/archive/`, each sealed whole (`write_stored_new`) and never changed. Past `COMPACT_AT` segments
+  `<data>/mezzotint/archive/`, each sealed whole (`write_stored_new`) and never changed. Past `COMPACT_AT` segments
   they are merged: the merged segment is written first, then the ones it replaced are removed, so a crash in between
   only leaves records twice. A segment that won't open is an error and the engine doesn't start: an empty default
   would let deleted pictures come back.

@@ -214,7 +214,7 @@ fn rules_unreadable_fails_closed() {
             }
             other => panic!("opened: {:?}", other.err()),
         }
-        assert_eq!(std::fs::read(data.join("stillroom").join(FILE)).unwrap(), before);
+        assert_eq!(std::fs::read(data.join("mezzotint").join(FILE)).unwrap(), before);
     }
 }
 
@@ -234,7 +234,7 @@ fn rules_in_own_files() {
         Done::Finished
     );
     finish_commit(&data, &new).unwrap();
-    assert!(is_sealed(&std::fs::read(data.join("stillroom").join(FILE)).unwrap()));
+    assert!(is_sealed(&std::fs::read(data.join("mezzotint").join(FILE)).unwrap()));
     let lib = OpenLibrary::open(data, &no_env, Some(new)).unwrap();
     assert_eq!(lib.rules().unwrap(), list);
 }
@@ -254,7 +254,7 @@ fn rules_not_restored_or_imported() {
     let dest = d.path().join("backup");
     std::fs::create_dir(&dest).unwrap();
     lib.backup(&dest, &Progress::default()).unwrap().unwrap();
-    assert!(dest.join("stillroom").join(FILE).exists(), "in the backup");
+    assert!(dest.join("mezzotint").join(FILE).exists(), "in the backup");
     lib.apply(&Edit::Rules(ours.clone()), 0).unwrap();
     let before = own(&lib);
     let g = sorted(&lib).remove(0);
@@ -270,7 +270,7 @@ fn rules_not_restored_or_imported() {
     let src = d.path().join("Holiday");
     std::fs::create_dir(&src).unwrap();
     std::fs::write(src.join("a.png"), png(10)).unwrap();
-    std::fs::copy(dest.join("stillroom").join(FILE), src.join(FILE)).unwrap();
+    std::fs::copy(dest.join("mezzotint").join(FILE), src.join(FILE)).unwrap();
     let plan = mezzotint_core::import::plan_import(&src).unwrap();
     lib.import(
         &plan,
@@ -646,17 +646,24 @@ fn engine() -> Engine {
     let site = rt.block_on(mezzotint_fake_site::start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let key = k(K1);
-    std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", key.content())).unwrap();
+    std::fs::write(
+        data.join("key-check"),
+        seal(mezzotint_core::key::CHECK_TEXT, key.content()),
+    )
+    .unwrap();
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1 });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), Some(&key)).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        Some(&key),
+    )
+    .unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, Some(key)).unwrap());
     let bus = Arc::new(Bus::new());
     lib.set_rules_bus(Some(bus.clone()));
-    let dl = Downloads::start(lib.clone(), env(), start_dir).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     Engine {
         dl: Some(dl),
         lib,

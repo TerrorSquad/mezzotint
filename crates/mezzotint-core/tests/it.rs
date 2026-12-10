@@ -24,6 +24,7 @@ mod favourites_read;
 mod fetch;
 mod find;
 mod find_e2e;
+mod fixtures_write;
 mod fuzz_corpus;
 mod gallery;
 mod health;

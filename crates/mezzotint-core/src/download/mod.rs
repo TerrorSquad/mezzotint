@@ -1,4 +1,4 @@
-//! Downloading: the engine's pure rules and shared types. Settings and pace come from `settings.json` and
+//! Downloading: the engine's pure rules and shared types. Settings and pace come from `settings.rs`'s defaults and
 //! `prefs.json`; the night window is a pure function of a clock the caller passes.
 
 pub mod archive;
@@ -24,8 +24,7 @@ pub mod watch;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
-/// The User-Agent every request sends unless a cookie session names its own (the reference's `UA`: sites and
-/// robots.txt then treat both apps as one client).
+/// The User-Agent every request sends; robots.txt rules for `mezzotint` apply to it.
 pub const UA: &str = "Mozilla/5.0 (compatible; Mezzotint/1.0; image scraper)";
 
 /// A request is for a page or for a picture: they have separate gaps and lanes.
@@ -53,7 +52,7 @@ pub enum StopWhy {
     },
 }
 
-/// One run's stop signal, as the reference's per-run `AbortController`: the first reason wins.
+/// One run's stop signal: the first reason wins.
 /// A run's stop signal also says whether its requests wait for the download hours (`Net::set_hours`) and Pause
 /// everything (`Net::set_paused`): a download job's and a subscription check's do; the owner's own reads (Find, a
 /// Test) don't (Pause everything stops and refuses Find reads in the engine instead). A plugin's own `net.get` outside

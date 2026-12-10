@@ -1,7 +1,7 @@
 //! Start over (ADR 0028): Mezzotint forgets this library and itself. The third deletion, beside the 30-day purge and a
 //! conversion, and like them by shape only, never through a link, every removal through `fsio`.
 //!
-//! What goes: `<data>/stillroom/` whole except what stays (the owner's `sites/` unless asked, and for an encrypted
+//! What goes: `<data>/mezzotint/` whole except what stays (the owner's `sites/` unless asked, and for an encrypted
 //! library whose galleries stay and whose key isn't forgotten, `passphrase.json` and `library-id.json`), the
 //! thumbnails folder's thumbnail-shaped files (anything else there is listed and left: a custom `THUMBS_DIR` may be
 //! shared, so there only the folders named after this library's galleries count), and, only with `Options::galleries`, gallery-shaped folders (a `gallery.json` that parses),
@@ -11,10 +11,10 @@
 //! With the key lost (`plan_key_lost`, ADR 0028 amended 2026-12-22) the same walk and `carry_out` run with no key at
 //! all: `KEY_LOST`'s options, and a gallery is told by its `gallery.json`'s sealed magic, never by what it holds.
 //!
-//! No journal: one rename of `<data>/stillroom/` to `<data>/.mezzotint-start-over-<ms>/` is the cut. Before it
+//! No journal: one rename of `<data>/mezzotint/` to `<data>/.mezzotint-start-over-<ms>/` is the cut. Before it
 //! nothing in the data folder has changed; after it a crash leaves that folder, which `finish_interrupted` (called by
 //! `OpenLibrary::open`, `Library::locate` and the next Start over) removes. What stays is renamed back into a fresh
-//! `<data>/stillroom/` right after the cut, then an empty `KEPT_MOVED` file is written into the cut folder: a cut
+//! `<data>/mezzotint/` right after the cut, then an empty `KEPT_MOVED` file is written into the cut folder: a cut
 //! folder without it was cut by a run that stopped before the kept things were moved back, so `finish_interrupted`
 //! moves `sites/`, `passphrase.json` and `library-id.json` back first (keeping too much is the safe side: a Start over
 //! must never be the way someone loses their pictures to a forgotten key).
@@ -46,7 +46,7 @@ const STAGING: &str = ".staging";
 pub struct Options {
     /// **Also remove the galleries**: gallery-shaped folders, the trash, `collections.json` and `key-check`.
     pub galleries: bool,
-    /// **Also remove my site definitions** (`<data>/stillroom/sites/`).
+    /// **Also remove my site definitions** (`<data>/mezzotint/sites/`).
     pub site_definitions: bool,
     /// **Forget the key too**: an encrypted library's `passphrase.json` and `library-id.json` go (the window removes
     /// the keychain entries). Implied by `galleries`.
@@ -103,8 +103,8 @@ pub struct Plan {
     /// Gallery folders that go.
     pub galleries: usize,
     /// This library's own id (`library-id.json` made for this folder), read before anything goes: the window names
-    /// the keychain entries it removes by it (`stillroom://library-key/<id>`, `…-next/<id>`) and by nothing else, so
-    /// the shared entry and other libraries' are never touched. None: no entry of this library to remove.
+    /// the keychain entries it removes by it (`mezzotint://library-key/<id>`, `…-next/<id>`) and by nothing else, so
+    /// other libraries' are never touched. None: no entry of this library to remove.
     pub library_id: Option<String>,
     lib: Library,
     options: Options,
@@ -144,7 +144,7 @@ pub enum StartOverError {
     Overlap,
     #[error("{}", io_words(.0))]
     Io(#[from] std::io::Error),
-    /// The library's folders couldn't be worked out without the key (a sealed `settings.json`).
+    /// The library's folders couldn't be found (a custom galleries folder unplugged).
     #[error("{0}")]
     Library(#[from] LibraryError),
 }
@@ -172,12 +172,11 @@ fn planned(lib: &Library, key: Option<&Key>, options: Options, busy: bool) -> Re
 }
 
 /// What Start over would remove with the key lost (`KEY_LOST`), read with no key: a gallery-shaped folder is one
-/// whose `gallery.json` (a file, not a link) is sealed (`STILLRM1`) or, plain, parses; nothing sealed is opened.
-/// Refused like `plan` (a conversion, another process, overlapping folders, a link where it would remove); a sealed
-/// `settings.json` refuses it too, since where the galleries are can't be read then. The window offers it only on
-/// Key needed when nothing opened the library at start, never after a lock.
+/// whose `gallery.json` (a file, not a link) is sealed (`sealed::SEALED_MAGIC`) or, plain, parses; nothing sealed is opened.
+/// Refused like `plan` (a conversion, another process, overlapping folders, a link where it would remove). The
+/// window offers it only on Key needed when nothing opened the library at start, never after a lock.
 pub fn plan_key_lost(data_dir: &Path, env: &impl Fn(&str) -> Option<String>) -> Result<Plan, StartOverError> {
-    let lib = Library::locate_unlocked(data_dir.to_path_buf(), env, None)?;
+    let lib = Library::locate_unlocked(data_dir.to_path_buf(), env)?;
     let shaped = |dir: &Path| {
         let file = dir.join("gallery.json");
         std::fs::symlink_metadata(&file).is_ok_and(|m| m.is_file())
@@ -279,7 +278,7 @@ fn survey(
         }
     }
 
-    // anything else in the data folder: settings.json, profiles.json, sessions/, cookies.txt, a .env, the owner's own
+    // anything else in the data folder: a .env, the owner's own files
     let named = [
         own.clone(),
         images.clone(),
@@ -540,8 +539,8 @@ pub fn carry_out(plan: &Plan, now_ms: u64) -> Result<(), StartOverError> {
 
 /// Removes the cut folders a Start over left (`<data>/.mezzotint-start-over-<ms>/`, real folders of exactly that
 /// shape, nothing else). One cut before what stays was moved back (no `KEPT_MOVED` in it) first gets `sites/`,
-/// `passphrase.json` and `library-id.json` moved back into `<data>/stillroom/`, each only where that has none.
-/// Never through a link: links inside are removed as links, and with `<data>/stillroom/` a link the cut is left.
+/// `passphrase.json` and `library-id.json` moved back into `<data>/mezzotint/`, each only where that has none.
+/// Never through a link: links inside are removed as links, and with `<data>/mezzotint/` a link the cut is left.
 pub fn finish_interrupted(data_dir: &Path) -> std::io::Result<()> {
     let own = data_dir.join(OWN_DIR);
     for cut in cut_folders(data_dir) {
@@ -634,7 +633,7 @@ fn remove_if_empty(dir: &Path) -> std::io::Result<()> {
     }
 }
 
-/// `<data>/stillroom/` made anew (never through a link: `create_dir` refuses whatever is there).
+/// `<data>/mezzotint/` made anew (never through a link: `create_dir` refuses whatever is there).
 fn make_own(own: &Path) -> std::io::Result<()> {
     if is_real_dir(own) {
         return Ok(());

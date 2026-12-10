@@ -23,7 +23,7 @@ struct E {
     site: Site,
     data: PathBuf,
     _rt: tokio::runtime::Runtime,
-    d: tempfile::TempDir,
+    _d: tempfile::TempDir,
 }
 
 fn engine(settings: &Value) -> E {
@@ -37,17 +37,17 @@ fn engine(settings: &Value) -> E {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     E {
         dl,
         lib,
         site,
         data,
         _rt: rt,
-        d,
+        _d: d,
     }
 }
 
@@ -235,7 +235,7 @@ fn repair_respects_set_aside_without_job() {
         .set_aside(&name, std::slice::from_ref(&aside), 1_800_000_000_000)
         .unwrap();
     e.dl.shutdown();
-    std::fs::remove_dir_all(e.data.join("stillroom/jobs")).unwrap();
+    std::fs::remove_dir_all(e.data.join("mezzotint/jobs")).unwrap();
     let meta_path = dir.join("gallery.json");
     let mut meta: Value = serde_json::from_slice(&std::fs::read(&meta_path).unwrap()).unwrap();
     meta["files"]
@@ -245,7 +245,7 @@ fn repair_respects_set_aside_without_job() {
     write_stored(&meta_path, meta.to_string().as_bytes(), None).unwrap();
     let env: mezzotint_core::download::queue::Env =
         Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    e.dl = Downloads::start(e.lib.clone(), env, e.d.path().to_path_buf()).unwrap();
+    e.dl = Downloads::start(e.lib.clone(), &env).unwrap();
     assert!(e.dl.snapshot().is_empty(), "no job left");
     let before = e.picture_hits("fresh");
 

@@ -1,4 +1,4 @@
-//! The sealed file format of an encrypted library (ADR 0010): `STILLRM1`, a 32-byte salt, then AES-256-GCM chunks of 64 KiB, each stored as
+//! The sealed file format of an encrypted library (ADR 0010): `MZTSEAL1`, a 32-byte salt, then AES-256-GCM chunks of 64 KiB, each stored as
 //! ciphertext plus a 16-byte tag. Pure: no config, no files (apart from the reader `open_range` is handed).
 
 use std::io;
@@ -11,9 +11,9 @@ use rand::rngs::SysRng;
 use sha2::Sha256;
 
 /// The first bytes of every sealed file.
-pub const SEALED_MAGIC: &[u8; 8] = b"STILLRM1";
+pub const SEALED_MAGIC: &[u8; 8] = b"MZTSEAL1";
 /// HKDF info for a file's key, from the content sub-key and the file's salt.
-const LABEL_FILE: &[u8] = b"stillroom/file";
+const LABEL_FILE: &[u8] = b"mezzotint/file";
 const SALT_BYTES: usize = 32;
 pub const HEADER_BYTES: usize = 40;
 pub const CHUNK: usize = 65536;
@@ -92,7 +92,7 @@ pub fn seal(plain: &[u8], content_key: &[u8; 32]) -> Vec<u8> {
     out
 }
 
-/// `seal`, a piece at a time (the reference's `sealTransform`): the same bytes for the same plain bytes and salt, so
+/// `seal`, a piece at a time: the same bytes for the same plain bytes and salt, so
 /// a download is sealed as it arrives without being held whole. Chunks are written once the next byte shows they
 /// aren't the last; `finish` writes the last one (a file that ends early still ends properly).
 pub struct Sealer<W: io::Write> {

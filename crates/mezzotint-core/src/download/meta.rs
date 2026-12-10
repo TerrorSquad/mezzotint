@@ -1,6 +1,5 @@
-//! `gallery.json`, read and written as the reference's `readGalleryMeta` / `updateGalleryMeta` /
-//! `writeGalleryMeta` do (server/utils/scraper.ts). Entries stay ordered JSON maps, so keys Mezzotint doesn't know
-//! (`was`, anything newer) survive where they are; the bytes are checked against the reference's own code.
+//! `gallery.json`, read and written. Entries stay ordered JSON maps, so keys Mezzotint doesn't know
+//! (`was`, anything newer) survive where they are; snapshots hold the bytes written.
 
 use crate::key::Key;
 use crate::paths::{Library, LibraryError};
@@ -8,8 +7,8 @@ use crate::stored::{read_stored_json, write_stored};
 use serde_json::{Map, Value};
 use std::sync::Mutex;
 
-/// One read-modify-write of a `gallery.json` at a time, in every gallery (the reference runs one at a time too:
-/// Node has one thread).
+/// One read-modify-write of a `gallery.json` at a time, in every gallery: two at once
+/// in one file would lose one's change.
 // ponytail: one lock for the whole library; per-gallery locks if many downloads ever queue on it
 static LOCK: Mutex<()> = Mutex::new(());
 
@@ -27,7 +26,7 @@ pub struct GalleryMeta {
     pub files: Vec<Map<String, Value>>,
 }
 
-/// What is known about one stored picture, as the download records it (the reference's `GalleryFile`).
+/// What is known about one stored picture, as the download records it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FileRecord {
     pub file: String,
@@ -60,8 +59,8 @@ fn objects(v: Option<&Value>) -> Vec<Map<String, Value>> {
         .collect()
 }
 
-/// `readGalleryMeta`: a missing file, bad JSON or a non-object is an empty meta; `title` only when it's a non-empty
-/// string; other top-level keys are dropped, as the reference drops them. A sealed file that won't open is an error.
+/// A gallery's meta: a missing file, bad JSON or a non-object is an empty meta; `title` only when it's a non-empty
+/// string; other top-level keys are dropped. A sealed file that won't open is an error.
 pub fn read_meta(lib: &Library, key: Option<&Key>, gallery: &str) -> Result<GalleryMeta, LibraryError> {
     let v: Value = read_stored_json(&lib.images_dir.join(gallery).join("gallery.json"), key, Value::Null)?;
     Ok(GalleryMeta {
@@ -75,7 +74,7 @@ pub fn read_meta(lib: &Library, key: Option<&Key>, gallery: &str) -> Result<Gall
     })
 }
 
-/// A source entry in `recordGallery`'s key order. `stated` is written even when null, as the reference does.
+/// A source entry in `recordGallery`'s key order. `stated` is written even when null, so every entry has the same keys.
 #[must_use]
 pub fn source_entry(
     url: &str,
@@ -93,7 +92,7 @@ pub fn source_entry(
     m
 }
 
-/// A file entry in the reference's key order; `src` and `page` only when known.
+/// A file entry in its fixed key order; `src` and `page` only when known.
 #[must_use]
 pub fn file_entry(f: &FileRecord) -> Map<String, Value> {
     let mut m = Map::new();
@@ -112,7 +111,8 @@ pub fn file_entry(f: &FileRecord) -> Map<String, Value> {
     m
 }
 
-/// JavaScript's truthiness, for the reference's `if (f.src && !had.src)`.
+/// JavaScript's truthiness (a non-empty string, a non-zero number, true, an array or object), for whether an
+/// entry has a `src` a merge may fill in.
 fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
@@ -175,7 +175,7 @@ pub fn update_meta(lib: &Library, key: Option<&Key>, gallery: &str, u: MetaUpdat
         .collect();
     meta.files
         .retain(|f| f.contains_key("file") || f.get("src").is_none_or(|s| !saved.contains(s)));
-    // by file name, the last entry winning, as the reference's Map; a name is keyed by its JSON so "1" and 1 differ
+    // by file name, the last entry winning; a name is keyed by its JSON so "1" and 1 differ
     let name = |f: &Map<String, Value>| f.get("file").map(Value::to_string);
     let mut known: std::collections::HashMap<Option<String>, usize> =
         meta.files.iter().enumerate().map(|(i, f)| (name(f), i)).collect();

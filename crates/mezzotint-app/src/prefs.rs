@@ -1,5 +1,4 @@
-//! The app's own settings, `<data>/stillroom/prefs.json` (sealed with the key in use). Names and values follow the
-//! library format's reference implementation, so the two read alike.
+//! The app's own settings, `<data>/mezzotint/prefs.json` (sealed with the key in use).
 
 use crate::actions::Overrides;
 use crate::bookmarklet::DEFAULT_PATTERN;
@@ -250,7 +249,7 @@ fn keys_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Overrides, D::Error> 
     let Value::Object(map) = Value::deserialize(d)? else {
         return Ok(Overrides::new());
     };
-    let mut keys: Overrides = map
+    let keys: Overrides = map
         .into_iter()
         .filter_map(|(id, keys)| {
             let Value::Array(keys) = keys else { return None };
@@ -260,11 +259,6 @@ fn keys_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Overrides, D::Error> 
                 .map(|keys| (id, keys))
         })
         .collect();
-    for (old, new) in crate::actions::RETIRED {
-        if let Some(k) = keys.remove(*old) {
-            keys.entry((*new).to_string()).or_insert(k);
-        }
-    }
     Ok(keys)
 }
 
@@ -290,7 +284,7 @@ mod tests {
     fn open(dir: &std::path::Path, key: Option<&str>) -> OpenLibrary {
         let key = key.map(|k| Key::parse(k).unwrap());
         if let Some(k) = &key {
-            write_stored(&dir.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+            write_stored(&dir.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
         }
         std::fs::create_dir_all(dir.join("images")).unwrap();
         OpenLibrary::open(dir.to_path_buf(), &|_: &str| None, key).unwrap()
@@ -309,7 +303,7 @@ mod tests {
             };
             prefs.save(&lib).unwrap();
             assert_eq!(Prefs::load(&lib), prefs);
-            let raw = std::fs::read(d.path().join("stillroom/prefs.json")).unwrap();
+            let raw = std::fs::read(d.path().join("mezzotint/prefs.json")).unwrap();
             assert_eq!(mezzotint_core::sealed::is_sealed(&raw), key.is_some(), "{key:?}");
         }
     }
@@ -318,7 +312,7 @@ mod tests {
     fn prefs_bad_json_is_the_default() {
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
-        std::fs::write(d.path().join("stillroom/prefs.json"), "{nope").unwrap();
+        std::fs::write(d.path().join("mezzotint/prefs.json"), "{nope").unwrap();
         assert_eq!(Prefs::load(&lib), Prefs::default());
     }
 
@@ -328,7 +322,7 @@ mod tests {
         let lib = open(d.path(), None);
         let long = format!("/g/{{id}}{}", "x".repeat(2000));
         let raw = serde_json::json!({ "galleryPattern": long }).to_string();
-        std::fs::write(d.path().join("stillroom/prefs.json"), raw).unwrap();
+        std::fs::write(d.path().join("mezzotint/prefs.json"), raw).unwrap();
         let p = Prefs::load(&lib);
         assert_eq!(p.gallery_pattern.chars().count(), crate::bookmarklet::MAX_PATTERN);
         assert!(long.starts_with(&p.gallery_pattern));
@@ -357,7 +351,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
         std::fs::write(
-            d.path().join("stillroom/prefs.json"),
+            d.path().join("mezzotint/prefs.json"),
             r#"{"blur":true,"hideKey":"F9","viewer":{"order":5,"transition":[],"interval":2000,"loop":"no"},"extra":1}"#,
         )
         .unwrap();
@@ -371,7 +365,7 @@ mod tests {
             }
         );
         std::fs::write(
-            d.path().join("stillroom/prefs.json"),
+            d.path().join("mezzotint/prefs.json"),
             r#"{"blur":"yes","hideKey":"F9","viewer":7}"#,
         )
         .unwrap();
@@ -380,7 +374,7 @@ mod tests {
             (p.blur, p.hide_key, p.viewer),
             (false, HideKey::F9, SlidePrefs::default())
         );
-        std::fs::write(d.path().join("stillroom/prefs.json"), "[1]").unwrap();
+        std::fs::write(d.path().join("mezzotint/prefs.json"), "[1]").unwrap();
         assert_eq!(Prefs::load(&lib), Prefs::default());
     }
 
@@ -390,7 +384,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
         std::fs::write(
-            d.path().join("stillroom/prefs.json"),
+            d.path().join("mezzotint/prefs.json"),
             r#"{"sidebar":{"widthRem":12,"future":1},"toolbars":{"galleries":[],"tray":["x"]}}"#,
         )
         .unwrap();
@@ -398,7 +392,7 @@ mod tests {
         p.sidebar.width_rem = 13.;
         p.save(&lib).unwrap();
         let v: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(d.path().join("stillroom/prefs.json")).unwrap()).unwrap();
+            serde_json::from_slice(&std::fs::read(d.path().join("mezzotint/prefs.json")).unwrap()).unwrap();
         assert_eq!(v["sidebar"]["future"], 1);
         assert_eq!(v["sidebar"]["widthRem"], 13.0);
         assert_eq!(v["toolbars"]["tray"], serde_json::json!(["x"]));
@@ -455,7 +449,7 @@ mod tests {
         // Prefs::load snaps
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
-        std::fs::write(d.path().join("stillroom/prefs.json"), r#"{"viewer":{"interval":1200}}"#).unwrap();
+        std::fs::write(d.path().join("mezzotint/prefs.json"), r#"{"viewer":{"interval":1200}}"#).unwrap();
         assert_eq!(Prefs::load(&lib).viewer.interval, 2000);
     }
 
@@ -483,29 +477,13 @@ mod tests {
             assert_eq!(Prefs::load(&lib), prefs, "{key:?}");
             if key.is_none() {
                 let raw: serde_json::Value =
-                    serde_json::from_slice(&std::fs::read(d.path().join("stillroom/prefs.json")).unwrap()).unwrap();
+                    serde_json::from_slice(&std::fs::read(d.path().join("mezzotint/prefs.json")).unwrap()).unwrap();
                 assert_eq!(
                     raw["appearance"],
                     serde_json::json!({"theme":"dark","accent":"teal","textSize":"large","density":"compact","thumbSize":"large","font":"DejaVu Sans","accentCustom":"#c0ffee","themeId":"0a1b2c3d","layout":"justified","zoom":1.2})
                 );
             }
         }
-    }
-
-    /// A prefs.json from before the titles font went still opens: its `titleFont` is passed over, the rest read.
-    #[test]
-    fn old_title_font_ignored() {
-        let d = tempfile::tempdir().unwrap();
-        let lib = open(d.path(), None);
-        std::fs::write(
-            d.path().join("stillroom/prefs.json"),
-            r#"{"blur":true,"appearance":{"theme":"dark","font":"DejaVu Sans","titleFont":"DejaVu Serif"}}"#,
-        )
-        .unwrap();
-        let p = Prefs::load(&lib);
-        assert!(p.blur);
-        assert_eq!(p.appearance.theme, ThemePref::Dark);
-        assert_eq!(p.appearance.font.as_deref(), Some("DejaVu Sans"));
     }
 
     /// The zoom reads leniently: missing, not a number or out of range is 100 %, and the rest of the look stays.
@@ -525,12 +503,12 @@ mod tests {
             ("null", 100),
         ] {
             let text = format!(r#"{{"appearance":{{"theme":"dark","zoom":{raw}}}}}"#);
-            std::fs::write(d.path().join("stillroom/prefs.json"), text).unwrap();
+            std::fs::write(d.path().join("mezzotint/prefs.json"), text).unwrap();
             let p = Prefs::load(&lib);
             assert_eq!(p.appearance.zoom.get(), want, "{raw}");
             assert_eq!(p.appearance.theme, ThemePref::Dark, "{raw} cost the rest");
         }
-        std::fs::write(d.path().join("stillroom/prefs.json"), r#"{"appearance":{}}"#).unwrap();
+        std::fs::write(d.path().join("mezzotint/prefs.json"), r#"{"appearance":{}}"#).unwrap();
         assert_eq!(Prefs::load(&lib).appearance.zoom.get(), 100);
     }
 
@@ -540,8 +518,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
         std::fs::write(
-            d.path().join("stillroom/prefs.json"),
-            r#"{"blur":true,"appearance":{"theme":"dark","accent":7,"density":"roomy","font":12,"accentCustom":5,"titleFont":["x"],"themeId":"abc"}}"#,
+            d.path().join("mezzotint/prefs.json"),
+            r#"{"blur":true,"appearance":{"theme":"dark","accent":7,"density":"roomy","font":12,"accentCustom":5,"other":["x"],"themeId":"abc"}}"#,
         )
         .unwrap();
         let p = Prefs::load(&lib);
@@ -559,7 +537,7 @@ mod tests {
             (Accent::Blue, Density::Comfortable)
         );
         std::fs::write(
-            d.path().join("stillroom/prefs.json"),
+            d.path().join("mezzotint/prefs.json"),
             r#"{"blur":true,"appearance":"dark"}"#,
         )
         .unwrap();
@@ -573,7 +551,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
         std::fs::write(
-            d.path().join("stillroom/prefs.json"),
+            d.path().join("mezzotint/prefs.json"),
             r#"{"sites":{"example.com":{"slowUntil":5}}}"#,
         )
         .unwrap();
@@ -581,7 +559,7 @@ mod tests {
         prefs.appearance.accent = Accent::Purple;
         prefs.save(&lib).unwrap();
         let raw: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(d.path().join("stillroom/prefs.json")).unwrap()).unwrap();
+            serde_json::from_slice(&std::fs::read(d.path().join("mezzotint/prefs.json")).unwrap()).unwrap();
         assert_eq!(raw["sites"], serde_json::json!({"example.com":{"slowUntil":5}}));
         assert_eq!(raw["appearance"]["accent"], "purple");
         assert_eq!(Prefs::load(&lib).appearance.accent, Accent::Purple);
@@ -592,7 +570,7 @@ mod tests {
     fn auto_lock_prefs_lenient() {
         let d = tempfile::tempdir().unwrap();
         let lib = open(d.path(), None);
-        let file = d.path().join("stillroom/prefs.json");
+        let file = d.path().join("mezzotint/prefs.json");
         assert_eq!(Prefs::load(&lib).auto_lock, AutoLock::default(), "missing: both off");
         std::fs::write(&file, r#"{"autoLock":{"idleMin":7}}"#).unwrap();
         assert_eq!(
@@ -655,7 +633,7 @@ mod tests {
             let d = tempfile::tempdir().unwrap();
             let lib = open(d.path(), key);
             let k = key.map(|k| Key::parse(k).unwrap());
-            let file = d.path().join("stillroom/prefs.json");
+            let file = d.path().join("mezzotint/prefs.json");
             let put = |raw: &str| write_stored(&file, raw.as_bytes(), k.as_ref()).unwrap();
             put(r#"{"blur":true}"#);
             let p = Prefs::load(&lib);
@@ -674,37 +652,6 @@ mod tests {
             assert_eq!(Prefs::load(&lib), p);
             let raw = std::fs::read(&file).unwrap();
             assert_eq!(mezzotint_core::sealed::is_sealed(&raw), key.is_some(), "{key:?}");
-        }
-    }
-
-    /// A key saved for an action folded into another moves to that one, unless it has its own; saved, the old id is
-    /// gone from the file.
-    #[test]
-    fn retired_action_keys_move() {
-        let d = tempfile::tempdir().unwrap();
-        let lib = open(d.path(), None);
-        let file = d.path().join("stillroom/prefs.json");
-        for &(old, new) in crate::actions::RETIRED {
-            assert!(
-                crate::actions::find(new).is_some() && crate::actions::find(old).is_none(),
-                "{old}"
-            );
-            std::fs::write(&file, format!(r#"{{"keys":{{"{old}":["ctrl-k"]}}}}"#)).unwrap();
-            let p = Prefs::load(&lib);
-            assert_eq!(p.keys.get(new), Some(&vec!["ctrl-k".to_string()]), "{old}");
-            p.save(&lib).unwrap();
-            let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-            assert!(raw["keys"].get(old).is_none(), "{old}");
-            std::fs::write(
-                &file,
-                format!(r#"{{"keys":{{"{old}":["ctrl-k"],"{new}":["ctrl-j"]}}}}"#),
-            )
-            .unwrap();
-            assert_eq!(
-                Prefs::load(&lib).keys.get(new),
-                Some(&vec!["ctrl-j".to_string()]),
-                "its own wins"
-            );
         }
     }
 }

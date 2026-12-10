@@ -1,5 +1,4 @@
-//! The near-copy index: hashes from the own table, seeded read-only from `hashes.json`, computed otherwise; and the
-//! nearest picture within the threshold.
+//! The near-copy index: hashes from the own table, computed otherwise; and the nearest picture within the threshold.
 #![allow(clippy::unwrap_used)]
 
 use image::codecs::png::PngEncoder;
@@ -10,13 +9,8 @@ use mezzotint_core::download::{Stop, StopWhy};
 use mezzotint_core::key::Key;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::sealed::seal;
-use mezzotint_core::stored::write_stored;
-use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::time::UNIX_EPOCH;
-
-const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
 fn key(k: Option<&str>) -> Option<Key> {
     k.map(|k| Key::parse(k).unwrap())
@@ -26,7 +20,11 @@ fn data(root: &Path, k: Option<&str>) -> PathBuf {
     let data = root.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(k) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     data
 }
@@ -60,62 +58,8 @@ fn store(lib: &OpenLibrary, gallery: &str, bytes: Vec<u8>) -> String {
         .file
 }
 
-/// Node's `mtimeMs` and size of a file, as the reference writes them into `hashes.json`.
-fn m_s(path: &Path) -> (f64, u64) {
-    let meta = std::fs::metadata(path).unwrap();
-    let d = meta.modified().unwrap().duration_since(UNIX_EPOCH).unwrap();
-    #[allow(clippy::cast_precision_loss)]
-    (
-        d.as_secs() as f64 * 1000.0 + f64::from(d.subsec_nanos()) / 1e6,
-        meta.len(),
-    )
-}
-
 fn hashed() -> usize {
     DHASHED.load(Ordering::Relaxed)
-}
-
-fn seeds_from_hashes_json(k: Option<&str>) {
-    let dir = tempfile::tempdir().unwrap();
-    let data = data(dir.path(), k);
-    let lib = open(&data, k);
-    let fresh = store(&lib, "a", picture(1));
-    let stale = store(&lib, "a", picture(2));
-    let gallery = data.join("images/a");
-    let (fm, fs) = m_s(&gallery.join(&fresh));
-    let (sm, ss) = m_s(&gallery.join(&stale));
-    let seed = json!({
-        fresh.clone(): { "h": "f0f0f0f0f0f0f0f0", "m": fm, "s": fs },
-        stale.clone(): { "h": "0f0f0f0f0f0f0f0f", "m": sm - 5.0, "s": ss },
-    });
-    let cache = gallery.join("hashes.json");
-    write_stored(&cache, &serde_json::to_vec(&seed).unwrap(), key(k).as_ref()).unwrap();
-    let before = (
-        std::fs::read(&cache).unwrap(),
-        std::fs::metadata(&cache).unwrap().modified().unwrap(),
-    );
-
-    let n = hashed();
-    let idx = near_index(&lib, 6, &Stop::new()).unwrap().unwrap();
-    assert_eq!(hashed() - n, 1, "only the stale one is decoded");
-    let hash_of = |f: &str| idx.pictures.iter().find(|p| p.file == f).unwrap().hash.clone();
-    assert_eq!(hash_of(&fresh), "f0f0f0f0f0f0f0f0", "the seed is used");
-    let real = mezzotint_core::ports::dhash::dhash(&picture(2)).unwrap();
-    assert_eq!(hash_of(&stale), real, "a stale m is hashed again");
-    assert_eq!((idx.threshold, idx.pictures.len()), (6, 2));
-    assert_eq!(idx.pictures[0].width, Some(64));
-
-    let after = (
-        std::fs::read(&cache).unwrap(),
-        std::fs::metadata(&cache).unwrap().modified().unwrap(),
-    );
-    assert!(before == after, "hashes.json is never written");
-}
-
-#[test]
-fn near_index_seeds_from_hashes_json() {
-    seeds_from_hashes_json(None);
-    seeds_from_hashes_json(Some(K1));
 }
 
 #[test]
@@ -173,7 +117,7 @@ fn hashes_survive_index_version_bump() {
     store(&lib, "a", picture(5));
     near_index(&lib, 4, &Stop::new()).unwrap();
     drop(lib);
-    let db = rusqlite::Connection::open(data.join("stillroom/index.db")).unwrap();
+    let db = rusqlite::Connection::open(data.join("mezzotint/index.db")).unwrap();
     db.execute_batch("PRAGMA user_version = 1").unwrap();
     drop(db);
     let lib = open(&data, None);

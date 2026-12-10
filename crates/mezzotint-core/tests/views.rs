@@ -152,10 +152,10 @@ fn folder_refs_rename_views() {
         Done::Finished
     );
     finish_commit(&data, &new).unwrap();
-    let raw = std::fs::read(data.join("stillroom").join(FILE)).unwrap();
+    let raw = std::fs::read(data.join("mezzotint").join(FILE)).unwrap();
     assert!(raw.starts_with(SEALED_MAGIC), "views.json is sealed under a key");
     assert!(
-        !String::from_utf8(read_stored(&data.join("stillroom").join(FILE), Some(&new)).unwrap())
+        !String::from_utf8(read_stored(&data.join("mezzotint").join(FILE), Some(&new)).unwrap())
             .unwrap()
             .contains("\"alpha\""),
         "the old folder name is gone"
@@ -179,7 +179,7 @@ fn folder_refs_rename_views() {
 #[test]
 fn damaged_plain_file_never_replaced() {
     let (_d, data, lib) = fixture(None);
-    let path = data.join("stillroom").join(FILE);
+    let path = data.join("mezzotint").join(FILE);
     std::fs::write(&path, b"{ not json").unwrap();
     assert!(
         lib.set_gallery_view("alpha", Some(view(None, None, Some("shape"))))

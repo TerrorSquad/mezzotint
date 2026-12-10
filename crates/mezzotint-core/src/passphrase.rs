@@ -1,5 +1,5 @@
 //! The passphrase (ADR 0016): Argon2id turns it into a key that wraps the library key's text with AES-256-GCM, in
-//! `<data>/stillroom/passphrase.json`. The library key stays the one secret; the passphrase only opens it, so
+//! `<data>/mezzotint/passphrase.json`. The library key stays the one secret; the passphrase only opens it, so
 //! changing the passphrase rewrites one small file and the key still opens the library when it is forgotten.
 //!
 //! The file is read as untrusted: its Argon2 parameters are bounded before anything runs, so a planted file can't
@@ -22,9 +22,8 @@ use zeroize::Zeroizing;
 
 pub const FILE: &str = "passphrase.json";
 
-/// Whether `passphrase` may be set (ADR 0016, amended 2026-12-22): at least 12 characters (not bytes) once trimmed.
-/// Asked only when one is set or changed, never when one opens the library: a 10-character passphrase set before
-/// stays good for opening.
+/// Whether `passphrase` may be set or open the library (ADR 0016, amended 2026-12-22): at least 12 characters (not
+/// bytes) once trimmed. Opening asks it only after Argon2 has run, so a short guess takes as long as any other.
 #[must_use]
 pub fn strong_enough(passphrase: &str) -> bool {
     passphrase.trim().chars().count() >= 12
@@ -73,7 +72,7 @@ pub(crate) const NONCE_BYTES: usize = 12;
 const WRAPPED_BYTES: usize = 44 + 16;
 /// The file is a few hundred bytes; a bigger one isn't read at all.
 const MAX_FILE_BYTES: u64 = 64 * 1024;
-const AAD: &[u8] = b"stillroom-passphrase-v1";
+const AAD: &[u8] = b"mezzotint-passphrase-v1";
 const KDF: &str = "argon2id";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -298,6 +297,10 @@ fn unwrap(c: Checked, passphrase: &str) -> Result<Key, PassError> {
         )
         .map(Zeroizing::new)
         .map_err(|_| PassError::Wrong)?;
+    // nothing this version writes is under a short one
+    if !strong_enough(passphrase) {
+        return Err(PassError::Wrong);
+    }
     let text = std::str::from_utf8(&text).map_err(|_| PassError::Damaged)?;
     Key::parse(text).map_err(|_| PassError::Damaged)
 }
@@ -394,7 +397,22 @@ pub fn remove(own_dir: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PassError, unhex};
+    use super::{Params, PassError, checked, unhex, unwrap, wrap};
+    use crate::key::Key;
+
+    /// A wrap under a passphrase shorter than `strong_enough` allows (no setter makes one) doesn't open.
+    #[test]
+    fn short_wrap_refused() {
+        let key = Key::parse("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
+        let fast = Params { m_kib: 64, t: 1, p: 1 };
+        let short = wrap(&key, "ten chars!", fast).unwrap();
+        assert_eq!(
+            unwrap(checked(&short).unwrap(), "ten chars!").err(),
+            Some(PassError::Wrong)
+        );
+        let long = wrap(&key, "twelve chars", fast).unwrap();
+        assert!(unwrap(checked(&long).unwrap(), "twelve chars").is_ok());
+    }
 
     #[test]
     fn unhex_strict() {

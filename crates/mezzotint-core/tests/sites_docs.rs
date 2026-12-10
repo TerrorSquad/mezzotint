@@ -13,7 +13,7 @@ use mezzotint_core::download::sites::{USER_DIR, load};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::stored::write_stored;
 use mezzotint_fake_site::start;
-use serde_json::{Value, json};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashSet};
 use std::net::{IpAddr, Ipv4Addr};
@@ -86,7 +86,7 @@ fn library() -> (tempfile::TempDir, PathBuf, OpenLibrary) {
 #[test]
 fn examples_validate() {
     let (_d, data, lib) = library();
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     let mut ids = Vec::new();
     let mut files = examples();
@@ -102,7 +102,7 @@ fn examples_validate() {
         let def = parse(text, Source::User(dir.join(name))).unwrap_or_else(|e| panic!("{e}"));
         ids.push(def.id);
     }
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert!(reg.errors().is_empty(), "{:?}", reg.errors());
     for id in &ids {
         assert!(reg.get(id).is_some(), "{id} didn't load");
@@ -242,10 +242,10 @@ fn net(d: &tempfile::TempDir) -> Net {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0 });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
-    let jar = Arc::new(load_jar(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let settings = read_settings(lib.paths(), None).unwrap();
+    let jar = Arc::new(load_jar(&lib).unwrap());
     Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),

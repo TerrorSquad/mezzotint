@@ -1,55 +1,55 @@
 ---
 source: crates/mezzotint-core/tests/walk.rs
-expression: /pictures/x
+expression: /g/broken-4-800-0
 ---
 {
-  "name": "site-pictures-x",
+  "name": "site-g-broken-4-800-0",
   "title": null,
-  "stated": 7,
+  "stated": null,
   "items": [
     {
-      "offset": 3,
-      "via": "http://site/s/x-7-800-0/0#3",
-      "thumb": "http://site/images/thumbs/x-3-800-0.jpeg?secure=t3",
+      "offset": 0,
+      "via": "http://site/s/broken-4-800-0/0#0",
+      "thumb": null,
       "variants": [
-        "http://site/p/x-3-800-0.jpeg"
+        "http://site/p/broken-0-800-0.jpeg"
       ],
-      "page": "http://site/pictures/x?view=2&page=1",
+      "page": "http://site/g/broken-4-800-0",
       "onPage": 0,
-      "shownOn": "http://site/s/x-7-800-0/3"
+      "shownOn": "http://site/s/broken-4-800-0/0"
     },
     {
-      "offset": 4,
-      "via": "http://site/s/x-7-800-0/0#4",
-      "thumb": "http://site/images/thumbs/x-4-800-0.png?secure=t4",
+      "offset": 1,
+      "via": "http://site/s/broken-4-800-0/0#1",
+      "thumb": null,
       "variants": [
-        "http://site/p/x-4-800-0.png"
+        "http://site/p/broken-1-800-0.png"
       ],
-      "page": "http://site/pictures/x?view=2&page=1",
+      "page": "http://site/g/broken-4-800-0",
       "onPage": 1,
-      "shownOn": "http://site/s/x-7-800-0/3"
+      "shownOn": "http://site/s/broken-4-800-0/0"
     },
     {
-      "offset": 5,
-      "via": "http://site/s/x-7-800-0/0#5",
-      "thumb": "http://site/images/thumbs/x-5-800-0.webp?secure=t5",
+      "offset": 2,
+      "via": "http://site/s/broken-4-800-0/0#2",
+      "thumb": null,
       "variants": [
-        "http://site/p/x-5-800-0.webp"
+        "http://site/p/broken-2-800-0.webp"
       ],
-      "page": "http://site/pictures/x?view=2&page=1",
+      "page": "http://site/g/broken-4-800-0",
       "onPage": 2,
-      "shownOn": "http://site/s/x-7-800-0/3"
+      "shownOn": "http://site/s/broken-4-800-0/0"
     },
     {
-      "offset": 6,
-      "via": "http://site/s/x-7-800-0/0#6",
-      "thumb": "http://site/images/thumbs/x-6-800-0.jpeg?secure=t6",
+      "offset": 3,
+      "via": "http://site/s/broken-4-800-0/0#3",
+      "thumb": null,
       "variants": [
-        "http://site/p/x-6-800-0.jpeg"
+        "http://site/p/broken-3-800-0.jpeg"
       ],
-      "page": "http://site/pictures/x?view=2&page=2",
-      "onPage": 0,
-      "shownOn": "http://site/s/x-7-800-0/6"
+      "page": "http://site/g/broken-4-800-0",
+      "onPage": 3,
+      "shownOn": "http://site/s/broken-4-800-0/0"
     }
   ],
   "notes": [],

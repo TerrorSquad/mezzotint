@@ -38,7 +38,7 @@ test-support = ["mezzotint-core/test-hooks", "gpui-kit/test-support"]
 # Never in a release: Tracy listens on a TCP port.
 profile = ["dep:tracing-subscriber", "dep:tracing-tracy"]
 # The usage diary (src/diary.rs): dev builds only (a release build refuses it), recording only with MEZZOTINT_DIARY=1,
-# into $XDG_STATE_HOME/stillroom/diary/ (~/Library/Logs/Mezzotint/diary/ on macOS). Never in dist's features.
+# into $XDG_STATE_HOME/mezzotint/diary/ (~/Library/Logs/Mezzotint/diary/ on macOS). Never in dist's features.
 diary = []
 
 [dependencies]

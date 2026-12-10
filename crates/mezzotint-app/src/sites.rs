@@ -1,6 +1,5 @@
 //! The Downloads screen's "Sites" section, collapsed under the box: every site definition the engine knows (the
-//! built-in families, the owner's own files in `<own>/sites/`, and `profiles.json`'s profiles, read only), each with
-//! its on/off switch; a family can be used for a named site; "Try an address" tests the definition that reads it.
+//! built-in families and the owner's own files in `<own>/sites/`), each with its on/off switch; a family can be used for a named site; "Try an address" tests the definition that reads it.
 //! Every engine call (they read or write `prefs.json`, or ask the site) runs on the background executor.
 
 use crate::chrome::{self, banner, boxed_list, icon_button, list_row, section_title};
@@ -32,7 +31,6 @@ pub const HELP: &str = "Write your own in that folder.";
 pub const NONE_OWN: &str = "You have no definitions of your own yet. Open folder shows where their files go.";
 pub const NOT_ENCRYPTED: &str =
     "Your definition files stay plain text in an encrypted library: they name sites, not pictures";
-pub const READ_ONLY: &str = "From profiles.json (read only)";
 pub const NO_DEFINITION: &str = "No definition: the general reader is used";
 pub const NOT_TOML: &str = "Choose a site definition file, one ending in .toml";
 /// The health rows' heading.
@@ -96,7 +94,6 @@ pub fn source_tag(s: &Source) -> &'static str {
     match s {
         Source::Builtin => "Built in",
         Source::User(_) => "Your file",
-        Source::Profile => "Profile",
     }
 }
 
@@ -151,12 +148,7 @@ pub fn redacted(address: &str) -> String {
 pub fn test_line(got: &Result<SiteTest, String>, defs: &[SiteEntry], plugins: &[PluginSiteEntry]) -> String {
     let t = match got {
         Err(e) => return e.clone(),
-        Ok(t) if t.page_reader => {
-            return match &t.definition {
-                Some(site) => format!("Your profiles.json settings for {site} are used"),
-                None => NO_DEFINITION.into(),
-            };
-        }
+        Ok(t) if t.page_reader => return NO_DEFINITION.into(),
         Ok(t) => t,
     };
     let name = t.definition.as_deref().map(|id| {
@@ -637,7 +629,7 @@ impl SitesSection {
     fn edit_button(i: usize, source: &Source, id: String, cx: &mut Context<Self>) -> Button {
         let (button, label) = match source {
             Source::User(_) => ("site-edit", "Edit"),
-            _ => ("site-copy", "Edit a copy"),
+            Source::Builtin => ("site-copy", "Edit a copy"),
         };
         Button::new((button, i))
             .label(label)
@@ -648,7 +640,7 @@ impl SitesSection {
 
     fn row(&self, i: usize, e: &SiteEntry, cx: &mut Context<Self>) -> AnyElement {
         let assigning = (self.assigning == Some(i)).then(|| self.assign_box(cx));
-        let edit = (e.source != Source::Profile).then(|| Self::edit_button(i, &e.source, e.id.clone(), cx));
+        let edit = Self::edit_button(i, &e.source, e.id.clone(), cx);
         let theme = cx.theme();
         let tag = div()
             .debug_selector(move || format!("site-tag-{i}"))
@@ -683,34 +675,29 @@ impl SitesSection {
                     .into_any_element()
             })
             .collect();
-        let control = match (&e.source, e.family) {
-            (Source::Profile, _) => chrome::meta(READ_ONLY, cx),
-            (_, family) => {
-                let id = e.id.clone();
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .children(edit)
-                    // the generic listing reads only pages the owner names as listings: the engine refuses it too
-                    .when(family && e.id != GENERIC_LISTING, |d| {
-                        d.child(
-                            Button::new(("site-assign", i))
-                                .label("Use for a site…")
-                                .outline()
-                                .small()
-                                .on_click(cx.listener(move |v, _, window, cx| v.start_assign(i, window, cx))),
-                        )
-                    })
-                    .child(
-                        Switch::new(("site-on", i))
-                            .checked(e.on)
-                            .accessibility_label("On")
-                            .on_click(cx.listener(move |v, on: &bool, _, cx| v.set_on(id.clone(), *on, cx))),
-                    )
-                    .into_any_element()
-            }
-        };
+        let id = e.id.clone();
+        let control = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(edit)
+            // the generic listing reads only pages the owner names as listings: the engine refuses it too
+            .when(e.family && e.id != GENERIC_LISTING, |d| {
+                d.child(
+                    Button::new(("site-assign", i))
+                        .label("Use for a site…")
+                        .outline()
+                        .small()
+                        .on_click(cx.listener(move |v, _, window, cx| v.start_assign(i, window, cx))),
+                )
+            })
+            .child(
+                Switch::new(("site-on", i))
+                    .checked(e.on)
+                    .accessibility_label("On")
+                    .on_click(cx.listener(move |v, on: &bool, _, cx| v.set_on(id.clone(), *on, cx))),
+            )
+            .into_any_element();
         list_row(("site", i), cx)
             .child(
                 div()
@@ -1216,7 +1203,6 @@ mod tests {
     fn tags_and_summaries() {
         assert_eq!(source_tag(&Source::Builtin), "Built in");
         assert_eq!(source_tag(&Source::User(PathBuf::from("a.toml"))), "Your file");
-        assert_eq!(source_tag(&Source::Profile), "Profile");
         assert_eq!(summary(&entry(false, &[])), "example.org, *.example.org");
         assert_eq!(summary(&entry(true, &[])), "Any site running it");
     }
@@ -1244,15 +1230,6 @@ mod tests {
             ..SiteTest::default()
         };
         assert_eq!(test_line(&Ok(no), &defs, &[]), NO_DEFINITION);
-        let profile = SiteTest {
-            page_reader: true,
-            definition: Some("example.org".into()),
-            ..SiteTest::default()
-        };
-        assert_eq!(
-            test_line(&Ok(profile), &defs, &[]),
-            "Your profiles.json settings for example.org are used"
-        );
         // an engine error is shown as it is, whatever its words
         let err = Err("No site definition, said a future engine".into());
         assert_eq!(test_line(&err, &defs, &[]), "No site definition, said a future engine");

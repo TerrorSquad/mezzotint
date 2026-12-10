@@ -12,7 +12,7 @@ Download only what you have the right to save.
 ## Where definitions live
 
 On the Downloads screen, open **Sites** and press **Open folder**. That makes (if needed) and opens the `sites`
-folder inside Mezzotint's own folder in your library: `<data>/stillroom/sites/`. Every `.toml` file there is a
+folder inside Mezzotint's own folder in your library: `<data>/mezzotint/sites/`. Every `.toml` file there is a
 definition. Press **Reload** after adding or changing one.
 
 - At most 200 files are read, each at most 64 KiB, plain files only (a link that points outside the folder is
@@ -248,10 +248,9 @@ Which definition reads an address, first first:
 1. the definition or plugin site you chose for its site (**Use for a site…**), when its `paths` match the address;
 2. your own site definition whose `hosts` and `paths` match;
 3. a site an installed plugin reads (on, granted Reading sites), whose `hosts` and `paths` match;
-4. a `profiles.json` selector profile for its site;
-5. a built-in site definition;
-6. the families that match, asked as above;
-7. else the general page reader, as without any definition.
+4. a built-in site definition;
+5. the families that match, asked as above;
+6. else the general page reader, as without any definition.
 
 Switched-off definitions and plugin sites are skipped. A plugin site obeys the same rules as a definition: Mezzotint
 makes every request itself, pages only on the address' own site, pictures at full size only (see
@@ -277,8 +276,8 @@ key, variable or query parameter named like one is refused, compared without cas
 `apikey`, `key`, `token`, `access_token`, `password`, `pass`, `pass_hash`, `passwd`, `login`, `user_id`,
 `username`, `session`, `sid`, `auth`, `authorization`, `cookie`, `secret`, `signature`, and any name with
 `apikey`, `accesskey`, `token`, `secret`, `passw`, `session`, `sessid`, `cookie` or `signature` in it
-(`client_secret`, `x-api-key`). A site you are logged in to still works: Mezzotint uses your own browser session
-(`cookies.txt`, or **Solve the check**), which a definition can't see.
+(`client_secret`, `x-api-key`). A site's sign-in reaches it only through Mezzotint's own cookie jar, which a
+definition can't see.
 
 ```text
 bad.toml line 12: `api_key` looks like a credential, and a definition can't carry passwords, keys, tokens or sessions (Mezzotint uses your own browser session for a site instead)
@@ -350,7 +349,7 @@ read it, asks at most three pages (a redirect within one page counts as that pag
 thumbnail), and says in one line what it found: the
 definition's name, the title, how many pictures the first list page holds, the first full size's address (folder
 only), and how many have no full size for guests. "No definition: the general reader is used" means nothing
-claims the address; "Your profiles.json settings for `<site>` are used" means a selector profile reads it. A Test
+claims the address. A Test
 only reports: it remembers nothing for the site, so a family it finds is used by downloads only once one finds it
 too or you choose it with **Use for a site…**. Its pages are read at the definition's pace hints.
 

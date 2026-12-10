@@ -33,7 +33,7 @@ out), and any web page can open such a link, so whatever carries it is hostile i
     request to localhost, and it is ruled out. A source-grep test pins that nothing listens on TCP.
 - **A lock on the library as well.** The socket can be unusable (a refused folder) and two launches can both take
   a crash's leftover socket for stale. So whoever opens a library also holds an exclusive advisory lock (`flock`)
-  on `<data>/stillroom/lock`, an empty file, for as long as it is open, taken once the key has opened the library. A
+  on `<data>/mezzotint/lock`, an empty file, for as long as it is open, taken once the key has opened the library. A
   second process that can't take it shows "This library is open in another Mezzotint window" and starts no engine;
   a launch with links and no socket prints that and exits instead of opening a window. A folder that can't take
   locks (some network drives) opens unguarded rather than not at all.

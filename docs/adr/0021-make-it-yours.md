@@ -30,7 +30,7 @@ plain on disk; and the viewer is a darkroom whatever the theme.
   version doesn't use") and dropped. The text size stays the owner's **Text size** (the file's `font.size` is checked,
   not applied); the file's `font.family` is used only when it is installed and draws Latin text, and the owner's
   **Font** goes over it.
-- **Kept in a sealed own file.** Imports live in `<data>/stillroom/themes.json` (`{"themes": [{"id", "name",
+- **Kept in a sealed own file.** Imports live in `<data>/mezzotint/themes.json` (`{"themes": [{"id", "name",
   "set"}]}`), written through `update_own_json` (sealed with a key, other keys kept), an `OWN_FILES` row so an
   Encrypt seals it and Verify reports a plain one. Each entry is checked again by the same checker when read; one
   that doesn't pass is left out (and left in the file). At most 20; a name Mezzotint's own or another import has gets
@@ -77,7 +77,7 @@ plain on disk; and the viewer is a darkroom whatever the theme.
   UI thread and is cached by the list, width, size and layout; until it lands the rows drawn last (or squares) draw.
   The pointer, the drag box and a drag to reorder read the same rows (`Flow`). Picture grids only: Galleries keeps
   its cards.
-- **Each gallery's own view is a sealed own file.** `<data>/stillroom/views.json` (`{"galleries":{"<folder>":{"sort",
+- **Each gallery's own view is a sealed own file.** `<data>/mezzotint/views.json` (`{"galleries":{"<folder>":{"sort",
   "size","layout"}}}`), written through `update_own_json` off the UI thread, one write at a time; core keeps the words
   and the window reads one it doesn't know as the default. Not an `Edit` (no undo): a view setting. An `OWN_FILES`
   row seals it on Encrypt and a `FOLDER_REFS` row (`["galleries", "*key"]`) renames its keys with the folders;

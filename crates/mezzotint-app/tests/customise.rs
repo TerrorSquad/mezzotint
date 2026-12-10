@@ -167,18 +167,18 @@ fn frames(cx: &mut VisualTestContext) {
 }
 
 fn write_prefs(data: &Path, prefs: &Value) {
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), prefs.to_string()).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), prefs.to_string()).unwrap();
 }
 
 fn saved(data: &Path) -> Value {
-    serde_json::from_slice(&std::fs::read(data.join("stillroom/prefs.json")).unwrap()).unwrap()
+    serde_json::from_slice(&std::fs::read(data.join("mezzotint/prefs.json")).unwrap()).unwrap()
 }
 
 fn wait_saved(data: &Path, cx: &mut VisualTestContext, done: impl Fn(&Value) -> bool) {
     for _ in 0..100 {
         cx.run_until_parked();
-        if let Ok(bytes) = std::fs::read(data.join("stillroom/prefs.json"))
+        if let Ok(bytes) = std::fs::read(data.join("mezzotint/prefs.json"))
             && let Ok(v) = serde_json::from_slice::<Value>(&bytes)
             && done(&v)
         {

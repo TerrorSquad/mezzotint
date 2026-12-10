@@ -235,8 +235,8 @@ pub struct Viewer {
     unshown: Vec<Arc<RenderImage>>,
     /// The edged copies of small pictures drawn (`Edged`).
     edged: RefCell<Edged>,
-    /// The current picture has been drawn. The show moves on only then, as the reference's `requestAnimationFrame`
-    /// clock does: an unmapped or minimised window draws nothing, so nothing advances and nothing piles up undropped.
+    /// The current picture has been drawn. The show moves on only then, so the clock follows
+    /// the frames: an unmapped or minimised window draws nothing, so nothing advances and nothing piles up undropped.
     drawn: bool,
     filmstrip_scroll: VirtualListScrollHandle,
     strip_sizes: Rc<Vec<Size<Pixels>>>,
@@ -530,7 +530,7 @@ impl Edged {
 const FOCUS_KEPT: usize = 512;
 
 /// Where the eye goes in a picture the viewer already decoded (GPUI's BGRA frame), read in place: no second decode,
-/// no copy. The whole picture, as sharp read it for Loupe: a smaller stand-in moves the point.
+/// no copy. The whole picture, at its own size: a smaller stand-in moves the point.
 fn focus_of(image: &RenderImage) -> Option<(f32, f32)> {
     let (w, h) = image_size(image);
     let bytes = image.as_bytes(0)?;
@@ -1529,7 +1529,7 @@ impl Viewer {
         self.go_to(self.sequence.at(pos), cx);
     }
 
-    /// Play or pause. The pause starts afresh either way, as the reference's clock does; Ken Burns stays where it
+    /// Play or pause. The pause starts afresh either way; Ken Burns stays where it
     /// is (held while paused) and carries on from there.
     pub fn set_playing(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.ken_burns(cx).is_some() {
@@ -2251,7 +2251,7 @@ impl Viewer {
         }));
     }
 
-    /// One clock step: the fade's end, and the reference's tick. False (and the ticker let go) once idle.
+    /// One clock step: the fade's end, and the clock's tick. False (and the ticker let go) once idle.
     fn tick(&mut self, cx: &mut Context<Self>) -> bool {
         let now = cx.background_executor().now();
         self.now = now;

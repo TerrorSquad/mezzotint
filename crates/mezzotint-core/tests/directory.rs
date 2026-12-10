@@ -154,17 +154,11 @@ struct Engine {
 fn engine() -> Engine {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
-    std::fs::write(
-        start_dir.join("cookies.txt"),
-        "# Netscape HTTP Cookie File\n127.0.0.1\tFALSE\t/\tFALSE\t0\tsid\tsecret-cookie-value\n",
-    )
-    .unwrap();
+    crate::common::jar_cookie(&data, None, "127.0.0.1", "sid", "secret-cookie-value");
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib, env, start_dir).unwrap();
+    let dl = Downloads::start(lib, &env).unwrap();
     Engine { _d: d, data, dl }
 }
 
@@ -476,7 +470,7 @@ fn directory_with_fake_index() {
     let server = rt.block_on(signed_server("/sample.wasm", WASM));
     let e = engine();
     // the engine's one-time archive import writes its mark at start: wait for it, so only our reads come after
-    let mark = e.data.join("stillroom/archive/imported");
+    let mark = e.data.join("mezzotint/archive/imported");
     for _ in 0..500 {
         if mark.exists() {
             break;
@@ -510,8 +504,8 @@ fn net() -> mezzotint_core::download::net::Net {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = mezzotint_core::download::settings::read_settings(lib.paths(), None, &no_env).unwrap();
-    let jar = Arc::new(mezzotint_core::download::cookies::load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let settings = mezzotint_core::download::settings::read_settings(lib.paths(), None).unwrap();
+    let jar = Arc::new(mezzotint_core::download::cookies::load(&lib).unwrap());
     Net::new(NetConfig {
         allow: |ip| ip.is_loopback(),
         timeouts: Timeouts {

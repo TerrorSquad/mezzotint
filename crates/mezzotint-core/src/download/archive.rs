@@ -2,7 +2,7 @@
 //! never fetched again. It holds 16-byte digests, never addresses (keyed with the library's key), so a stolen disk
 //! doesn't list every address ever saved.
 //!
-//! On disk it is append-only: `<data>/stillroom/archive/*.seg`, each a whole sealed file of 16-byte records, written
+//! On disk it is append-only: `<data>/mezzotint/archive/*.seg`, each a whole sealed file of 16-byte records, written
 //! once under a name that says nothing about its content. Every so often all segments are merged into one, written
 //! before the old ones go, so a crash in between only leaves records twice (read into one set). A segment that won't
 //! open is an error, never an empty archive: a default would let deleted pictures come back.
@@ -554,7 +554,7 @@ mod tests {
         assert_ne!(a, plain);
         assert_ne!(b, plain);
         // stable across runs: pinned (HMAC-SHA256 under the names sub-key, worked out apart from this code)
-        assert_eq!(format!("{a:032x}"), "44141f38a250ec4f7818a0b5cba9bad2");
+        assert_eq!(format!("{a:032x}"), "1a6e6bc5d99929c314c593fe2fac7306");
         assert_eq!(
             format!("{plain:032x}"),
             crate::key::hex(&<sha2::Sha256 as sha2::Digest>::digest(id.as_bytes())[..16])

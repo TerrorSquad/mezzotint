@@ -250,7 +250,7 @@ fn remove_confirms(cx: &mut TestAppContext) {
     click(cx, "plugin-remove-confirm");
     until(cx, &screen, |v| v.row("sample").is_none());
     assert!(installed(&view, cx).plugins.is_empty(), "removed");
-    assert!(!data.join("stillroom/plugins/sample.wasm").exists());
+    assert!(!data.join("mezzotint/plugins/sample.wasm").exists());
 }
 
 #[gpui_kit::test]
@@ -267,7 +267,7 @@ fn damaged_plugin_not_runnable(cx: &mut TestAppContext) {
             Permission::PicturesRead,
         ],
     );
-    std::fs::write(data.join("stillroom/plugins/sample.wasm"), b"changed on disk").unwrap();
+    std::fs::write(data.join("mezzotint/plugins/sample.wasm"), b"changed on disk").unwrap();
     let screen = plugins(&view, cx);
     until(cx, &screen, |v| v.row("sample").is_some());
     assert!(screen.read_with(cx, |v, _| v.row("sample").unwrap().damaged()));

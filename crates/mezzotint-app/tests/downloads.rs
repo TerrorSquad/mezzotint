@@ -48,7 +48,7 @@ fn fixture(settings: &Value) -> Fixture {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 
@@ -175,9 +175,9 @@ fn start_notes_shown(cx: &mut TestAppContext) {
     let f = fixture(&json!({}));
     let bad = json!([{ "id": "abd", "kind": "gallery", "everyHours": 24, "nightOnly": false, "paused": false,
                        "createdAt": "t" }]);
-    std::fs::create_dir_all(f.data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(f.data.join("mezzotint")).unwrap();
     write_stored(
-        &f.data.join("stillroom/subscriptions.json"),
+        &f.data.join("mezzotint/subscriptions.json"),
         bad.to_string().as_bytes(),
         None,
     )

@@ -1,4 +1,4 @@
-//! Library writes: `gallery.json` byte for byte as the reference writes it, pictures stored by content, setting
+//! Library writes: `gallery.json` byte for byte as snapshotted, pictures stored by content, setting
 //! aside, the unplugged check and gallery naming.
 #![allow(clippy::unwrap_used)]
 
@@ -34,7 +34,11 @@ fn data(root: &Path, k: Option<&str>) -> PathBuf {
     let data = root.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(k) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     data
 }
@@ -182,7 +186,7 @@ fn meta_snapshot() {
     update_meta(&lib, None, "g", update_from(&update)).unwrap();
     let text = std::fs::read_to_string(data.join("images/g/gallery.json")).unwrap();
     insta::assert_snapshot!(text);
-    // read back as the reference's readGalleryMeta reads it, then written again unchanged but for the title's place
+    // read back, then written again unchanged but for the title's place
     let meta = read_meta(&lib, None, "g").unwrap();
     assert_eq!(meta.title.as_deref(), Some("Two pictures"));
     assert_eq!(meta.files.len(), 2);
@@ -239,7 +243,7 @@ fn store_names_by_content() {
     assert_eq!(s.file, format!("{}.webp", k.name_hmac(b"abc")));
     assert_eq!(s.file, format!("{}.webp", content_id(b"abc", Some(&k))));
     let raw = std::fs::read(lib.paths().images_dir.join("g").join(&s.file)).unwrap();
-    assert!(raw.starts_with(b"STILLRM1"));
+    assert!(raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC));
     assert_eq!(
         read_stored(&lib.paths().images_dir.join("g").join(&s.file), Some(&k)).unwrap(),
         b"abc"
@@ -401,9 +405,9 @@ fn unplugged_never_recreated() {
     let dir = data(d.path(), None);
     let custom = d.path().join("drive/galleries");
     std::fs::create_dir_all(&custom).unwrap();
-    let settings = json!({ "imagesDir": custom });
-    write_stored(&dir.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
-    let lib = open(&dir, None);
+    let at = custom.to_str().unwrap().to_string();
+    let env = move |k: &str| (k == "MEZZOTINT_IMAGES_DIR").then(|| at.clone());
+    let lib = OpenLibrary::open(dir.clone(), &env, None).unwrap();
     assert_eq!(lib.paths().images_dir, custom);
     std::fs::remove_dir(&custom).unwrap(); // unplugged after it was opened
     let unplugged = |e: &LibraryError| matches!(e, LibraryError::Unplugged(p) if *p == custom);

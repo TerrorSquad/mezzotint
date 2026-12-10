@@ -81,8 +81,8 @@ fn library_files(data: &Path) -> Vec<String> {
     let mut all = Vec::new();
     files(data, data, &mut all);
     all.retain(|f| {
-        (f.starts_with("images/") || f == "key-check" || f == "collections.json" || f.starts_with("stillroom/"))
-            && !f.starts_with("stillroom/index.db")
+        (f.starts_with("images/") || f == "key-check" || f == "collections.json" || f.starts_with("mezzotint/"))
+            && !f.starts_with("mezzotint/index.db")
     });
     all.sort();
     all
@@ -92,25 +92,25 @@ fn library_files(data: &Path) -> Vec<String> {
 fn backup_bytes_equal_stored() {
     for name in ["plain", "keyed"] {
         let (_d, data, lib, dest) = setup(name);
-        std::fs::create_dir_all(data.join("stillroom/partial")).unwrap();
-        std::fs::write(data.join("stillroom/partial/x.part"), b"half").unwrap();
+        std::fs::create_dir_all(data.join("mezzotint/partial")).unwrap();
+        std::fs::write(data.join("mezzotint/partial/x.part"), b"half").unwrap();
         let report = backup(&lib, &dest);
         let want = library_files(&data);
         let want: Vec<String> = want
             .into_iter()
-            .filter(|f| !f.starts_with("stillroom/partial"))
+            .filter(|f| !f.starts_with("mezzotint/partial"))
             .collect();
         assert_eq!(report.copied, want.len(), "{name}");
         assert_eq!(report.checked, report.copied);
         // the id file's copy leaves its folder out (`backup_copy_has_no_folder`)
-        for f in want.iter().filter(|f| *f != "stillroom/library-id.json") {
+        for f in want.iter().filter(|f| *f != "mezzotint/library-id.json") {
             assert_eq!(
                 std::fs::read(dest.join(f)).unwrap(),
                 std::fs::read(data.join(f)).unwrap(),
                 "{name}: {f}"
             );
         }
-        assert!(!dest.join("stillroom/partial").exists() && !dest.join("stillroom/index.db").exists());
+        assert!(!dest.join("mezzotint/partial").exists() && !dest.join("mezzotint/index.db").exists());
         let m = manifest(&dest, key(name).as_ref());
         assert_eq!(m.keys().cloned().collect::<Vec<_>>(), want, "{name}");
         let raw = std::fs::read(dest.join(MANIFEST)).unwrap();
@@ -140,14 +140,14 @@ fn backup_carries_plugins() {
             .unwrap();
         backup(&lib, &dest);
         let m = manifest(&dest, key(name).as_ref());
-        for f in ["stillroom/plugins/tidy.wasm", "stillroom/plugins.json"] {
+        for f in ["mezzotint/plugins/tidy.wasm", "mezzotint/plugins.json"] {
             assert!(m.contains_key(f), "{name}: {f} in the manifest");
             let copy = std::fs::read(dest.join(f)).unwrap();
             assert_eq!(copy, std::fs::read(data.join(f)).unwrap(), "{name}: {f}");
             assert_eq!(is_sealed(&copy), name == "keyed", "{name}: {f}");
         }
         assert_eq!(
-            read_stored(&dest.join("stillroom/plugins/tidy.wasm"), key(name).as_ref()).unwrap(),
+            read_stored(&dest.join("mezzotint/plugins/tidy.wasm"), key(name).as_ref()).unwrap(),
             b"\0asm component"
         );
     }
@@ -483,16 +483,16 @@ fn leftover_restoring_folder() {
 #[test]
 fn damaged_library_id_reported() {
     let (_d, data, lib, dest) = setup("plain");
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom").join(mezzotint_core::backup::LIBRARY_ID),
+        data.join("mezzotint").join(mezzotint_core::backup::LIBRARY_ID),
         b"\"short\"",
     )
     .unwrap();
     let e = lib.backup(&dest, &Progress::default()).unwrap_err();
     assert!(e.to_string().contains("id file is damaged"), "{e}");
     assert_eq!(
-        std::fs::read(data.join("stillroom").join(mezzotint_core::backup::LIBRARY_ID)).unwrap(),
+        std::fs::read(data.join("mezzotint").join(mezzotint_core::backup::LIBRARY_ID)).unwrap(),
         b"\"short\"",
         "left as it was"
     );
@@ -516,10 +516,10 @@ fn backed_up_with_passphrase() -> (tempfile::TempDir, PathBuf, OpenLibrary, Path
 fn backup_carries_passphrase() {
     let (_d, data, _lib, dest) = backed_up_with_passphrase();
     assert_eq!(
-        std::fs::read(dest.join("stillroom/passphrase.json")).unwrap(),
-        std::fs::read(data.join("stillroom/passphrase.json")).unwrap()
+        std::fs::read(dest.join("mezzotint/passphrase.json")).unwrap(),
+        std::fs::read(data.join("mezzotint/passphrase.json")).unwrap()
     );
-    assert!(manifest(&dest, Some(&k(K1))).contains_key("stillroom/passphrase.json"));
+    assert!(manifest(&dest, Some(&k(K1))).contains_key("mezzotint/passphrase.json"));
     let key = mezzotint_core::passphrase::unlock(&dest, PASS).unwrap();
     assert_eq!(key.content(), k(K1).content());
 }
@@ -531,14 +531,14 @@ fn backup_check_reads_passphrase() {
     let (_d, data, lib, dest) = backed_up_with_passphrase();
     let b = open_backup(&dest, Some(&k(K1))).unwrap();
     assert_eq!(b.check(&Progress::default()).unwrap().unwrap(), Vec::<String>::new());
-    let mut v: Value = serde_json::from_slice(&std::fs::read(data.join("stillroom/passphrase.json")).unwrap()).unwrap();
+    let mut v: Value = serde_json::from_slice(&std::fs::read(data.join("mezzotint/passphrase.json")).unwrap()).unwrap();
     v["m"] = 2_000_000_000u32.into();
-    std::fs::write(data.join("stillroom/passphrase.json"), serde_json::to_vec(&v).unwrap()).unwrap();
+    std::fs::write(data.join("mezzotint/passphrase.json"), serde_json::to_vec(&v).unwrap()).unwrap();
     backup(&lib, &dest);
     let b = open_backup(&dest, Some(&k(K1))).unwrap();
     assert_eq!(
         b.check(&Progress::default()).unwrap().unwrap(),
-        ["stillroom/passphrase.json"]
+        ["mezzotint/passphrase.json"]
     );
 }
 
@@ -552,7 +552,7 @@ fn restore_opens_with_passphrase_only() {
     common::fixture_library("keyed", &fresh);
     std::fs::remove_dir_all(fresh.join("images")).unwrap();
     std::fs::create_dir(fresh.join("images")).unwrap();
-    assert!(!fresh.join("stillroom/passphrase.json").exists());
+    assert!(!fresh.join("mezzotint/passphrase.json").exists());
     let lib = OpenLibrary::open(fresh.clone(), &no_env, Some(k(K1))).unwrap();
     let b = open_backup(&dest, Some(&k(K1))).unwrap();
     let g = b.galleries().into_iter().find(|g| g.count > 0).unwrap();
@@ -564,7 +564,7 @@ fn restore_opens_with_passphrase_only() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(fresh.join("stillroom/passphrase.json"))
+        let mode = std::fs::metadata(fresh.join("mezzotint/passphrase.json"))
             .unwrap()
             .permissions()
             .mode();
@@ -582,24 +582,24 @@ fn restore_opens_with_passphrase_only() {
 fn restore_keeps_existing_passphrase() {
     let (_d, data, lib, dest) = backed_up_with_passphrase();
     mezzotint_core::passphrase::set(&data, &k(K1), "the passphrase I use now", FAST).unwrap();
-    let now = std::fs::read(data.join("stillroom/passphrase.json")).unwrap();
+    let now = std::fs::read(data.join("mezzotint/passphrase.json")).unwrap();
     let b = open_backup(&dest, Some(&k(K1))).unwrap();
     let g = b.galleries().into_iter().find(|g| g.count > 0).unwrap();
     lib.restore_backup(&b, std::slice::from_ref(&g.name), &Progress::default())
         .unwrap();
-    assert_eq!(std::fs::read(data.join("stillroom/passphrase.json")).unwrap(), now);
+    assert_eq!(std::fs::read(data.join("mezzotint/passphrase.json")).unwrap(), now);
 
     // removed, then backed up: the backup's copy is `gone`, and a restore leaves the library without one
-    mezzotint_core::passphrase::remove(&data.join("stillroom")).unwrap();
+    mezzotint_core::passphrase::remove(&data.join("mezzotint")).unwrap();
     backup(&lib, &dest);
     assert!(
-        dest.join("stillroom/passphrase.json").exists(),
+        dest.join("mezzotint/passphrase.json").exists(),
         "never deleted at the destination"
     );
     let b = open_backup(&dest, Some(&k(K1))).unwrap();
     lib.restore_backup(&b, std::slice::from_ref(&g.name), &Progress::default())
         .unwrap();
-    assert!(!data.join("stillroom/passphrase.json").exists());
+    assert!(!data.join("mezzotint/passphrase.json").exists());
 }
 
 /// A restore that fails on its second gallery still answers with the first, already back (to report and undo).
@@ -702,14 +702,14 @@ fn hex(b: &[u8]) -> String {
 }
 
 fn id_path(data: &Path) -> PathBuf {
-    data.join("stillroom").join(mezzotint_core::backup::LIBRARY_ID)
+    data.join("mezzotint").join(mezzotint_core::backup::LIBRARY_ID)
 }
 
 fn id_json(data: &Path) -> Value {
     serde_json::from_slice(&std::fs::read(id_path(data)).unwrap()).unwrap()
 }
 
-/// The folder digest every `library-id.json` held before ADR 0019: the real path's SHA-256, unsalted, 16 bytes.
+/// The real path's SHA-256, unsalted, 16 bytes: what the salt keeps out of `library-id.json`.
 fn unsalted(data: &Path) -> String {
     use sha2::Digest;
     let real = std::fs::canonicalize(data).unwrap();
@@ -721,31 +721,12 @@ fn salted(data: &Path, id: &str) -> String {
     use sha2::Digest;
     let real = std::fs::canonicalize(data).unwrap();
     let mut sha = sha2::Sha256::new();
-    sha.update(b"stillroom/library-folder\0");
+    sha.update(mezzotint_core::backup::FOLDER_LABEL);
     sha.update(id.as_bytes());
     sha.update(b"\0");
     sha.update(real.to_string_lossy().as_bytes());
     hex(&sha.finalize()[..16])
 }
-
-/// Writes `library-id.json` exactly as Mezzotint wrote it before ADR 0019 (`{"id","folder","was"}`, compact, the
-/// unsalted digest of `folder_for`'s real path).
-fn write_old_id(data: &Path, folder_for: &Path, id: &str, was: &[&str]) {
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    let was: Vec<String> = was.iter().map(|w| format!("\"{w}\"")).collect();
-    std::fs::write(
-        id_path(data),
-        format!(
-            "{{\"id\":\"{id}\",\"folder\":\"{}\",\"was\":[{}]}}",
-            unsalted(folder_for),
-            was.join(",")
-        ),
-    )
-    .unwrap();
-}
-
-const OLD_ID: &str = "0123456789abcdef0123456789abcdef";
-const OLDER_ID: &str = "fedcba9876543210fedcba9876543210";
 
 /// The same path in two libraries digests differently: no table of common paths fits every library's file.
 #[test]
@@ -769,59 +750,17 @@ fn id_digest_salted() {
     );
 }
 
-/// A file written before ADR 0019 (the unsalted digest of this very folder) is still this folder's: the same id, so
-/// its keychain entries and backups still name it, and the file is rewritten in place with the salted digest.
-#[test]
-fn old_digest_upgraded_same_id() {
-    use mezzotint_core::backup::{earlier_library_ids, library_id_made, read_library_id};
-    let d = tempfile::tempdir().unwrap();
-    let data = d.path().join("data");
-    write_old_id(&data, &data, OLD_ID, &[OLDER_ID]);
-    assert_eq!(read_library_id(&data).unwrap().as_deref(), Some(OLD_ID));
-    let now = id_json(&data);
-    assert_eq!(now["id"], OLD_ID);
-    assert_eq!(now["folder"].as_str().unwrap(), salted(&data, OLD_ID));
-    assert_eq!(now["was"], serde_json::json!([OLDER_ID]), "the earlier ids kept");
-    assert_eq!(earlier_library_ids(&data), [OLDER_ID]);
-    assert_eq!(library_id_made(&data).unwrap(), OLD_ID);
-    // every way in finds the same id, the file untouched once upgraded
-    let before = std::fs::read(id_path(&data)).unwrap();
-    assert_eq!(read_library_id(&data).unwrap().as_deref(), Some(OLD_ID));
-    assert_eq!(std::fs::read(id_path(&data)).unwrap(), before);
-    // and an old file asked first for its earlier ids upgrades the same way
-    let other = d.path().join("other");
-    write_old_id(&other, &other, OLD_ID, &[]);
-    assert!(
-        earlier_library_ids(&other).is_empty(),
-        "its own id isn't an earlier one"
-    );
-    assert_eq!(id_json(&other)["folder"].as_str().unwrap(), salted(&other, OLD_ID));
-}
-
-/// A copy (or a move) still reads as another folder, whether its file was written before ADR 0019 or after: no id
-/// of its own until it makes one, the earlier one remembered.
+/// A copy (or a move) reads as another folder: no id of its own until it makes one, the earlier one remembered.
 #[cfg(unix)]
 #[test]
 fn copy_still_gets_new_id() {
     use mezzotint_core::backup::{earlier_library_ids, library_id_made, read_library_id};
     let d = tempfile::tempdir().unwrap();
-    let (data, copy) = (d.path().join("data"), d.path().join("copy"));
+    let data = d.path().join("data");
     std::fs::create_dir(&data).unwrap();
-    // the old shape, copied: its digest is the original folder's
-    write_old_id(&copy, &data, OLD_ID, &[]);
-    assert_eq!(read_library_id(&copy).unwrap(), None);
-    assert!(
-        id_json(&copy)["folder"].as_str().unwrap() == unsalted(&data),
-        "left alone"
-    );
-    assert_eq!(earlier_library_ids(&copy), [OLD_ID]);
-    let new = library_id_made(&copy).unwrap();
-    assert_ne!(new, OLD_ID);
-    assert_eq!(earlier_library_ids(&copy), [OLD_ID]);
-    // the new shape, copied
     let id = library_id_made(&data).unwrap();
     let again = d.path().join("again");
-    std::fs::create_dir_all(again.join("stillroom")).unwrap();
+    std::fs::create_dir_all(again.join("mezzotint")).unwrap();
     std::fs::copy(id_path(&data), id_path(&again)).unwrap();
     assert_eq!(read_library_id(&again).unwrap(), None);
     assert_ne!(library_id_made(&again).unwrap(), id);
@@ -846,7 +785,7 @@ fn backup_copy_has_no_folder() {
         assert_eq!(copy["id"], own["id"]);
         assert_eq!(copy["was"], own["was"]);
         let raw = std::fs::read(id_path(&dest)).unwrap();
-        let entry = &manifest(&dest, key(name).as_ref())["stillroom/library-id.json"];
+        let entry = &manifest(&dest, key(name).as_ref())["mezzotint/library-id.json"];
         assert_eq!(entry["sha256"].as_str().unwrap(), hex(&sha2::Sha256::digest(&raw)));
         assert_eq!(entry["size"].as_u64().unwrap(), raw.len() as u64);
         let again = backup(&lib, &dest);
@@ -857,37 +796,6 @@ fn backup_copy_has_no_folder() {
             .unwrap();
         assert_eq!(damaged, Some(Vec::new()), "{name}");
     }
-}
-
-/// A backup made before ADR 0019 (its copy of the id file has the folder digest, the library's file the unsalted
-/// one) is still this library's: backing up again goes into it, and replaces the copy with one without a folder.
-#[test]
-/// An older backup still takes this library: the point is the id, which the upgrade must keep (`claim` also
-/// accepts earlier ids, so without the id assert this would pass however the upgrade went).
-fn old_backup_keeps_the_id_and_loses_the_digest() {
-    let (_d, data, lib, dest) = setup("plain");
-    backup(&lib, &dest);
-    let id = id_json(&data)["id"].as_str().unwrap().to_string();
-    drop(lib);
-    // as the library and the backup were before: the unsalted digest in both
-    write_old_id(&data, &data, &id, &[]);
-    std::fs::copy(id_path(&data), id_path(&dest)).unwrap();
-    let mut m: Value = serde_json::from_slice(&std::fs::read(dest.join(MANIFEST)).unwrap()).unwrap();
-    let raw = std::fs::read(id_path(&dest)).unwrap();
-    {
-        use sha2::Digest;
-        let e = &mut m["files"]["stillroom/library-id.json"];
-        e["sha256"] = hex(&sha2::Sha256::digest(&raw)).into();
-        e["size"] = raw.len().into();
-    }
-    std::fs::write(dest.join(MANIFEST), serde_json::to_vec(&m).unwrap()).unwrap();
-    let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
-    let report = backup(&lib, &dest);
-    assert_eq!(report.copied, 1, "only the id file");
-    assert_eq!(id_json(&data)["id"], id.as_str());
-    let copy: Value = serde_json::from_slice(&std::fs::read(id_path(&dest)).unwrap()).unwrap();
-    assert_eq!(copy.get("folder"), None);
-    assert_eq!(copy["id"], id.as_str());
 }
 
 /// Neither the id file nor its backup copy holds the data folder's path, or its unsalted digest.

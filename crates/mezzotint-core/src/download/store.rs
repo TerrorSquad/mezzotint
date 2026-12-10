@@ -1,5 +1,4 @@
-//! Putting downloads into the library, as the reference does (server/utils/scraper.ts `storeImage`, `storeVideo`;
-//! setAside.ts; storage.ts `freeBytes`; naming.ts `newGalleryName`). Pictures are named by their content, written
+//! Putting downloads into the library: pictures, videos, the free-space check and new gallery names. Pictures are named by their content, written
 //! whole under a temp name and linked in; a picture replaced is set aside (`trash.rs`), never deleted.
 
 use super::meta::read_meta;
@@ -17,7 +16,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The reference's `EXT`: MIME type to file extension, videos included.
+/// MIME type to file extension, videos included.
 pub const EXT: &[(&str, &str)] = &[
     ("image/jpeg", ".jpg"),
     ("image/png", ".png"),
@@ -192,8 +191,8 @@ pub(crate) fn streamed_id(path: &Path, lib: &OpenLibrary) -> Result<String, Stor
 }
 
 /// `storeVideo`: hashed from disk in chunks and moved in, never held in memory. `piece` is the downloaded file
-/// (sealed with a key, as it was written); it is gone afterwards either way. Width and height stay null: the
-/// reference fills them in when it next reads the gallery.
+/// (sealed with a key, as it was written); it is gone afterwards either way. Width and height stay null: a
+/// video's size isn't read.
 pub fn store_video(
     lib: &OpenLibrary,
     gallery: &str,
@@ -218,7 +217,7 @@ pub fn store_video(
         if to.exists() {
             return Ok(stored(Stored::Duplicate));
         }
-        // ponytail: no link here, as the reference; two downloads of the same video at once both say saved
+        // ponytail: a rename, not a link; two downloads of the same video at once both say saved
         if let Err(e) = crate::fsio::rename(piece, &to) {
             if rustix::io::Errno::from_io_error(&e) != Some(rustix::io::Errno::XDEV) {
                 return Err(e.into());

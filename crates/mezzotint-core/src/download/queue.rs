@@ -1,4 +1,4 @@
-//! The download engine: the job queue (the reference's server/utils/jobs/queue.ts), one per open library. It owns a
+//! The download engine: the job queue, one per open library. It owns a
 //! small tokio runtime; the app only calls the plain API here (`add`, `act`, `snapshot`, `shutdown`) and reads
 //! in-memory snapshots, never tokio.
 //!
@@ -17,10 +17,10 @@ use super::favourites::{FavouritesRead, FindHow, FolderState, FolderSummary, KEE
 use super::fetch::{Ctx, JobRun, download_item, probe, purge_partials, slow_site};
 use super::health;
 use super::job::{
-    Confirm, Estimate, FailReason, FailedPicture, ImageFilter, ItemStatus, Job, JobItem, JobStatus, JobSummary, SAMPLE,
-    estimate_of, failed_pictures, iso, iso_now, job_id, load_jobs, remove_job_file, summarize, write_job,
+    Confirm, Estimate, FailReason, FailedPicture, ItemStatus, Job, JobItem, JobStatus, JobSummary, SAMPLE, estimate_of,
+    failed_pictures, iso, iso_now, job_id, load_jobs, remove_job_file, summarize, write_job,
 };
-use super::merge::{claim, identities, merge_batch, resume_at, seed_from_gallery};
+use super::merge::{identities, merge_batch, seed_from_gallery};
 use super::meta::{FileRecord, MetaUpdate, file_entry, read_meta, source_entry, update_meta};
 use super::net::{HostGrants, Net, NetConfig, NetError, PluginNetError, PluginPage, Refusal, Timeouts, allow_from_env};
 use super::own_prefs;
@@ -44,7 +44,6 @@ use crate::ports::naming::same_gallery;
 use crate::ports::port_util::site_of;
 use crate::ports::retry;
 use crate::rules::events::{Event, How};
-use crate::stored::read_stored_json;
 use crate::text::plural;
 use crate::thumbs::Size;
 use jiff::{ToSpan, ZonedDateTime};
@@ -157,7 +156,7 @@ pub enum Action {
 const ITEM_CONCURRENCY: usize = 4;
 /// How long a shutdown lets a read finish the page in hand before dropping it (a photo page answers well within).
 const READ_GRACE_MS: u64 = 5000;
-/// Pictures on their way across every job (the reference's `downloads` lane); tests turn it down.
+/// Pictures on their way across every job; tests turn it down.
 #[doc(hidden)]
 pub static PICTURES_AT_ONCE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(12);
 // The three test hooks below (and `MAX_PAGES_NOW` in favourites/read.rs) are process-wide: they assume the tests run
@@ -186,8 +185,7 @@ const READ_NOTES: [&str; 6] = [
     "slideshow lists all",
     "had the same number as another one",
 ];
-const BOT_CHECK_NOTE: &str =
-    "The site showed a check. Get past it in a browser (or the reference app), export cookies.txt, then Retry.";
+const BOT_CHECK_NOTE: &str = "The site showed a check Mezzotint can't answer. Try again later with Retry.";
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -217,18 +215,11 @@ fn site(url: &str) -> String {
     site_of(url).unwrap_or_default()
 }
 
-/// `profiles.json` as the registry reads it; one that can't be read is none (the add says why).
-fn profiles_of(lib: &OpenLibrary) -> Value {
-    read_stored_json(&lib.paths().data_dir.join("profiles.json"), lib.key(), Value::Null).unwrap_or(Value::Null)
-}
+/// The page reader's selectors: the gallery's links, and its slideshow's data.
+const GALLERY_SELECTOR: &str = "#gallery";
+const SLIDESHOW_SELECTOR: &str = "#slideshow";
 
 const LISTING_NOT_GALLERY: &str = "That's a listing of galleries, not a gallery: press Find its galleries to pick them";
-
-fn now_ms() -> f64 {
-    #[allow(clippy::cast_precision_loss)]
-    let ms = jiff::Timestamp::now().as_millisecond() as f64;
-    ms
-}
 
 fn clock_ms() -> u64 {
     u64::try_from(jiff::Timestamp::now().as_millisecond()).unwrap_or(0)
@@ -238,7 +229,7 @@ fn random() -> f64 {
     rand::random()
 }
 
-/// A rule from the vendored retry port, which reads and changes a job as its JSON.
+/// A retry rule, which reads and changes a job as its JSON.
 fn with_value<T>(job: &mut Job, f: impl FnOnce(&mut Value) -> T) -> T {
     let mut v = serde_json::to_value(&*job).unwrap_or(Value::Null);
     let out = f(&mut v);
@@ -320,10 +311,6 @@ fn walk_failed(e: WalkError, stop: &Stop) -> StopWhy {
         WalkError::Read(m, cause) => failed(&m, health::fail_reason(cause)),
         WalkError::Page(m) => failed(&m, None),
     }
-}
-
-fn refused(e: &WalkError) -> bool {
-    matches!(e, WalkError::Net(NetError::Blocked(..) | NetError::BotCheck { .. }))
 }
 
 /// A run's gallery recorded and synced, then rules hear of its end (ADR 0025): a gallery new to the library once, a finished download once per run that
@@ -408,8 +395,8 @@ fn save_source_tags(lib: &OpenLibrary, job: &Job, closing: &AtomicBool) {
     }
 }
 
-/// An address a job can be made of: a web address, and not a list page (the reference's `jobs` endpoint refuses
-/// one: its galleries are picked in the Find panel).
+/// An address a job can be made of: a web address, and not a list page (its galleries are picked in the
+/// Find panel).
 pub(crate) fn downloadable(url: &str) -> Result<(), String> {
     let parsed = url::Url::parse(url).map_err(|_| format!("Not a web address: {url}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -505,7 +492,7 @@ impl FindRun {
 }
 
 /// The reads in the order they started, the folders being started (one start per folder at a time) and each
-/// folder's state as its last read left it (the reference's `reads`, `starting` and `folders`).
+/// folder's state as its last read left it.
 #[derive(Default)]
 struct Finds {
     runs: Vec<Arc<FindRun>>,
@@ -523,7 +510,7 @@ struct Finds {
 pub static FORGET_HOLD_MS: AtomicU64 = AtomicU64::new(5000);
 
 /// The jobs in the order they were added (or read from disk): jobs added at the same millisecond still start in
-/// that order, as the reference's list keeps them.
+/// that order.
 #[derive(Default)]
 struct Jobs(Vec<(String, Shared)>);
 
@@ -557,8 +544,6 @@ impl Jobs {
 struct Inner {
     ctx: Ctx,
     jar: Arc<Jar>,
-    env: Env,
-    start_dir: PathBuf,
     jobs: Mutex<Jobs>,
     /// Running jobs; `changed` is told whenever one starts or ends.
     active: Mutex<HashMap<String, Active>>,
@@ -598,7 +583,7 @@ struct Inner {
     /// couldn't read: said on the Downloads screen (`start_notes`).
     subs_skipped: usize,
     import_skipped: AtomicUsize,
-    /// The site definitions (built-in, the owner's files, profiles) and which are on.
+    /// The site definitions (built-in, the owner's files) and which are on.
     sites: RwLock<Registry>,
     /// The site plugins (ADR 0025), set by the app at open; the CLI sets none, so it never runs a plugin.
     site_hook: RwLock<Option<Arc<dyn SiteHook>>>,
@@ -642,18 +627,18 @@ impl Downloads {
     /// retry is checked every minute. A sealed file that won't open (settings, cookies, a job) is an error and nothing
     /// starts.
     #[allow(clippy::too_many_lines)] // one line per piece of the engine's state, in the order `Inner` lists them
-    pub fn start(lib: Arc<OpenLibrary>, env: Env, start_dir: PathBuf) -> Result<Arc<Downloads>, LibraryError> {
+    pub fn start(lib: Arc<OpenLibrary>, env: &Env) -> Result<Arc<Downloads>, LibraryError> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("mezzotint-dl")
             .enable_all()
             .build()?;
         let env_fn = |k: &str| env(k);
-        let settings = Arc::new(RwLock::new(read_settings(lib.paths(), lib.key(), &env_fn)?));
+        let settings = Arc::new(RwLock::new(read_settings(lib.paths(), lib.key())?));
         // before anything is written: a segment that won't open stops the start
         let archive = Arc::new(Mutex::new(Archive::open(&lib)?));
         let own_pace = Arc::new(Mutex::new(load_own_pace(&lib)));
-        let jar = Arc::new(Jar::load(&lib, &env_fn, &start_dir, now_ms())?);
+        let jar = Arc::new(Jar::load(&lib)?);
         let net = {
             let _in = runtime.enter();
             Net::new(NetConfig {
@@ -701,8 +686,6 @@ impl Downloads {
                 smallest: Mutex::new(own.smallest),
             },
             jar,
-            env,
-            start_dir,
             jobs: Mutex::new(jobs),
             active: Mutex::default(),
             changed: Condvar::new(),
@@ -727,7 +710,7 @@ impl Downloads {
             listing_checks: Mutex::default(),
             subs_skipped,
             import_skipped: AtomicUsize::new(0),
-            sites: RwLock::new(sites::load(&lib_for_sites, &profiles_of(&lib_for_sites))),
+            sites: RwLock::new(sites::load(&lib_for_sites)),
             site_hook: RwLock::new(None),
         });
         // reads gallery.json files only, so it takes seconds even on a big library; jobs wait for it
@@ -970,7 +953,7 @@ impl Downloads {
         let pattern = sites::gallery_re(&self.inner.ctx.lib);
         urls.iter()
             .map(|u| match self.inner.resolve(u) {
-                // a gallery definition, or a profile (the page reader with the owner's selectors)
+                // a gallery definition
                 Resolved::Def(d) => d.listing.is_none(),
                 Resolved::Probe(c) => !c.is_empty(),
                 Resolved::Plugin(_) => true,
@@ -1008,7 +991,7 @@ impl Downloads {
         self.inner.ctx.net.request_gaps()
     }
 
-    /// The night window automatic retries run in (`settings.json` `autoRetry`), `None` when they aren't held to it.
+    /// The night window automatic retries run in (`AutoRetry`), `None` when they aren't held to it.
     /// Settings says so when the download hours never meet it. In memory: fine on the UI thread.
     #[must_use]
     pub fn retry_window(&self) -> Option<(u32, u32)> {
@@ -1159,7 +1142,7 @@ impl Downloads {
         lock(&self.inner.subs).clone()
     }
 
-    /// The night window night-only subscriptions keep to (`settings.json` `autoRetry.from`/`to`, hours): memory only.
+    /// The night window night-only subscriptions keep to (`AutoRetry::from`/`to`, hours): memory only.
     #[must_use]
     pub fn night_window(&self) -> (u32, u32) {
         let r = self.inner.settings().auto_retry;
@@ -1191,7 +1174,7 @@ impl Downloads {
         out
     }
 
-    /// Reads the site definitions again (the owner's folder, `profiles.json`, the on/off state); the problems of
+    /// Reads the site definitions again (the owner's folder, the on/off state); the problems of
     /// files that didn't load. Reads disk: off the UI thread.
     pub fn reload_sites(&self) -> Vec<DefError> {
         self.inner.reload_sites()
@@ -1362,7 +1345,6 @@ impl Downloads {
             Some(Source::Builtin) => sites::builtin_text(id)
                 .map(|t| (t.to_string(), None))
                 .ok_or_else(|| format!("No built-in definition is called {id}")),
-            Some(Source::Profile) => Err("A profiles.json profile isn't a definition to edit".into()),
             None => Err(format!("No definition is called {id}")),
         }
     }
@@ -1636,10 +1618,11 @@ impl Inner {
         self.ctx.settings.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// `settings.json` read again, as the reference reads it fresh; the lanes see a new pace on their next request.
+    /// The settings read again at each job start (a test may change them meanwhile); the lanes see a new pace on
+    /// their next request.
     fn fresh_settings(&self) -> Result<DownloadSettings, LibraryError> {
         let lib = &self.ctx.lib;
-        let s = read_settings(lib.paths(), lib.key(), &|k: &str| (self.env)(k))?;
+        let s = read_settings(lib.paths(), lib.key())?;
         *self.ctx.settings.write().unwrap_or_else(PoisonError::into_inner) = s.clone();
         Ok(s)
     }
@@ -1724,7 +1707,7 @@ impl Inner {
 
     /// `runQueue`: starts the oldest queued jobs, up to `galleriesAtOnce` in all and `galleriesPerSite` per site
     /// (they share its pace), never two into the same gallery, none for a site waiting on a bot check.
-    #[allow(clippy::too_many_lines)] // one pass of runQueue, in the reference's order
+    #[allow(clippy::too_many_lines)] // one pass of the queue, its steps in order
     fn run_queue(self: &Arc<Self>) {
         if self.closing.load(Ordering::SeqCst) {
             self.changed.notify_all();
@@ -1766,7 +1749,7 @@ impl Inner {
             .keys()
             .filter_map(|id| jobs.get(id).and_then(|j| lock(j).name.clone()))
             .collect();
-        // the reference's range for "Galleries at once"
+        // "Galleries at once" stays between 1 and 6
         let at_once = settings.galleries_at_once.clamp(1, 6);
         for (_, id, site, name, job) in queued {
             if active.len() >= at_once {
@@ -1784,7 +1767,7 @@ impl Inner {
             }
             *per_site.entry(site.clone()).or_default() += 1;
             galleries.extend(name);
-            // running from now, as the reference marks it before anything else can look
+            // running from now, marked before anything else can look
             lock(&job).status = JobStatus::Running;
             // its requests wait for the download hours (`Net::set_hours`)
             let stop = Stop::held_to_hours();
@@ -1841,28 +1824,16 @@ impl Inner {
         self.changed.notify_all();
     }
 
-    /// One address (`addJobs` with `settingsForSource`'s settings from `profiles.json`).
-    #[allow(clippy::too_many_lines)] // one address of addJobs, in the reference's order
+    /// One address: a new job, or the one already downloading it queued again.
+    #[allow(clippy::too_many_lines)] // one address: its job found or made, in that order
     fn add_one(self: &Arc<Self>, url: &str, o: &AddOptions, into: Option<&str>) -> Added {
         downloadable(url)?;
         let lib = &self.ctx.lib;
-        let profiles: Value = read_stored_json(&lib.paths().data_dir.join("profiles.json"), lib.key(), Value::Null)
-            .map_err(|e| format!("The site settings couldn't be read: {e}"))?;
-        let p = profiles.get(site(url)).filter(|p| p.is_object());
-        let text = |k: &str| p.and_then(|p| p.get(k)).and_then(Value::as_str).map(String::from);
-        let selector = text("selector").unwrap_or_else(|| "#gallery".into());
-        let slideshow = text("slideshowSelector").unwrap_or_else(|| "#slideshow".into());
-        let filter: ImageFilter = p
-            .and_then(|p| p.get("filter"))
-            .and_then(|f| serde_json::from_value(f.clone()).ok())
-            .unwrap_or_default();
-        let (page_query, page_param) = (text("pageQuery"), text("pageParam"));
+        let (selector, slideshow) = (GALLERY_SELECTOR.to_string(), SLIDESHOW_SELECTOR.to_string());
         let id = job_id(url, &selector, &slideshow, lib.key());
-        // which walk reads it: a definition, families to probe at its first run, or the page reader (a profile is
-        // the page reader with the owner's settings)
+        // which walk reads it: a definition, families to probe at its first run, or the page reader
         // (families to probe are asked at the run, while the job has no definition: `job_definition`)
         let definition = match self.resolve(url) {
-            Resolved::Def(d) if d.source == Source::Profile => None,
             Resolved::Def(d) if d.listing.is_some() => return Err(LISTING_NOT_GALLERY.into()),
             Resolved::Def(d) => Some(d.id.clone()),
             Resolved::Plugin(p) => Some(p.id().to_string()),
@@ -1909,10 +1880,6 @@ impl Inner {
                 }
                 let before = (j.status, j.complete);
                 j.slideshow_selector = slideshow;
-                let filter_changed = j.filter != filter;
-                j.filter = filter;
-                j.page_query = page_query;
-                j.page_param = page_param;
                 if j.status != JobStatus::Running {
                     j.definition = definition;
                 }
@@ -1921,7 +1888,6 @@ impl Inner {
                 for i in &mut j.items {
                     if i.status == ItemStatus::Failed
                         || (repair && i.status == ItemStatus::Waiting)
-                        || (filter_changed && i.status == ItemStatus::Filtered)
                         || (o.ignore_archive && archived(i))
                     {
                         i.reset();
@@ -1951,9 +1917,6 @@ impl Inner {
             url: url.to_string(),
             selector,
             slideshow_selector: slideshow,
-            filter,
-            page_query,
-            page_param,
             name: None,
             title: None,
             page_title: None,
@@ -2316,8 +2279,6 @@ impl Inner {
         let lib = self.ctx.lib.clone();
         // a chosen folder on an unplugged drive: fail, don't fill the system disk
         lib.paths().assert_available().map_err(|e| lib_failed(&e))?;
-        self.jar
-            .reload_if_changed(&|k: &str| (self.env)(k), &self.start_dir, now_ms());
         let me = self.clone();
         let settings = off(move || me.fresh_settings()).await?.map_err(|e| lib_failed(&e))?;
         let threshold = settings.skip_similar;
@@ -2357,7 +2318,7 @@ impl Inner {
 
     /// The gallery's pages read (from where they were left), the gallery named, the pictures merged in, and a big
     /// download stopped to ask first.
-    #[allow(clippy::too_many_lines)] // one step of runJob, in the reference's order
+    #[allow(clippy::too_many_lines)] // one step of a job, its parts in order
     async fn read_pages(
         self: &Arc<Self>,
         id: &str,
@@ -2367,7 +2328,7 @@ impl Inner {
         settings: &DownloadSettings,
     ) -> Result<(), StopWhy> {
         let lib = self.ctx.lib.clone();
-        let (url, options, resume) = {
+        let (url, options) = {
             let mut j = lock(&run.job);
             // a fresh read of the pages: last time's warnings, and notes about how they were read, may not hold
             j.warnings.clear();
@@ -2387,9 +2348,6 @@ impl Inner {
                 selector: j.selector.clone(),
                 slideshow_selector: Some(j.slideshow_selector.clone()),
                 max_pages: None,
-                page_query: j.page_query.clone(),
-                page_param: j.page_param.clone(),
-                resume: None,
                 stop_after_known: j.fresh.then_some(2),
                 known,
                 site: run.site(),
@@ -2400,29 +2358,11 @@ impl Inner {
                     .and_then(|f| read(&self.sites).on(f).cloned()),
                 plugin: run.site().and_then(|d| self.plugin_by_id(&d.id)),
             };
-            // a definition's walk always reads from its first list page: no resume, and no second try without one
-            let resume = if j.fresh || run.site().is_some() {
-                None
-            } else {
-                resume_at(&j)
-            };
-            (j.url.clone(), options, resume)
+            (j.url.clone(), options)
         };
-        let net = &self.ctx.net;
-        let resumed = GalleryOptions {
-            resume: resume.clone(),
-            ..options.clone()
-        };
-        let mut batch = match gallery_items(net, &url, &resumed, stop).await {
-            Ok(b) => b,
-            // the page it started at is gone or empty (the gallery lost pictures since): from the first
-            Err(e) if resume.is_some() && !stop.is_stopped() && !refused(&e) => {
-                gallery_items(net, &url, &options, stop)
-                    .await
-                    .map_err(|e| walk_failed(e, stop))?
-            }
-            Err(e) => return Err(walk_failed(e, stop)),
-        };
+        let mut batch = gallery_items(&self.ctx.net, &url, &options, stop)
+            .await
+            .map_err(|e| walk_failed(e, stop))?;
         // a fallback read the pages: its rules ([post], full sizes) are the ones the pictures follow this run
         if let Some(used) = &batch.site_used
             && run.site().is_some_and(|d| d.id != *used)
@@ -2476,21 +2416,6 @@ impl Inner {
         .files;
         // pictures another tool sharing the folder saved since the import join the archive
         lock(&self.archive).absorb(&files, lib.key());
-        // pictures saved from the pages read are numbered otherwise now: the pages before them were too, so all are
-        // read again to fix it
-        if resume.is_some() {
-            let renumbered = {
-                let j = lock(&run.job);
-                claim(&j.items, &batch.items, &files)
-                    .iter()
-                    .any(|(&b, &i)| batch.items[b].offset != j.items[i].item.offset)
-            };
-            if renumbered {
-                batch = gallery_items(net, &url, &options, stop)
-                    .await
-                    .map_err(|e| walk_failed(e, stop))?;
-            }
-        }
         let fixed = {
             let mut j = lock(&run.job);
             j.stated = batch.stated;
@@ -2873,8 +2798,6 @@ impl Inner {
             Some(s) => (s, None),
             None => load_folder(&self.ctx.lib, url, kind).map_err(|e| e.to_string())?,
         };
-        self.jar
-            .reload_if_changed(&|k: &str| (self.env)(k), &self.start_dir, now_ms());
         let settings = self.fresh_settings().map_err(|e| e.to_string())?;
         let words = TitleWords {
             skip: settings.skip_words,
@@ -3479,7 +3402,7 @@ impl Inner {
     fn reload_sites(&self) -> Vec<DefError> {
         self.forget_site_prefs();
         let lib = &self.ctx.lib;
-        let mut reg = sites::load(lib, &profiles_of(lib));
+        let mut reg = sites::load(lib);
         if let Some(h) = self.hook() {
             reg.set_plugin_sites(h.sites());
         }
@@ -3609,14 +3532,6 @@ impl Inner {
     async fn test_site(&self, url: &str, stop: &Stop) -> Result<SiteTest, String> {
         downloadable(url)?;
         let (def, asked) = match self.resolve_fresh(url) {
-            // the owner's profiles.json settings read it: named, and nothing is asked for
-            Resolved::Def(d) if d.source == Source::Profile => {
-                return Ok(SiteTest {
-                    page_reader: true,
-                    definition: Some(d.id.clone()),
-                    ..SiteTest::default()
-                });
-            }
             Resolved::Def(d) => (d, 0),
             Resolved::Plugin(p) => {
                 let Some(r) = self.plugin_by_id(p.id()) else {
@@ -3903,7 +3818,8 @@ mod tests {
         let data = d.path().join("data");
         std::fs::create_dir_all(data.join("images")).unwrap();
         let lib = Arc::new(OpenLibrary::open(data, &|_| None, None).unwrap());
-        let dl = Downloads::start(lib, Arc::new(|_: &str| None), d.path().to_path_buf()).unwrap();
+        let env: Env = Arc::new(|_: &str| None);
+        let dl = Downloads::start(lib, &env).unwrap();
         let own = d.path().join("own");
         // one running: the next is refused at once, and nothing is spawned for it
         dl.model_running.store(true, Ordering::SeqCst);

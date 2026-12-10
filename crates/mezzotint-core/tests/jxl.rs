@@ -190,7 +190,7 @@ fn jxl_not_converted_to_webp() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("images")).unwrap();
     let lib = Library::locate(dir.path().to_path_buf(), &|_| None, None).unwrap();
-    let mut settings: DownloadSettings = read_settings(&lib, None, &|_| None).unwrap();
+    let mut settings: DownloadSettings = read_settings(&lib, None).unwrap();
     settings.convert_to_webp = true;
     settings.strip_exif = true;
     let p = prepare_for_disk(bytes.clone(), "image/jxl", &settings).unwrap();

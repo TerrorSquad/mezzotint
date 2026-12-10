@@ -779,7 +779,7 @@ saved before.
 - what Search by look notes of each picture (its colours and its look), kept in the index, and the pairs you \
 marked not the same.
 
-Each sealed file is AES-256-GCM and starts `STILLRM1`; a changed or cut file won't open, and a wrong key opens \
+Each sealed file is AES-256-GCM and starts `MZTSEAL1`; a changed or cut file won't open, and a wrong key opens \
 nothing. A passphrase wraps the key under Argon2id (m 64 MiB, t 3, p 4). A [backup](help:backup) carries that \
 passphrase file, so whoever holds the backup can try passphrases against it, each guess slowed by Argon2id: a new \
 passphrase is at least 12 characters.
@@ -801,7 +801,7 @@ Where Mezzotint looks for the key, in this order: the `MEZZOTINT_KEY` setting, t
 asks for the passphrase, or the recovery key with Use the recovery key under the field, and can save the key in \
 the keychain; **Where Mezzotint looked** under the field lists those places, and **Open another folder…** opens a \
 different library instead. The keychain keeps each library's key under the library's id \
-(`stillroom/library-id.json`): a copied or moved library finds its key there again by itself, but if that file is \
+(`mezzotint/library-id.json`): a copied or moved library finds its key there again by itself, but if that file is \
 lost, type the passphrase or recovery key once and save it again. A library encrypted before Mezzotint asked for a \
 [passphrase](help:passphrase), with none set since, asks for its recovery key.
 
@@ -982,13 +982,12 @@ window is covered or the library locked, and a failed one only says so on About.
 and itself, then opens as on a first start, with this folder suggested. Before anything goes, it lists what it \
 removes, with sizes, and what stays.
 
-What goes: Mezzotint's own folder in the library (`stillroom/`: the index, your settings, waiting downloads, saved \
-searches, smart folders, rules, plugins and what you've seen), the thumbnails it made, the keychain entries it saved \
+What goes: Mezzotint's own folder in the library (`mezzotint/`: the index, your settings, waiting downloads, smart \
+folders, rules, plugins and what you've seen), the thumbnails it made, the keychain entries it saved \
 for this library when the key is forgotten, and its own files for this computer (the desktop settings, start at \
 login and the library it remembers).
 
-What stays: your galleries and every picture in them, the Trash, collections, the files Mezzotint only reads \
-(`settings.json`, `cookies.txt`, `sessions/`), your `.env`, your backups, and Mezzotint itself with its menu entry \
+What stays: your galleries and every picture in them, the Trash, collections, your `.env`, your backups, and Mezzotint itself with its menu entry \
 (`mezzotint --uninstall-desktop` or your package manager removes those). Your own site definitions stay unless you \
 tick **Also remove my site definitions**.
 
@@ -1161,7 +1160,7 @@ forget the passphrase, the pictures can never be opened again.
 
 Every file is sealed, gallery by gallery, and folder names become random ids. You can stop and carry on later; \
 until it ends the library doesn't open. Thumbnails and the index are made again afterwards (with Search by \
-look on, it looks at every picture again). Site sign-ins (`sessions/`) are sealed too. Anything in the \
+look on, it looks at every picture again). Anything in the \
 thumbnails folder that isn't Mezzotint's thumbnails stops it before it starts, with a list to move out. When it \
 ends, no readable file of the library is left in its folder, but see [what encryption protects](help:encryption) about \
 copies a disk may keep.",
@@ -1207,9 +1206,7 @@ press **Restore**. Each comes back as a new gallery beside what the library hold
 Undo sets them aside again.
 
 A backup is for one library and its recovery key. It carries the [passphrase](help:passphrase) too, so it opens with \
-either, and a restore brings the passphrase back to a library that has none (never over one it has). After you [change the key](help:change-key), back up into a new, empty folder. \
-Mezzotint's settings for downloads (`settings.json`, `profiles.json`) and site sign-ins \
-(`sessions/`) aren't in a backup.
+either, and a restore brings the passphrase back to a library that has none (never over one it has). After you [change the key](help:change-key), back up into a new, empty folder.
 
 A [rebuild file](help:rebuild) is a far smaller copy: no pictures, only where each gallery came from, so a \
 library can be downloaded again from it.",
@@ -1449,7 +1446,7 @@ The results are rankings by likeness, best first, and they can be wrong: a pictu
 what you asked for.
 
 What it notes of each picture stays in the library's index, sealed with the key in an encrypted library. The model \
-files are not sealed (they are public), so their presence in the library's stillroom/models folder shows that \
+files are not sealed (they are public), so their presence in the library's mezzotint/models folder shows that \
 Search by look was turned on. Turning it off keeps both, so turning it on again goes on where it left off; to \
 remove the model, remove that models folder.",
         place: Some(Place::Settings),
@@ -2180,8 +2177,12 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "A library made by an earlier version of Mezzotint doesn't open in this one: export what you want to keep \
+with the earlier version first, then add it to a new library.",
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \
 any number. Smaller pictures aren't downloaded, and Mezzotint stops reading one as soon as it knows its size.",
+            "Download settings and site sign-ins now come only from Mezzotint's own settings: files other programs \
+left in the library folder are no longer read.",
             "Upscale…, in a picture's menu, adds a copy twice or four times as big, its detail filled in by a model; the \
 original stays. It needs a small upscale model, downloaded from Settings › Search by look.",
             "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \
@@ -2194,16 +2195,15 @@ from one, and so does Rebuild from a file… on the first start.",
             "Duplicates lists every pair in a strip on the left: click one, or use the up and down arrows, to go from \
 pair to pair. The choices moved to the toolbar, each picture's details sit under it clear of the notes, and a pair you \
 decided keeps its row with a tick until you undo it.",
-            "Saved searches are smart folders now: Save beside a search makes a smart folder, and the searches you \
-saved are in the sidebar under Smart folders, each opening where you saved it.",
+            "Saved searches are smart folders now: Save beside a search makes a smart folder in the sidebar, \
+opening where you saved it.",
             "Statistics moved to Settings, as its own page: open it there or from the palette. Galleries' More \
 menu no longer lists it.",
             "Plugins no longer shows a Directory tab: the plugin directory isn't open yet, and the tab only said so. \
 It comes back when the directory opens.",
-            "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it. A key you gave \
-Surprise mix now runs Surprise me.",
+            "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it.",
             "Same colour and Similar colour are one action, Find this colour: pictures mostly the colour you picked or \
-one close to it, with the colour itself first. A key you gave Same colour now runs it.",
+one close to it, with the colour itself first.",
             "Settings, Downloads has Pages a minute and Pictures a minute: how many requests Mezzotint makes to \
 each site a minute, pages and pictures apart. Both are off until you set them.",
             "Start over shows the words to type in bold, and the field's hint now reads delete everything when \
@@ -2227,8 +2227,6 @@ show saved faster plays at 250 ms.",
             "Filmstrip and bars has two choices, Fade when idle and Stay: See-through is gone, and a viewer set to it \
 fades.",
             "In Find its galleries, a click anywhere on a gallery's row ticks or unticks it, not only on the box.",
-            "Stillroom is now called Mezzotint. Your library opens as before. Settings in the environment are now \
-named MEZZOTINT_KEY and so on, and the bookmarklet sends mezzotint:// links: drag it to your bookmarks again.",
             "Mezzotint is open source, under the GPL. Settings › About can check GitHub for a newer version once a \
 day: turn on Check for updates (it starts off).",
             "An empty library offers Add sample pictures: 92 public-domain artworks to try Mezzotint on.",

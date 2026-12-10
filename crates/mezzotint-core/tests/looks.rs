@@ -32,7 +32,11 @@ fn data(root: &Path, k: Option<&str>) -> PathBuf {
     let data = root.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(k) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     data
 }
@@ -566,7 +570,7 @@ fn keyed_rows_in_sqlcipher() {
     let mut row: Vec<u8> = lab.iter().flat_map(|v| v.to_le_bytes()).collect();
     row.push(255);
     drop(lib);
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     let mut seen = 0;
     for name in ["index.db", "index.db-wal"] {
         let Ok(bytes) = std::fs::read(own.join(name)) else {
@@ -673,7 +677,7 @@ fn looks_survive_index_rebuild() {
     drop(lib);
     // an index version change rebuilds the pictures from the files; the looks rows stay, and the first round's
     // sync lists the pictures again before its prune, so nothing is looked at again
-    let db = rusqlite::Connection::open(data.join("stillroom/index.db")).unwrap();
+    let db = rusqlite::Connection::open(data.join("mezzotint/index.db")).unwrap();
     db.execute_batch("PRAGMA user_version = 1").unwrap();
     drop(db);
     let lib = open(&data, None);

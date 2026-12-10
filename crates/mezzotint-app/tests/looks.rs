@@ -310,7 +310,7 @@ fn download_needs_click(cx: &mut TestAppContext) {
     });
     assert!(hits.load(Ordering::SeqCst) >= 1, "the click asked");
     assert!(painted(cx).contains("The download didn't match; nothing was kept"));
-    let dir = data.join("stillroom/models/clip-vit-b32");
+    let dir = data.join("mezzotint/models/clip-vit-b32");
     let kept: Vec<_> = std::fs::read_dir(&dir).map_or_else(|_| Vec::new(), |r| r.flatten().collect());
     assert!(kept.is_empty(), "nothing kept: {kept:?}");
     assert!(

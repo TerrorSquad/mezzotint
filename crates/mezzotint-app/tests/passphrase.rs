@@ -32,7 +32,7 @@ fn frames(cx: &mut VisualTestContext) {
 }
 
 fn file(data: &Path) -> PathBuf {
-    data.join("stillroom").join(FILE)
+    data.join("mezzotint").join(FILE)
 }
 
 fn type_into_key_field(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, text: &str) {

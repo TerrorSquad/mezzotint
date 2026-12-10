@@ -1,6 +1,6 @@
 [package]
-name = "stillroom-plugin-psd"
-description = "A first-party example Stillroom plugin: shows Photoshop (PSD) files by their flattened composite"
+name = "mezzotint-plugin-psd"
+description = "A first-party example Mezzotint plugin: shows Photoshop (PSD) files by their flattened composite"
 edition = "2024"
 version = "0.1.0"
 license = "GPL-3.0-or-later"

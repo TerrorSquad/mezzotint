@@ -20,7 +20,7 @@ window under Xvfb with it.
   tiles are uniform, only visible rows are built, and the visible range goes straight to the thumbnail scheduler.
 - The key can live in the system keychain through GPUI's own `read_credentials` / `write_credentials` (oo7 / Secret
   Service on Linux, Keychain on macOS), already in the dependency tree: no `keyring` crate. The entry is URL
-  `stillroom://library-key`, username `MEZZOTINT_KEY`. It is read only when env and `.env` give no key and the library is
+  `mezzotint://library-key/<library id>` (per library since ADR 0016), username `MEZZOTINT_KEY`. It is read only when env and `.env` give no key and the library is
   encrypted (`<data>/key-check` exists), so a plain library never prompts the keychain; it is written only from the
   Key needed screen after the key opens `key-check`. mezzotint-core stays GUI- and keychain-free.
 

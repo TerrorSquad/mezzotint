@@ -8,10 +8,10 @@ use zeroize::Zeroizing;
 
 /// The keychain entry: this URL then `/<library id>`, username `MEZZOTINT_KEY`, the base64 key as the secret. Each
 /// library has its own entries (`keychain_url`), so nothing done for one library touches another's key.
-pub const KEYCHAIN_URL: &str = "stillroom://library-key";
-pub const KEYCHAIN_USER: &str = "STILLROOM_KEY";
+pub const KEYCHAIN_URL: &str = "mezzotint://library-key";
+pub const KEYCHAIN_USER: &str = "MEZZOTINT_KEY";
 /// A conversion's new key, until its commit: then the main entry takes it and this one goes (`/<library id>` too).
-pub const KEYCHAIN_NEXT_URL: &str = "stillroom://library-key-next";
+pub const KEYCHAIN_NEXT_URL: &str = "mezzotint://library-key-next";
 
 /// This library's keychain entry under `base` (`KEYCHAIN_URL` or `KEYCHAIN_NEXT_URL`): `<base>/<library id>`. None
 /// while the library has no id (nothing was ever saved for it) or its id file is damaged; with `make`, an id is made
@@ -27,15 +27,13 @@ pub fn keychain_url(base: &str, data_dir: &Path, make: bool) -> Option<String> {
 }
 
 /// Where this library's key under `base` may be when its own entry is empty: its earlier ids' entries (a copied or
-/// moved folder), then `base` itself (the one entry every library shared before entries were per library).
+/// moved folder, ADR 0019).
 #[must_use]
 pub fn keychain_fallbacks(base: &str, data_dir: &Path) -> Vec<String> {
-    let mut out: Vec<String> = mezzotint_core::backup::earlier_library_ids(data_dir)
+    mezzotint_core::backup::earlier_library_ids(data_dir)
         .into_iter()
         .map(|id| format!("{base}/{id}"))
-        .collect();
-    out.push(base.to_string());
-    out
+        .collect()
 }
 
 /// Whether `text` is a key that opens this library as the entry `base` means: `key-check` for the main entry, the
@@ -284,7 +282,7 @@ mod tests {
         assert!(!wants_keychain(d.path()), "a plain library never asks the keychain");
         write_stored(
             &d.path().join("key-check"),
-            b"stillroom-key-check-v1",
+            mezzotint_core::key::CHECK_TEXT,
             Some(&Key::parse(K1).unwrap()),
         )
         .unwrap();
@@ -296,7 +294,12 @@ mod tests {
         use mezzotint_core::passphrase::{Params, set};
         let d = tempfile::tempdir().unwrap();
         let right = Key::parse(K1).unwrap();
-        write_stored(&d.path().join("key-check"), b"stillroom-key-check-v1", Some(&right)).unwrap();
+        write_stored(
+            &d.path().join("key-check"),
+            mezzotint_core::key::CHECK_TEXT,
+            Some(&right),
+        )
+        .unwrap();
         let is = |t: &Typed, k: &str| matches!(t, Typed::Key(got) if got.name_hmac(b"x") == Key::parse(k).unwrap().name_hmac(b"x"));
         // no passphrase: a key goes on to the open (which checks it), anything else isn't a key
         assert!(is(&typed_key(d.path(), K2), K2));
@@ -314,7 +317,7 @@ mod tests {
             "a wrong key says the same"
         );
         assert!(matches!(typed_key(d.path(), "short"), Typed::Wrong));
-        std::fs::write(d.path().join("stillroom/passphrase.json"), "{}").unwrap();
+        std::fs::write(d.path().join("mezzotint/passphrase.json"), "{}").unwrap();
         assert!(matches!(typed_key(d.path(), "a long passphrase"), Typed::Damaged));
         assert!(
             matches!(typed_key(d.path(), K2), Typed::Wrong),
@@ -331,7 +334,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         write_stored(
             &d.path().join("key-check-next"),
-            b"stillroom-key-check-v1",
+            mezzotint_core::key::CHECK_TEXT,
             Some(&Key::parse(K2).unwrap()),
         )
         .unwrap();
@@ -367,42 +370,13 @@ mod tests {
             !may_save_in_keychain(d.path(), &right),
             "a plain library has nothing to check a key against"
         );
-        write_stored(&d.path().join("key-check"), b"stillroom-key-check-v1", Some(&right)).unwrap();
-        assert!(may_save_in_keychain(d.path(), &right));
-        assert!(!may_save_in_keychain(d.path(), &Key::parse(K2).unwrap()));
-    }
-
-    /// A library whose `library-id.json` was written before ADR 0019 (the unsalted folder digest) finds the same
-    /// keychain entries after the digest was salted: its id never changes, and no other library's entry is named.
-    #[test]
-    fn keychain_entry_survives_digest_upgrade() {
-        use super::{KEYCHAIN_NEXT_URL, KEYCHAIN_URL, keychain_fallbacks, keychain_url};
-        use sha2::Digest;
-        let d = tempfile::tempdir().unwrap();
-        let real = std::fs::canonicalize(d.path()).unwrap();
-        let folder = sha2::Sha256::digest(real.to_string_lossy().as_bytes())[..16]
-            .iter()
-            .fold(String::new(), |mut s, b| {
-                use std::fmt::Write;
-                let _ = write!(s, "{b:02x}");
-                s
-            });
-        let id = "00112233445566778899aabbccddeeff";
-        std::fs::create_dir(d.path().join("stillroom")).unwrap();
-        std::fs::write(
-            d.path().join("stillroom/library-id.json"),
-            format!("{{\"id\":\"{id}\",\"folder\":\"{folder}\",\"was\":[]}}"),
+        write_stored(
+            &d.path().join("key-check"),
+            mezzotint_core::key::CHECK_TEXT,
+            Some(&right),
         )
         .unwrap();
-        let want = format!("{KEYCHAIN_URL}/{id}");
-        assert_eq!(keychain_url(KEYCHAIN_URL, d.path(), false), Some(want.clone()));
-        assert_eq!(keychain_url(KEYCHAIN_URL, d.path(), true), Some(want));
-        assert_eq!(
-            keychain_url(KEYCHAIN_NEXT_URL, d.path(), false),
-            Some(format!("{KEYCHAIN_NEXT_URL}/{id}"))
-        );
-        assert_eq!(keychain_fallbacks(KEYCHAIN_URL, d.path()), [KEYCHAIN_URL]);
-        let now = std::fs::read_to_string(d.path().join("stillroom/library-id.json")).unwrap();
-        assert!(!now.contains(&folder), "upgraded in place: {now}");
+        assert!(may_save_in_keychain(d.path(), &right));
+        assert!(!may_save_in_keychain(d.path(), &Key::parse(K2).unwrap()));
     }
 }

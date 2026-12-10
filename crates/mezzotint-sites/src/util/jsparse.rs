@@ -1,4 +1,4 @@
-//! What JS does with a string where http.ts leans on it: `\s` and `trim()`, `Number(s)` and V8's
+//! What JS does with a string where reading HTTP headers leans on it: `\s` and `trim()`, `Number(s)` and V8's
 //! `Date.parse(s)`. Retry-After can be any text a server sends, and V8 reads odd text as a date
 //! ("key_name-1" is 1 January 2001), so the date parser follows V8's (src/date/dateparser-inl.h).
 

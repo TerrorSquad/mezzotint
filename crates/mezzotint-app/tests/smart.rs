@@ -413,7 +413,7 @@ fn tag_group_name_esc_keeps_name(cx: &mut TestAppContext) {
 #[cfg(unix)]
 fn read_only(data: &Path, on: bool) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     let mode = if on { 0o555 } else { 0o755 };
     std::fs::set_permissions(&own, std::fs::Permissions::from_mode(mode)).unwrap();
     if on && std::fs::write(own.join("probe"), b"").is_ok() {

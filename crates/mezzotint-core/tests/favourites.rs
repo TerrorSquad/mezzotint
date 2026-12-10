@@ -27,7 +27,11 @@ fn open(keyed: bool) -> (tempfile::TempDir, OpenLibrary) {
     std::fs::create_dir_all(d.path().join("images")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        std::fs::write(d.path().join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            d.path().join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let lib = OpenLibrary::open(d.path().to_path_buf(), &no_env, key).unwrap();
     (d, lib)
@@ -89,7 +93,7 @@ fn load_save_round_trip() {
     let raw = std::fs::read_to_string(&file).unwrap();
     assert!(
         !raw.contains('\n') && raw.contains("\"stoppedOn\""),
-        "compact JSON in the reference's names"
+        "compact JSON in camelCase names"
     );
 }
 
@@ -138,7 +142,7 @@ fn folder_file_sealed_and_keyed() {
     );
     assert!(!name.contains("example"));
     let bytes = std::fs::read(&file).unwrap();
-    assert!(bytes.starts_with(b"STILLRM1"));
+    assert!(bytes.starts_with(mezzotint_core::sealed::SEALED_MAGIC));
     assert_eq!(load_folder(&lib, F1, kind(F1)).unwrap().0, s);
     assert_eq!(list_folders(&lib).unwrap()[0].url, F1);
 
@@ -148,7 +152,7 @@ fn folder_file_sealed_and_keyed() {
     assert!(load_folder(&lib, F1, kind(F1)).is_err());
     assert!(list_folders(&lib).is_err());
     assert_eq!(std::fs::read(&file).unwrap(), other);
-    let names: Vec<_> = std::fs::read_dir(d.path().join("stillroom/favourites"))
+    let names: Vec<_> = std::fs::read_dir(d.path().join("mezzotint/favourites"))
         .unwrap()
         .collect();
     assert_eq!(names.len(), 1, "nothing set aside");

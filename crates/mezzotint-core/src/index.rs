@@ -1,4 +1,4 @@
-//! Mezzotint's own index of the library (ADR 0002): `<data>/stillroom/index.db`, `SQLCipher` with the db sub-key when a
+//! Mezzotint's own index of the library (ADR 0002): `<data>/mezzotint/index.db`, `SQLCipher` with the db sub-key when a
 //! key is loaded. A gallery's rows are read again
 //! from its files whenever its stamp changes. It is only a cache: the files stay the truth.
 
@@ -155,8 +155,8 @@ fn ms(t: SystemTime) -> u128 {
 /// A gallery's stamp: modification times (ms) of the gallery folder, each STAMPED file (0 when missing) and
 /// `thumbs/<gallery>` (0 when missing), joined with ':'. '' when any is from the last 2 s, or the folder is gone:
 /// read again.
-// ponytail: no onlyUnindexedChanged, so writing a file the index doesn't read (hashes.json, upscaled.json) resyncs
-// the gallery; port it if that shows up after a near-copy search over a big library.
+// ponytail: any write in the folder counts, so writing a file the index doesn't read resyncs the
+// gallery; skip files the index doesn't read if that shows up after a big library's edits.
 #[must_use]
 pub fn stamp(lib: &Library, gallery: &str) -> String {
     let dir = lib.images_dir.join(gallery);
@@ -427,7 +427,7 @@ impl Index {
     }
 
     /// Every starred picture of the galleries `shown` lists, with its gallery: galleries newest first, each in
-    /// gallery order (the library format's reference order).
+    /// gallery order.
     pub(crate) fn starred(&self, shown: Shown) -> Result<Vec<(String, Picture)>, LibraryError> {
         let rows = self
             .db
@@ -441,7 +441,7 @@ impl Index {
         Ok(rows)
     }
 
-    /// The reference's `pictureFrom`: a picture of another gallery than `except` downloaded from `src`, as indexed.
+    /// A picture of another gallery than `except` downloaded from `src`, as indexed.
     pub(crate) fn picture_from(&self, src: &str, except: &str) -> Result<Option<(String, String)>, LibraryError> {
         Ok(self
             .db

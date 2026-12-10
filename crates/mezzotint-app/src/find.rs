@@ -1,5 +1,5 @@
 //! The Find panel, beside the Downloads screen's job list: the galleries a favourites folder or organizer points at,
-//! listed as the engine finds them, to tick before anything downloads (the reference's `FavouritesPreview`). New
+//! listed as the engine finds them, to tick before anything downloads. New
 //! ones start ticked unless the library or the download list has them, or Settings' word lists skip them; after that
 //! the owner's tick stands. Download stops the read and queues only the ticked galleries. A read the site stopped
 //! with a check, or the owner stopped, carries on; a finished one can be read again or forgotten (the Downloads
@@ -22,6 +22,7 @@ use gpui_kit::{
     ParentElement as _, Pixels, Render, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _,
     UniformListScrollHandle, WeakEntity, Window, div, px, rems, uniform_list,
 };
+use mezzotint_core::download::favourites::read::CHECK_ADVICE;
 use mezzotint_core::download::favourites::{FavouritesRead, FindHow, FoundGallery, Known};
 use mezzotint_core::download::queue::Downloads;
 use std::borrow::Cow;
@@ -95,7 +96,7 @@ pub const FIND_EMPTY: &str = "This page lists no galleries. A favourites folder'
                               https://example.org/showfavorites.php?userid=1&folderid=2, and an organizer's like \
                               https://example.org/organizer/12/its-name.";
 
-/// How the read is going, in the reference's words (`FavouritesPreview`'s `status`).
+/// How the read is going, in a line: pages read, photos seen, galleries found.
 #[must_use]
 pub fn status_line(r: &FavouritesRead) -> String {
     let organizer = r.what == "organizer";
@@ -502,7 +503,7 @@ impl FindView {
     }
 }
 
-/// "organizer" for an organizer, else "folder" (the reference's `what`, short).
+/// "organizer" for an organizer, else "folder": the short word the panel's lines use.
 #[must_use]
 pub fn noun(url: &str) -> &'static str {
     if mezzotint_core::ports::list_pages::list_page_of(url).is_some_and(|k| k.what == "organizer") {
@@ -543,9 +544,8 @@ pub fn stopped_text(r: &FavouritesRead) -> Option<(&'static str, String)> {
         "Reading stopped"
     };
     let mut said = vec![error];
-    // the M5 ruling: no browser here, so the way past a check is the owner's own browser and its cookies
-    if r.check.is_some() && !said[0].contains("cookies.txt") {
-        said.push("Get past the check in a browser, export cookies.txt, then Carry on.".into());
+    if r.check.is_some() && !said[0].contains(CHECK_ADVICE) {
+        said.push(CHECK_ADVICE.into());
     }
     said.extend(r.pace.clone());
     if !r.galleries.is_empty() {
@@ -891,7 +891,7 @@ impl Render for FindView {
 
 #[cfg(test)]
 mod tests {
-    use super::{download_label, noun, plural, status_line, stopped_text};
+    use super::{CHECK_ADVICE, download_label, noun, plural, status_line, stopped_text};
     use mezzotint_core::download::favourites::Check;
     use mezzotint_core::download::favourites::{FavouritesRead, FoundGallery};
     use mezzotint_core::ports::favourites::Holds;
@@ -916,7 +916,7 @@ mod tests {
     }
 
     #[test]
-    fn status_in_the_references_words() {
+    fn status_line_says_how_the_read_goes() {
         let r = |pages, photos, done, finished| FavouritesRead {
             what: "favourites folder",
             pages,
@@ -981,10 +981,10 @@ mod tests {
         };
         let (title, said) = stopped_text(&r).unwrap();
         assert_eq!(title, "The site showed a check");
-        assert!(said.ends_with("Get past the check in a browser, export cookies.txt, then Carry on."));
-        r.error = Some("x. Get past the check in a browser, export cookies.txt, then Carry on.".into());
+        assert!(said.ends_with(CHECK_ADVICE));
+        r.error = Some(format!("x. {CHECK_ADVICE}"));
         assert_eq!(
-            stopped_text(&r).unwrap().1.matches("cookies.txt").count(),
+            stopped_text(&r).unwrap().1.matches(CHECK_ADVICE).count(),
             1,
             "said once"
         );

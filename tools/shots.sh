@@ -107,7 +107,7 @@ cat >"$work/run.sh" <<'INNER'
 set -euo pipefail
 app=$1 data=$2 out=$3 home=$4 site=$5 scale=$6 suffix=$7 family=$8
 theme() {
-  python3 -I - "$data/stillroom/prefs.json" "$@" <<'PY'
+  python3 -I - "$data/mezzotint/prefs.json" "$@" <<'PY'
 import json, os, sys
 path, theme = sys.argv[1], sys.argv[2]
 prefs = json.load(open(path)) if os.path.exists(path) else {}
@@ -231,7 +231,7 @@ for theme in light dark; do
   xdotool type --delay 20 "$site/organizer/1830/hokusai"
   at "${download[@]}"
   for _ in $(seq 60); do
-    grep -qs '"readAt"' "$data"/stillroom/favourites/* && break
+    grep -qs '"readAt"' "$data"/mezzotint/favourites/* && break
     sleep 0.5
   done
   shot find 3

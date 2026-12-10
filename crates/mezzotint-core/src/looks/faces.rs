@@ -19,13 +19,13 @@ pub static FILES: &[ModelFile] = &[ModelFile {
     sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
 }];
 
-/// The model's folder under `<data>/stillroom/`.
+/// The model's folder under `<data>/mezzotint/`.
 pub const DIR: &str = "models/yunet";
 const WHAT: &str = "face model";
 /// The side the model reads: the picture fitted inside it at the top left, the rest black.
 const SIDE: usize = 640;
 const STRIDES: [usize; 3] = [8, 16, 32];
-/// The least score a face is kept at (as Loupe's default sensitivity).
+/// The least score a face is kept at: lower finds more faces, and more that are none.
 pub const MIN_SCORE: f32 = 0.6;
 /// Two faces overlapping more than this are one (the surer kept).
 const SAME_FACE: f32 = 0.3;

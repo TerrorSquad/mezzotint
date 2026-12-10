@@ -93,8 +93,8 @@ fn setup() -> Setup {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let settings = read_settings(lib.paths(), None).unwrap();
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts {
@@ -259,7 +259,7 @@ fn fetch_model_stopped_writes_nothing() {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
     let env: Env = Arc::new(no_env);
-    let dl = Downloads::start(lib, env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib, &env).unwrap();
     let own = d.path().join("own");
     let fetch = Arc::new(ModelFetch::default());
     let stop = Stop::new();

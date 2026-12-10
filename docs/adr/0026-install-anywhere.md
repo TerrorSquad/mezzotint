@@ -97,7 +97,7 @@ ruling 2026-11-29).
 - **The keychain: the host's Secret Service, not the Secret portal.** The `keyring` crate speaks Secret Service over
   the session bus. The portal would hand the app one master secret for a file store inside the sandbox, invisible to
   a native install, `mezzotint-cli` and the presence-checked unlock, and would need a second backend. Per-library
-  entry names (`stillroom://library-key/<id>`) already keep libraries apart.
+  entry names (`mezzotint://library-key/<id>`) already keep libraries apart.
 - **`mezzotint://` links come from the Flatpak's own desktop file** (`<app-id>.desktop`, `Exec=mezzotint %u`,
   `MimeType=x-scheme-handler/mezzotint;`), exported by Flatpak. `--install-desktop` and `--uninstall-desktop` refuse
   inside a Flatpak with "The Flatpak installs its own menu entry and link handler" (exit 2) and touch nothing: one

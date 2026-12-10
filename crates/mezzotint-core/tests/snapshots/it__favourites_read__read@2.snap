@@ -11,7 +11,7 @@ expression: "kept(&view, &state, &e.site.base)"
     "photos": 3,
     "done": 0,
     "capped": null,
-    "error": "3 photos in a row showed no gallery (captcha? (found a captcha box (g-recaptcha) on the page)): the site may be showing a check, on SITE/photo/703?captcha=1. Get past the check in a browser, export cookies.txt, then Carry on.",
+    "error": "3 photos in a row showed no gallery (captcha? (found a captcha box (g-recaptcha) on the page)): the site may be showing a check, on SITE/photo/703?captcha=1. Try again later with Carry on.",
     "check": {
       "site": "127.0.0.1",
       "url": "SITE/photo/703?captcha=1"

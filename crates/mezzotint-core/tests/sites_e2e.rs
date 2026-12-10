@@ -100,17 +100,16 @@ struct E {
     _d: tempfile::TempDir,
 }
 
-/// A library with these definition files (name, text) and `profiles.json`, the engine started on it.
-fn engine(defs: &[(&str, &str)], profiles: &Value, page_delay: u64) -> E {
+/// A library with these definition files (name, text), the engine started on it.
+fn engine(defs: &[(&str, &str)], page_delay: u64) -> E {
     engine_with(
         defs,
-        profiles,
         &json!({ "pageDelayMs": page_delay, "imageDelayMs": 0, "skipSimilar": 0 }),
     )
 }
 
 /// `engine` with these settings.
-fn engine_with(defs: &[(&str, &str)], profiles: &Value, settings: &Value) -> E {
+fn engine_with(defs: &[(&str, &str)], settings: &Value) -> E {
     mezzotint_core::download::fetch::RETRY_DELAY_MS.store(10, std::sync::atomic::Ordering::Relaxed);
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
@@ -122,15 +121,14 @@ fn engine_with(defs: &[(&str, &str)], profiles: &Value, settings: &Value) -> E {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), None).unwrap();
-    put("settings.json", settings);
-    put("profiles.json", profiles);
-    let dir = data.join("stillroom").join(USER_DIR);
+    put("test-downloads.json", settings);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in defs {
         std::fs::write(dir.join(name), text).unwrap();
     }
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     assert!(dl.sites().errors.is_empty(), "{:?}", dl.sites().errors);
     E {
         dl: Some(dl),
@@ -191,7 +189,7 @@ fn never_samples_or_thumbs(e: &E) {
 
 #[test]
 fn api_album_downloads() {
-    let e = engine(&[("api.toml", API)], &json!({}), 0);
+    let e = engine(&[("api.toml", API)], 0);
     let job = e.download("/album/21");
     assert_eq!(job.status, JobStatus::Done, "{job:?}");
     assert_eq!(job.definition.as_deref(), Some("album-api"));
@@ -218,7 +216,7 @@ fn api_album_downloads() {
 
 #[test]
 fn html_album_with_post_pages() {
-    let e = engine(&[("html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("html.toml", HTML)], 0);
     let job = e.download("/album/21");
     assert_eq!(job.status, JobStatus::Done, "{job:?}");
     assert_eq!(E::saved(&job), 21, "{job:?}");
@@ -243,7 +241,7 @@ fn html_album_with_post_pages() {
 
 #[test]
 fn post_page_server_error_is_retried_not_missing() {
-    let e = engine(&[("html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("html.toml", HTML)], 0);
     e.site.set(|k| k.fail_once = vec!["/photo/a3-1".into()]);
     let job = e.download("/album/3");
     assert_eq!(job.status, JobStatus::Done, "{job:?}");
@@ -253,7 +251,7 @@ fn post_page_server_error_is_retried_not_missing() {
 
 #[test]
 fn no_full_size_is_failed_not_sample() {
-    let e = engine(&[("api.toml", API)], &json!({}), 0);
+    let e = engine(&[("api.toml", API)], 0);
     e.site.set(|k| k.album.no_full = true);
     let job = e.download("/album/5");
     assert_eq!(job.items.len(), 5);
@@ -269,7 +267,7 @@ fn no_full_size_is_failed_not_sample() {
 fn hints_only_slow_down() {
     // the pace rules themselves: pace.rs's `hints_are_one_more_slow_source`; here the engine keeps to them
     let hinted = format!("{API}\n[pace]\npictures_at_once = 1\n");
-    let e = engine(&[("api.toml", &hinted)], &json!({}), 0);
+    let e = engine(&[("api.toml", &hinted)], 0);
     let job = e.download("/album/14");
     assert_eq!(E::saved(&job), 14);
     assert_eq!(e.site.max_in_flight(), 1);
@@ -289,7 +287,7 @@ paths = ['^/album/\d+$']
 [listing]
 css = "a.photo"
 "#;
-    let e = engine(&[("listing.toml", listing)], &json!({}), 0);
+    let e = engine(&[("listing.toml", listing)], 0);
     let dl = e.dl();
     assert!(
         dl.lists(&e.site.url("/gallery/1")),
@@ -321,7 +319,7 @@ next_css = "a[rel=next]"
 [pace]
 page_delay_ms = 300
 "#;
-    let e = engine(&[("listing.toml", listing)], &json!({}), 0);
+    let e = engine(&[("listing.toml", listing)], 0);
     let gaps = |e: &E| {
         let at: Vec<Instant> = e
             .site
@@ -343,7 +341,7 @@ page_delay_ms = 300
 fn probe_once_remembered() {
     let miss = family("fam-a", "{origin}/api/nothing");
     let hit = family("fam-b", "{origin}/api/album/1/photos?page=1");
-    let e = engine(&[("fam-a.toml", &miss), ("fam-b.toml", &hit)], &json!({}), 0);
+    let e = engine(&[("fam-a.toml", &miss), ("fam-b.toml", &hit)], 0);
     let job = e.download("/album/3");
     assert_eq!(job.definition.as_deref(), Some("fam-b"), "{job:?}");
     assert_eq!(E::saved(&job), 3);
@@ -362,7 +360,7 @@ fn probe_once_remembered() {
 #[test]
 fn remembered_family_reads_only_its_addresses() {
     let hit = family("fam-b", "{origin}/api/album/1/photos?page=1");
-    let e = engine(&[("fam-b.toml", &hit)], &json!({}), 0);
+    let e = engine(&[("fam-b.toml", &hit)], 0);
     // a page-reader download on the site before any family was found
     let before = e.download("/g/plain-3-800-0");
     assert_eq!(before.definition, None);
@@ -386,7 +384,6 @@ fn one_probe_per_site_at_a_time() {
     let hit = family("fam-b", "{origin}/api/album/1/photos?page=1");
     let e = engine_with(
         &[("fam-a.toml", &miss), ("fam-b.toml", &hit)],
-        &json!({}),
         &json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0, "galleriesPerSite": 3 }),
     );
     let urls: Vec<String> = ["/album/3", "/album/4", "/album/5"]
@@ -409,7 +406,7 @@ fn shutdown_ends_waited_reads() {
     // a definition whose list page never answers, and a listing that never answers
     let slow = API.replace("/api/album/{album}/photos?page={page}", "/never?a={album}&page={page}");
     let listing = LISTING.replace("^/albums$", "^/never$");
-    let mut e = engine(&[("api.toml", &slow), ("listing.toml", &listing)], &json!({}), 0);
+    let mut e = engine(&[("api.toml", &slow), ("listing.toml", &listing)], 0);
     let dl = e.dl.take().unwrap();
     let (test_url, listing_url) = (e.site.url("/album/3"), e.site.url("/never"));
     let (d1, d2) = (dl.clone(), dl.clone());
@@ -442,7 +439,7 @@ fn with_fallback() -> String {
 #[test]
 fn fallback_on_401_only() {
     let api = with_fallback();
-    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], 0);
     e.site.set(|k| k.album.api_status = Some(401));
     let job = e.download("/album/7");
     assert_eq!(job.status, JobStatus::Done, "{job:?}");
@@ -467,7 +464,7 @@ fn fallback_on_401_only() {
 #[test]
 fn fallback_not_on_captcha() {
     let api = with_fallback();
-    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], 0);
     e.site.set(|k| k.album.api_captcha = true);
     let job = e.download("/album/7");
     assert_eq!(job.status, JobStatus::Failed);
@@ -482,7 +479,7 @@ fn fallback_not_on_captcha() {
 #[test]
 fn login_redirect_fails_job() {
     let api = with_fallback();
-    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], 0);
     e.site.set(|k| k.album.api_redirect = Some("/login".into()));
     let job = e.download("/album/7");
     assert_eq!(job.status, JobStatus::Failed);
@@ -494,7 +491,7 @@ fn login_redirect_fails_job() {
 
 #[test]
 fn off_site_redirect_refused() {
-    let e = engine(&[("api.toml", API)], &json!({}), 0);
+    let e = engine(&[("api.toml", API)], 0);
     let port = e.site.port;
     e.site
         .set(|k| k.album.api_redirect = Some(format!("http://localhost:{port}/elsewhere?x=1")));
@@ -512,7 +509,7 @@ fn errors_redacted() {
         "/api/album/{album}/photos?page={page}",
         "/nope/{album}?q=secret&page={page}",
     );
-    let e = engine(&[("api.toml", &def)], &json!({}), 0);
+    let e = engine(&[("api.toml", &def)], 0);
     let job = e.download("/album/7");
     assert_eq!(job.status, JobStatus::Failed);
     let error = job.error.unwrap();
@@ -528,7 +525,7 @@ fn errors_redacted() {
 
 #[test]
 fn definition_requests_on_lanes() {
-    let e = engine(&[("api.toml", API)], &json!({}), 120);
+    let e = engine(&[("api.toml", API)], 120);
     let job = e.download("/album/21");
     assert_eq!(E::saved(&job), 21);
     let hits = e.site.hits();
@@ -547,7 +544,7 @@ fn definition_requests_on_lanes() {
 
 #[test]
 fn no_definition_uses_scraper_walk() {
-    let e = engine(&[("api.toml", API)], &json!({}), 0);
+    let e = engine(&[("api.toml", API)], 0);
     let job = e.download("/g/plain-3-800-0");
     assert_eq!(job.status, JobStatus::Done, "{job:?}");
     assert_eq!(job.definition, None);
@@ -556,25 +553,8 @@ fn no_definition_uses_scraper_walk() {
 }
 
 #[test]
-fn profile_wins_over_family() {
-    let fam = family("fam-b", "{origin}/api/album/1/photos?page=1");
-    let e = engine(
-        &[("fam-b.toml", &fam)],
-        &json!({ "127.0.0.1": { "selector": "div.photos" } }),
-        0,
-    );
-    let job = e.download("/album/3");
-    assert_eq!(job.definition, None, "{job:?}");
-    assert_eq!(job.selector, "div.photos");
-    assert!(e.hits("/api/").is_empty(), "probed: {:?}", e.hits("/api/"));
-    // a Test names the profile, not the general reader
-    let t = e.dl().test_site(&e.site.url("/album/3")).unwrap();
-    assert!(t.page_reader && t.definition.as_deref() == Some("127.0.0.1"), "{t:?}");
-}
-
-#[test]
 fn definition_off_fails_job_clearly() {
-    let e = engine(&[("api.toml", API)], &json!({}), 0);
+    let e = engine(&[("api.toml", API)], 0);
     let job = e.download("/album/2");
     assert_eq!(job.definition.as_deref(), Some("album-api"));
     sites::set_on(&e.lib, "album-api", false).unwrap();
@@ -593,7 +573,7 @@ fn definition_off_fails_job_clearly() {
 
 #[test]
 fn test_site_reads_pages_only() {
-    let e = engine(&[("html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("html.toml", HTML)], 0);
     let t = e.dl().test_site(&e.site.url("/album/21")).unwrap();
     assert_eq!(t.problem, None, "{t:?}");
     assert_eq!(t.definition.as_deref(), Some("album-html"));
@@ -628,7 +608,7 @@ fn test_site_reads_pages_only() {
 
 #[test]
 fn listing_subscription_with_definition() {
-    let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], &json!({}), 0);
+    let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], 0);
     let url = e.site.url("/albums");
     let id = e.dl().watch(&url, 24, false).unwrap();
     let sub = |e: &E| e.dl().watches().into_iter().find(|s| s.id == id).unwrap();
@@ -675,9 +655,9 @@ fn check_now(e: &E, id: &str) {
 #[test]
 fn listing_watched_through_a_definition_fails_when_it_is_off() {
     // the generic listing's pattern would take every album link the definition's selector never read
-    let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], &json!({}), 0);
+    let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], 0);
     std::fs::write(
-        e.data.join("stillroom/prefs.json"),
+        e.data.join("mezzotint/prefs.json"),
         json!({ "galleryPattern": "/album/{id}" }).to_string(),
     )
     .unwrap();
@@ -698,7 +678,7 @@ fn listing_watched_through_a_definition_fails_when_it_is_off() {
 
 #[test]
 fn empty_first_listing_read_is_no_baseline() {
-    let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], &json!({}), 0);
+    let e = engine(&[("api.toml", API), ("listing.toml", LISTING)], 0);
     let id = e.dl().watch(&e.site.url("/albums"), 24, false).unwrap();
     let sub = |e: &E| e.dl().watches().into_iter().find(|s| s.id == id).unwrap();
     // a maintenance page with no links: not what the listing shows
@@ -716,7 +696,7 @@ fn empty_first_listing_read_is_no_baseline() {
 fn login_page_refusing_is_no_fallback() {
     // the API sends guests to a login page that answers 401: a login wall, not a closed API
     let api = with_fallback();
-    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], &json!({}), 0);
+    let e = engine(&[("a-api.toml", &api), ("b-html.toml", HTML)], 0);
     e.site.set(|k| {
         k.album.api_redirect = Some("/login".into());
         k.album.login_status = Some(401);
@@ -730,7 +710,7 @@ fn login_page_refusing_is_no_fallback() {
 #[test]
 fn no_family_answer_remembered() {
     let miss = family("fam-a", "{origin}/api/nothing");
-    let e = engine(&[("fam-a.toml", &miss)], &json!({}), 0);
+    let e = engine(&[("fam-a.toml", &miss)], 0);
     e.site.set(|k| k.album.per_page = 50);
     let a = e.download("/album/3");
     let b = e.download("/album/4");
@@ -756,7 +736,7 @@ fn not_here_is_remembered_per_family() {
     let miss = family("fam-a", "{origin}/api/nothing");
     // another family, of another address shape, that does run there
     let other = family("fam-c", "{origin}/api/album/1/photos?page=1").replace("'^/album/", "'^/albm/");
-    let e = engine(&[("fam-a.toml", &miss), ("fam-c.toml", &other)], &json!({}), 0);
+    let e = engine(&[("fam-a.toml", &miss), ("fam-c.toml", &other)], 0);
     e.site.set(|k| k.album.per_page = 50);
     let a = e.download("/album/3");
     assert_eq!(a.definition, None, "{a:?}");
@@ -776,7 +756,7 @@ fn not_here_is_remembered_per_family() {
 #[test]
 fn probe_bot_check_holds_site_and_decides_nothing() {
     let hit = family("fam-b", "{origin}/api/album/1/photos?page=1");
-    let e = engine(&[("fam-b.toml", &hit)], &json!({}), 0);
+    let e = engine(&[("fam-b.toml", &hit)], 0);
     e.site.set(|k| k.album.api_captcha = true);
     let job = e.download("/album/3");
     assert_eq!(job.status, JobStatus::Failed, "{job:?}");
@@ -805,7 +785,7 @@ fn test_with_probe_keeps_the_list_page() {
             "[gallery]",
             "[detect]\nurl = \"{origin}/albums\"\ncss = \"a.album\"\n\n[gallery]",
         );
-    let e = engine(&[("fam.toml", &fam)], &json!({}), 0);
+    let e = engine(&[("fam.toml", &fam)], 0);
     let t = e.dl().test_site(&e.site.url("/album/21")).unwrap();
     assert_eq!(t.definition.as_deref(), Some("fam-html"), "{t:?}");
     assert_eq!(t.pictures, 7, "{t:?}");
@@ -825,7 +805,7 @@ fn test_with_probe_keeps_the_list_page() {
 
 #[test]
 fn listing_is_not_a_gallery() {
-    let e = engine(&[("listing.toml", LISTING)], &json!({}), 0);
+    let e = engine(&[("listing.toml", LISTING)], 0);
     let added = e.dl().add(&[e.site.url("/albums")]).remove(0);
     assert_eq!(
         added.err().as_deref(),
@@ -848,10 +828,10 @@ fn net(d: &tempfile::TempDir) -> Net {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     let settings = json!({ "pageDelayMs": 0, "imageDelayMs": 0 });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), settings.to_string().as_bytes(), None).unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let settings = read_settings(lib.paths(), None).unwrap();
+    let jar = Arc::new(load(&lib).unwrap());
     Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),

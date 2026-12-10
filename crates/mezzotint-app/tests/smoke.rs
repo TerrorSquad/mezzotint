@@ -1101,7 +1101,7 @@ fn downloads_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1189,16 +1189,14 @@ fn downloads_screenshot() {
 }
 
 /// The Downloads screen's Sites section, open: a broken file's banner, the built-in families (one used for a
-/// site), the owner's own file and a profile, after a Test of the fake Piwigo album.
+/// site) and the owner's own file, after a Test of the fake Piwigo album.
 #[test]
 fn sites_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
-    let profiles = r#"{ "example.com": { "selector": "a.big" } }"#;
-    mezzotint_core::stored::write_stored(&data.join("profiles.json"), profiles.as_bytes(), None).unwrap();
-    let sites = data.join("stillroom/sites");
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    let sites = data.join("mezzotint/sites");
     std::fs::create_dir_all(&sites).unwrap();
     std::fs::write(sites.join("broken.toml"), "format = 1\nid = \"broken\"\nname = \n").unwrap();
     std::fs::write(
@@ -1209,7 +1207,7 @@ fn sites_screenshot() {
     )
     .unwrap();
     std::fs::write(
-        data.join("stillroom/prefs.json"),
+        data.join("mezzotint/prefs.json"),
         r#"{"sites":{"example.net":{"definition":"wordpress"}}}"#,
     )
     .unwrap();
@@ -1273,7 +1271,7 @@ fn site_health_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1344,7 +1342,7 @@ fn site_editor_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1420,7 +1418,7 @@ fn watching_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -1467,7 +1465,7 @@ fn find_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "skipWords": ["Second"] }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -2322,7 +2320,7 @@ fn downloads_paused_screenshot() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
-    mezzotint_core::stored::write_stored(&data.join("settings.json"), settings.as_bytes(), None).unwrap();
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()

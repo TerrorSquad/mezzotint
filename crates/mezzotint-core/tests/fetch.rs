@@ -33,10 +33,6 @@ use std::sync::{Arc, Mutex, RwLock};
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-fn no_env(_: &str) -> Option<String> {
-    None
-}
-
 fn local_only(ip: IpAddr) -> bool {
     ip == IpAddr::V4(Ipv4Addr::LOCALHOST)
 }
@@ -53,7 +49,7 @@ struct Env {
 }
 
 /// A temp library (sealed with `key`), the fake site, tiny gaps, retries 10 ms apart; `settings` adds to
-/// `settings.json`.
+/// the test settings (`test-downloads.json`).
 async fn env_with(settings: &Value, key: Option<&str>) -> Env {
     RETRY_DELAY_MS.store(10, Ordering::Relaxed);
     let site = start("127.0.0.1").await;
@@ -63,17 +59,26 @@ async fn env_with(settings: &Value, key: Option<&str>) -> Env {
     let parse = || key.map(|k| Key::parse(k).unwrap());
     let key = parse();
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let mut s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), key.as_ref()).unwrap();
-    let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, parse()).unwrap());
-    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), key.as_ref(), &no_env).unwrap()));
+    write_stored(
+        &data.join("test-downloads.json"),
+        s.to_string().as_bytes(),
+        key.as_ref(),
+    )
+    .unwrap();
+    let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
+    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), key.as_ref()).unwrap()));
     let own_pace = Arc::new(Mutex::new(BTreeMap::new()));
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),
@@ -147,7 +152,7 @@ impl Env {
     }
 
     fn pieces(&self) -> Vec<PathBuf> {
-        std::fs::read_dir(self.data.join("stillroom/partial"))
+        std::fs::read_dir(self.data.join("mezzotint/partial"))
             .map_or_default(|d| d.filter_map(|e| Some(e.ok()?.path())).collect())
     }
 
@@ -243,10 +248,16 @@ async fn sealed_piece_resumes() {
     assert!(e.fetch("/r/a").await.is_err());
     let piece = the_piece(&e);
     let raw = std::fs::read(&piece).unwrap();
-    assert!(raw.starts_with(b"STILLRM1"), "the piece is sealed");
+    assert!(
+        raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC),
+        "the piece is sealed"
+    );
     assert_eq!(stored_size(&piece).unwrap(), 100 << 10);
     let validator = std::fs::read(piece.with_extension("json")).unwrap();
-    assert!(validator.starts_with(b"STILLRM1"), "its validator too");
+    assert!(
+        validator.starts_with(mezzotint_core::sealed::SEALED_MAGIC),
+        "its validator too"
+    );
     // named by a keyed hash, not the address's sha1
     assert_eq!(piece.file_name().unwrap().len(), 12);
     assert_eq!(image(e.fetch("/r/a").await), resumable_body("\"v1\""));
@@ -425,7 +436,7 @@ async fn link_to_page_reads_page() {
 // --- the site's pace -------------------------------------------------------------------------------
 
 fn prefs(e: &Env) -> Value {
-    std::fs::read(e.data.join("stillroom/prefs.json")).map_or(Value::Null, |b| serde_json::from_slice(&b).unwrap())
+    std::fs::read(e.data.join("mezzotint/prefs.json")).map_or(Value::Null, |b| serde_json::from_slice(&b).unwrap())
 }
 
 #[tokio::test]
@@ -633,18 +644,6 @@ async fn min_free_stops_job() {
 }
 
 #[tokio::test]
-async fn filter_leaves_out() {
-    let e = env().await;
-    let mut it = e.item(0, &["/p/a-0-800-0.jpeg"]);
-    let mut j = job("g");
-    j.filter.min_width = Some(1000.into());
-    let run = JobRun::new(j);
-    download_item(&e.ctx, &run, &mut it, None, &Stop::new()).await.unwrap();
-    assert_eq!((it.status, it.width), (ItemStatus::Filtered, Some(800)));
-    assert!(e.files("g").is_empty());
-}
-
-#[tokio::test]
 async fn prepared_on_save() {
     let e = env_with(&json!({ "convertTo": "webp", "stripExif": true }), None).await;
     let mut it = e.item(0, &["/exif6.jpg"]);
@@ -671,7 +670,7 @@ async fn unasked_206_never_spliced() {
                 let _ = write!(s, "{b:02x}");
                 s
             });
-        e.data.join("stillroom/partial").join(&hex[..16])
+        e.data.join("mezzotint/partial").join(&hex[..16])
     };
     std::fs::create_dir_all(piece.parent().unwrap()).unwrap();
     std::fs::write(&piece, b"STALE BYTES").unwrap();
@@ -759,7 +758,7 @@ async fn changed_address_read_again_once() {
 #[tokio::test]
 async fn old_pieces_purged() {
     let e = env().await;
-    let dir = e.data.join("stillroom/partial");
+    let dir = e.data.join("mezzotint/partial");
     std::fs::create_dir_all(&dir).unwrap();
     for (name, days) in [("old", 8), ("old.json", 8), ("fresh", 1)] {
         let f = std::fs::File::create(dir.join(name)).unwrap();
@@ -954,4 +953,10 @@ async fn smallest_stops_reading_a_small_picture() {
     assert_eq!(e.hits(big), 1, "the same request carried on");
     assert_eq!(e.files("g"), [saved]);
     assert!(e.pieces().is_empty());
+}
+
+/// The environment naming the galleries folder a test's settings give as `imagesDir`, if any.
+fn images_env(settings: &Value) -> impl Fn(&str) -> Option<String> + use<> {
+    let images = settings.get("imagesDir").and_then(Value::as_str).map(String::from);
+    move |k: &str| images.clone().filter(|_| k == "MEZZOTINT_IMAGES_DIR")
 }

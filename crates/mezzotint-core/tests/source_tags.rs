@@ -73,16 +73,25 @@ fn engine(key: Option<&str>) -> E {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let parsed = key.map(|k| Key::parse(k).unwrap());
     if let Some(k) = &parsed {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0, "minFreeMB": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), parsed.as_ref()).unwrap();
-    let dir = data.join("stillroom").join(USER_DIR);
+    write_stored(
+        &data.join("test-downloads.json"),
+        s.to_string().as_bytes(),
+        parsed.as_ref(),
+    )
+    .unwrap();
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("tagged.toml"), DEF).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key.map(|k| Key::parse(k).unwrap())).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     assert!(dl.sites().errors.is_empty(), "{:?}", dl.sites().errors);
     E {
         dl,

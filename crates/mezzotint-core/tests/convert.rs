@@ -58,7 +58,7 @@ fn library(name: &str) -> (tempfile::TempDir, PathBuf, Option<Key>) {
     let key = (name == "keyed").then(|| k(K1));
     let key = key.as_ref();
     let (gallery, picture) = first_picture(&data, key);
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     for sub in ["jobs", "favourites", "partial", "sites", "models"] {
         std::fs::create_dir_all(own.join(sub)).unwrap();
     }
@@ -84,21 +84,16 @@ fn library(name: &str) -> (tempfile::TempDir, PathBuf, Option<Key>) {
     let video: Vec<u8> = (0..200_000u32).map(|i| u8::try_from(i % 251).unwrap()).collect();
     let vname = format!("{}.mp4", mezzotint_core::key::content_id(&video, key));
     write_stored(&data.join("images").join(&gallery).join(vname), &video, key).unwrap();
-    // files later milestones added: saved searches (folded into smart folders at open), and near copies marked "not the same" (picture names)
-    w(
-        own.join("searches.json"),
-        &json!({"searches": [{"id": "s1", "name": "wide", "query": "w>2000", "place": "galleries"}]}),
-    );
+    // files later milestones added: near copies marked "not the same" (picture names)
     w(own.join("not-same.json"), &json!({"pairs": [[picture, picture]]}));
     w(
         own.join("site-health.json"),
         &json!({"sites": {"example.com": {"ok": 1, "recent": [{"at": 1}]}}}),
     );
-    // a site's sign-in cookies, brought over from elsewhere: an encryption seals them
-    std::fs::create_dir_all(data.join("sessions")).unwrap();
+    // a site's sign-in cookies: an encryption seals them
     w(
-        data.join("sessions/example.com.json"),
-        &json!({"cookies": [{"name": "sid", "value": "secret-cookie"}], "userAgent": "x"}),
+        own.join("cookies.json"),
+        &json!({"example.com": {"cookies": [{"name": "sid", "value": "secret-cookie"}]}}),
     );
     std::fs::write(own.join("partial/abc.part"), b"half a picture").unwrap();
     std::fs::write(own.join("sites/mine.toml"), b"# the owner's own\n").unwrap();
@@ -264,14 +259,14 @@ fn titles(data: &Path, key: Option<&Key>) -> BTreeMap<String, String> {
 fn own_meaning(data: &Path, key: Option<&Key>) -> BTreeMap<String, Value> {
     let t = titles(data, key);
     let mut files = Vec::new();
-    all_files(&data.join("stillroom"), &data.join("stillroom"), &mut files);
+    all_files(&data.join("mezzotint"), &data.join("mezzotint"), &mut files);
     // the archive's digests are under a fresh random key each encryption: checked apart (`archive_kept_*`)
     files.retain(|f| !f.starts_with("index.db") && !f.starts_with("archive/"));
     files.push("../collections.json".into());
     files
         .into_iter()
         .map(|f| {
-            let plain = read_stored(&data.join("stillroom").join(&f), key).unwrap();
+            let plain = read_stored(&data.join("mezzotint").join(&f), key).unwrap();
             let mut v = serde_json::from_slice(&plain).unwrap_or_else(|_| json!(sha(&plain)));
             replace(&mut v, &t);
             (f, v)
@@ -530,49 +525,47 @@ fn nothing_plain_left() {
         );
         places.flush(&lib).unwrap();
     }
-    assert!(data.join("stillroom/index.db").exists());
+    assert!(data.join("mezzotint/index.db").exists());
     // each gallery's own view and the imported themes, as the window writes them
-    std::fs::write(data.join("stillroom/views.json"), r#"{"galleries":{}}"#).unwrap();
-    std::fs::write(data.join("stillroom/themes.json"), r#"{"themes":[]}"#).unwrap();
+    std::fs::write(data.join("mezzotint/views.json"), r#"{"galleries":{}}"#).unwrap();
+    std::fs::write(data.join("mezzotint/themes.json"), r#"{"themes":[]}"#).unwrap();
     // an installed plugin and its grants (ADR 0023)
-    std::fs::create_dir(data.join("stillroom/plugins")).unwrap();
-    std::fs::write(data.join("stillroom/plugins/tidy.wasm"), b"\0asm").unwrap();
-    std::fs::write(data.join("stillroom/plugins.json"), r#"{"plugins":[]}"#).unwrap();
+    std::fs::create_dir(data.join("mezzotint/plugins")).unwrap();
+    std::fs::write(data.join("mezzotint/plugins/tidy.wasm"), b"\0asm").unwrap();
+    std::fs::write(data.join("mezzotint/plugins.json"), r#"{"plugins":[]}"#).unwrap();
     // the automation rules (ADR 0025)
-    std::fs::write(data.join("stillroom/rules.json"), r#"{"version":1,"rules":[]}"#).unwrap();
+    std::fs::write(data.join("mezzotint/rules.json"), r#"{"version":1,"rules":[]}"#).unwrap();
     // the rebuild file's folder and derived key (ADR 0031)
-    std::fs::write(data.join("stillroom/rebuild.json"), r#"{"dir":"/elsewhere"}"#).unwrap();
+    std::fs::write(data.join("mezzotint/rebuild.json"), r#"{"dir":"/elsewhere"}"#).unwrap();
     run(&data, Kind::Encrypt, None, &k(K2));
     assert!(
-        !data.join("stillroom/index.db").exists(),
+        !data.join("mezzotint/index.db").exists(),
         "the index and its looks dropped"
     );
     let mut files = Vec::new();
     all_files(&data.join("images"), &data, &mut files);
-    all_files(&data.join("stillroom"), &data, &mut files);
-    all_files(&data.join("sessions"), &data, &mut files);
+    all_files(&data.join("mezzotint"), &data, &mut files);
     files.push("collections.json".into());
     for f in [
-        "stillroom/searches.json",
-        "stillroom/not-same.json",
-        "stillroom/site-health.json",
-        "stillroom/places.json",
-        "stillroom/views.json",
-        "stillroom/themes.json",
-        "stillroom/plugins/tidy.wasm",
-        "stillroom/plugins.json",
-        "stillroom/rules.json",
-        "stillroom/rebuild.json",
-        "sessions/example.com.json",
+        "mezzotint/not-same.json",
+        "mezzotint/site-health.json",
+        "mezzotint/places.json",
+        "mezzotint/views.json",
+        "mezzotint/themes.json",
+        "mezzotint/plugins/tidy.wasm",
+        "mezzotint/plugins.json",
+        "mezzotint/rules.json",
+        "mezzotint/rebuild.json",
+        "mezzotint/cookies.json",
     ] {
         assert!(files.iter().any(|x| x == f), "{f} is in the fixture");
     }
     // the library's id is no secret and names its keychain entries before a key is known
     let exempt = [
-        "stillroom/index.db",
-        "stillroom/models/",
-        "stillroom/sites/mine.toml",
-        "stillroom/library-id.json",
+        "mezzotint/index.db",
+        "mezzotint/models/",
+        "mezzotint/sites/mine.toml",
+        "mezzotint/library-id.json",
     ];
     let mut checked = 0;
     for f in files {
@@ -594,14 +587,14 @@ fn nothing_plain_left() {
     );
     assert!(!data.join("images/.converting").exists());
     assert!(
-        std::fs::read_dir(data.join("stillroom/partial"))
+        std::fs::read_dir(data.join("mezzotint/partial"))
             .unwrap()
             .next()
             .is_none(),
         "partial emptied"
     );
     assert_eq!(
-        std::fs::read(data.join("stillroom/sites/mine.toml")).unwrap(),
+        std::fs::read(data.join("mezzotint/sites/mine.toml")).unwrap(),
         b"# the owner's own\n"
     );
 }
@@ -621,8 +614,8 @@ fn plugins_resealed_on_rotate() {
     let new = k(K2);
     run(&data, Kind::Rotate, old.as_ref(), &new);
     let (file, json) = (
-        data.join("stillroom/plugins/tidy.wasm"),
-        data.join("stillroom/plugins.json"),
+        data.join("mezzotint/plugins/tidy.wasm"),
+        data.join("mezzotint/plugins.json"),
     );
     for f in [&file, &json] {
         assert!(std::fs::read(f).unwrap().starts_with(SEALED_MAGIC), "{f:?} sealed");
@@ -647,7 +640,7 @@ fn not_same_names_follow_the_key() {
     let new = k(K2);
     run(&data, Kind::Encrypt, None, &new);
     let v: Value =
-        serde_json::from_slice(&read_stored(&data.join("stillroom/not-same.json"), Some(&new)).unwrap()).unwrap();
+        serde_json::from_slice(&read_stored(&data.join("mezzotint/not-same.json"), Some(&new)).unwrap()).unwrap();
     let name = v["pairs"][0][0].as_str().unwrap().to_string();
     let mut files = Vec::new();
     all_files(&data.join("images"), &data, &mut files);
@@ -655,13 +648,6 @@ fn not_same_names_follow_the_key() {
         files.iter().any(|f| f.ends_with(&format!("/{name}"))),
         "{name} names a picture"
     );
-    // the saved search became a smart folder at open (an empty `searches.json` stays, sealed like it)
-    let s: Value =
-        serde_json::from_slice(&read_stored(&data.join("stillroom/smart-folders.json"), Some(&new)).unwrap()).unwrap();
-    assert_eq!(s["folders"][0]["query"], "w>2000");
-    let s: Value =
-        serde_json::from_slice(&read_stored(&data.join("stillroom/searches.json"), Some(&new)).unwrap()).unwrap();
-    assert_eq!(s["searches"], json!([]));
 }
 
 #[test]
@@ -804,7 +790,7 @@ fn folder_refs_mapped() {
     assert_eq!(cols[0]["galleries"], json!([alpha.name]));
     // the job: renamed under the new key, its gallery and its picture follow, its subscription by its new id
     let job_name = job_id(JOB_URL, "#g", "", Some(&new));
-    let job = read(data.join(format!("stillroom/jobs/{job_name}.json")));
+    let job = read(data.join(format!("mezzotint/jobs/{job_name}.json")));
     assert_eq!(job["id"], job_name);
     assert_eq!(job["name"], alpha.name);
     assert_eq!(job["watch"], watch_id(SUB_URL, Some(&new)));
@@ -815,16 +801,16 @@ fn folder_refs_mapped() {
     );
     assert!(
         !data
-            .join(format!("stillroom/jobs/{}.json", job_id(JOB_URL, "#g", "", None)))
+            .join(format!("mezzotint/jobs/{}.json", job_id(JOB_URL, "#g", "", None)))
             .exists()
     );
-    assert_eq!(std::fs::read_dir(data.join("stillroom/jobs")).unwrap().count(), 1);
+    assert_eq!(std::fs::read_dir(data.join("mezzotint/jobs")).unwrap().count(), 1);
     // the subscription and the favourites folder: named again under the new key
-    let subs = read(data.join("stillroom/subscriptions.json"));
+    let subs = read(data.join("mezzotint/subscriptions.json"));
     assert_eq!(subs[0]["id"], watch_id(SUB_URL, Some(&new)));
     let fav = favourite_file(FAV_URL, list_page_of(FAV_URL).unwrap(), Some(&new)).unwrap();
-    assert_eq!(read(data.join("stillroom/favourites").join(&fav))["url"], FAV_URL);
-    assert_eq!(std::fs::read_dir(data.join("stillroom/favourites")).unwrap().count(), 1);
+    assert_eq!(read(data.join("mezzotint/favourites").join(&fav))["url"], FAV_URL);
+    assert_eq!(std::fs::read_dir(data.join("mezzotint/favourites")).unwrap().count(), 1);
 }
 
 #[test]
@@ -997,64 +983,54 @@ fn e_display_names(names: &[String]) -> bool {
     names.iter().any(|n| msg.contains(n.as_str()))
 }
 
-/// The galleries folder Settings or the environment names is the one converted, never `<data>/images`.
+/// The galleries folder the environment names is the one converted, never `<data>/images`.
 #[test]
 fn custom_folders_converted() {
-    for by_env in [true, false] {
-        let (d, data, _) = library("plain");
-        let pics = d.path().join("elsewhere");
-        std::fs::rename(data.join("images"), &pics).unwrap();
-        std::fs::create_dir(data.join("images")).unwrap();
-        let thumbs = d.path().join("thumbs-elsewhere");
-        std::fs::rename(data.join("thumbs"), &thumbs).unwrap();
-        let (pics_s, thumbs_s) = (pics.to_str().unwrap().to_string(), thumbs.to_str().unwrap().to_string());
-        if !by_env {
-            write_stored(
-                &data.join("settings.json"),
-                json!({ "imagesDir": pics_s }).to_string().as_bytes(),
-                None,
-            )
-            .unwrap();
-        }
-        let env = move |n: &str| match n {
-            "MEZZOTINT_IMAGES_DIR" if by_env => Some(pics_s.clone()),
-            "THUMBS_DIR" => Some(thumbs_s.clone()),
-            _ => None,
-        };
-        let asked = std::sync::Mutex::new(Vec::new());
-        let new = k(K2);
-        begin_with(&data, &env, Kind::Encrypt, None, &new, &|p| {
-            asked.lock().unwrap().push(p.to_path_buf());
-            Ok(u64::MAX)
-        })
-        .unwrap();
-        assert_eq!(
-            *asked.lock().unwrap(),
-            std::slice::from_ref(&pics),
-            "free space on the galleries' drive"
-        );
-        assert_eq!(
-            resume(&data, &env, None, &new, &Progress::default()).unwrap(),
-            Done::Finished
-        );
-        let mut files = Vec::new();
-        all_files(&pics, &pics, &mut files);
-        assert!(files.len() > 10);
-        for f in files {
-            assert!(
-                std::fs::read(pics.join(&f)).unwrap().starts_with(SEALED_MAGIC),
-                "{f} is plain"
-            );
-        }
+    let (d, data, _) = library("plain");
+    let pics = d.path().join("elsewhere");
+    std::fs::rename(data.join("images"), &pics).unwrap();
+    std::fs::create_dir(data.join("images")).unwrap();
+    let thumbs = d.path().join("thumbs-elsewhere");
+    std::fs::rename(data.join("thumbs"), &thumbs).unwrap();
+    let (pics_s, thumbs_s) = (pics.to_str().unwrap().to_string(), thumbs.to_str().unwrap().to_string());
+    let env = move |n: &str| match n {
+        "MEZZOTINT_IMAGES_DIR" => Some(pics_s.clone()),
+        "THUMBS_DIR" => Some(thumbs_s.clone()),
+        _ => None,
+    };
+    let asked = std::sync::Mutex::new(Vec::new());
+    let new = k(K2);
+    begin_with(&data, &env, Kind::Encrypt, None, &new, &|p| {
+        asked.lock().unwrap().push(p.to_path_buf());
+        Ok(u64::MAX)
+    })
+    .unwrap();
+    assert_eq!(
+        *asked.lock().unwrap(),
+        std::slice::from_ref(&pics),
+        "free space on the galleries' drive"
+    );
+    assert_eq!(
+        resume(&data, &env, None, &new, &Progress::default()).unwrap(),
+        Done::Finished
+    );
+    let mut files = Vec::new();
+    all_files(&pics, &pics, &mut files);
+    assert!(files.len() > 10);
+    for f in files {
         assert!(
-            std::fs::read_dir(&thumbs).unwrap().next().is_none(),
-            "the custom thumbnails emptied"
-        );
-        assert!(
-            std::fs::read_dir(data.join("images")).unwrap().next().is_none(),
-            "the default folder untouched"
+            std::fs::read(pics.join(&f)).unwrap().starts_with(SEALED_MAGIC),
+            "{f} is plain"
         );
     }
+    assert!(
+        std::fs::read_dir(&thumbs).unwrap().next().is_none(),
+        "the custom thumbnails emptied"
+    );
+    assert!(
+        std::fs::read_dir(data.join("images")).unwrap().next().is_none(),
+        "the default folder untouched"
+    );
 }
 
 #[test]
@@ -1117,13 +1093,13 @@ fn foreign_thumbnails_refused_and_kept() {
 #[test]
 fn own_folder_links_checked_first() {
     let (d, data, _) = library("plain");
-    let models = data.join("stillroom/models");
+    let models = data.join("mezzotint/models");
     std::fs::remove_dir_all(&models).unwrap();
     std::fs::create_dir_all(d.path().join("shared-models")).unwrap();
     std::os::unix::fs::symlink(d.path().join("shared-models"), &models).unwrap();
     let outside = d.path().join("outside.json");
     std::fs::write(&outside, b"{}").unwrap();
-    std::os::unix::fs::symlink(&outside, data.join("stillroom/jobs/linked.json")).unwrap();
+    std::os::unix::fs::symlink(&outside, data.join("mezzotint/jobs/linked.json")).unwrap();
     assert!(matches!(
         mezzotint_core::convert::check(&data, &no_env, Kind::Encrypt, None),
         Err(ConvertError::Symlink)
@@ -1133,7 +1109,7 @@ fn own_folder_links_checked_first() {
         Err(ConvertError::Symlink)
     ));
     assert!(!journal_path(&data).exists() && !data.join(KEY_CHECK_NEXT).exists());
-    std::fs::remove_file(data.join("stillroom/jobs/linked.json")).unwrap();
+    std::fs::remove_file(data.join("mezzotint/jobs/linked.json")).unwrap();
     run(&data, Kind::Encrypt, None, &k(K2));
     assert!(std::fs::symlink_metadata(&models).unwrap().file_type().is_symlink());
 }
@@ -1162,9 +1138,9 @@ fn thumbs_overlapping_the_library_refused() {
 fn unlisted_plain_own_files_untouched() {
     use std::os::unix::fs::MetadataExt;
     let (_d, data, _) = library("plain");
-    let lock = data.join("stillroom/lock");
+    let lock = data.join("mezzotint/lock");
     std::fs::write(&lock, b"").unwrap();
-    std::fs::write(data.join("stillroom/marker"), b"plain by design").unwrap();
+    std::fs::write(data.join("mezzotint/marker"), b"plain by design").unwrap();
     let inode = std::fs::metadata(&lock).unwrap().ino();
     run(&data, Kind::Encrypt, None, &k(K2));
     assert_eq!(
@@ -1174,7 +1150,7 @@ fn unlisted_plain_own_files_untouched() {
     );
     assert_eq!(std::fs::read(&lock).unwrap(), b"");
     assert_eq!(
-        std::fs::read(data.join("stillroom/marker")).unwrap(),
+        std::fs::read(data.join("mezzotint/marker")).unwrap(),
         b"plain by design"
     );
 }
@@ -1188,8 +1164,8 @@ fn unreadable_files_carried_over() {
     let bad = "abcdefabcdef.jpg";
     write_stored(&data.join("images").join(&gallery).join(bad), b"damaged", Some(&k(K3))).unwrap();
     let bad_bytes = std::fs::read(data.join("images").join(&gallery).join(bad)).unwrap();
-    write_stored(&data.join("stillroom/prefs.json"), b"{}", Some(&k(K3))).unwrap();
-    let prefs = std::fs::read(data.join("stillroom/prefs.json")).unwrap();
+    write_stored(&data.join("mezzotint/prefs.json"), b"{}", Some(&k(K3))).unwrap();
+    let prefs = std::fs::read(data.join("mezzotint/prefs.json")).unwrap();
     begin(&data, &no_env, Kind::Rotate, old.as_ref(), &k(K2)).unwrap();
     let p = Progress::default();
     // stopped after the first steps, then carried on: the list survives the stop
@@ -1202,12 +1178,12 @@ fn unreadable_files_carried_over() {
     );
     let list = p.unreadable();
     assert!(list.contains(&format!("{gallery}/{bad}")), "{list:?}");
-    assert!(list.contains(&"stillroom/prefs.json".to_string()), "{list:?}");
+    assert!(list.contains(&"mezzotint/prefs.json".to_string()), "{list:?}");
     assert_eq!(
         std::fs::read(data.join("images").join(&gallery).join(bad)).unwrap(),
         bad_bytes
     );
-    assert_eq!(std::fs::read(data.join("stillroom/prefs.json")).unwrap(), prefs);
+    assert_eq!(std::fs::read(data.join("mezzotint/prefs.json")).unwrap(), prefs);
     assert!(opens(&data, Some(k(K2))).is_ok());
 }
 
@@ -1513,7 +1489,7 @@ fn resume_past_a_half_written_temp_file() {
     let (_d, data, _) = library("plain");
     let new = k(K3);
     begin(&data, &no_env, Kind::Encrypt, None, &new).unwrap();
-    let names = data.join("stillroom/convert-names");
+    let names = data.join("mezzotint/convert-names");
     std::fs::create_dir_all(&names).unwrap();
     std::fs::write(names.join(".0.json.1.0.tmp"), b"").unwrap();
     // what isn't a temp of ours stays (checked in `own`'s `clears_only_shaped_temps`: the commit removes the folder)

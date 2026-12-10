@@ -335,8 +335,6 @@ pub struct MezzotintApp {
     pattern_watch: Option<Subscription>,
     /// Why the engine didn't start (a sealed job or settings file that won't open), shown on the Downloads screen.
     downloads_problem: Option<String>,
-    /// Where `cookies.txt` is looked for: the folder Mezzotint was started from, read once at launch.
-    start_dir: PathBuf,
     /// What arrived from outside (a `mezzotint://` link, a second launch) and waits, in memory only, for the library
     /// to open and the cover to come down before it goes to the arrivals panel.
     pub inbox: Arrival,
@@ -895,8 +893,7 @@ pub(crate) async fn read_keychain(data_dir: &Path, cx: &mut AsyncApp) -> Option<
 }
 
 /// This library's entry under `base`. When it has none (no id yet, or a copied or moved folder whose id was made
-/// for another folder), the entries it may have had elsewhere are tried: its earlier ids', then the one shared entry
-/// `base` itself (where Mezzotint kept every library's key before entries were per library). A key from there is
+/// for another folder), the entries it may have had elsewhere are tried: its earlier ids'. A key from there is
 /// used only when it opens this library (`key-check`, or `key-check-next` for a next key), and is then copied into
 /// this library's own entry; the entry it came from is never changed or removed (another library may need it).
 pub(crate) async fn read_keychain_for(
@@ -1194,7 +1191,6 @@ impl MezzotintApp {
             pattern_watch: None,
             downloads_problem: None,
             retiring: Arc::default(),
-            start_dir: std::env::current_dir().unwrap_or_default(),
             inbox: Arrival::default(),
             stranded: 0,
             library_lock: None,
@@ -2250,7 +2246,7 @@ impl MezzotintApp {
         let slot = Arc::new(std::sync::Mutex::new(None));
         let put = Arc::clone(&slot);
         let spawned = std::thread::Builder::new()
-            .name("stillroom-plugin".into())
+            .name("mezzotint-plugin".into())
             .spawn(move || {
                 let got = host.call(&plugin, run);
                 *put.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(got);
@@ -2591,7 +2587,7 @@ impl MezzotintApp {
     /// that comes back for a library no longer open is shut down at once.
     fn start_downloads(&mut self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
         let generation = self.generation;
-        let (env, start_dir, retiring) = (self.env.clone(), self.start_dir.clone(), self.retiring.clone());
+        let (env, retiring) = (self.env.clone(), self.retiring.clone());
         // the panic's pause, set by `interrupt` while this start runs: read the moment the engine is made, so its jobs
         // stop before the answer's trip to the UI thread
         let pause = Arc::new(AtomicBool::new(
@@ -2603,7 +2599,7 @@ impl MezzotintApp {
                 .background_spawn(async move {
                     // the engine before it has saved its jobs and cookies first, so the two never write at once
                     let _settled = retiring.settle();
-                    let started = Downloads::start(lib, env, start_dir);
+                    let started = Downloads::start(lib, &env);
                     // ponytail: `start` resumes the saved jobs itself, so a request may still go out between it and
                     // this Stop; an engine option that starts with jobs stopped closes that (an engine change)
                     if let Ok(dl) = &started

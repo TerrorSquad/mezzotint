@@ -2027,8 +2027,8 @@ fn saved_prefs(data: &Path, key: Option<&str>, cx: &mut VisualTestContext, done:
 /// A plain library with one gallery whose `prefs.json` holds `prefs`.
 fn with_prefs(dir: &Path, prefs: &str) -> std::path::PathBuf {
     let data = library(dir, None, &[("alpha", 2)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), prefs).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), prefs).unwrap();
     data
 }
 
@@ -2090,7 +2090,7 @@ fn welcome_skip_remembered(cx: &mut TestAppContext) {
         "the first run's date with it"
     );
     assert!(mezzotint_core::sealed::is_sealed(
-        &std::fs::read(data.join("stillroom/prefs.json")).unwrap()
+        &std::fs::read(data.join("mezzotint/prefs.json")).unwrap()
     ));
     reopen(&view, &data, cx);
     assert!(!exists(cx, "welcome") && !exists(cx, "whats-new-notice"));

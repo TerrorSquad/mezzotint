@@ -67,7 +67,7 @@ colours and near copies don't.
   pinned addresses, no cookies and the plain download user agent. Each file streams to `<file>.part`, is checked
   against its pinned size and SHA-256, then renamed into place; a mismatch or a stop deletes the `.part` and the next
   try starts that file over. `Model::load` checks every digest again and removes a damaged file, so Settings offers
-  the download again. Files live in `<data>/stillroom/models/clip-vit-b32/`.
+  the download again. Files live in `<data>/mezzotint/models/clip-vit-b32/`.
 - **Model files are plain.** Public weights; sealing 300 MB would only slow every load. Their presence says the
   feature was turned on, which Help states.
 - **Vectors in the index.** Colours and vectors live in one `looks` table in Mezzotint's SQLCipher index, keyed by

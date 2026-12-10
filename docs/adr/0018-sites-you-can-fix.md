@@ -5,7 +5,7 @@
 
 ## Context
 
-ADR 0011 gave Mezzotint site definitions: TOML files the owner drops in `<data>/stillroom/sites/`, read by the one
+ADR 0011 gave Mezzotint site definitions: TOML files the owner drops in `<data>/mezzotint/sites/`, read by the one
 interpreter and validator the built-in families use. Writing one meant an editor outside Mezzotint, a restart of
 the Sites list and a Test press per try. Milestone 20 brings the writing into the window (an editor with a live
 test, importing a file someone shared), shows which sites work and why the others don't, repairs a gallery with
@@ -23,7 +23,7 @@ Each is a new way to ask a site for too much, to write where Mezzotint shouldn't
   site's pace (its robots.txt, Retry-After and the definition's pace hints), and every page it reads is kept.
   `walk::test` takes the pages in and gives them back; the editor keeps at most 8 pages and 8 MiB for its session,
   in memory only (`TestPages`), oldest out first.
-- **Files written plain, like the owner's.** The editor and an import write only `<data>/stillroom/sites/<id>.toml`,
+- **Files written plain, like the owner's.** The editor and an import write only `<data>/mezzotint/sites/<id>.toml`,
   plain (the owner may open and edit it, as with files written by hand), atomically (a dot-temp beside it, then a
   rename), never through a symlink (the file or the folder), never over another file unless it is the one being
   edited or the owner confirmed replacing it, and never past `MAX_USER_DEFS`. No `.bak` copies: a plain file under
@@ -31,7 +31,7 @@ Each is a new way to ask a site for too much, to write where Mezzotint shouldn't
 - **Import is a file only.** An address is never fetched for a definition (ADR 0011). The preview (`preview_file`)
   reads the file with `MAX_FILE`, checks it, and names its id, kind, hosts, paths, problems and the owner's file it
   would replace; nothing is written before **Add**.
-- **Site health** is one sealed `<data>/stillroom/site-health.json` (an `OWN_FILES` row, in backups, written through
+- **Site health** is one sealed `<data>/mezzotint/site-health.json` (an `OWN_FILES` row, in backups, written through
   `update_own_json`): one record per job, check or read, never per picture, the last 20 per site, 300 sites. The
   likely cause is the most common of the engine's existing error kinds among the last 10 when 3 or more failed. It
   names sites, not folders (no `FOLDER_REFS` row), never a cookie value, and is drawn only with a library open.

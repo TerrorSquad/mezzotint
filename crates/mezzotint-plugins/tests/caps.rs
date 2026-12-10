@@ -69,7 +69,7 @@ fn library(keyed: bool) -> Lib {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        write_stored(&data.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+        write_stored(&data.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
     }
     gallery(&data, key.as_ref(), "land", "Landscapes", 0, &[(40, 20), (30, 20)]);
     gallery(&data, key.as_ref(), "port", "Portrait", 10, &[(20, 40)]);
@@ -324,7 +324,7 @@ fn off_damaged_and_unknown_refused() {
         matches!(l.host.call("sample", action("tag-landscape", land.clone())), Err(HostError::Refused(r)) if r == "Locked")
     );
     l.host.refuse(None);
-    std::fs::write(l.data.join("stillroom/plugins/sample.wasm"), b"changed").unwrap();
+    std::fs::write(l.data.join("mezzotint/plugins/sample.wasm"), b"changed").unwrap();
     assert!(matches!(
         l.host.call("sample", action("tag-landscape", land)),
         Err(HostError::Damaged)
@@ -694,7 +694,7 @@ fn sample_net_call_denied_without_grant() {
     assert!(denied(&got), "net not granted: denied, no trap: {got:?}");
     // net granted, but no host ticked, and an engine to go through: still denied, before any request
     let env: mezzotint_core::download::queue::Env = Arc::new(|_: &str| None);
-    let dl = mezzotint_core::download::queue::Downloads::start(Arc::clone(&l.open), env, l.data.clone()).unwrap();
+    let dl = mezzotint_core::download::queue::Downloads::start(Arc::clone(&l.open), &env).unwrap();
     l.host.set_downloads(Some(Arc::clone(&dl)));
     grants::grant(&l.open, "sample", Permission::Net).unwrap();
     let p = grants::Installed::read(&l.open).unwrap().get("sample").unwrap().clone();

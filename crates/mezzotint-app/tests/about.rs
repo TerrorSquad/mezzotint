@@ -212,7 +212,7 @@ fn copy_details_has_no_paths(cx: &mut TestAppContext) {
     let home = f.d.path().to_string_lossy().to_string();
     assert!(!copied.contains(&home));
     // nor the library's id
-    let id = std::fs::read_to_string(f.data.join("stillroom/library-id.json")).unwrap_or_default();
+    let id = std::fs::read_to_string(f.data.join("mezzotint/library-id.json")).unwrap_or_default();
     let id: serde_json::Value = serde_json::from_str(&id).unwrap_or_default();
     if let Some(id) = id.get("id").and_then(|v| v.as_str()) {
         assert!(!copied.contains(id), "the library id: {copied}");

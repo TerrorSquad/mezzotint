@@ -45,7 +45,7 @@ fn fixture(key: Option<&str>) -> Fixture {
     let data = common::library(d.path(), key, &[]);
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
     let k = key.map(|k| Key::parse(k).unwrap());
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), k.as_ref()).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), k.as_ref()).unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 
@@ -318,8 +318,8 @@ fn repeat_arrival_stays_quiet(cx: &mut TestAppContext) {
 fn arrivals_explained_without_engine(cx: &mut TestAppContext) {
     let f = fixture(Some(K1));
     let other = Key::parse("/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+8=").unwrap();
-    std::fs::create_dir_all(f.data.join("stillroom/jobs")).unwrap();
-    write_stored(&f.data.join("stillroom/jobs/j1.json"), b"{}", Some(&other)).unwrap();
+    std::fs::create_dir_all(f.data.join("mezzotint/jobs")).unwrap();
+    write_stored(&f.data.join("mezzotint/jobs/j1.json"), b"{}", Some(&other)).unwrap();
     let vars = [
         ("DATA_DIR", f.data.to_str().unwrap()),
         ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),

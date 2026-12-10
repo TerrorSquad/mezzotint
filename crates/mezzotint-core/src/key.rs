@@ -12,11 +12,11 @@ use zeroize::{ZeroizeOnDrop, Zeroizing};
 use crate::sealed::{seal, unseal};
 
 /// What `key-check` holds, sealed: the right key opens it to exactly this.
-const CHECK_TEXT: &[u8] = b"stillroom-key-check-v1";
+pub const CHECK_TEXT: &[u8] = b"mezzotint-key-check-v1";
 /// HKDF info for the three sub-keys made from the library key.
-const LABEL_CONTENT: &[u8] = b"stillroom/content";
-const LABEL_NAMES: &[u8] = b"stillroom/names";
-const LABEL_DB: &[u8] = b"stillroom/db";
+const LABEL_CONTENT: &[u8] = b"mezzotint/content";
+const LABEL_NAMES: &[u8] = b"mezzotint/names";
+const LABEL_DB: &[u8] = b"mezzotint/db";
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum KeyError {

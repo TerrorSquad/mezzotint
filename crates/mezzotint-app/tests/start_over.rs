@@ -138,7 +138,7 @@ fn start_over_flow(cx: &mut TestAppContext) {
         let plan = d.plan.as_ref().unwrap().as_ref().unwrap();
         plan.remove.iter().map(|e| e.path.display().to_string()).collect()
     });
-    assert!(names.iter().any(|n| n.ends_with("stillroom/index.db")), "{names:?}");
+    assert!(names.iter().any(|n| n.ends_with("mezzotint/index.db")), "{names:?}");
     assert!(
         !names.iter().any(|n| n.contains("/images")),
         "galleries stay: {names:?}"
@@ -150,7 +150,7 @@ fn start_over_flow(cx: &mut TestAppContext) {
             .collect::<Vec<_>>()
     });
     assert!(
-        shown.iter().any(|t| t == "stillroom/index.db"),
+        shown.iter().any(|t| t == "mezzotint/index.db"),
         "the list names it: {shown:?}"
     );
     assert!(shown.iter().any(|t| t == "What stays"), "{shown:?}");
@@ -159,7 +159,7 @@ fn start_over_flow(cx: &mut TestAppContext) {
     confirm(cx, &view);
     assert!(choose_folder(&view, cx));
     assert!(view.read_with(cx, |a, _| a.library.is_none()));
-    assert!(!data.join("stillroom").exists(), "Mezzotint's own folder goes");
+    assert!(!data.join("mezzotint").exists(), "Mezzotint's own folder goes");
     assert!(data.join("images/alpha/gallery.json").exists(), "the galleries stay");
     assert!(!data.join("thumbs").exists() || std::fs::read_dir(data.join("thumbs")).unwrap().next().is_none());
 }
@@ -185,7 +185,7 @@ fn wrong_phrase_keeps_button_disabled(cx: &mut TestAppContext) {
     assert!(!ready(cx, &dialog));
     type_in(cx, &dialog, false, "delete everything");
     assert!(ready(cx, &dialog));
-    assert!(data.join("stillroom").exists());
+    assert!(data.join("mezzotint").exists());
 }
 
 #[gpui_kit::test]
@@ -228,14 +228,14 @@ fn encrypted_asks_for_key(cx: &mut TestAppContext) {
         dialog.read_with(cx, |d, _| d.message.clone()).as_deref(),
         Some(WRONG_SECRET)
     );
-    assert!(data.join("stillroom").exists(), "nothing removed");
+    assert!(data.join("mezzotint").exists(), "nothing removed");
     type_in(cx, &dialog, true, K1);
     confirm(cx, &view);
     assert!(choose_folder(&view, cx));
     // the galleries stay sealed under the key, so the key's places stay
     assert!(data.join("key-check").exists());
     assert!(
-        !data.join("stillroom/index.db").exists(),
+        !data.join("mezzotint/index.db").exists(),
         "the rest of Mezzotint's folder goes"
     );
 }
@@ -264,10 +264,10 @@ fn forget_key_needs_the_key_text(cx: &mut TestAppContext) {
         dialog.read_with(cx, |d, _| d.message.clone()).as_deref(),
         Some(NEEDS_KEY)
     );
-    assert!(data.join("stillroom/passphrase.json").exists());
+    assert!(data.join("mezzotint/passphrase.json").exists());
     type_in(cx, &dialog, true, K1);
     confirm(cx, &view);
-    assert!(!data.join("stillroom/passphrase.json").exists(), "the key's places go");
+    assert!(!data.join("mezzotint/passphrase.json").exists(), "the key's places go");
     assert!(data.join("key-check").exists(), "the galleries stay, sealed");
 
     // without the tick, the passphrase does, and the passphrase stays
@@ -282,7 +282,7 @@ fn forget_key_needs_the_key_text(cx: &mut TestAppContext) {
     type_in(cx, &dialog, true, PASS);
     confirm(cx, &view);
     assert!(
-        data.join("stillroom/passphrase.json").exists(),
+        data.join("mezzotint/passphrase.json").exists(),
         "kept for the next open"
     );
 }
@@ -296,13 +296,13 @@ fn keychain_only_this_library(cx: &mut TestAppContext) {
     let data = library(home.path(), Some(K1), &[("alpha", 1)]);
     let id = mezzotint_core::backup::library_id_made(&data).unwrap();
     let ours = [
-        format!("stillroom://library-key/{id}"),
-        format!("stillroom://library-key-next/{id}"),
+        format!("mezzotint://library-key/{id}"),
+        format!("mezzotint://library-key-next/{id}"),
     ];
     let others = [
-        "stillroom://library-key".to_string(),
-        "stillroom://library-key/another-library".to_string(),
-        "stillroom://library-key-next/another-library".to_string(),
+        "mezzotint://library-key".to_string(),
+        "mezzotint://library-key/another-library".to_string(),
+        "mezzotint://library-key-next/another-library".to_string(),
     ];
     {
         let mut m = chain.0.lock().unwrap();
@@ -340,7 +340,7 @@ fn start_at_login_only_when_marked(cx: &mut TestAppContext) {
     };
     let desktop = mezzotint_core::paths::config_dir(&|k: &str| e(k))
         .unwrap()
-        .join("stillroom/desktop.json");
+        .join("mezzotint/desktop.json");
     let write = |marked: bool| {
         std::fs::create_dir_all(desktop.parent().unwrap()).unwrap();
         std::fs::write(&desktop, r#"{"keepRunning":false}"#).unwrap();
@@ -391,7 +391,7 @@ fn cover_closes_dialog(cx: &mut TestAppContext) {
     cx.update(|window, cx| mezzotint_app::actions::run("app.start_over", window, cx));
     frames(cx);
     assert!(view.read_with(cx, |a, _| a.start_over.is_none()));
-    assert!(data.join("stillroom").exists(), "nothing removed");
+    assert!(data.join("mezzotint").exists(), "nothing removed");
 }
 
 #[gpui_kit::test]
@@ -403,7 +403,7 @@ fn panic_closes_dialog(cx: &mut TestAppContext) {
     view.update(cx, MezzotintApp::panic);
     frames(cx);
     assert!(view.read_with(cx, |a, _| a.start_over.is_none() && !a.starting_over));
-    assert!(data.join("stillroom").exists(), "nothing removed");
+    assert!(data.join("mezzotint").exists(), "nothing removed");
 }
 
 #[gpui_kit::test]
@@ -421,7 +421,7 @@ fn not_offered_when_locked(cx: &mut TestAppContext) {
     frames(cx);
     assert!(!ran, "not available on Key needed");
     assert!(view.read_with(cx, |a, _| a.start_over.is_none()));
-    assert!(data.join("stillroom").exists());
+    assert!(data.join("mezzotint").exists());
 }
 
 #[gpui_kit::test]
@@ -562,7 +562,7 @@ fn lost_key_card_says_where_to_look(cx: &mut TestAppContext) {
     // an entry of this library's own that didn't open it is named
     let id = mezzotint_core::backup::library_id_made(&data).unwrap();
     chain.0.lock().unwrap().insert(
-        format!("stillroom://library-key/{id}"),
+        format!("mezzotint://library-key/{id}"),
         zeroize::Zeroizing::new(b"not the key".to_vec()),
     );
     click(cx, "key-lost");
@@ -578,8 +578,8 @@ fn delete_this_library_needs_the_phrase(cx: &mut TestAppContext) {
     let home = tempfile::tempdir().unwrap();
     let (data, view, cx) = key_needed(cx, home.path());
     let id = mezzotint_core::backup::library_id_made(&data).unwrap();
-    let ours = format!("stillroom://library-key/{id}");
-    let others = ["stillroom://library-key", "stillroom://library-key/another-library"];
+    let ours = format!("mezzotint://library-key/{id}");
+    let others = ["mezzotint://library-key", "mezzotint://library-key/another-library"];
     {
         let mut m = chain.0.lock().unwrap();
         for url in others.iter().copied().chain([ours.as_str()]) {
@@ -600,7 +600,7 @@ fn delete_this_library_needs_the_phrase(cx: &mut TestAppContext) {
     assert!(ready(cx, &dialog));
     confirm(cx, &view);
     assert!(choose_folder(&view, cx), "the first start, after");
-    assert!(!data.join("key-check").exists() && !data.join("stillroom").exists());
+    assert!(!data.join("key-check").exists() && !data.join("mezzotint").exists());
     assert!(
         std::fs::read_dir(data.join("images")).map_or(true, |d| d.count() == 0),
         "no gallery left"
@@ -668,5 +668,5 @@ fn key_lost_never_after_lock(cx: &mut TestAppContext) {
     view.update(cx, MezzotintApp::toggle_key_lost);
     frames(cx);
     assert!(view.read_with(cx, |a, _| a.start_over.is_none() && !a.key_lost_keychain));
-    assert!(data.join("key-check").exists() && data.join("stillroom").exists());
+    assert!(data.join("key-check").exists() && data.join("mezzotint").exists());
 }

@@ -1439,17 +1439,6 @@ fn typed_in_fields() -> Vec<&'static str> {
 /// list means no key. An id no action has, or a key that doesn't parse, is ignored (and stays on disk).
 pub type Overrides = BTreeMap<String, Vec<String>>;
 
-/// Action ids folded into another (an id is a contract, CLAUDE.md "Help"): a key override saved under the old id
-/// moves to the one that does its work now, unless that one has its own (`prefs.json` `keys`, read leniently).
-pub const RETIRED: &[(&str, &str)] = &[
-    ("looks.same_colour", "looks.similar_colour"),
-    ("library.surprise_mix", "library.surprise"),
-    // saved searches became smart folders (2026-12-10)
-    ("searches.run", "smart.open"),
-    ("searches.rename", "smart.rename"),
-    ("searches.delete", "smart.delete"),
-];
-
 /// Quick-hide's own id: its key is the owner's choice in Settings › Privacy, never an override.
 const QUICK_HIDE: &str = "app.quick_hide";
 

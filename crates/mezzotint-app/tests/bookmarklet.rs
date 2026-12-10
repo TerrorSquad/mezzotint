@@ -171,7 +171,7 @@ fn copy_writes_clipboard(cx: &mut TestAppContext) {
 fn pattern_remembered(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), None, &[]);
-    let prefs = data.join("stillroom/prefs.json");
+    let prefs = data.join("mezzotint/prefs.json");
     std::fs::create_dir_all(prefs.parent().unwrap()).unwrap();
     let sites = json!({ "127.0.0.1": { "imageConcurrency": 1 } });
     std::fs::write(&prefs, json!({ "sites": sites, "blur": true }).to_string()).unwrap();

@@ -1,7 +1,7 @@
-package stillroom:misbehave;
+package mezzotint:misbehave;
 
 /// The misbehave plugin, also importing `wasi:filesystem` (the misbehave-wasi fixture).
 world misbehave-wasi {
-  include stillroom:plugin/plugin-decoder@0.1.0;
+  include mezzotint:plugin/plugin-decoder@0.1.0;
   import wasi:filesystem/preopens@0.2.0;
 }

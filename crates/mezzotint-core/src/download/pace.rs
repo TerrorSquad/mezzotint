@@ -1,5 +1,6 @@
-//! How fast a site may be asked: the slowest of Mezzotint's own slow-down, the reference's and yours (`gapFor`,
-//! `picturesAtOnce`, `raiseGap`, `easePace`), and the night window for retries (`nextRetryAt`). Every rule takes
+//! How fast a site may be asked: the slowest of Mezzotint's own slow-down, the settings' and the site definition's
+//! hints (`gap_for`, `pictures_at_once`, `raise_gap`, `ease_pace`), and the night window for retries
+//! (`next_retry_at`). Every rule takes
 //! the clock and the random number as arguments.
 
 use super::Kind;
@@ -12,7 +13,7 @@ use std::collections::BTreeMap;
 
 const PREFS: &str = "prefs.json";
 
-/// The reference's `limits` (`http.ts`) that are fixed.
+/// The fixed limits of every request.
 pub struct Limits {
     pub page_concurrency: usize,
     pub image_concurrency: usize,
@@ -35,7 +36,7 @@ pub const LIMITS: Limits = Limits {
     max_redirects: 5,
 };
 
-/// The reference's cap on a picture gap (`settingBounds.imageDelayMs`); pages cap at 30 s.
+/// The cap on a picture gap; pages cap at 30 s.
 const IMAGE_CAP_MS: u64 = 10_000;
 const PAGE_CAP_MS: u64 = 30_000;
 
@@ -176,7 +177,7 @@ pub fn ease_pace(p: &Pace, site: &str) -> Option<(Option<AutoPace>, Eased)> {
     Some((left, eased))
 }
 
-/// A gap with the reference's jitter, ×0.75 to ×1.25; `r` is a random number in `[0, 1)`.
+/// A gap with jitter, ×0.75 to ×1.25, so requests don't land on a beat; `r` is a random number in `[0, 1)`.
 #[must_use]
 #[allow(
     clippy::cast_precision_loss,
@@ -414,12 +415,12 @@ mod tests {
         assert_eq!(
             p.gap_for("a.com", Kind::Page),
             4000,
-            "the reference's auto beats ours and yours"
+            "the settings' auto beats ours and the site's"
         );
         assert_eq!(
             p.gap_for("a.com", Kind::Image),
             900,
-            "ours beats the reference's and the global"
+            "ours beats the settings' and the global"
         );
         assert_eq!(p.pictures_at_once("a.com"), 1);
         assert_eq!(p.gap_for("b.com", Kind::Page), 1000, "other sites: the global pace");
@@ -434,7 +435,7 @@ mod tests {
         assert_eq!(
             p.pictures_at_once("a.com"),
             2,
-            "the reference's auto, then yours (3), then 4"
+            "the settings' auto, then the site's (3), then 4"
         );
         let yours_only = settings(
             1000,
@@ -459,10 +460,10 @@ mod tests {
         );
     }
 
-    /// The cases of the reference's scripts/sessions.test.ts, with its settings in memory.
+    /// Raising a gap after a check and easing it after clean pages, step by step, with the settings in memory.
     #[test]
     #[allow(clippy::too_many_lines, clippy::many_single_char_names)]
-    fn raise_and_ease_match_reference() {
+    fn raise_and_ease_step_by_step() {
         let mut s = settings(0, 0, &[]);
         let mut own = BTreeMap::new();
         for want in [500, 1000, 2000] {

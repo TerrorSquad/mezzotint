@@ -1,20 +1,20 @@
-//! Reading a gallery: its pages, each page's slideshow page, and the pictures numbered as the site numbers them (the
-//! reference's `galleryItems` and `picturesOnPage`, without the browser: pages are read as the site sends them).
+//! Reading a gallery: its pages, each page's slideshow page, and the pictures numbered as the site numbers them
+//! (without a browser: pages are read as the site sends them).
 
 use super::Kind;
 use super::Stop;
 use super::net::{Net, NetError, Page, captcha_sign};
 use super::sites::def::SiteDef;
 use crate::ports::scraper::{
-    PictureLink, Slide, name_from_url, next_page_link, page_address, page_title, picture_identity, picture_links,
-    slides_on, stated_total, stem,
+    PictureLink, Slide, name_from_url, next_page_link, page_title, picture_identity, picture_links, slides_on,
+    stated_total, stem,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-/// One picture of a gallery, as a job carries it (the reference's `GalleryItem`, same JSON).
+/// One picture of a gallery, as a job carries it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GalleryItem {
@@ -22,7 +22,7 @@ pub struct GalleryItem {
     pub offset: u32,
     /// The first picture link plus `#offset`.
     pub via: String,
-    /// The gallery's thumbnail (`null` in the reference's JSON when there is none, so it is kept).
+    /// The gallery's thumbnail (`null` in the job's JSON when there is none, so it is kept).
     #[serde(default)]
     pub thumb: Option<String>,
     /// Full-size candidates from the slideshow page, best guess first.
@@ -54,7 +54,7 @@ pub struct GalleryBatch {
     pub notes: Vec<String>,
     /// Something may be off.
     pub warnings: Vec<String>,
-    /// `stop_after_known` ended the walk before the gallery's last page (ours: not in the reference's shape).
+    /// `stop_after_known` ended the walk before the gallery's last page (memory only, not in the job's JSON).
     #[serde(skip)]
     pub stopped_early: bool,
     /// The site definition whose walk read it (its id): a fallback's when the first refused guests.
@@ -65,15 +65,6 @@ pub struct GalleryBatch {
     pub tags: Vec<String>,
 }
 
-/// With page numbers: start at gallery page `page`, numbering its pictures from `offset`, the gallery known by
-/// `base` (its first picture link), so pages whose pictures are all saved aren't read again.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Resume {
-    pub page: u32,
-    pub offset: u32,
-    pub base: String,
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct GalleryOptions {
     /// The element holding the thumbnails, e.g. `#gallery`.
@@ -82,11 +73,6 @@ pub struct GalleryOptions {
     pub slideshow_selector: Option<String>,
     /// Gallery pages to read at most (1: just this one).
     pub max_pages: Option<u32>,
-    /// Added to every gallery page address, e.g. `view=2`.
-    pub page_query: Option<String>,
-    /// Gallery pages are the address with this set to 0, 1, 2… instead of "next" links.
-    pub page_param: Option<String>,
-    pub resume: Option<Resume>,
     /// Stop after this many gallery pages in a row whose every picture is in `known`, once a page had something new
     /// (a subscription's fresh walk: a gallery adding at the top isn't read to its end on every check).
     pub stop_after_known: Option<u32>,
@@ -103,7 +89,7 @@ pub struct GalleryOptions {
 #[derive(Clone, Debug, PartialEq)]
 pub enum WalkError {
     Net(NetError),
-    /// A page that couldn't be read for pictures, said in the reference's words.
+    /// A page that couldn't be read for pictures, said in plain words.
     Page(String),
     /// A page a site definition asked for that answered badly, in words naming the page, and why typed (site
     /// health's likely cause reads that, never the words).
@@ -173,9 +159,9 @@ async fn read(
     Ok(page)
 }
 
-/// `galleryItems`, step for step without the browser: picture #i is slide #i, at the slide's own addresses. Without
+/// A gallery's pictures, read without a browser: picture #i is slide #i, at the slide's own addresses. Without
 /// slides (an empty or blocked slideshow page), a page's thumbnails stand in, fetched at full size on a later try.
-#[allow(clippy::too_many_lines)] // one walk, kept in the reference's order so the two read side by side
+#[allow(clippy::too_many_lines)] // one walk, its steps in order
 pub async fn gallery_items(
     net: &Net,
     page_url: &str,
@@ -191,9 +177,6 @@ pub async fn gallery_items(
     }
     let selector = o.selector.as_str();
     let slideshow = o.slideshow_selector.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    let page_query = o.page_query.as_deref().filter(|s| !s.is_empty());
-    let page_param = o.page_param.as_deref().filter(|s| !s.is_empty());
-    let addr = |k: u32| page_address(page_url, page_query, page_param, k).map_err(WalkError::Page);
 
     let mut notes: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
@@ -204,26 +187,14 @@ pub async fn gallery_items(
     let mut first: Option<Page> = None;
     let mut base: Option<String> = None;
     let mut stated: Option<u64> = None;
-    let first_url = addr(0)?;
-    let resume = o.resume.as_ref().filter(|r| page_param.is_some() && r.page != 0);
-    let start_offset = resume.map_or(0, |r| r.offset);
-    let start_page = resume.map_or(0, |r| r.page);
-    // A picture's offset is the site's own number for it when its thumbnail says one, else, with page numbers, its
-    // place on its page after the pages before, else one more than the picture before.
-    let mut past_last = start_offset;
-    let mut page_size: u32 = 0;
+    // A picture's offset is the site's own number for it when its thumbnail says one, else one more than the
+    // picture before.
+    let mut past_last: u32 = 0;
     let mut taken: HashSet<u32> = HashSet::new();
     let mut twice: usize = 0;
-    if let Some(r) = resume {
-        base = Some(r.base.clone());
-    }
-    let mut url = Some(if let Some(r) = resume {
-        addr(r.page)?
-    } else {
-        first_url.clone()
-    });
+    let mut url = Some(page_url.to_string());
     let max_pages = o.max_pages.unwrap_or(MAX_GALLERY_PAGES);
-    let mut k = start_page;
+    let mut k: u32 = 0;
     let mut known_pages: u32 = 0;
     let mut seen_new = false;
     let mut stopped_early = false;
@@ -254,16 +225,8 @@ pub async fn gallery_items(
         for l in &links {
             seen_links.insert(l.link.clone());
         }
-        // nothing new on this page: "next" led back, or the page parameter does nothing on this address
+        // nothing new on this page: "next" led back
         if links.is_empty() {
-            if let Some(p) = page_param
-                && !found.links.is_empty()
-            {
-                warnings.push(format!(
-                    "Gallery page {} showed the same pictures as an earlier page: the page parameter ({p}) does nothing on this address, so no further pages were read.",
-                    k + 1
-                ));
-            }
             break;
         }
         if first.is_none() {
@@ -384,10 +347,6 @@ pub async fn gallery_items(
             let mut fresh = Vec::new();
             for sl in &slides {
                 let stems = sl.urls.iter().map(|u| stem_of(u)).collect::<Result<Vec<_>, _>>()?;
-                // read by page numbers, a picture page's pictures from another gallery page are left for that one
-                if page_param.is_some() && !thumbs.is_empty() && !stems.iter().any(|s| thumbs.contains_key(s)) {
-                    continue;
-                }
                 let first_url = sl
                     .urls
                     .first()
@@ -409,26 +368,16 @@ pub async fn gallery_items(
                 });
             }
         }
-        page_size = page_size.max(index(links.len()));
         let page_start = items.len();
-        // A page whose numbers clash with a picture already numbered, or fall before where this walk started,
-        // numbers its pictures again by place: the whole page, never dropped.
-        let restarts = entries
-            .iter()
-            .any(|e| e.n.is_some_and(|n| n < start_offset || taken.contains(&n)));
+        // A page whose numbers clash with a picture already numbered numbers its pictures again by place: the whole
+        // page, never dropped.
+        let restarts = entries.iter().any(|e| e.n.is_some_and(|n| taken.contains(&n)));
         if restarts {
             twice += entries.iter().filter(|e| e.n.is_some()).count();
         }
         for e in entries {
-            // its place: on its page after the pages before (page numbers), else one after the last
-            let placed = if page_param.is_some() {
-                start_offset
-                    .saturating_add((k - start_page).saturating_mul(page_size))
-                    .saturating_add(e.on_page)
-            } else {
-                past_last
-            };
-            let mut offset = if restarts { None } else { e.n }.unwrap_or(placed);
+            // its place: one after the last
+            let mut offset = if restarts { None } else { e.n }.unwrap_or(past_last);
             // a site number at the very end of the range has no next place: a page saying so is not a gallery
             let past = |o: u32| {
                 o.checked_add(1)
@@ -476,24 +425,20 @@ pub async fn gallery_items(
                 break;
             }
         }
-        // Done when the stated count is reached; with no count, when the list covered more than this page, unless
-        // pages are read by number. Otherwise the next gallery page, while there is one.
+        // Done when the stated count is reached; with no count, when the list covered more than this page.
+        // Otherwise the next gallery page, while there is one.
         let done = match stated.filter(|&s| s > 0) {
             Some(s) => u64::from(past_last) >= s,
-            None => page_param.is_none() && slides.len() > links.len(),
+            None => slides.len() > links.len(),
         };
         if done {
             break;
         }
-        url = if page_param.is_some() {
-            Some(addr(k + 1)?)
-        } else {
-            next_page_link(&page.html, &page.url, &seen_pages)
-        };
+        url = next_page_link(&page.html, &page.url, &seen_pages);
         k += 1;
     }
     let first = first.ok_or_else(|| WalkError::Page("No gallery pages were read.".into()))?;
-    let found = u64::from(start_offset) + items.len() as u64;
+    let found = items.len() as u64;
     if let Some(s) = stated.filter(|&s| s > 0 && found < s) {
         warnings.push(format!("Found {found} of the {s} pictures the gallery states."));
     }
@@ -507,14 +452,8 @@ pub async fn gallery_items(
             "{twice} picture{one} had the same number as another one on the site's pages (the site's numbers start again on a later page), so {it} numbered by {its} place instead."
         ));
     }
-    // named after the address as given, not with the parts added for paging
-    let named = if resume.is_some() || first.url == first_url {
-        page_url
-    } else {
-        first.url.as_str()
-    };
     Ok(GalleryBatch {
-        name: name_from_url(named)?,
+        name: name_from_url(&first.url)?,
         title: page_title(&first.html),
         stated,
         notes,

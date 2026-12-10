@@ -176,10 +176,10 @@ pub const LIBRARY_BUSY: &str = "This library is open in another Mezzotint window
 #[derive(Debug, PartialEq, Eq)]
 pub struct LibraryBusy;
 
-/// The library's advisory lock, `<data>/stillroom/lock` (empty: the lock is the point), held as long as the library is
+/// The library's advisory lock, `<data>/mezzotint/lock` (empty: the lock is the point), held as long as the library is
 /// open so two processes never run an engine on it, even when the socket couldn't be used or two launches raced for a
 /// stale one. `Ok(None)`: the folder can't take locks (some network drives), so it opens unguarded rather than not at
-/// all. Called only once the key has opened the library: a locked one gets nothing written. `stillroom/` is made with
+/// all. Called only once the key has opened the library: a locked one gets nothing written. `mezzotint/` is made with
 /// `create_dir`, so a data folder that vanished is never recreated around it.
 pub fn lock_library(data_dir: &Path) -> Result<Option<fs::File>, LibraryBusy> {
     let own = data_dir.join(OWN_DIR);

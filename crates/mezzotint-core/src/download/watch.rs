@@ -1,5 +1,5 @@
 //! Subscriptions ("Watching"): a gallery, or a listing page of galleries, the owner asked Mezzotint to check on a
-//! schedule. This file holds what is kept (`<data>/stillroom/subscriptions.json`) and the pure scheduling maths; the
+//! schedule. This file holds what is kept (`<data>/mezzotint/subscriptions.json`) and the pure scheduling maths; the
 //! checks themselves are ordinary jobs and Find reads, started by the engine's one-minute ticker (`queue.rs`).
 //!
 //! Politeness: the shortest interval is 6 hours, every next check is jittered by ±10 % (the random number is passed
@@ -124,7 +124,7 @@ pub fn save(lib: &OpenLibrary, subs: &[Subscription]) -> Result<(), LibraryError
 
 /// When to check next after `after`: the interval (at least `MIN_HOURS`) doubled per failure in a row (up to 5),
 /// capped at 7 days, then jittered ×0.9 to ×1.1 by `r` in `[0, 1)`. With `night_only`, moved into the owner's night
-/// window (`settings.json` `autoRetry.from`/`to`).
+/// window (`AutoRetry::from`/`to`).
 #[must_use]
 pub fn next_check(after: &ZonedDateTime, s: &Subscription, window: &AutoRetry, r: f64) -> ZonedDateTime {
     // clamped before the shift: a huge interval shifted left would lose its bits (down to 0 h)

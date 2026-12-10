@@ -1,4 +1,4 @@
-//! Where each gallery was left: `<data>/stillroom/places.json` `{"galleries":{"<folder>":{"file","mode"}}}`, the
+//! Where each gallery was left: `<data>/mezzotint/places.json` `{"galleries":{"<folder>":{"file","mode"}}}`, the
 //! picture a gallery's viewer last showed and how it showed it (ADR 0020). Viewing history, kept as seen is (ADR
 //! 0017): sealed with a key, not an `Edit`, left out of backups, cleared with seen. Places are held in memory and
 //! written in one go by `flush`; a lock, quick-hide or close drops what waits unwritten.

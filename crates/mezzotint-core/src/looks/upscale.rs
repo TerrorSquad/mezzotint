@@ -24,7 +24,7 @@ pub static FILES: &[ModelFile] = &[ModelFile {
     sha256: "fc094329b24a00c936ebc1cc4c51bc59633e7dc36f4a553344342171cbd3c7cf",
 }];
 
-/// The model's folder under `<data>/stillroom/`.
+/// The model's folder under `<data>/mezzotint/`.
 pub const DIR: &str = "models/real-esrgan";
 const WHAT: &str = "upscale model";
 /// The graph and its weights inside the zip (under its one folder).
@@ -41,8 +41,8 @@ pub const MARGIN: u32 = 16;
 pub const CORE: u32 = TILE - 2 * MARGIN;
 /// The model's own factor.
 const MODEL_X: u32 = 4;
-/// The model's share of each pixel; the rest is the original enlarged (Lanczos), which keeps its grain (Loupe's
-/// "balanced": the model alone paints photos smooth).
+/// The model's share of each pixel; the rest is the original enlarged (Lanczos), which keeps its grain (a balance:
+/// the model alone paints photos smooth).
 pub const MODEL_SHARE: f32 = 0.75;
 /// A tile's time on one thread in a release build, for the dialog's estimate.
 pub const SECS_PER_TILE: f32 = 0.6;

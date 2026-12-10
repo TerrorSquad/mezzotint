@@ -1,4 +1,4 @@
-//! Each gallery's own view (ADR 0021): `<data>/stillroom/views.json`
+//! Each gallery's own view (ADR 0021): `<data>/mezzotint/views.json`
 //! `{"galleries":{"<folder>":{"sort":"newest","size":"large","layout":"justified"}}}`, sealed with a key. The words
 //! are the window's; core only stores them. View settings, not the owner's work: not an `Edit`, never undone.
 //! A trashed gallery's entry stays (a restore brings its view back) and the 30-day purge forgets it; an entry the

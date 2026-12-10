@@ -1,4 +1,4 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// `library.read`: what a gallery and its pictures say, never where they live.
 interface library {
@@ -27,7 +27,7 @@ interface library {
     rating: option<u8>,
   }
 
-  /// Galleries matching a search query (Stillroom's own syntax); hidden galleries are never listed.
+  /// Galleries matching a search query (Mezzotint's own syntax); hidden galleries are never listed.
   galleries: func(query: string) -> result<list<gallery-info>, error>;
   describe-gallery: func(handle: gallery) -> result<gallery-info, error>;
   describe-picture: func(handle: picture) -> result<picture-info, error>;

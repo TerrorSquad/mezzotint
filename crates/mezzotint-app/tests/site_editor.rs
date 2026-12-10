@@ -65,12 +65,12 @@ fn fixture() -> Fixture {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), None, &[]);
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "skipSimilar": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 
 fn sites_dir(f: &Fixture) -> PathBuf {
-    f.data.join("stillroom").join("sites")
+    f.data.join("mezzotint").join("sites")
 }
 
 fn open<'a>(cx: &'a mut TestAppContext, f: &Fixture) -> (Entity<MezzotintApp>, &'a mut VisualTestContext) {

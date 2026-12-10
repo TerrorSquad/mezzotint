@@ -14,7 +14,7 @@
 #                                builds the fake site and the fixture library with it)
 #
 # appimagetool and the type 2 runtime are downloaded once from their pinned release addresses into
-# ~/.cache/stillroom/appimage/ ($XDG_CACHE_HOME) and checked against their pinned SHA-256 every time they are used.
+# ~/.cache/mezzotint/appimage/ ($XDG_CACHE_HOME) and checked against their pinned SHA-256 every time they are used.
 # AppDir: AppRun (a link to usr/bin/mezzotint; the runtime sets $APPIMAGE, which --install-desktop writes into the
 # entry's Exec), usr/bin/{mezzotint,mezzotint-cli}, the desktop file and metainfo from packaging/linux/, the icons
 # under the app id. The Vulkan loader, Mesa and the X and Wayland libraries are the host's. No update information (no
@@ -29,7 +29,7 @@ tool_url=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appima
 tool_sha=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
 runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
 runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
-cache=${XDG_CACHE_HOME:-$HOME/.cache}/stillroom/appimage
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/mezzotint/appimage
 
 fail() { echo "appimage: $*" >&2; exit 1; }
 

@@ -1,4 +1,4 @@
-//! The conversion's journal, `<data>/stillroom/convert.json`: plain JSON holding nothing secret (gallery folder
+//! The conversion's journal, `<data>/mezzotint/convert.json`: plain JSON holding nothing secret (gallery folder
 //! names, which are ids or the plain library's own names), rewritten whole and atomically after each step it records.
 
 use super::{ConvertError, Kind, sync_dir};

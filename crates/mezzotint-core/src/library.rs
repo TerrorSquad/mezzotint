@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-/// Installed plugins' components under `<data>/stillroom/` (ADR 0023); their list is `plugins.json`.
+/// Installed plugins' components under `<data>/mezzotint/` (ADR 0023); their list is `plugins.json`.
 pub const PLUGINS_DIR: &str = "plugins";
 
 pub struct OpenLibrary {
@@ -49,7 +49,7 @@ fn names(gallery: &str, file: &str) -> Result<(), LibraryError> {
     }
 }
 
-/// Mezzotint's own files are flat, lower-case `.json` names: nothing can climb out of `<data>/stillroom/`.
+/// Mezzotint's own files are flat, lower-case `.json` names: nothing can climb out of `<data>/mezzotint/`.
 fn own_name(name: &str) -> Result<(), LibraryError> {
     match name.strip_suffix(".json") {
         Some(stem) if !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') => Ok(()),
@@ -86,7 +86,7 @@ impl OpenLibrary {
         refuse_locked(&data_dir, state)?;
         let key_unused = state == KeyState::Off && key.is_some();
         let key = if key_unused { None } else { key };
-        let lib = Library::locate_unlocked(data_dir, env, key.as_ref())?;
+        let lib = Library::locate_unlocked(data_dir, env)?;
         let index = Mutex::new(Index::open_unlocked(&lib, key.as_ref())?);
         crate::regroup::clear_staging_now(&lib.images_dir);
         let lib = OpenLibrary {
@@ -109,9 +109,6 @@ impl OpenLibrary {
         if lib.mirror_seen().is_err() {
             lib.index().clear_seen().ok();
         }
-        // saved searches became smart folders (`searches.rs`): a format upgrade, once; one that can't run now (a
-        // file that won't open) leaves both files as they were, to try at the next open
-        let _ = lib.fold_searches();
         Ok(lib)
     }
 
@@ -191,7 +188,7 @@ impl OpenLibrary {
     }
 
     /// Every starred picture with its gallery: galleries newest first, each in gallery order, a file name once (from
-    /// its newest gallery). Hidden ones are left out after that, as the library format's reference implementation does.
+    /// its newest gallery). Hidden ones are left out after that.
     pub fn starred(&self) -> Result<Vec<(String, Picture)>, LibraryError> {
         let mut seen = HashSet::new();
         let mut rows = self.index().starred(self.view())?;
@@ -202,7 +199,7 @@ impl OpenLibrary {
     /// The pictures of a slideshow across galleries, with their galleries, hidden ones left out. `None` is every
     /// gallery newest first; `Some(names)` is those galleries in the order given, a name given twice played once.
     /// Each gallery plays in its own order. A name that isn't a gallery name is `BadName`; one that isn't indexed is
-    /// left out, since the library format's reference implementation may have deleted it since it was picked.
+    /// left out: it may have gone (a download, the purge) since it was picked.
     pub fn play(&self, galleries: Option<&[String]>) -> Result<Vec<(String, Picture)>, LibraryError> {
         if let Some(names) = galleries {
             names.iter().try_for_each(|n| gallery(n))?;
@@ -275,14 +272,14 @@ impl OpenLibrary {
         self.index().sites(self.view())
     }
 
-    /// The reference's `pictureFrom`: a picture of another gallery than `except` downloaded from `src`, as indexed
+    /// A picture of another gallery than `except` downloaded from `src`, as indexed
     /// (sync first to see the latest), so an address saved elsewhere isn't downloaded twice.
     pub fn picture_from(&self, src: &str, except: &str) -> Result<Option<(String, String)>, LibraryError> {
         self.index().picture_from(src, except)
     }
 
     /// The first gallery (newest first) with a source that is the same gallery as `url` (`same_gallery`: one
-    /// gallery at two addresses counts). Syncs first, as the reference's `listGalleries` does.
+    /// gallery at two addresses counts). Syncs first, so a gallery just written counts.
     pub fn gallery_with_source(&self, url: &str) -> Result<Option<String>, LibraryError> {
         self.sync()?;
         Ok(self
@@ -334,7 +331,7 @@ impl OpenLibrary {
         Ok(self.lib.images_dir.join(gallery).join(file))
     }
 
-    /// Writes one of Mezzotint's own files in `<data>/stillroom/` (sealed when a key is in use). The folder is made
+    /// Writes one of Mezzotint's own files in `<data>/mezzotint/` (sealed when a key is in use). The folder is made
     /// with `create_dir`, so a data folder that vanished is never recreated around it.
     pub fn save_own_json(&self, name: &str, value: &impl Serialize) -> Result<(), LibraryError> {
         let json = serde_json::to_vec(value).map_err(std::io::Error::other)?;
@@ -407,7 +404,7 @@ impl OpenLibrary {
         Ok(write_stored(path, &json, self.key())?)
     }
 
-    /// An installed plugin's component, `<data>/stillroom/plugins/<id>.wasm` (ADR 0023), unsealed: `None` when
+    /// An installed plugin's component, `<data>/mezzotint/plugins/<id>.wasm` (ADR 0023), unsealed: `None` when
     /// missing, an error for one that won't open (never a default).
     pub fn read_plugin_file(&self, id: &str) -> Result<Option<Vec<u8>>, LibraryError> {
         match read_stored(&self.plugin_path(id)?, self.key()) {

@@ -8,7 +8,6 @@ use mezzotint_core::download::sites::def::{
 };
 use mezzotint_core::download::sites::{Resolved, USER_DIR, assign, load, set_on};
 use mezzotint_core::library::OpenLibrary;
-use mezzotint_core::stored::write_stored;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
@@ -27,7 +26,7 @@ fn library() -> (tempfile::TempDir, PathBuf, OpenLibrary) {
 }
 
 fn user_dir(data: &Path) -> PathBuf {
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -116,7 +115,7 @@ fn problems(text: &str, others: &[&str]) -> String {
     }
 }
 
-/// The definitions besides the built-in families: the owner's files and the profiles.
+/// The definitions besides the built-in families: the owner's files.
 fn own(reg: &mezzotint_core::download::sites::Registry) -> Vec<std::sync::Arc<SiteDef>> {
     reg.defs()
         .iter()
@@ -338,7 +337,7 @@ fn bad_file_skipped_rest_load() {
     std::fs::write(dir.join("a-good.toml"), MINIMAL).unwrap();
     std::fs::write(dir.join("b-bad.toml"), "format = 1\nid = \"b\"\nname = = \"x\"\n").unwrap();
     std::fs::write(dir.join("notes.txt"), "not a definition").unwrap();
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert_eq!(
         own(&reg).iter().map(|d| d.id.as_str()).collect::<Vec<_>>(),
         ["example-photos"]
@@ -355,7 +354,7 @@ fn symlink_leaving_folder_refused() {
     let outside = d.path().join("outside.toml");
     std::fs::write(&outside, MINIMAL).unwrap();
     std::os::unix::fs::symlink(&outside, user_dir(&data).join("link.toml")).unwrap();
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert!(own(&reg).is_empty());
     assert!(
         reg.errors()[0]
@@ -370,7 +369,7 @@ fn duplicate_id_first_wins() {
     let dir = user_dir(&data);
     std::fs::write(dir.join("a.toml"), MINIMAL).unwrap();
     std::fs::write(dir.join("b.toml"), MINIMAL).unwrap();
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert_eq!(own(&reg).len(), 1);
     assert_eq!(own(&reg)[0].source, Source::User(dir.join("a.toml")));
     assert!(
@@ -417,16 +416,14 @@ fn resolve_order() {
         family("fam-x", false).replace("'^/posts'", "'^/'"),
     )
     .unwrap();
-    let profiles = json!({ "example.org": { "selector": "#g" }, "example.com": {} });
-
-    let reg = load(&lib, &profiles);
+    let reg = load(&lib);
     assert!(reg.errors().is_empty(), "{:?}", reg.errors());
     let table = [
         ("https://photos.example.org/album/1", Some("fam-x"), "fam-x"),
         ("https://photos.example.org/album/1", None, "example-photos"),
         ("https://photos.example.org/album/1", Some("no-such"), "example-photos"),
-        ("https://www.example.org/album/1", None, "example.org"),
-        ("https://example.com/posts/5", None, "example.com"),
+        ("https://www.example.org/album/1", None, "scraper"),
+        ("https://example.com/posts/5", None, "probe fam-a,fam-b"),
         ("https://board.example.net/posts/5", None, "probe fam-a,fam-b"),
         ("https://board.example.net/about", None, "scraper"),
         ("https://board.example.net/about", Some("fam-x"), "fam-x"),
@@ -440,40 +437,18 @@ fn resolve_order() {
     for id in ["example-photos", "fam-x", "fam-a"] {
         set_on(&lib, id, false).unwrap();
     }
-    let reg = load(&lib, &profiles);
+    let reg = load(&lib);
     assert!(!reg.is_on("fam-a"));
     assert_eq!(
         id_of(&reg.resolve("https://photos.example.org/album/1", Some("fam-x"))),
-        "example.org"
+        "scraper"
     );
     assert_eq!(
         id_of(&reg.resolve("https://board.example.net/posts/5", None)),
         "probe fam-b,fam-c"
     );
     set_on(&lib, "fam-a", true).unwrap();
-    assert!(load(&lib, &profiles).is_on("fam-a"));
-}
-
-#[test]
-fn profiles_listed_read_only() {
-    let (_d, data, lib) = library();
-    let raw = json!({ "example.org": { "selector": "#g", "slideshowSelector": "#s", "pageQuery": "a.p", "pageParam": "pg" } });
-    let file = data.join("profiles.json");
-    write_stored(&file, raw.to_string().as_bytes(), None).unwrap();
-    let before = std::fs::read(&file).unwrap();
-
-    let reg = load(&lib, &raw);
-    let d: &SiteDef = &own(&reg)[0];
-    assert_eq!(d.source, Source::Profile);
-    assert_eq!(d.kind, DefKind::Site);
-    let walk = d.profile.as_ref().unwrap();
-    assert_eq!(walk.selector.as_deref(), Some("#g"));
-    assert_eq!(walk.slideshow_selector.as_deref(), Some("#s"));
-    assert_eq!(walk.page_query.as_deref(), Some("a.p"));
-    assert_eq!(walk.page_param.as_deref(), Some("pg"));
-    set_on(&lib, "example.org", false).unwrap();
-    assign(&lib, "example.org", Some("example.org")).unwrap();
-    assert_eq!(std::fs::read(&file).unwrap(), before);
+    assert!(load(&lib).is_on("fam-a"));
 }
 
 /// The assigned definition and the site's own slow-down share `sites.<site>`: each writer keeps the other's key.
@@ -578,7 +553,7 @@ fn fallback_to_a_dropped_definition_is_none() {
         .replace("id = \"example-photos\"", "id = \"broken-html\"")
         .replace("{album}/photos", "{nope}/photos");
     std::fs::write(dir.join("b.toml"), broken).unwrap();
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert_eq!(own(&reg).len(), 1, "{:?}", reg.errors());
     assert_eq!(own(&reg)[0].fallback, None);
 }
@@ -589,7 +564,7 @@ fn an_invalid_first_copy_doesnt_take_the_id() {
     let dir = user_dir(&data);
     std::fs::write(dir.join("a.toml"), MINIMAL.replace("{album}/photos", "{nope}/photos")).unwrap();
     std::fs::write(dir.join("b.toml"), MINIMAL).unwrap();
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert_eq!(own(&reg).len(), 1);
     assert_eq!(own(&reg)[0].source, Source::User(dir.join("b.toml")));
 }
@@ -607,7 +582,7 @@ fn a_pipe_in_the_folder_never_blocks_loading() {
     if !ok {
         return; // no mkfifo here
     }
-    let reg = load(&lib, &Value::Null);
+    let reg = load(&lib);
     assert_eq!(own(&reg).len(), 1);
     assert!(
         reg.errors()[0].to_string().contains("isn't a plain file"),

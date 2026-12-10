@@ -1,5 +1,5 @@
-//! Ratings, colour labels and the hide and safe marks (`<data>/stillroom/labels.json`) and tag groups
-//! (`<data>/stillroom/tag-groups.json`), Mezzotint's own files, sealed with a key (ADR 0017, 0019). Changed only
+//! Ratings, colour labels and the hide and safe marks (`<data>/mezzotint/labels.json`) and tag groups
+//! (`<data>/mezzotint/tag-groups.json`), Mezzotint's own files, sealed with a key (ADR 0017, 0019). Changed only
 //! through `Edit::Ratings`, `ColourLabels`, `Hide`, `Safe` and `TagGroups`, so each undoes. A gallery's labels are
 //! keyed by its folder name, a picture's rating by its file name (its content id), so a picture carries its rating
 //! into whichever gallery holds it. Entries for names no longer in the library stay on disk.

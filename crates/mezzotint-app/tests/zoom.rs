@@ -102,7 +102,7 @@ fn zoom_saved_and_restored(cx: &mut TestAppContext) {
     std::thread::sleep(std::time::Duration::from_millis(150));
     cx.run_until_parked();
     let raw: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(data.join("stillroom/prefs.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(data.join("mezzotint/prefs.json")).unwrap()).unwrap();
     assert_eq!(raw["appearance"]["zoom"], serde_json::json!(1.2));
     let prefs = view.read_with(cx, |a, _| {
         mezzotint_app::prefs::Prefs::load(a.library.as_ref().unwrap())

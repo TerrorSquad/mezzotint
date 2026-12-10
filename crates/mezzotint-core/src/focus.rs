@@ -1,5 +1,5 @@
 //! Where the eye goes in a picture, for Ken Burns to aim at: a port of libvips' `smartcrop` "attention" strategy
-//! (8.18, what Loupe used through sharp), resizes included, so it picks the cell sharp picks. Fine detail, skin
+//! (8.18, as sharp calls it), resizes included, so it picks the cell libvips picks. Fine detail, skin
 //! tones and saturated colour are scored on a 32 x 32 copy, blurred, and the strongest cell is the focus, as
 //! fractions of the width and height. Pure.
 
@@ -18,7 +18,7 @@ use image::RgbaImage;
 /// The side of the map the scores are worked out on, as libvips' attention does.
 pub const SIDE: u32 = 32;
 
-/// The crop libvips is asked for (Loupe's 256 x 64 of the picture scaled to cover it): only its blur depends on it.
+/// The crop libvips is asked for (256 x 64 of the picture scaled to cover it, a Ken Burns-shaped strip): only its blur depends on it.
 const CROP: (f32, f32) = (256.0, 64.0);
 
 /// The blur over the summed map, as libvips works it out for the crop of the `w` x `h` covering picture:
@@ -46,7 +46,7 @@ pub fn focus(img: &RgbaImage) -> Option<(f32, f32)> {
 }
 
 /// `focus` over a `w` x `h` picture read through `px(x, y)` as sRGB, so a caller holding other pixels (GPUI's BGRA
-/// frame) needn't copy them. Loupe's steps: the picture fitted inside 512 px, scaled to cover a 256 x 64 crop, then
+/// frame) needn't copy them. The steps: the picture fitted inside 512 px, scaled to cover a 256 x 64 crop, then
 /// down to the 32 x 32 map; each through `resize`, so it lands on the cell libvips picks.
 pub fn focus_with(w: u32, h: u32, px: impl Fn(u32, u32) -> [u8; 3]) -> Option<(f32, f32)> {
     if w == 0 || h == 0 {
@@ -447,10 +447,10 @@ mod tests {
         })
     }
 
-    /// What sharp 0.35.5 (libvips 8.18.7) gives for `scene(k)` the way Loupe asked it (`server/utils/focus.ts`: fitted
-    /// inside 512 px, a 256 x 64 cover crop with `strategy.attention`, `attentionX / (w * scale)`). To make them
-    /// again: `FOCUS_SCENES=<folder> cargo nextest run -p mezzotint-core --lib sharp_agrees` writes `<k>.png` there,
-    /// then run that script's steps in Node over them.
+    /// What sharp 0.35.5 (libvips 8.18.7) gives for `scene(k)` fitted inside 512 px, a 256 x 64 cover crop with
+    /// `strategy.attention`, read as `attentionX / (w * scale)`. To make them again: `FOCUS_SCENES=<folder> cargo
+    /// nextest run -p mezzotint-core --lib sharp_agrees` writes `<k>.png` there, then run those steps in Node with sharp
+    /// over them.
     const SHARP: [(f32, f32); 4] = [(0.719, 0.281), (0.969, 0.218), (0.873, 0.281), (0.344, 0.594)];
 
     #[test]

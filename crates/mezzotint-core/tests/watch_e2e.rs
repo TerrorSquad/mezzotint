@@ -43,7 +43,6 @@ struct W {
     lib: Arc<OpenLibrary>,
     site: Site,
     data: PathBuf,
-    start_dir: PathBuf,
     _rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
 }
@@ -57,23 +56,29 @@ fn setup(keyed: bool) -> W {
     let site = rt.block_on(start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let k = key(keyed);
     if let Some(k) = &k {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1, "skipWords": ["Second"] });
-    write_stored(&data.join("settings.json"), settings.to_string().as_bytes(), k.as_ref()).unwrap();
+    write_stored(
+        &data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        k.as_ref(),
+    )
+    .unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     W {
         dl: Some(dl),
         lib,
         site,
         data,
-        start_dir,
         _rt: rt,
         _d: d,
     }
@@ -402,7 +407,12 @@ fn listing_queues_only_new_galleries() {
     assert!(w.job_urls().is_empty(), "the baseline queued {:?}", w.job_urls());
     assert_eq!(w.sub(&id).last_new, Some(0));
     let settings = json!({ "pageDelayMs": 20, "imageDelayMs": 5, "galleriesPerSite": 1, "skipWords": ["More 1"] });
-    write_stored(&w.data.join("settings.json"), settings.to_string().as_bytes(), None).unwrap();
+    write_stored(
+        &w.data.join("test-downloads.json"),
+        settings.to_string().as_bytes(),
+        None,
+    )
+    .unwrap();
     w.site.set(|k| k.grow.organizer = 2);
     w.check(&id);
     assert_eq!(
@@ -426,7 +436,7 @@ fn due_after_start_staggered() {
         w.dl().watch(&w.url(g), 6, false).unwrap();
     }
     w.dl.take().unwrap().shutdown();
-    w.dl = Some(Downloads::start(w.lib.clone(), env(), w.start_dir.clone()).unwrap());
+    w.dl = Some(Downloads::start(w.lib.clone(), &env()).unwrap());
     assert_eq!(w.dl().watches().len(), 3, "kept across the restart");
     for n in 1..=3 {
         w.tick();
@@ -517,13 +527,13 @@ fn load_skips_bad_entries() {
                            "nightOnly": false, "paused": false, "fails": 0, "createdAt": "t" });
         let bad = json!({ "id": "abd", "kind": "gallery", "everyHours": 24, "nightOnly": false, "paused": false,
                           "createdAt": "t" });
-        let file = w.data.join("stillroom").join(watch::FILE);
+        let file = w.data.join("mezzotint").join(watch::FILE);
         let body = Value::Array(vec![good, bad]).to_string();
         write_stored(&file, body.as_bytes(), k.as_ref()).unwrap();
         let (subs, skipped) = watch::load(&w.lib).unwrap();
         assert_eq!((subs.len(), skipped), (1, 1), "keyed={keyed}");
         // the engine says so on the Downloads screen
-        let dl = Downloads::start(w.lib.clone(), env(), w.start_dir.clone()).unwrap();
+        let dl = Downloads::start(w.lib.clone(), &env()).unwrap();
         let notes = dl.start_notes();
         assert!(
             notes
@@ -594,7 +604,7 @@ fn listing_bot_check_held_across_restart() {
         "{s:?}"
     );
     w.dl.take().unwrap().shutdown();
-    w.dl = Some(Downloads::start(w.lib.clone(), env(), w.start_dir.clone()).unwrap());
+    w.dl = Some(Downloads::start(w.lib.clone(), &env()).unwrap());
     for _ in 0..3 {
         w.tick();
         w.idle();
@@ -642,7 +652,7 @@ fn old_clean_read_never_clears_a_later_check() {
         "a subscription on a held site was started"
     );
     w.dl.take().unwrap().shutdown();
-    w.dl = Some(Downloads::start(w.lib.clone(), env(), w.start_dir.clone()).unwrap());
+    w.dl = Some(Downloads::start(w.lib.clone(), &env()).unwrap());
     w.dl().refresh_known();
     w.tick();
     w.idle();

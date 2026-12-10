@@ -1,6 +1,5 @@
-//! Slideshow logic ported from the library format's reference implementation (useSlideshow.ts,
-//! useViewerSettings.ts, useViewerNav.ts, useViewerLayers.ts): speeds, orders, the play sequence, the clock and the
-//! fade maths. "The reference" below means that implementation. Pure: the clock is fed the time.
+//! Slideshow logic: speeds, orders, the play sequence, the clock and the fade maths. Pure: the clock is fed the
+//! time.
 
 // Picture counts, ms and speed steps are far inside the casts' ranges.
 #![allow(
@@ -17,15 +16,15 @@ use rand::rngs::StdRng;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
-/// Ms per picture: the reference's `SPEEDS` from 250 ms (its faster ones flashed past too quickly to see).
+/// Ms per picture, from 250 ms (faster ones flashed past too quickly to see).
 pub const SPEEDS: [u32; 7] = [250, 500, 1000, 2000, 3000, 5000, 10_000];
 
-/// A saved interval, at least the fastest speed: one saved below it (10 to 100 ms once) reads as that.
+/// A saved interval, at least the fastest speed: a hand-edited faster one would flash past too quickly to see.
 fn at_least_fastest<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
     Ok(u32::deserialize(d)?.max(SPEEDS[0]))
 }
 
-/// The reference's `changeSpeed`: -1 faster, +1 slower. Snaps up to a step first, clamps at the ends.
+/// Changes the speed: -1 faster, +1 slower. Snaps up to a step first, clamps at the ends.
 #[must_use]
 pub fn change_speed(interval: u32, d: i32) -> u32 {
     let at = SPEEDS.iter().position(|&s| s >= interval).unwrap_or(SPEEDS.len() - 1);
@@ -42,8 +41,7 @@ pub fn speed_label(ms: u32) -> String {
     }
 }
 
-/// The slideshow's order. An unknown value reads as Gallery, and so do the reference's "bytes" and "pixels" (Largest
-/// file first and Highest resolution first, no longer offered).
+/// The slideshow's order. An unknown value reads as Gallery.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase", from = "String")]
 pub enum Order {
@@ -67,7 +65,7 @@ impl Order {
         }
     }
 
-    /// The reference's `toggleShuffle` (S).
+    /// Shuffle on or off (S).
     #[must_use]
     pub fn toggle_shuffle(self) -> Self {
         if self == Order::Shuffle {
@@ -78,7 +76,7 @@ impl Order {
     }
 }
 
-/// The transitions: the reference's two, and Ken Burns (milestone 21); any other word reads as Fade.
+/// The transitions: cut, crossfade and Ken Burns (milestone 21); any other word reads as Fade.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase", from = "String")]
 pub enum Transition {
@@ -108,7 +106,7 @@ impl Transition {
         }
     }
 
-    /// The reference's `cycleTransition` (T), with Ken Burns after the crossfade.
+    /// The next transition (T), Ken Burns after the crossfade.
     #[must_use]
     pub fn next(self) -> Self {
         match self {
@@ -119,8 +117,7 @@ impl Transition {
     }
 }
 
-/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`). Any other word reads as Fade,
-/// "seeThrough" too (always drawn with a lighter shade, no longer offered).
+/// What the viewer's filmstrip and top bar do when the pointer rests (`viewer.bars`). Any other word reads as Fade.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", from = "String")]
 pub enum Bars {
@@ -177,7 +174,7 @@ impl SlidePrefs {
     }
 }
 
-/// The reference's `lookAhead`: how many pictures to read ahead.
+/// How many pictures to read ahead.
 #[must_use]
 pub fn look_ahead(interval: u32, playing: bool) -> usize {
     if !playing {
@@ -186,7 +183,7 @@ pub fn look_ahead(interval: u32, playing: bool) -> usize {
     3.max(2000_usize.div_ceil(interval.max(1) as usize)).min(8)
 }
 
-/// The reference's transition `duration` / `effect`: ms the leaving picture takes to fade.
+/// Ms the leaving picture takes to fade.
 #[must_use]
 pub fn fade_ms(t: Transition, playing: bool, interval: u32, fit: Fit) -> u32 {
     if t == Transition::None || fit == Fit::Actual {
@@ -237,7 +234,7 @@ pub fn fade_alpha(since: Duration, ms: u32) -> f32 {
     (1.0 - since.as_secs_f32() * 1000.0 / ms as f32).clamp(0.0, 1.0)
 }
 
-/// The one order that next, the slideshow and the filmstrip follow (the reference's `useViewerNav.order`).
+/// The one order that next, the slideshow and the filmstrip follow.
 pub struct Sequence {
     order: Vec<usize>,
     pos_of: Vec<usize>,
@@ -292,7 +289,7 @@ impl Sequence {
         self.pos_of.get(item).copied().unwrap_or(0)
     }
 
-    /// The reference's `walk` (no A-B range, no "seen"): up to `count` item indices from `from` in direction `dir`,
+    /// Up to `count` item indices from `from` in direction `dir`,
     /// wrapping only with `loop_on`, never yielding `from`.
     #[must_use]
     pub fn walk(&self, from: usize, dir: isize, count: usize, loop_on: bool) -> Vec<usize> {
@@ -331,7 +328,7 @@ pub enum Tick {
     Stop,
 }
 
-/// The reference's frame-accurate slideshow clock (`tick` in useSlideshow.ts), fed the time.
+/// The frame-accurate slideshow clock, fed the time.
 #[derive(Default)]
 pub struct Clock {
     elapsed_ms: f64,
@@ -360,7 +357,7 @@ impl Clock {
         (self.elapsed_ms / f64::from(interval.max(1))).clamp(0.0, 1.0) as f32
     }
 
-    /// The reference's `tick`, without its fast shows.
+    /// One step of the clock.
     pub fn tick(
         &mut self,
         now: Instant,
@@ -434,13 +431,12 @@ mod tests {
     }
 
     #[test]
-    fn shuffle_toggles_and_old_orders_read_as_gallery() {
+    fn shuffle_toggles_and_unknown_orders_read_as_gallery() {
         assert_eq!(Order::Gallery.toggle_shuffle(), Order::Shuffle);
         assert_eq!(Order::Shuffle.toggle_shuffle(), Order::Gallery);
-        // prefs.json saved before Largest file first and Highest resolution first went
         for (saved, want) in [
-            ("bytes", Order::Gallery),
-            ("pixels", Order::Gallery),
+            ("random", Order::Gallery),
+            ("gallery", Order::Gallery),
             ("shuffle", Order::Shuffle),
         ] {
             let p: SlidePrefs = serde_json::from_value(serde_json::json!({ "order": saved })).unwrap();

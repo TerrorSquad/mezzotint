@@ -47,7 +47,6 @@ struct T {
     dl: Option<Arc<Downloads>>,
     lib: Arc<OpenLibrary>,
     site: Site,
-    start_dir: PathBuf,
     _rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
 }
@@ -62,21 +61,18 @@ fn setup_with(settings: &Value) -> T {
     site.set(|k| k.photo_delay = Duration::from_millis(300));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let mut s = json!({ "pageDelayMs": 20, "imageDelayMs": 0, "minFreeMB": 0 });
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     T {
         dl: Some(dl),
         lib,
         site,
-        start_dir,
         _rt: rt,
         _d: d,
     }
@@ -331,7 +327,7 @@ fn shutdown_then_restart_carries_on() {
     let a = t.find(&slow(8), GO);
     t.until(&a.id, |v| v.done >= 2);
     t.dl.take().unwrap().shutdown();
-    t.dl = Some(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     assert_eq!(t.dl().find_view(&a.id), None, "gone with the restart");
     let folders = t.dl().folders().unwrap();
     assert_eq!(folders.len(), 1);
@@ -490,7 +486,11 @@ fn locked_library_reads_nothing() {
     let a = t.find(FOLDER, GO);
     t.finished(&a.id);
     let k = Key::parse(K1).unwrap();
-    std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+    std::fs::write(
+        data.join("key-check"),
+        seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+    )
+    .unwrap();
     // sealed now, opened without its key: no library, so no engine and no folder file read
     assert!(OpenLibrary::open(data, &no_env, None).is_err());
 }

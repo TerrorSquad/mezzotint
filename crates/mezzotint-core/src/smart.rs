@@ -1,4 +1,4 @@
-//! Smart folders: `<data>/stillroom/smart-folders.json` `{"folders":[{"id","name","matches","query","place"}]}`,
+//! Smart folders: `<data>/mezzotint/smart-folders.json` `{"folders":[{"id","name","matches","query","place"}]}`,
 //! sealed with a key (ADR 0017), changed only through `Edit::SmartFolders`, so each change undoes. A folder is a
 //! search's canonical text, where it runs (`place`: the galleries, every picture or the starred ones; a file from
 //! before places is galleries) and Match all or any: its clauses joined by AND (as the search box) or OR, through the

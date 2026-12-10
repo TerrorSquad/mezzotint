@@ -633,7 +633,7 @@ fn restore_list_keeps_the_backups_marks(cx: &mut TestAppContext) {
     assert!(all.iter().any(|t| t == "open"), "the list is up: {all:?}");
     nowhere(cx, "secret", "the Restore list");
     // the backup's marks that don't read: nothing is listed, and it says why
-    let marks = dest.join("stillroom/labels.json");
+    let marks = dest.join("mezzotint/labels.json");
     std::fs::write(&marks, "not json").unwrap();
     let all = restore_list(cx);
     assert!(
@@ -861,7 +861,7 @@ fn fixture() -> Fixture {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("secret", 2), ("hush", 1), ("open", 1)]);
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 

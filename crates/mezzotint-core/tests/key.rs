@@ -23,18 +23,18 @@ fn sub_keys_are_fixed() {
     for (k, content, db) in [
         (
             K1,
-            "24d87ce37bafac8f4a569b2fecf41c6b3bb0a2dc88707a20d5a27d3504dd8e5f",
-            "e62c5f4c2247fb2e821e5d915b37c2b90fccda3c5f4f9676da4692cec8fbe11b",
+            "ea4972b8ed75cb904f0f4428fda5a4d945a21b32e560ae83cb3d95be28222327",
+            "372e33c2e35b6b6265c99ff9e1ab7503b6c16f68537ff222e130a3a6039b06ee",
         ),
         (
             K2,
-            "f00a1c49fbc4ec120a27175611a6ad797545386042879be3b6b5b4036c72c92f",
-            "2f39f476cd0e1ee5bf4b664c4353fcb145de279e56276c251cbaa0db46ed47af",
+            "41e4dde07a8f0ede621a49badfc930925637ce2d0a6eaff115736dc3079ac3ae",
+            "359778035e14106334780e12ed5fc7f929f9185cb1b638e10534918a86ebff64",
         ),
         (
             K3,
-            "edf3a911d3ddd117681e325225ddf8793dacc711adb3784ae6c3a07b12ab2112",
-            "74da3a9961995880731163d6b035dd28bbdc4cbc5d877c3009371b272499b68f",
+            "42f9375f08fe46e1f86aa8cb492b2a5fbbab44581519c3110fdff11be4a4e392",
+            "584d6f4bce677a6ce28218ddd5b26f732825055ce1f9115c7199afab33ff1403",
         ),
     ] {
         let key = Key::parse(k).unwrap();
@@ -46,17 +46,17 @@ fn sub_keys_are_fixed() {
 #[test]
 fn name_hmac_and_content_id_are_fixed() {
     let big = vec![0xff; 30_000];
-    let inputs: [&[u8]; 4] = [b"", b"a", b"hello stillroom", &big];
+    let inputs: [&[u8]; 4] = [b"", b"a", b"hello mezzotint", &big];
     for (k, want) in [
         (
             Some(K1),
-            ["beada5209312", "683cd6e7fa32", "99b2967136d8", "04db72713199"],
+            ["8d8ef45903b1", "deccef5e451d", "a44273601e2c", "38d9dcdd1f48"],
         ),
         (
             Some(K2),
-            ["cef7a800258b", "76aa5599081c", "c7fffee0fa6e", "4f92ac2fe57e"],
+            ["1b44efeb62fa", "b2d44f60a231", "3a98156c7b86", "925e685da705"],
         ),
-        (None, ["da39a3ee5e6b", "86f7e437faa5", "e66455b1c831", "46f414fad4a7"]),
+        (None, ["da39a3ee5e6b", "86f7e437faa5", "071fee228a9d", "46f414fad4a7"]),
     ] {
         let key = k.map(|k| Key::parse(k).unwrap());
         let ids: Vec<_> = inputs.iter().map(|i| content_id(i, key.as_ref())).collect();
@@ -86,7 +86,11 @@ fn parse_rejects_bad_keys() {
 }
 
 fn write_check(dir: &Path, key: &Key) {
-    std::fs::write(dir.join("key-check"), seal(b"stillroom-key-check-v1", key.content())).unwrap();
+    std::fs::write(
+        dir.join("key-check"),
+        seal(mezzotint_core::key::CHECK_TEXT, key.content()),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -110,7 +114,7 @@ fn key_state_all_four() {
     assert_eq!(key_state(d.path(), Some(&k1)), KeyState::Wrong);
 }
 
-/// A key-check written earlier (tests/fixtures/key-check-k1, sealed under K1) still opens.
+/// A key-check written earlier (tests/fixtures/key-check-k1, sealed under K1 by `fixtures_write`) still opens.
 #[test]
 fn existing_key_check_opens() {
     let d = tempfile::tempdir().unwrap();

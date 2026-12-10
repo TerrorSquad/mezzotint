@@ -396,7 +396,7 @@ fn folder_refs_rename_labels() {
     let new = key(Some(K2)).unwrap();
     encrypt(&data, &new);
     for f in ["labels.json", "tag-groups.json", "seen.json", "smart-folders.json"] {
-        let raw = std::fs::read(data.join("stillroom").join(f)).unwrap();
+        let raw = std::fs::read(data.join("mezzotint").join(f)).unwrap();
         assert!(raw.starts_with(SEALED_MAGIC), "{f} is plain");
     }
     let lib = OpenLibrary::open(data.clone(), &no_env, key(Some(K2))).unwrap();
@@ -423,7 +423,7 @@ fn folder_refs_rename_labels() {
     let (galleries, pictures) = lib.seen().unwrap();
     assert_eq!(galleries.into_iter().collect::<Vec<_>>(), [alpha]);
     assert_eq!(pictures.into_iter().collect::<Vec<_>>(), [file]);
-    let raw = read_stored(&data.join("stillroom/labels.json"), Some(&new)).unwrap();
+    let raw = read_stored(&data.join("mezzotint/labels.json"), Some(&new)).unwrap();
     assert!(!String::from_utf8(raw).unwrap().contains("\"alpha\""));
 }
 
@@ -440,7 +440,7 @@ fn cache_cleared_when_unreadable_at_open() {
     let q = |t: &str| mezzotint_core::query::parse(t).unwrap();
     assert_eq!(lib.galleries_matching(&q("rating:>=4"), &now).unwrap().len(), 1);
     drop(lib);
-    write_stored(&data.join("stillroom/labels.json"), b"{}", key(Some(K2)).as_ref()).unwrap();
+    write_stored(&data.join("mezzotint/labels.json"), b"{}", key(Some(K2)).as_ref()).unwrap();
     let lib = OpenLibrary::open(data, &no_env, key(Some(K1))).unwrap();
     assert!(lib.galleries_matching(&q("rating:>=4"), &now).unwrap().is_empty());
     assert!(lib.galleries_matching(&q("label:red"), &now).unwrap().is_empty());
@@ -461,7 +461,7 @@ fn unreadable_labels_keep_seen() {
     let unseen = |lib: &OpenLibrary| lib.galleries_matching(&q("unseen"), &now).unwrap();
     assert!(!unseen(&lib).contains(&g));
     drop(lib);
-    write_stored(&data.join("stillroom/labels.json"), b"{}", key(Some(K2)).as_ref()).unwrap();
+    write_stored(&data.join("mezzotint/labels.json"), b"{}", key(Some(K2)).as_ref()).unwrap();
     let lib = OpenLibrary::open(data, &no_env, key(Some(K1))).unwrap();
     assert!(lib.galleries_matching(&q("rating:>=4"), &now).unwrap().is_empty());
     assert!(!unseen(&lib).contains(&g), "still seen");

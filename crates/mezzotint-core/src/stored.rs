@@ -83,7 +83,7 @@ fn write_atomic(path: &Path, bytes: &[u8], key: Option<&Key>, private: bool) -> 
     Ok(())
 }
 
-/// A picture's write (the reference's `storeImage`): written whole under a dot-temp name, on disk, then linked to
+/// A picture's write: written whole under a dot-temp name, on disk, then linked to
 /// its own name, so a full disk or a crash never leaves a cut-off file under it (every later copy would count as a
 /// duplicate of it). The link fails when the file is there, even when two downloads race: `Ok(false)`. Sealed when
 /// `key` is given. `Ok(true)` when written.

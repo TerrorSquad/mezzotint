@@ -1,5 +1,5 @@
 //! `embed-manifest <component.wasm> <manifest.toml> <out.wasm>`: checks the manifest and appends it to the component
-//! as its `stillroom-plugin` custom section, so a plugin is one file (ADR 0023). A plugin author runs it after
+//! as its `mezzotint-plugin` custom section, so a plugin is one file (ADR 0023). A plugin author runs it after
 //! `wasm-tools component new`.
 
 use std::process::ExitCode;

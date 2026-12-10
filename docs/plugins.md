@@ -84,7 +84,7 @@ private network, and carries no cookie and no session.
 
 ## The interfaces
 
-The WIT lives in `crates/mezzotint-plugins/wit/`, package `stillroom:plugin@0.1.0`; each interface carries its own
+The WIT lives in `crates/mezzotint-plugins/wit/`, package `mezzotint:plugin@0.1.0`; each interface carries its own
 version. A picture action exports:
 
 ```wit
@@ -104,7 +104,7 @@ interface picture-action {
 the window (never in a log) and applies nothing. What a gallery and its pictures say comes from `library`:
 
 ```wit
-  /// Galleries matching a search query (Stillroom's own syntax); hidden galleries are never listed.
+  /// Galleries matching a search query (Mezzotint's own syntax); hidden galleries are never listed.
   galleries: func(query: string) -> result<list<gallery-info>, error>;
   describe-gallery: func(handle: gallery) -> result<gallery-info, error>;
   describe-picture: func(handle: picture) -> result<picture-info, error>;
@@ -187,7 +187,7 @@ while one is on.
 
 ## The manifest
 
-`manifest.toml` beside the plugin's `Cargo.toml`, embedded into the component as its `stillroom-plugin` custom
+`manifest.toml` beside the plugin's `Cargo.toml`, embedded into the component as its `mezzotint-plugin` custom
 section. Unknown keys are refused; ids are `[a-z0-9-]`, at most 40 characters; labels at most 60; at most 20
 actions. The sample's:
 

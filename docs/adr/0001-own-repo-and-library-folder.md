@@ -13,7 +13,7 @@ Cargo workspace with one set of hooks, releases and instructions.
 
 - Mezzotint is a single Cargo workspace (`crates/mezzotint-*`). The library is a data folder: `images/<gallery>/`
   (pictures named by content hash, `gallery.json` and the other per-gallery files), `thumbs/`, and Mezzotint's own
-  folder `<data>/stillroom/` (index, preferences, jobs, pieces, cookies, favourites, subscriptions, archive).
+  folder `<data>/mezzotint/` (index, preferences, jobs, pieces, cookies, favourites, subscriptions, archive).
 - The rules that read gallery sites (page reading, names, cookies, robots.txt, retries, similar pictures) live in
   their own crate, `mezzotint-sites`, pure and tested on their own; mezzotint-core names it in one place.
 

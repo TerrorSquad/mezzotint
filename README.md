@@ -7,7 +7,7 @@
 **A fast, private, native gallery app for your desktop.**
 
 Browse, view, organise and download large image collections in a GPU-drawn window: no web view, no server, no
-account. Your library can be encrypted at rest. Written in Rust with [GPUI](https://www.gpui.rs). Called Stillroom until 0.2.0.
+account. Your library can be encrypted at rest. Written in Rust with [GPUI](https://www.gpui.rs).
 
 [Website](https://terrorsquad.github.io/mezzotint/) · [Install](#install) · [What it does](#what-it-does) · [Never](#what-mezzotint-will-never-do) ·
 [Releases](https://github.com/TerrorSquad/mezzotint/releases/latest) · [Contributing](#contributing)

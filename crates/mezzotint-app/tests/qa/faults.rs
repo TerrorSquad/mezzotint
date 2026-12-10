@@ -45,7 +45,7 @@ fn site() -> Site {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("keep", 2)]);
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     Site {
         server: site,
         data,
@@ -196,8 +196,8 @@ fn open_library<'a>(
     key: Option<&str>,
 ) -> (Entity<MezzotintApp>, &'a mut VisualTestContext) {
     // past the welcome, as an owner who has used it before
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), r#"{"welcomed":true}"#).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), r#"{"welcomed":true}"#).unwrap();
     let mut vars = vec![("DATA_DIR", data.to_str().unwrap())];
     if let Some(k) = key {
         vars.push(("MEZZOTINT_KEY", k));
@@ -455,7 +455,7 @@ fn backup_to_full_drive(cx: &mut TestAppContext) {
     // the first backup gives the library its id (`backup::library_id_made`), by design
     let diff: Vec<String> = digest_diff(&before, &tree_digest(&data, None))
         .into_iter()
-        .filter(|l| l != "+ stillroom/library-id.json")
+        .filter(|l| l != "+ mezzotint/library-id.json")
         .collect();
     assert!(diff.is_empty(), "{diff:#?}");
     let mut todo = vec![dest.clone()];

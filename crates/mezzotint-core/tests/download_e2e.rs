@@ -1,7 +1,6 @@
 //! One library through the whole download engine against the local fake site, plain and keyed: full-size pictures
-//! only, near-copies skipped or set aside, no address downloaded twice, the result opening in the reference
-//! implementation, everything sealed with a key, cookie values kept in the jar, and the reference's own files left
-//! as they were.
+//! only, near-copies skipped or set aside, no address downloaded twice, the result reading back as a
+//! library, everything sealed with a key, and cookie values kept in the jar.
 #![allow(clippy::unwrap_used)]
 
 use mezzotint_core::download::job::{ItemStatus, JobStatus};
@@ -15,16 +14,15 @@ use mezzotint_fake_site::{Site, picture, start};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 const SESSION_VALUE: &str = "SECRETVALUE";
 const SET_COOKIE_VALUE: &str = "ROTATEDVALUE";
-const TXT_VALUE: &str = "TXTVALUE";
 const BIG: &str = "/g/e2e-12-800-0";
 const SMALL: &str = "/g/e2e-12-400-0";
-const ALL: [&str; 5] = [BIG, SMALL, "/pictures/p", "/v/c", "/g/broken-4-800-0"];
-/// The pre-existing gallery holding the reference's `hashes.json`.
+const ALL: [&str; 4] = [BIG, SMALL, "/v/c", "/g/broken-4-800-0"];
+/// A gallery already in the library before any download.
 const SEEDED: &str = "aaaaaaaaaa";
 
 fn no_env(_: &str) -> Option<String> {
@@ -42,7 +40,6 @@ struct Run {
     lib: Arc<OpenLibrary>,
     site: Site,
     data: PathBuf,
-    start_dir: PathBuf,
     key: Option<Key>,
     /// Address path → job id.
     jobs: Vec<(&'static str, String)>,
@@ -54,9 +51,7 @@ fn key(keyed: bool) -> Option<Key> {
     keyed.then(|| Key::parse(K1).unwrap())
 }
 
-/// A library with the reference's files (settings, a profile for the paged site, a saved session for 127.0.0.1, a
-/// gallery with
-/// `hashes.json`) and a `cookies.txt` in the start folder; the engine started on it.
+/// A library with a cookie for 127.0.0.1 in its jar and a gallery already there; the engine started on it.
 fn library(keyed: bool) -> Run {
     mezzotint_core::download::fetch::RETRY_DELAY_MS.store(10, std::sync::atomic::Ordering::Relaxed);
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -68,38 +63,23 @@ fn library(keyed: bool) -> Run {
     site.set(|k| k.set_cookie = Some(format!("rot={SET_COOKIE_VALUE}; Path=/")));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let k = key(keyed);
     let k = k.as_ref();
     if let Some(k) = k {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), k).unwrap();
     put(
-        "settings.json",
+        "test-downloads.json",
         &json!({ "convertTo": "webp", "stripExif": true, "skipSimilar": 6, "pageDelayMs": 50, "imageDelayMs": 10 }),
     );
-    put(
-        "profiles.json",
-        &json!({ "localhost": { "pageQuery": "view=2", "pageParam": "page" } }),
-    );
-    std::fs::create_dir_all(data.join("sessions")).unwrap();
-    let session_name = k.map_or_else(|| "127.0.0.1".to_string(), |k| k.name_hmac(b"127.0.0.1"));
-    put(
-        &format!("sessions/{session_name}.json"),
-        &json!({ "site": "127.0.0.1", "savedAt": "2026-01-01T00:00:00.000Z", "mode": "cookies",
-                 "userAgent": mezzotint_core::download::UA,
-                 "cookies": [{ "name": "sid", "value": SESSION_VALUE, "domain": "127.0.0.1", "path": "/",
-                               "expires": -1, "httpOnly": false, "secure": false, "sameSite": "Lax" }] }),
-    );
-    std::fs::write(
-        start_dir.join("cookies.txt"),
-        format!("# Netscape HTTP Cookie File\n127.0.0.1\tFALSE\t/\tFALSE\t0\ttxt\t{TXT_VALUE}\n"),
-    )
-    .unwrap();
-    // a gallery the reference made: one 800 px picture of one colour (far from every fake-site picture)
+    crate::common::jar_cookie(&data, k, "127.0.0.1", "sid", SESSION_VALUE);
+    // a gallery already there: one 800 px picture of one colour (far from every fake-site picture)
     let mut png = Vec::new();
     image::RgbImage::from_pixel(800, 600, image::Rgb([40, 90, 160]))
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
@@ -107,19 +87,14 @@ fn library(keyed: bool) -> Run {
     let file = format!("{}.png", content_id(&png, k));
     std::fs::create_dir_all(data.join("images").join(SEEDED)).unwrap();
     write_stored(&data.join("images").join(SEEDED).join(&file), &png, k).unwrap();
-    put(
-        &format!("images/{SEEDED}/hashes.json"),
-        &json!({ file: { "m": 1, "s": 1, "h": "0000000000000000" } }),
-    );
 
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     Run {
         dl: Some(dl),
         lib,
         site,
         data,
-        start_dir,
         key: key(keyed),
         jobs: Vec::new(),
         _rt: rt,
@@ -151,14 +126,8 @@ impl Run {
         self.jobs.push((path, id));
     }
 
-    /// The paged site is the same server under another name, so its profile is its own (a site's profile applies
-    /// to all its addresses, and the page parameter would find nothing on the `/g/` galleries).
     fn url(&self, path: &str) -> String {
-        if path.starts_with("/pictures/") {
-            format!("http://localhost:{}{path}", self.site.port)
-        } else {
-            self.site.url(path)
-        }
+        self.site.url(path)
     }
 
     fn id(&self, path: &str) -> String {
@@ -229,14 +198,14 @@ fn never_a_thumbnail(keyed: bool) {
             }
         }
     }
-    // 12 + 7 (paged) + 2 + 3 (one broken) + the seeded one
-    assert_eq!(saved, 12 + 7 + 2 + 3 + 1, "keyed={keyed}");
+    // 12 + 2 + 3 (one broken) + the seeded one
+    assert_eq!(saved, 12 + 2 + 3 + 1, "keyed={keyed}");
     let hits = r.site.hits();
     assert!(
         !hits.iter().any(|h| h.path_and_query.contains("/images/thumbs/")),
         "a thumbnail was asked for"
     );
-    let thumbs: Vec<Vec<u8>> = [("e2e", 12), ("p", 7), ("c", 3), ("broken", 4)]
+    let thumbs: Vec<Vec<u8>> = [("e2e", 12), ("c", 3), ("broken", 4)]
         .iter()
         .flat_map(|&(seed, n)| (0..n).map(move |i| picture(seed, i, 120)))
         .collect();
@@ -266,9 +235,9 @@ fn near_copies_skipped(keyed: bool) {
             assert_eq!(item.similar.as_ref().unwrap().gallery, big_gallery);
             continue;
         }
-        // The full size is stored converted to WebP, and the next job hashes that file, as the reference does. On
-        // one of these pictures the vendored dHash port lands one bit past the threshold where the reference's
-        // sharp lands on it (7 against 6, within the port's 2-bit tolerance): that one is kept. Anything further
+        // The full size is stored converted to WebP, and the next job hashes that file. On one of these
+        // pictures the dHash lands one bit past the threshold (7 against 6, within dHash's 2-bit tolerance between
+        // resizers): that one is kept. Anything further
         // off is a real miss.
         assert_eq!(item.status, ItemStatus::Saved, "{item:?}");
         let twin = big.items.iter().find(|b| b.item.offset == item.item.offset).unwrap();
@@ -359,7 +328,7 @@ fn e2e_reads_back() {
 /// Every file M5 writes starts with the seal's magic; gallery folders are 10-character ids; no address or title in a
 /// name.
 fn check_sealed(r: &Run) {
-    let own = r.data.join("stillroom");
+    let own = r.data.join("mezzotint");
     let mut files = Run::files(&r.data.join("images"));
     for dir in ["jobs", "partial", "archive"] {
         files.extend(Run::files(&own.join(dir)));
@@ -381,7 +350,7 @@ fn check_sealed(r: &Run) {
         let name = e.file_name().to_string_lossy().into_owned();
         assert!(id.is_match(&name), "gallery folder {name}");
     }
-    let mut words: Vec<String> = vec!["127.0.0.1".into(), "pictures".into(), "localhost".into()];
+    let mut words: Vec<String> = vec!["127.0.0.1".into()];
     for (path, id) in &r.jobs {
         words.extend(path.split('/').filter(|s| s.len() > 3).map(String::from));
         if let Some(name) = r.dl().job(id).unwrap().name
@@ -427,39 +396,26 @@ fn cookie_run() {
         return;
     };
     let keyed = mode == "keyed";
-    let snapshot = |r: &Run| -> Vec<(PathBuf, Vec<u8>)> {
-        let mut files = Run::files(&r.data.join("sessions"));
-        files.push(r.start_dir.join("cookies.txt"));
-        files
-            .into_iter()
-            .map(|f| (f.clone(), std::fs::read(&f).unwrap()))
-            .collect()
-    };
-    let r = library(keyed);
-    let before = snapshot(&r);
-    let mut r = r;
+    let mut r = library(keyed);
     for p in ALL {
         r.download(p);
     }
-    // the jar was used: the session's cookie and cookies.txt's went out
+    // the jar was used: its cookie went out
     let sent = r
         .site
         .hits()
         .iter()
         .filter_map(|h| h.header("cookie").map(String::from))
         .collect::<Vec<_>>();
-    assert!(
-        sent.iter().any(|c| c.contains("sid=") && c.contains("txt=")),
-        "no cookie was sent"
-    );
+    assert!(sent.iter().any(|c| c.contains("sid=")), "no cookie was sent");
 
-    let secrets = [SESSION_VALUE, SET_COOKIE_VALUE, TXT_VALUE];
+    let secrets = [SESSION_VALUE, SET_COOKIE_VALUE];
     let mut texts: Vec<(String, String)> = Vec::new();
-    for f in Run::files(&r.data.join("stillroom/jobs")) {
+    for f in Run::files(&r.data.join("mezzotint/jobs")) {
         let plain = read_stored(&f, r.key.as_ref()).unwrap();
         texts.push((format!("{f:?}"), String::from_utf8_lossy(&plain).into_owned()));
     }
-    let prefs = r.data.join("stillroom/prefs.json");
+    let prefs = r.data.join("mezzotint/prefs.json");
     if prefs.exists() {
         let plain = read_stored(&prefs, r.key.as_ref()).unwrap();
         texts.push(("prefs.json".into(), String::from_utf8_lossy(&plain).into_owned()));
@@ -476,7 +432,6 @@ fn cookie_run() {
         }
     }
     r.dl.take().unwrap().shutdown();
-    assert_eq!(snapshot(&r), before, "sessions/ or cookies.txt changed");
     println!("cookie_run done");
 }
 
@@ -499,7 +454,7 @@ fn e2e_cookie_values_stay_in_the_jar() {
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
-        for s in [SESSION_VALUE, SET_COOKIE_VALUE, TXT_VALUE] {
+        for s in [SESSION_VALUE, SET_COOKIE_VALUE] {
             assert!(!text.contains(s), "{mode}: a cookie value was printed");
         }
         assert!(out.status.success(), "{mode}: {text}");
@@ -507,39 +462,6 @@ fn e2e_cookie_values_stay_in_the_jar() {
             text.contains("cookie_run done"),
             "{mode}: the run didn't happen: {text}"
         );
-    }
-}
-
-// --- the reference's files ----------------------------------------------------------------------------
-
-#[test]
-fn e2e_reference_files_untouched() {
-    for keyed in [false, true] {
-        let r = library(keyed);
-        let watched = |r: &Run| -> Vec<(PathBuf, Vec<u8>, SystemTime)> {
-            let mut files = vec![
-                r.data.join("settings.json"),
-                r.data.join("profiles.json"),
-                r.data.join("images").join(SEEDED).join("hashes.json"),
-                r.start_dir.join("cookies.txt"),
-            ];
-            files.extend(Run::files(&r.data.join("sessions")));
-            files
-                .into_iter()
-                .map(|f| {
-                    let mtime = std::fs::metadata(&f).unwrap().modified().unwrap();
-                    (f.clone(), std::fs::read(&f).unwrap(), mtime)
-                })
-                .collect()
-        };
-        let before = watched(&r);
-        assert_eq!(before.len(), 5);
-        let mut r = r;
-        for p in ALL {
-            r.download(p);
-        }
-        r.dl.take().unwrap().shutdown();
-        assert_eq!(watched(&r), before, "keyed={keyed}");
     }
 }
 
@@ -631,9 +553,9 @@ fn archived_address_not_fetched(keyed: bool) {
         images.join(".trash").join(format!("1700000000000-{gallery}")),
     )
     .unwrap();
-    std::fs::remove_dir_all(r.data.join("stillroom").join("archive")).unwrap();
+    std::fs::remove_dir_all(r.data.join("mezzotint").join("archive")).unwrap();
     r.lib.sync().unwrap();
-    r.dl = Some(Downloads::start(r.lib.clone(), env(), r.start_dir.clone()).unwrap());
+    r.dl = Some(Downloads::start(r.lib.clone(), &env()).unwrap());
     let before: Vec<usize> = (0..3).map(|i| r.site.hits_to(&arc_picture(i)).len()).collect();
     r.download(ARC);
     let after: Vec<usize> = (0..3).map(|i| r.site.hits_to(&arc_picture(i)).len()).collect();
@@ -641,7 +563,7 @@ fn archived_address_not_fetched(keyed: bool) {
     assert!((0..3).all(|i| r.status(ARC, i) == ItemStatus::Removed));
     let notes = r.notes(ARC);
     assert!(notes.contains(&format!("3 pictures were {ARCHIVE_NOTE}")), "{notes:?}");
-    assert!(r.data.join("stillroom").join("archive").join("imported").exists());
+    assert!(r.data.join("mezzotint").join("archive").join("imported").exists());
 }
 
 #[test]
@@ -761,8 +683,8 @@ fn import_skips_are_said() {
     std::fs::write(bad.join("gallery.json"), b"{ not json").unwrap();
     r.dl().shutdown();
     // no marker: the next start imports again
-    let _ = std::fs::remove_dir_all(r.data.join("stillroom").join("archive"));
-    let dl = Downloads::start(r.lib.clone(), env(), r.start_dir.clone()).unwrap();
+    let _ = std::fs::remove_dir_all(r.data.join("mezzotint").join("archive"));
+    let dl = Downloads::start(r.lib.clone(), &env()).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while dl.start_notes().is_empty() {
         assert!(
@@ -805,7 +727,7 @@ fn picture_hits(r: &Run, seed: &str) -> std::collections::BTreeMap<String, usize
 }
 
 /// A plain download asks for each picture once. The only second request is the size sample a big download takes
-/// before it starts (`sampleSizes`, as the reference: the first `SAMPLE` pictures' headers, for the "this download
+/// before it starts (the first `SAMPLE` pictures' headers, for the "this download
 /// is big" question), and a download under `WORTH_SAMPLING` pictures takes none.
 #[test]
 fn each_picture_requested_once() {

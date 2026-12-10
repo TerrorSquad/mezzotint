@@ -434,7 +434,11 @@ fn trashing_a_gallery_stops_its_night_retry(cx: &mut TestAppContext) {
     let site = rt.block_on(mezzotint_fake_site::start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1)]);
-    std::fs::write(data.join("settings.json"), r#"{"pageDelayMs":0,"imageDelayMs":0}"#).unwrap();
+    std::fs::write(
+        data.join("test-downloads.json"),
+        r#"{"pageDelayMs":0,"imageDelayMs":0}"#,
+    )
+    .unwrap();
     let vars = env(
         d.path(),
         &[
@@ -477,13 +481,13 @@ fn undo_never_trashes_a_gallery_in_download(cx: &mut TestAppContext) {
         lib.trash_gallery("alpha", now_ms()).unwrap()
     };
     // a download waiting on its confirm writes to alpha when it goes on
-    std::fs::create_dir_all(data.join("stillroom/jobs")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint/jobs")).unwrap();
     let job = serde_json::json!({
         "id": "j1", "url": "https://example.org/g/1", "selector": "", "slideshowSelector": "",
         "name": "alpha", "status": "stopped", "error": null, "stated": null, "confirm": "ask", "items": [],
         "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"
     });
-    std::fs::write(data.join("stillroom/jobs/j1.json"), job.to_string()).unwrap();
+    std::fs::write(data.join("mezzotint/jobs/j1.json"), job.to_string()).unwrap();
     let (view, cx) = open(cx, &data, d.path());
     edit(&view, cx, Edit::RestoreGalleries(vec![entry]));
     assert!(data.join("images/alpha").is_dir(), "restored");

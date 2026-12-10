@@ -1,4 +1,4 @@
-//! The manifest: TOML in the component's `stillroom-plugin` custom section, read before anything is compiled. Pure.
+//! The manifest: TOML in the component's `mezzotint-plugin` custom section, read before anything is compiled. Pure.
 
 use std::collections::BTreeSet;
 
@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::permission::{self, Need, PACKAGE, Permission};
 
 /// The custom section's name.
-pub const SECTION: &str = "stillroom-plugin";
+pub const SECTION: &str = "mezzotint-plugin";
 /// The most bytes a manifest may take.
 pub const MAX_BYTES: usize = 64 * 1024;
 /// The longest id (the plugin's, an action's, an importer's or an exporter's).
@@ -366,7 +366,7 @@ impl Manifest {
         Ok(())
     }
 
-    /// Checks every interface a component imports (full names, `stillroom:plugin/library@0.1.0`) against the
+    /// Checks every interface a component imports (full names, `mezzotint:plugin/library@0.1.0`) against the
     /// declared permissions: anything we don't offer, or don't see declared, refuses the install.
     pub fn imports_allowed(&self, imports: &[&str]) -> Result<(), Undeclared> {
         for &name in imports {

@@ -48,7 +48,11 @@ fn library(keyed: bool) -> Lib {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(keyed) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let lib = OpenLibrary::open(data.clone(), &no_env, key(keyed)).unwrap();
     Lib {
@@ -61,7 +65,7 @@ fn library(keyed: bool) -> Lib {
 
 impl Lib {
     fn dir(&self) -> PathBuf {
-        self.data.join("stillroom").join(DIR)
+        self.data.join("mezzotint").join(DIR)
     }
 
     fn segments(&self) -> Vec<PathBuf> {
@@ -232,11 +236,9 @@ fn torn_segment_is_error() {
     let e = Archive::open(&l.open).err().unwrap();
     assert!(matches!(e, LibraryError::Archive(_)), "{e:?}");
     assert!(e.to_string().contains("archive"), "{e}");
-    let start_dir = l.data.parent().unwrap().join("start");
-    std::fs::create_dir_all(&start_dir).unwrap();
     let lib = Arc::new(l.open);
     let before = snapshot(&l.data);
-    assert!(Downloads::start(lib.clone(), env(), start_dir.clone()).is_err());
+    assert!(Downloads::start(lib.clone(), &env()).is_err());
     assert_eq!(snapshot(&l.data), before, "nothing written");
 
     // sealed with another key
@@ -245,7 +247,7 @@ fn torn_segment_is_error() {
     write_stored(&seg, &[0u8; 16], Some(&Key::parse(K2).unwrap())).unwrap();
     assert!(matches!(Archive::open(&lib), Err(LibraryError::Archive(_))));
     let before = snapshot(&l.data);
-    assert!(Downloads::start(lib, env(), start_dir).is_err());
+    assert!(Downloads::start(lib, &env()).is_err());
     assert_eq!(snapshot(&l.data), before, "nothing written");
 
     // plain: a record cut off

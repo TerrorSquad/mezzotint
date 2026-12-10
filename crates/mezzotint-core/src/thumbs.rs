@@ -114,7 +114,7 @@ fn encode(img: &DynamicImage, width: u32, quality: f32) -> Vec<u8> {
     } else {
         DynamicImage::ImageRgb8(img.to_rgb8())
     };
-    // never enlarged, as sharp's withoutEnlargement
+    // never enlarged: a small picture's thumbnail is the picture's own size
     let img = if img.width() > width {
         // rounded to the nearest pixel, at least 1; u64 so a huge picture can't overflow
         let (w0, h0) = (u64::from(img.width()), u64::from(img.height()));

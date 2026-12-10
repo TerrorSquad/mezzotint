@@ -174,7 +174,7 @@ its Help topic and `WHATS_NEW` (`named_labels_on_screen` must stay green).
 ## Usage diary (`src/diary.rs`, `tools/qa/diary.sh`) (dev builds, hand)
 
 `cargo run -p mezzotint-app --features diary` with `MEZZOTINT_DIARY=1`: registry action ids, how they started
-(click, key, palette), screen and dialog kinds, undos, Esc and gaps, in `$XDG_STATE_HOME/stillroom/diary/`
+(click, key, palette), screen and dialog kinds, undos, Esc and gaps, in `$XDG_STATE_HOME/mezzotint/diary/`
 (`~/Library/Logs/Mezzotint/diary/` on macOS). Never library text. `tools/qa/diary.sh` (needs `jq`) summarises: the
 most-undone actions and dialogs closed without acting are charters waiting to be written.
 

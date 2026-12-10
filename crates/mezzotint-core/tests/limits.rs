@@ -126,25 +126,25 @@ async fn limit_off_by_default() {
     assert_eq!(read_through(&limit, 2, 64 * 1024 * KIB).await, Duration::ZERO);
 }
 
-fn net(data: &std::path::Path, start_dir: &std::path::Path) -> Net {
-    net_with(data, start_dir, Timeouts::default())
+fn net(data: &std::path::Path) -> Net {
+    net_with(data, Timeouts::default())
 }
 
-fn net_with(data: &std::path::Path, start_dir: &std::path::Path, timeouts: Timeouts) -> Net {
+fn net_with(data: &std::path::Path, timeouts: Timeouts) -> Net {
     write_stored(
-        &data.join("settings.json"),
+        &data.join("test-downloads.json"),
         json!({ "pageDelayMs": 0, "imageDelayMs": 0 }).to_string().as_bytes(),
         None,
     )
     .unwrap();
     let lib = OpenLibrary::open(data.to_path_buf(), &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
+    let settings = read_settings(lib.paths(), None).unwrap();
     Net::new(NetConfig {
         allow: |_| true,
         timeouts,
         settings: Arc::new(RwLock::new(settings)),
         own_pace: Arc::new(Mutex::new(std::collections::BTreeMap::new())),
-        jar: Arc::new(load(&lib, &no_env, start_dir, 1_700_000_000_000.0).unwrap()),
+        jar: Arc::new(load(&lib).unwrap()),
         random: || 0.5,
     })
     .unwrap()
@@ -166,7 +166,7 @@ async fn requests_a_minute_on_the_wire() {
     let site = start("127.0.0.1").await;
     let d = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(d.path().join("data/images")).unwrap();
-    let net = net(&d.path().join("data"), d.path());
+    let net = net(&d.path().join("data"));
     let url = site.url("/g/rate-1-200-0");
     // robots.txt read first, so only the requests below are timed
     body_len(&net, &url, Kind::Page).await;
@@ -206,7 +206,7 @@ async fn limit_holds_on_the_wire() {
     let site = start("127.0.0.1").await;
     let d = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(d.path().join("data/images")).unwrap();
-    let net = net(&d.path().join("data"), d.path());
+    let net = net(&d.path().join("data"));
     let (pic, page) = (site.url("/p/lim-1-1600-0.png"), site.url("/g/lim-40-800-0"));
     let t0 = Instant::now();
     let (a, b) = tokio::join!(body_len(&net, &pic, Kind::Image), body_len(&net, &page, Kind::Page));
@@ -241,7 +241,7 @@ async fn robots_survive_the_limit() {
         headers: Duration::from_secs(1),
         idle: Duration::from_secs(1),
     };
-    let net = net_with(&d.path().join("data"), d.path(), timeouts);
+    let net = net_with(&d.path().join("data"), timeouts);
     net.set_rate(KIB);
     let stop = Stop::new();
     let refused = net
@@ -308,7 +308,7 @@ async fn robots_cut_off_is_no_pass() {
         headers: Duration::from_secs(2),
         idle: Duration::from_millis(300),
     };
-    let net = net_with(&d.path().join("data"), d.path(), timeouts);
+    let net = net_with(&d.path().join("data"), timeouts);
     let stop = Stop::new();
     let url = format!("{base}/private");
     let first = net.polite_get(&url, Kind::Page, &stop, &[], false).await;
@@ -403,10 +403,10 @@ fn engine(settings: &Value) -> E {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, None).unwrap());
     let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib, env, d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib, &env).unwrap();
     E {
         dl,
         site,
@@ -476,7 +476,7 @@ async fn own_reads_not_held() {
     let site = start("127.0.0.1").await;
     let d = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(d.path().join("data/images")).unwrap();
-    let net = net(&d.path().join("data"), d.path());
+    let net = net(&d.path().join("data"));
     net.set_hours(Some(closed_hours()));
     assert!(net.outside_hours());
     let url = site.url("/g/own-2-800-0");
@@ -497,7 +497,7 @@ async fn held_request_gives_its_place_back() {
     let site = start("127.0.0.1").await;
     let d = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(d.path().join("data/images")).unwrap();
-    let net = Arc::new(net(&d.path().join("data"), d.path()));
+    let net = Arc::new(net(&d.path().join("data")));
     let page = site.url("/g/lane-2-400-0");
     // robots.txt read first, so the held request goes straight for its place
     body_len(&net, &page, Kind::Page).await;

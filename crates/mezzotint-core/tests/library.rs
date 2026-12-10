@@ -40,7 +40,11 @@ fn library(key: Option<&Key>) -> (tempfile::TempDir, PathBuf, [String; 2]) {
     let dir = data.join("images/one");
     std::fs::create_dir_all(&dir).unwrap();
     if let Some(k) = key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let files = [png(30, 20), png(5, 7)].map(|bytes| {
         let file = format!("{}.png", content_id(&bytes, key));
@@ -92,10 +96,10 @@ fn open_reads_key_check_once_and_index_once() {
     // after open, a key-check that no longer opens and an index file that's gone change nothing: neither is read again
     std::fs::write(
         data.join("key-check"),
-        seal(b"stillroom-key-check-v1", key(K2).content()),
+        seal(mezzotint_core::key::CHECK_TEXT, key(K2).content()),
     )
     .unwrap();
-    let index = data.join("stillroom/index.db");
+    let index = data.join("mezzotint/index.db");
     std::fs::remove_file(&index).unwrap();
     for _ in 0..2 {
         let galleries = lib.galleries().unwrap();
@@ -128,14 +132,14 @@ fn open_locked_writes_nothing() {
     let wrong = OpenLibrary::open(data.clone(), &no_env, Some(key(K2))).err().unwrap();
     assert!(matches!(wrong, LibraryError::Locked(KeyState::Wrong)), "{wrong:?}");
     assert_eq!(snapshot(d.path()), before);
-    assert!(!data.join("stillroom").exists());
+    assert!(!data.join("mezzotint").exists());
 }
 
 /// A plain index left from before the library was encrypted holds titles in the clear: a locked open removes it.
 #[test]
 fn open_locked_removes_a_plain_index() {
     let (_d, data, _) = library(Some(&key(K1)));
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     std::fs::create_dir_all(&own).unwrap();
     std::fs::write(own.join("index.db"), b"SQLite format 3\0 and some rows").unwrap();
     std::fs::write(own.join("index.db-wal"), b"wal").unwrap();
@@ -157,7 +161,7 @@ fn key_with_plain_library_is_unused() {
     lib.set_starred("one", &files[1], true).unwrap();
     let stars: Value = serde_json::from_slice(&std::fs::read(data.join("images/one/starred.json")).unwrap()).unwrap();
     assert_eq!(stars, json!([files[1]]));
-    let head = std::fs::read(data.join("stillroom/index.db")).unwrap();
+    let head = std::fs::read(data.join("mezzotint/index.db")).unwrap();
     assert!(head.starts_with(b"SQLite format 3\0"));
     // a thumbnail stays plain too
     let thumb = lib
@@ -278,9 +282,9 @@ fn remembered_data_dir_round_trip() {
         _ => None,
     };
     let file = if cfg!(target_os = "macos") {
-        home.join("Library/Application Support/stillroom/data-dir")
+        home.join("Library/Application Support/mezzotint/data-dir")
     } else {
-        config.join("stillroom/data-dir")
+        config.join("mezzotint/data-dir")
     };
     assert_eq!(remembered_data_dir(&env), None);
     let picked = d.path().join("my library");
@@ -297,7 +301,7 @@ fn remembered_data_dir_round_trip() {
     if !cfg!(target_os = "macos") {
         let env = |k: &str| (k == "HOME").then(|| home.to_str().unwrap().to_string());
         remember_data_dir(&env, &picked).unwrap();
-        assert!(home.join(".config/stillroom/data-dir").is_file());
+        assert!(home.join(".config/mezzotint/data-dir").is_file());
         assert_eq!(remembered_data_dir(&env), Some(picked));
     }
 }
@@ -313,7 +317,7 @@ fn own_json_is_sealed_and_named_safely() {
         "missing is the fallback"
     );
     lib.save_own_json("prefs.json", &json!({ "blur": true })).unwrap();
-    let raw = std::fs::read(data.join("stillroom/prefs.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/prefs.json")).unwrap();
     assert!(mezzotint_core::sealed::is_sealed(&raw), "sealed with the key in use");
     assert_eq!(
         lib.read_own_json("prefs.json", json!(null)).unwrap(),
@@ -435,7 +439,7 @@ fn prefs_shared() {
             json!({ "a.com": { "auto": { "imageDelayMs": 600, "imageConcurrency": 1 } } })
         );
         assert_eq!(load_own_pace(&lib), BTreeMap::from([("a.com".to_string(), slow)]));
-        let raw = std::fs::read(data.join("stillroom/prefs.json")).unwrap();
+        let raw = std::fs::read(data.join("mezzotint/prefs.json")).unwrap();
         assert_eq!(mezzotint_core::sealed::is_sealed(&raw), k.is_some());
     }
 }
@@ -462,7 +466,7 @@ fn engine_shutdown_releases_library() {
     let (_d, data, _) = library(Some(&k));
     let lib = std::sync::Arc::new(OpenLibrary::open(data.clone(), &no_env, Some(key(K1))).unwrap());
     let env: Env = std::sync::Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
-    let dl = Downloads::start(lib.clone(), env, data.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
 
     let read = dl
         .find(
@@ -493,7 +497,7 @@ fn engine_shutdown_releases_library() {
     dl.shutdown();
     drop(dl);
     assert!(
-        data.join("stillroom/archive").is_dir(),
+        data.join("mezzotint/archive").is_dir(),
         "the shutdown wrote the archive"
     );
     assert_eq!(
@@ -524,7 +528,7 @@ fn shutdown_cuts_long_import_short() {
     IMPORT_PAUSE_MS.store(250, Ordering::Relaxed);
     let lib = std::sync::Arc::new(OpenLibrary::open(data.clone(), &no_env, Some(key(K1))).unwrap());
     let env: Env = std::sync::Arc::new(|_: &str| None);
-    let dl = Downloads::start(lib.clone(), env, data.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env).unwrap();
     std::thread::sleep(Duration::from_millis(300));
     let started = std::time::Instant::now();
     dl.shutdown();
@@ -539,7 +543,7 @@ fn shutdown_cuts_long_import_short() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(
-        !data.join("stillroom/archive/imported").exists(),
+        !data.join("mezzotint/archive/imported").exists(),
         "a cut-short import isn't marked done"
     );
 }

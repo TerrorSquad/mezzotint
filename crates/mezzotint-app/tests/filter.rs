@@ -328,9 +328,9 @@ fn save_full_at_100(cx: &mut TestAppContext) {
     let list: Vec<serde_json::Value> = (0..100)
         .map(|i| serde_json::json!({ "id": format!("id{i:06}"), "name": format!("s{i}"), "matches": "all", "query": "beta" }))
         .collect();
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom/smart-folders.json"),
+        data.join("mezzotint/smart-folders.json"),
         serde_json::json!({ "folders": list }).to_string(),
     )
     .unwrap();
@@ -346,42 +346,6 @@ fn save_full_at_100(cx: &mut TestAppContext) {
     cx.update(|window, _| assert_eq!(window.find("search-save").disabled(), Some(true)));
 }
 
-/// An older library's saved searches open as smart folders, each at its place, and the sidebar has no Saved
-/// searches section.
-#[gpui_kit::test]
-fn old_saved_searches_open_as_smart_folders(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = sites(d.path());
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(
-        data.join("stillroom/searches.json"),
-        serde_json::json!({ "searches": [
-            { "id": "abcd1234", "name": "Beta", "query": "beta", "place": "galleries" },
-            { "id": "abcd1235", "name": "Tall", "query": "shape:portrait", "place": "pictures" },
-        ] })
-        .to_string(),
-    )
-    .unwrap();
-    let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    assert_eq!(
-        saved(&view, cx),
-        [
-            ("Beta".to_string(), "beta".to_string()),
-            ("Tall".to_string(), "shape:portrait".to_string())
-        ]
-    );
-    cx.update(|window, _| {
-        assert!(window.try_find("smart-1").is_some());
-        assert!(window.try_find("saved-searches").is_none());
-    });
-    cx.update(|window, cx| window.click("smart-1", cx));
-    frames(cx);
-    assert_eq!(
-        view.read_with(cx, |a, _| a.screen.clone()),
-        Screen::Search("shape:portrait".into())
-    );
-}
-
 #[gpui_kit::test]
 fn smart_folder_keyed_sealed(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -394,7 +358,7 @@ fn smart_folder_keyed_sealed(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.library.is_some()));
     save_from_galleries(&view, "shape:portrait", cx);
     assert_eq!(saved(&view, cx).len(), 1);
-    let raw = std::fs::read(data.join("stillroom/smart-folders.json")).unwrap();
+    let raw = std::fs::read(data.join("mezzotint/smart-folders.json")).unwrap();
     assert!(raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC), "sealed");
     assert!(!String::from_utf8_lossy(&raw).contains("portrait"));
     view.update(cx, MezzotintApp::lock);
@@ -426,7 +390,7 @@ fn failed_save_matches_file(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = sites(d.path());
     let (view, cx) = open(cx, &data, d.path(), Screen::Galleries);
-    let own = data.join("stillroom");
+    let own = data.join("mezzotint");
     let set = |mode| std::fs::set_permissions(&own, std::fs::Permissions::from_mode(mode)).unwrap();
     set(0o555);
     if std::fs::write(own.join("probe"), b"").is_ok() {

@@ -85,7 +85,7 @@ pub struct ImportReport {
 const EXIF_UNSTRIPPABLE: &[&str] = &["image/avif"];
 
 /// The kind of a file only a decoder plugin reads (M25): stored as it came, under its own extension.
-const PLUGIN_KIND: &str = "application/x-stillroom-plugin";
+const PLUGIN_KIND: &str = "application/x-mezzotint-plugin";
 
 /// The MIME type a picture file's extension stands for (`EXT`'s, plus `.jpeg`), or `PLUGIN_KIND` for an extension
 /// an on decoder plugin claims.
@@ -545,7 +545,7 @@ pub const MAX_PICTURE_BYTES: usize = 128 << 20;
 impl OpenLibrary {
     /// The import's preparation: EXIF always taken out, nothing converted.
     fn import_settings(&self) -> Result<DownloadSettings, LibraryError> {
-        let mut settings = read_settings(self.paths(), self.key(), &|_| None)?;
+        let mut settings = read_settings(self.paths(), self.key())?;
         settings.strip_exif = true;
         settings.convert_to_webp = false;
         Ok(settings)

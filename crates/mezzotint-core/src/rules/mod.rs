@@ -1,4 +1,4 @@
-//! Automation rules (ADR 0025): `<data>/stillroom/rules.json` `{"version":1,"rules":[{id, name, on, when, match,
+//! Automation rules (ADR 0025): `<data>/mezzotint/rules.json` `{"version":1,"rules":[{id, name, on, when, match,
 //! matchAll, actions, created}]}`, sealed with a key, unknown keys kept, changed only through `Edit::Rules` so every
 //! change undoes. A rule reacts to arrivals (`events.rs`), matches through the one query evaluator in the usual view
 //! (never a hidden gallery) and turns each event into one `Edit::Batch` (`plan.rs`). No action deletes, sets aside

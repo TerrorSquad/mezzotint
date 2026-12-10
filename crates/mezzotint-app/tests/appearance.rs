@@ -76,9 +76,9 @@ fn frames(cx: &mut VisualTestContext) {
 /// A plain library whose `prefs.json` holds `appearance`.
 fn with_appearance(dir: &Path, appearance: &str) -> PathBuf {
     let data = library(dir, None, &[("alpha", 2)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
     std::fs::write(
-        data.join("stillroom/prefs.json"),
+        data.join("mezzotint/prefs.json"),
         format!(r#"{{"appearance":{appearance}}}"#),
     )
     .unwrap();

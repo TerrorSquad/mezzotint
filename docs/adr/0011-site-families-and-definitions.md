@@ -16,7 +16,7 @@ way to be impolite, to save a sample as the full size, or to carry a secret in a
 
 - **Built-ins are definitions.** Each family is a TOML file in `crates/mezzotint-core/src/download/sites/builtin/`,
   embedded with `include_str!` and read by the same parser, validator and interpreter (`sites/def.rs`,
-  `sites/walk.rs`) as the owner's files in `<data>/stillroom/sites/`. A family's special needs became format
+  `sites/walk.rs`) as the owner's files in `<data>/mezzotint/sites/`. A family's special needs became format
   features any definition can use: `[detect]` and `auto` (recognising the software), `fallback` (an API closed to
   guests), title reads, `full_match`, `full_base`, `paging = "none"`, `[listing]`. One walker means one set of
   politeness, same-site and full-size rules to keep, rather than a module per family. A built-in that doesn't

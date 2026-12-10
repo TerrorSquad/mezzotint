@@ -16,7 +16,7 @@ library and its key. A lost key left a dead end. Decision 1 is extended, not rep
   the key might still be (the keychain on another computer, a backup's `.env`, a password manager, where it was
   copied when the library was encrypted), and when this library's own keychain entry exists, that it didn't open it.
 - **Delete this library…** under it: Start over with the key lost, core's `start_over::plan_key_lost` and the same
-  `carry_out` (one remover). Its options are `KEY_LOST`: the galleries and the key's places, so `<data>/stillroom/`
+  `carry_out` (one remover). Its options are `KEY_LOST`: the galleries and the key's places, so `<data>/mezzotint/`
   goes but for the owner's site definitions in `sites/` (plain files of their own work, readable without a key, kept
   as Start over keeps them; there is no key to keep `passphrase.json` or `library-id.json` for);
   this library's keychain entries by the id in the plain `library-id.json` and the presence-checked item. A gallery is
@@ -52,17 +52,16 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
   unless they also ask for those; the window returns to Choose folder as on a first start, with this folder
   suggested.
 - **Removed (only what Mezzotint made, each named in the dialog with its size):**
-  - `<data>/stillroom/` whole (the index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`, `favourites/`,
-    `subscriptions.json`, `archive/`, `searches.json`, `not-same.json`, `site-health.json`, `library-id.json`,
+  - `<data>/mezzotint/` whole (the index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`, `favourites/`,
+    `subscriptions.json`, `archive/`, `not-same.json`, `site-health.json`, `library-id.json`,
     `places.json`, `labels.json`, `tag-groups.json`, `seen.json`, `smart-folders.json`, `plugins.json`, `plugins/`,
     `rules.json`, `themes.json`, `views.json`, `models/`, `passphrase.json`, the `lock`), except what is kept below.
   - From the thumbnails folder, only files shaped as Mezzotint's thumbnails, then the folder if it is then empty. A
     custom `THUMBS_DIR` may be shared: anything else there is listed and left (the conversion's rule), and there only
     the folders named after this library's galleries (in `images/` or its Trash) are Mezzotint's (review 2026-12-02:
     another program's `.webp` pictures in a shared folder would have gone).
-  - This library's keychain entries (`stillroom://library-key/<id>` and `…-next/<id>`) and, on macOS, the
-    presence-checked item, when the key is forgotten (below). Never the old shared `stillroom://library-key` or
-    another library's entry (ADR 0016: nothing done for one library touches another's).
+  - This library's keychain entries (`mezzotint://library-key/<id>` and `…-next/<id>`) and, on macOS, the
+    presence-checked item, when the key is forgotten (below). Never another library's entry (ADR 0016: nothing done for one library touches another's).
   - In Mezzotint's config folder: the remembered `data-dir` file only when it names this library, `desktop.json`,
     and the start-at-login file only when it carries our mark (`X-Mezzotint-Installed=true`, `MezzotintInstalled`);
     the config folder itself only when it is then empty.
@@ -71,7 +70,7 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
   galleries: an encrypted gallery without its `key-check` can't be told from a damaged one); `settings.json`,
   `profiles.json`, `sessions/` and `cookies.txt` (Mezzotint reads them, never makes them); the `.env` and the
   environment variables a key came from; backups wherever they were made; the installed program and its menu entry;
-  the owner's site definitions in `<data>/stillroom/sites/` unless **Also remove my site definitions** is ticked
+  the owner's site definitions in `<data>/mezzotint/sites/` unless **Also remove my site definitions** is ticked
   (the owner's own work, often hand-written).
 - **Also remove the galleries** is a second tick, off by default, worded "Delete every picture in this library",
   with a red **Delete everything** button. It removes gallery-shaped folders only (a folder whose `gallery.json`
@@ -93,7 +92,7 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
     walks up to an unlocked window shouldn't be able to destroy without the secret.
   - With the galleries kept, they stay sealed under the key, so the key's places stay by default: the keychain
     entries, `passphrase.json` and `library-id.json` (the entries are named by its id) are moved into a fresh
-    `<data>/stillroom/`, and the next open still unlocks as before. **Forget the key too** is a third tick, off by
+    `<data>/mezzotint/`, and the next open still unlocks as before. **Forget the key too** is a third tick, off by
     default; ticking it needs the key text itself typed (not the passphrase), because afterwards only the key opens
     those galleries. Start over must never be the way someone loses their pictures to a forgotten key.
   - With the galleries removed, everything goes, the key's places included.
@@ -107,8 +106,8 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
      the keychain steps have what they need.
   3. Outside the data folder first: the keychain entries (when chosen), `desktop.json`, start at login. Each step is
      idempotent.
-  4. `<data>/stillroom/` is renamed to `<data>/.mezzotint-start-over-<ms>/` in one atomic rename; what stays (`sites/`,
-     and with the key kept `passphrase.json` and `library-id.json`) is renamed into a new `<data>/stillroom/`; then
+  4. `<data>/mezzotint/` is renamed to `<data>/.mezzotint-start-over-<ms>/` in one atomic rename; what stays (`sites/`,
+     and with the key kept `passphrase.json` and `library-id.json`) is renamed into a new `<data>/mezzotint/`; then
      the renamed tree is removed file by file.
   5. Thumbnails by shape; then the galleries, when chosen.
   6. The remembered `data-dir` last; the window shows Choose folder.
@@ -185,7 +184,7 @@ and 8); its owner answers (provisional, the plan's defaults) are recorded there.
 ## Consequences
 
 - Mezzotint has three deletions, each by shape, never through a link and through `fsio`: the purge, a conversion
-  and Start over. Start over is the only one that touches `<data>/stillroom/` as a whole, the keychain or the config
+  and Start over. Start over is the only one that touches `<data>/mezzotint/` as a whole, the keychain or the config
   folder, and the only one that can take galleries, only on a second tick and a second phrase.
 - A crash during Start over leaves either an untouched library or a `.mezzotint-start-over-<ms>` folder the next
   open finishes; there is no half-started state to resume.

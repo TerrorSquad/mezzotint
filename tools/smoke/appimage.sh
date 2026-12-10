@@ -42,7 +42,6 @@ cp /src/target/appimage/Mezzotint-*-x86_64.AppImage "$work/"
 app=$(ls "$work"/Mezzotint-*-x86_64.AppImage)
 cp -r /src/target/linux-2204/appimage-fixture "$work/lib"
 data=$work/lib/data
-printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$data/settings.json"
 home=$work/home
 mkdir -p "$home/data" "$home/config" "$home/cache" "$home/run"
 chmod 700 "$home/run"
@@ -58,7 +57,7 @@ export HOME=$home XDG_DATA_HOME=$home/data XDG_CONFIG_HOME=$home/config XDG_CACH
 
 # the desktop integration an AppImage must not do by itself: a menu entry, icons, a scheme handler, start at login
 # (Mezzotint's own config, the remembered data folder, is written as by any install)
-written() { find "$home/data" "$home/config" -mindepth 1 -not -type d -not -path "$home/config/stillroom/*" | sort; }
+written() { find "$home/data" "$home/config" -mindepth 1 -not -type d -not -path "$home/config/mezzotint/*" | sort; }
 # the Mezzotint processes: the runtime (the image's path) and the program it extracted
 count() { pgrep -fc "$app|$work/appimage_extracted_" || true; }
 

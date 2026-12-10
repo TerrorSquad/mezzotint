@@ -33,11 +33,11 @@ mod plugin {
     // wit-bindgen's generated lifting code trips it.
     #![allow(clippy::same_length_and_capacity)]
 
-    use exports::stillroom::plugin::decoder::{self, Image};
-    use exports::stillroom::plugin::exporter;
-    use exports::stillroom::plugin::importer::{self, NewGallery};
-    use exports::stillroom::plugin::picture_action::{self, Target};
-    use stillroom::plugin::types::Gallery;
+    use exports::mezzotint::plugin::decoder::{self, Image};
+    use exports::mezzotint::plugin::exporter;
+    use exports::mezzotint::plugin::importer::{self, NewGallery};
+    use exports::mezzotint::plugin::picture_action::{self, Target};
+    use mezzotint::plugin::types::Gallery;
 
     wit_bindgen::generate!({
         path: "../../../crates/mezzotint-plugins/wit",
@@ -81,12 +81,12 @@ mod plugin {
     }
 
     // The world asks every plugin for every hook; this one reads no site.
-    impl exports::stillroom::plugin::site::Guest for Psd {
+    impl exports::mezzotint::plugin::site::Guest for Psd {
         fn read(
             site: String,
             _: String,
-            _: Vec<exports::stillroom::plugin::site::Page>,
-        ) -> Result<exports::stillroom::plugin::site::SiteAnswer, String> {
+            _: Vec<exports::mezzotint::plugin::site::Page>,
+        ) -> Result<exports::mezzotint::plugin::site::SiteAnswer, String> {
             Err(format!("no site {site}"))
         }
     }

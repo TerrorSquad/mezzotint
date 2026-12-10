@@ -953,7 +953,7 @@ fn type_into_key_field(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, 
 }
 
 fn next_in_passphrase(data: &Path) -> bool {
-    std::fs::read(data.join("stillroom").join(passphrase::FILE))
+    std::fs::read(data.join("mezzotint").join(passphrase::FILE))
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
         .is_some_and(|v| v.get("next").is_some())
@@ -1435,40 +1435,9 @@ fn shown_key_made_once(cx: &mut TestAppContext) {
     assert!(shown(cx).is_none());
 }
 
-/// A key saved by an earlier Mezzotint under the one shared keychain entry still opens the library: it is checked
-/// against this library's key-check, copied into the library's own entry, and the shared entry is left in place.
+/// An entry without a library id is never read, copied or removed: each library has its own.
 #[gpui_kit::test]
-fn shared_keychain_entry_still_opens(cx: &mut TestAppContext) {
-    let d = tempfile::tempdir().unwrap();
-    let data = common::library(d.path(), Some(K1), &[("alpha", 1)]);
-    let chain = keychain(cx);
-    {
-        let mut m = chain.0.lock().unwrap();
-        m.insert(KEYCHAIN_URL.into(), K1.as_bytes().to_vec().into());
-        // a shared next-key entry that opens nothing here is never taken
-        m.insert(KEYCHAIN_NEXT_URL.into(), K3.as_bytes().to_vec().into());
-    }
-    assert!(
-        !data.join("stillroom/library-id.json").exists(),
-        "a library from before"
-    );
-    let (view, vcx) = start(cx, vars(d.path(), &data, &[]));
-    frames(vcx);
-    assert!(opened(&view, vcx), "opened from the shared entry");
-    let m = chain.0.lock().unwrap();
-    let get = |u: &str| m.get(u).map(|v| String::from_utf8(v.to_vec()).unwrap());
-    assert_eq!(
-        get(&url(KEYCHAIN_URL, &data)).as_deref(),
-        Some(K1),
-        "copied into its own entry"
-    );
-    assert_eq!(get(KEYCHAIN_URL).as_deref(), Some(K1), "the shared entry stays");
-    assert_eq!(get(KEYCHAIN_NEXT_URL).as_deref(), Some(K3), "never touched");
-}
-
-/// A shared entry holding another library's key is never used, copied or removed.
-#[gpui_kit::test]
-fn shared_keychain_entry_of_another_library_ignored(cx: &mut TestAppContext) {
+fn keychain_entry_without_id_ignored(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), Some(K1), &[("alpha", 1)]);
     let chain = keychain(cx);
@@ -1476,7 +1445,7 @@ fn shared_keychain_entry_of_another_library_ignored(cx: &mut TestAppContext) {
         .0
         .lock()
         .unwrap()
-        .insert(KEYCHAIN_URL.into(), K2.as_bytes().to_vec().into());
+        .insert(KEYCHAIN_URL.into(), K1.as_bytes().to_vec().into());
     let (view, vcx) = start(cx, vars(d.path(), &data, &[]));
     frames(vcx);
     assert!(!opened(&view, vcx), "Key needed");

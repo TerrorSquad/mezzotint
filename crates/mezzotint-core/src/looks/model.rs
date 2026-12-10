@@ -83,7 +83,7 @@ pub fn download_bytes() -> u64 {
     files().iter().map(|f| f.bytes).sum()
 }
 
-/// The model's folder under `<data>/stillroom/`.
+/// The model's folder under `<data>/mezzotint/`.
 pub const DIR: &str = "models/clip-vit-b32";
 /// The length of an embedding.
 pub const DIM: usize = 512;

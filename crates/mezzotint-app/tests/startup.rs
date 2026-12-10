@@ -231,12 +231,11 @@ fn unplugged_is_reported(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), None, &[("alpha", 1)]);
     let gone = d.path().join("usb/images");
-    std::fs::write(
-        data.join("settings.json"),
-        format!(r#"{{"imagesDir":"{}"}}"#, gone.display()),
-    )
-    .unwrap();
-    let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", data.to_str().unwrap())]));
+    let vars = [
+        ("DATA_DIR", data.to_str().unwrap()),
+        ("MEZZOTINT_IMAGES_DIR", gone.to_str().unwrap()),
+    ];
+    let (view, cx) = start(cx, env(d.path(), &vars));
     assert_eq!(
         screen(&view, cx),
         Screen::Problem(format!(

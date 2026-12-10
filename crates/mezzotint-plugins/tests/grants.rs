@@ -27,7 +27,7 @@ fn library(key: Option<&Key>) -> (tempfile::TempDir, PathBuf) {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key {
-        write_stored(&data.join("key-check"), b"stillroom-key-check-v1", Some(k)).unwrap();
+        write_stored(&data.join("key-check"), mezzotint_core::key::CHECK_TEXT, Some(k)).unwrap();
     }
     (d, data)
 }
@@ -48,7 +48,7 @@ fn component(id: &str, version: &str, permissions: &[&str], imports: &str) -> Ve
         asked.join(", ")
     );
     wat::parse_str(format!(
-        r#"(component (@custom "stillroom-plugin" "{manifest}") {imports})"#
+        r#"(component (@custom "mezzotint-plugin" "{manifest}") {imports})"#
     ))
     .unwrap()
 }
@@ -65,7 +65,7 @@ fn install(rt: &Runtime, lib: &OpenLibrary, bytes: Vec<u8>, granted: &[Permissio
 }
 
 fn own(data: &Path) -> PathBuf {
-    data.join("stillroom")
+    data.join("mezzotint")
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn undeclared_import_refused() {
     let rt = Runtime::new().unwrap();
     let (_d, data) = library(None);
     let _lib = open(&data, None).unwrap();
-    let import = r#"(import "stillroom:plugin/library@0.1.0" (instance))"#;
+    let import = r#"(import "mezzotint:plugin/library@0.1.0" (instance))"#;
     let err = grants::install(&rt, component("peek", "1", &[], import)).err().unwrap();
     assert!(
         matches!(err, GrantsError::Load(LoadError::Import(Undeclared::NotDeclared { permission, .. }))

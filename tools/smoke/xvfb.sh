@@ -50,8 +50,6 @@ smoke_key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
 smoke_pass='a smoke passphrase'
 mkdir -p "$work/keyed"
 SMOKE_FIXTURE="$work/keyed" SMOKE_KEY="$smoke_key" SMOKE_PASS="$smoke_pass" cargo test -q -p mezzotint-app --test smoke -- --ignored make_keyed_fixture >/dev/null
-# tiny gaps for the download step (the reference's defaults are seconds a request)
-printf '{"pageDelayMs":50,"imageDelayMs":10}' >"$work/data/settings.json"
 # the fake site, for the Downloads step: it prints its address first
 "$tgt"/debug/examples/serve >"$work/site.txt" &
 site_pid=$!
@@ -79,7 +77,7 @@ app=$1 data=$2 out=$3 home=$4 site=$5 keyed=$6 smoke_key=$7 family=$8 family_log
 # default) would otherwise pick it. The fixture is unencrypted, so the file is plain JSON; a sealed one can't be
 # written from here and stops the run.
 theme() {
-  python3 -I - "$data/stillroom/prefs.json" "$1" <<'PY' || { echo "xvfb: can't set the theme in prefs.json (sealed?)" >&2; exit 1; }
+  python3 -I - "$data/mezzotint/prefs.json" "$1" <<'PY' || { echo "xvfb: can't set the theme in prefs.json (sealed?)" >&2; exit 1; }
 import json, os, sys
 path, theme = sys.argv[1], sys.argv[2]
 prefs = json.load(open(path)) if os.path.exists(path) else {}
@@ -91,7 +89,7 @@ PY
 }
 # Sets (or, with null, removes) appearance keys in prefs.json before a start: the imported theme and the layout.
 look() {
-  python3 -I - "$data/stillroom/prefs.json" "$1" <<'PY' || { echo "xvfb: can't set the look in prefs.json" >&2; exit 1; }
+  python3 -I - "$data/mezzotint/prefs.json" "$1" <<'PY' || { echo "xvfb: can't set the look in prefs.json" >&2; exit 1; }
 import json, sys
 path, patch = sys.argv[1], json.loads(sys.argv[2])
 prefs = json.load(open(path))
@@ -285,7 +283,7 @@ sleep 1
 [ "$(aside)" -eq 0 ] || { echo "xvfb: the Duplicates screen set $(aside) pictures aside" >&2; exit 1; }
 # Suggested tags need the CLIP model, which the smoke library never downloads: x-suggest.png is skipped here (the
 # offscreen suite's tags-suggest.png draws the row with stand-in towers)
-[ -d "$data/stillroom/models" ] || echo "xvfb: x-suggest.png skipped, no model"
+[ -d "$data/mezzotint/models" ] || echo "xvfb: x-suggest.png skipped, no model"
 
 # Downloads: open the screen from the sidebar, paste an address, press Download, wait for Done
 xdotool key ctrl+3
@@ -294,10 +292,10 @@ xdotool mousemove "${paste[@]}" click 1
 xdotool type --delay 20 "$site/g/smoke-3-800-0"
 xdotool mousemove "${download[@]}" click 1
 for _ in $(seq 120); do
-  grep -qsE '"status": ?"done"' "$data"/stillroom/jobs/*.json && break
+  grep -qsE '"status": ?"done"' "$data"/mezzotint/jobs/*.json && break
   sleep 0.5
 done
-grep -qsE '"status": ?"done"' "$data"/stillroom/jobs/*.json || { echo "xvfb: the download never got to Done" >&2; exit 1; }
+grep -qsE '"status": ?"done"' "$data"/mezzotint/jobs/*.json || { echo "xvfb: the download never got to Done" >&2; exit 1; }
 # the screen polls every 500 ms
 shot x-downloads.png 2
 name=$(xdotool getwindowname "$wid")
@@ -305,10 +303,10 @@ name=$(xdotool getwindowname "$wid")
 # Watch the finished download from its row: the subscription is written, and the Watching section lists it
 xdotool mousemove "${job_watch[@]}" click 1
 for _ in $(seq 20); do
-  [ -s "$data/stillroom/subscriptions.json" ] && break
+  [ -s "$data/mezzotint/subscriptions.json" ] && break
   sleep 0.5
 done
-grep -qs '"url"' "$data/stillroom/subscriptions.json" || { echo "xvfb: Watch wrote no subscription" >&2; exit 1; }
+grep -qs '"url"' "$data/mezzotint/subscriptions.json" || { echo "xvfb: Watch wrote no subscription" >&2; exit 1; }
 xdotool mousemove 700 700
 shot x-watching.png 2
 # Find its galleries: an organizer address turns the button into "Find its galleries"; its read is over once the
@@ -317,10 +315,10 @@ xdotool mousemove "${paste[@]}" click 1
 xdotool type --delay 20 "$site/organizer/10/name"
 xdotool mousemove "${download[@]}" click 1
 for _ in $(seq 60); do
-  grep -qs '"readAt"' "$data"/stillroom/favourites/* && break
+  grep -qs '"readAt"' "$data"/mezzotint/favourites/* && break
   sleep 0.5
 done
-grep -qs '"readAt"' "$data"/stillroom/favourites/* || { echo "xvfb: the organizer's read never finished" >&2; exit 1; }
+grep -qs '"readAt"' "$data"/mezzotint/favourites/* || { echo "xvfb: the organizer's read never finished" >&2; exit 1; }
 shot x-find.png 2
 name=$(xdotool getwindowname "$wid")
 [ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
@@ -332,7 +330,7 @@ sleep 1
 xdotool mousemove "${paste[@]}" click 1
 xdotool type --delay 20 "$family/index.php?/category/5"
 xdotool mousemove "${download[@]}" click 1
-family_job() { grep -lsE '"definition": ?"piwigo"' "$data"/stillroom/jobs/*.json | head -1 || true; }
+family_job() { grep -lsE '"definition": ?"piwigo"' "$data"/mezzotint/jobs/*.json | head -1 || true; }
 for _ in $(seq 120); do
   job=$(family_job)
   [ -n "$job" ] && grep -qsE '"status": ?"done"' "$job" && break
@@ -397,7 +395,7 @@ sleep 1
 xdotool key Return
 xdotool mousemove 700 700
 shot x-saved.png 2
-grep -qs 'shape:landscape' "$data/stillroom/smart-folders.json" ||
+grep -qs 'shape:landscape' "$data/mezzotint/smart-folders.json" ||
   { echo "xvfb: the saved search wasn't written as a smart folder" >&2; exit 1; }
 # a gallery tagged from its header: Edit tags, a tag and Enter, then Enter in the empty field is Done (x-tags.png)
 xdotool mousemove "${card[@]}" click 1
@@ -443,7 +441,7 @@ xdotool key 4
 shot x-rated.png 2
 xdotool key Escape
 sleep 1
-grep -qs '"pictures"' "$data/stillroom/labels.json" || { echo "xvfb: the rating wasn't written" >&2; exit 1; }
+grep -qs '"pictures"' "$data/mezzotint/labels.json" || { echo "xvfb: the rating wasn't written" >&2; exit 1; }
 xdotool key ctrl+k
 sleep 1
 xdotool type --delay 20 "new smart folder"
@@ -460,7 +458,7 @@ shot x-smart-text.png 1
 xdotool key Return
 xdotool mousemove 700 700
 shot x-smart.png 2
-grep -qs '"Opened"' "$data/stillroom/smart-folders.json" || { echo "xvfb: the smart folder wasn't written" >&2; exit 1; }
+grep -qs '"Opened"' "$data/mezzotint/smart-folders.json" || { echo "xvfb: the smart folder wasn't written" >&2; exit 1; }
 # Galleries' More menu (x-more.png), then Settings › Statistics (x-stats.png)
 # (after the "Made a smart folder" notice goes)
 sleep 5
@@ -510,13 +508,13 @@ sleep 1
 sleep 4
 xdotool key ctrl+3
 sleep 2
-grep -q '"pauseAll": *true' "$data/stillroom/prefs.json" || { echo "xvfb: the panic didn't save Pause everything" >&2; exit 1; }
+grep -q '"pauseAll": *true' "$data/mezzotint/prefs.json" || { echo "xvfb: the panic didn't save Pause everything" >&2; exit 1; }
 xdotool mousemove 700 700
 shot x-paused.png 2
 # (the entry is named Pause downloads; it resumes too)
 palette "pause downloads"
 sleep 1
-grep -q '"pauseAll": *true' "$data/stillroom/prefs.json" && { echo "xvfb: Resume everything wasn't saved" >&2; exit 1; }
+grep -q '"pauseAll": *true' "$data/mezzotint/prefs.json" && { echo "xvfb: Resume everything wasn't saved" >&2; exit 1; }
 xdotool key ctrl+comma
 sleep 1
 xdotool mousemove "${settings_desktop[@]}" click 1
@@ -536,7 +534,7 @@ xdotool mousemove 700 700
 shot x-start-over.png 2
 xdotool key Escape
 sleep 1
-[ -f "$data/stillroom/prefs.json" ] && [ -z "$(find "$data" -maxdepth 1 -name '.mezzotint-start-over-*')" ] ||
+[ -f "$data/mezzotint/prefs.json" ] && [ -z "$(find "$data" -maxdepth 1 -name '.mezzotint-start-over-*')" ] ||
   { echo "xvfb: Start over's Cancel removed something" >&2; exit 1; }
 # A tour: Take a tour... opens Help at its tours, the first (First look) starts with its card beside the control it
 # rings (x-tour.png); Esc ends it where it began
@@ -559,7 +557,7 @@ sleep 1
 xdotool key ctrl+v
 xdotool mousemove 700 700
 shot x-paste.png 4
-! grep -qs 'gallery/4[12]' "$data"/stillroom/jobs/*.json || { echo "xvfb: a pasted address was downloaded before Download" >&2; exit 1; }
+! grep -qs 'gallery/4[12]' "$data"/mezzotint/jobs/*.json || { echo "xvfb: a pasted address was downloaded before Download" >&2; exit 1; }
 # The definition editor from the palette: an album definition pasted over the template, then Test on the fake
 # site's album (x-site-editor.png)
 xdotool key ctrl+k
@@ -582,7 +580,7 @@ shot x-site-editor.png 4
 # and a gallery in Justified rows; then Settings at Customise (toolbars, sidebar, start screen) (x-customise.png; the Keys editor is in tests/smoke.rs)
 kill $pid
 wait $pid 2>/dev/null || true
-python3 -I - "$data/stillroom/themes.json" "$repo/crates/mezzotint-app/tests/fixtures/themes/harbour.json" <<'PY'
+python3 -I - "$data/mezzotint/themes.json" "$repo/crates/mezzotint-app/tests/fixtures/themes/harbour.json" <<'PY'
 import json, sys
 json.dump({"themes": [{"id": "aaaa0001", "name": "Harbour", "set": json.load(open(sys.argv[2]))}]}, open(sys.argv[1], "w"))
 PY
@@ -598,13 +596,13 @@ xdotool mousemove 700 700
 shot x-customise.png 2
 kill $pid
 wait $pid 2>/dev/null || true
-rm -f "$data/stillroom/themes.json"
+rm -f "$data/mezzotint/themes.json"
 look '{"themeId":null,"layout":null}'
 # The sample plugin installed as the install card would leave it (the native file picker can't be driven here): net
 # asked for example.org and granted, the host ticked
-mkdir -p "$data/stillroom/plugins"
-cp "$repo/crates/mezzotint-plugins/tests/fixtures/sample.wasm" "$data/stillroom/plugins/sample.wasm"
-python3 -I - "$data/stillroom/plugins.json" "$data/stillroom/plugins/sample.wasm" <<'PY'
+mkdir -p "$data/mezzotint/plugins"
+cp "$repo/crates/mezzotint-plugins/tests/fixtures/sample.wasm" "$data/mezzotint/plugins/sample.wasm"
+python3 -I - "$data/mezzotint/plugins.json" "$data/mezzotint/plugins/sample.wasm" <<'PY'
 import hashlib, json, sys
 digest = hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest()
 asked = ["library.read", "pictures.read", "library.write", "ui.menu", "files.export", "net", "decode", "sites.read"]

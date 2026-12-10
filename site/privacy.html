@@ -56,7 +56,7 @@
           <li>Your galleries: plain folders of pictures, each with a small <code>gallery.json</code> (title, where it came from) and files such as your stars.</li>
           <li>Thumbnails, made on your computer the first time a picture is shown.</li>
           <li>
-            Mezzotint's own files in <code>stillroom/</code> inside the library: the index (a cache it can rebuild),
+            Mezzotint's own files in <code>mezzotint/</code> inside the library: the index (a cache it can rebuild),
             your preferences, download jobs, the download archive, the galleries you watch, and cookies sites set
             (saved with owner-only permissions).
           </li>
@@ -92,7 +92,7 @@
           <li>A key kept in an environment variable or a <code>.env</code> file stays readable there, locked or not.</li>
           <li>Anything copied out of the app while it was unlocked is no longer Mezzotint's to protect.</li>
           <li>
-            Site definitions you write yourself (<code>.toml</code> files in the library's <code>stillroom/sites/</code>
+            Site definitions you write yourself (<code>.toml</code> files in the library's <code>mezzotint/sites/</code>
             folder) are plain text, since you edit them by hand. They name the sites you wrote them for, not your
             pictures. Which site uses which family is kept in the sealed preferences.
           </li>
@@ -160,7 +160,7 @@
           <li>They go to the site you named and to the hosts its pages point to for the pictures (often a separate image server). Nothing goes anywhere else. The User-Agent says Mezzotint, so sites can see what is asking.</li>
           <li>Requests are paced per site and follow robots.txt, Crawl-delay and Retry-After.</li>
           <li>
-            Cookies from a saved session or a <code>cookies.txt</code> you provide are sent only to their own site.
+            Cookies a site sets are kept in the library and sent only to their own site.
             Cookie values are never shown, logged or written into a job.
           </li>
           <li>

@@ -20,13 +20,13 @@ mod bindings {
     });
 }
 
-pub use bindings::exports::stillroom::plugin::decoder::Image;
-pub use bindings::exports::stillroom::plugin::importer::{NewGallery, PictureFrom};
-pub use bindings::exports::stillroom::plugin::picture_action::Target;
-use bindings::exports::stillroom::plugin::{decoder, exporter, importer, picture_action, site};
-pub use bindings::stillroom::plugin::library::{GalleryInfo, PictureInfo};
-pub use bindings::stillroom::plugin::types::{Error, Gallery, Picture};
-use bindings::stillroom::plugin::{r#export, r#import, library, net, pictures, types, write};
+pub use bindings::exports::mezzotint::plugin::decoder::Image;
+pub use bindings::exports::mezzotint::plugin::importer::{NewGallery, PictureFrom};
+pub use bindings::exports::mezzotint::plugin::picture_action::Target;
+use bindings::exports::mezzotint::plugin::{decoder, exporter, importer, picture_action, site};
+pub use bindings::mezzotint::plugin::library::{GalleryInfo, PictureInfo};
+pub use bindings::mezzotint::plugin::types::{Error, Gallery, Picture};
+use bindings::mezzotint::plugin::{r#export, r#import, library, net, pictures, types, write};
 pub use r#import::Entry;
 pub use net::{FetchKind, NetError, Page as NetPage};
 pub use site::{Fetched as SiteFetched, GalleryAnswer, Page as SitePage, PageRequest, PictureRef, SiteAnswer};
@@ -172,7 +172,7 @@ pub enum Returned {
 /// Why a component was refused at load (install). Nothing from inside the component but an interface name.
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
-    #[error("this isn't a Mezzotint plugin (no stillroom-plugin section)")]
+    #[error("this isn't a Mezzotint plugin (no mezzotint-plugin section)")]
     NoManifest,
     #[error("the file isn't a WebAssembly component")]
     NotComponent,
@@ -398,7 +398,7 @@ pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, LoadError> {
     Ok(Manifest::parse(manifest_section(bytes)?)?)
 }
 
-/// The `stillroom-plugin` custom section of a component (top level only).
+/// The `mezzotint-plugin` custom section of a component (top level only).
 fn manifest_section(bytes: &[u8]) -> Result<&[u8], LoadError> {
     use wasmparser::{Encoding, Parser, Payload};
     let mut found = None;

@@ -36,7 +36,7 @@ fn saved(data: &Path) -> Prefs {
 fn wait_for_prefs(data: &Path, cx: &mut VisualTestContext, done: impl Fn(&Prefs) -> bool) {
     for _ in 0..100 {
         cx.run_until_parked();
-        if data.join("stillroom/prefs.json").exists() && done(&saved(data)) {
+        if data.join("mezzotint/prefs.json").exists() && done(&saved(data)) {
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));

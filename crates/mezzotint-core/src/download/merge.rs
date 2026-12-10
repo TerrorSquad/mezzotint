@@ -1,23 +1,13 @@
 //! How a fresh read of a gallery's pages joins the job: which picture read is which picture the job has
-//! (`claim`), the pictures read put into the job (`mergeBatch`), where a walk of numbered pages can start
-//! (`resumeAt`), and a new job for a gallery already in the library seeded from its `gallery.json`
-//! (`seedFromGallery`). The reference's server/utils/jobs/queue.ts, pure.
+//! (`claim`), the pictures read put into the job (`merge_batch`), and a new job for a gallery already in the
+//! library seeded from its `gallery.json` (`seed_from_gallery`). Pure.
 
 use super::job::{ItemStatus, Job, JobItem};
 use super::meta::GalleryMeta;
-use super::walk::{GalleryItem, Resume};
-use crate::ports::port_util::jsparse::js_number;
-use crate::ports::scraper::{page_address, picture_identity};
+use super::walk::GalleryItem;
+use crate::ports::scraper::picture_identity;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
-
-/// Pictures that need nothing more (`SETTLED`).
-pub(crate) fn settled(s: ItemStatus) -> bool {
-    matches!(
-        s,
-        ItemStatus::Saved | ItemStatus::Duplicate | ItemStatus::Filtered | ItemStatus::Removed | ItemStatus::Similar
-    )
-}
 
 fn without_hash(u: &str) -> &str {
     u.split('#').next().unwrap_or(u)
@@ -103,7 +93,7 @@ pub fn claim(items: &[JobItem], batch: &[GalleryItem], files: &[Map<String, Valu
 /// `stopped_early`: a subscription's fresh walk stopped before the end of the gallery. The pictures after the last
 /// one it knew weren't read, so they move by as much as that one moved (pictures added at the top push them all
 /// down): every picture keeps a number of its own, in the site's order, as a full read would have numbered them.
-#[allow(clippy::too_many_lines)] // `mergeBatch` in the reference's order, plus the stopped-early move
+#[allow(clippy::too_many_lines)] // one merge, its steps in order, plus the stopped-early move
 pub fn merge_batch(
     job: &mut Job,
     batch: Vec<GalleryItem>,
@@ -225,7 +215,7 @@ pub fn merge_batch(
         if let Some(to) = moved(u64::from(i.item.offset)).and_then(|to| u32::try_from(to).ok()) {
             i.item.offset = to;
             i.item.via = format!("{}#{to}", base.as_deref().unwrap_or(without_hash(&i.item.via)));
-            // the page it was on isn't where it is now: a later run mustn't start from it (`resume_at`)
+            // the page it was on isn't where it is now
             i.item.page = None;
         }
         out.entry(i.item.offset).or_insert(i);
@@ -263,46 +253,6 @@ fn moved_entries(
         }
     }
     out
-}
-
-/// `resumeAt`: with page numbers (`pageParam`), where a walk of the gallery's pages can start: the first page with a
-/// picture not saved yet, else the last page read (the gallery may have more). `None`: from the first page (a picture
-/// still to fetch with no page noted, or a page read with other page settings).
-#[must_use]
-pub fn resume_at(job: &Job) -> Option<Resume> {
-    let param = job.page_param.as_deref().filter(|p| !p.is_empty())?;
-    let known = &job.items;
-    if known.is_empty() || known.iter().any(|i| i.item.page.is_none() && !settled(i.status)) {
-        return None;
-    }
-    let paged: Vec<&JobItem> = known.iter().filter(|i| i.item.page.is_some()).collect();
-    let at = paged.iter().find(|i| !settled(i.status)).or(paged.last())?;
-    let at_page = at.item.page.as_deref()?;
-    let n = url::Url::parse(at_page)
-        .ok()?
-        .query_pairs()
-        .find(|(k, _)| k == param)
-        .map_or(0.0, |(_, v)| js_number(&v));
-    if n.fract() != 0.0 || n <= 0.0 || n > f64::from(u32::MAX) {
-        return None;
-    }
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let page = n as u32;
-    // a page read with other page settings, or one that redirected: where its pictures are now isn't known
-    let now = page_address(&job.url, job.page_query.as_deref(), Some(param), page).ok()?;
-    if at_page != now {
-        return None;
-    }
-    let offset = paged
-        .iter()
-        .filter(|i| i.item.page.as_deref() == Some(at_page))
-        .map(|i| i.item.offset)
-        .min()?;
-    Some(Resume {
-        page,
-        offset,
-        base: without_hash(&known[0].item.via).to_string(),
-    })
 }
 
 /// `seedFromGallery`: a new download of an address already downloaded into a gallery whose download record is gone:
@@ -349,24 +299,20 @@ pub fn seed_from_gallery(job: &mut Job, meta: &GalleryMeta) {
 
 #[cfg(test)]
 mod tests {
-    use super::{claim, merge_batch, resume_at, seed_from_gallery};
+    use super::{claim, merge_batch, seed_from_gallery};
     use crate::download::job::{ItemStatus, Job, JobItem};
     use crate::download::meta::GalleryMeta;
-    use crate::download::walk::{GalleryItem, Resume};
+    use crate::download::walk::GalleryItem;
     use serde_json::{Map, Value, json};
 
     const SITE: &str = "https://a.com";
 
-    fn job(url: &str, page_param: Option<&str>) -> Job {
-        let mut v = json!({
+    fn job(url: &str) -> Job {
+        let v = json!({
             "id": "j", "url": url, "selector": "#gallery", "slideshowSelector": "#slideshow",
             "name": "g", "status": "queued", "error": null, "stated": null, "items": [],
             "createdAt": "t", "updatedAt": "t"
         });
-        if let Some(p) = page_param {
-            v["pageQuery"] = json!("view=2");
-            v["pageParam"] = json!(p);
-        }
         serde_json::from_value(v).unwrap()
     }
 
@@ -459,7 +405,7 @@ mod tests {
 
     #[test]
     fn a_gallery_numbered_wrong_is_renumbered_by_a_read_with_view_2_nothing_downloaded_again() {
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), None);
+        let mut j = job(&format!("{SITE}/pictures/7?gid=1"));
         // saved under old numbers (2 a page, picture #1 dropped): 0, 2, 3 → 0, 1, 2
         j.items = vec![
             saved(
@@ -524,7 +470,7 @@ mod tests {
     #[test]
     fn a_download_record_cleared_from_the_list_a_re_check_knows_the_gallerys_pictures() {
         // the record is gone; gallery.json still has the pictures, by the address each came from
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), None);
+        let mut j = job(&format!("{SITE}/pictures/7?gid=1"));
         let files: Vec<_> = (0..3)
             .map(|i| file(&name(i), i, &read(i, None).via, Some(&read(i, None).variants[0]), None))
             .collect();
@@ -534,12 +480,12 @@ mod tests {
         assert_eq!(j.items[1].file.as_deref(), Some(name(1).as_str()));
         assert_eq!((j.items[1].width, j.items[1].bytes), (Some(800), Some(1000)));
         // saved before addresses were kept: known by its link
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), None);
+        let mut j = job(&format!("{SITE}/pictures/7?gid=1"));
         let files = [file(&name(0), 0, &read(0, None).via, None, None)];
         merge_batch(&mut j, vec![read(0, None)], &files, false);
         assert_eq!(j.items[0].status, ItemStatus::Duplicate);
         // another address's pictures are not taken for this one's
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), None);
+        let mut j = job(&format!("{SITE}/pictures/7?gid=1"));
         let files = [file(&name(0), 0, "https://b.com/s/1#0", None, None)];
         merge_batch(&mut j, vec![read(0, None)], &files, false);
         assert_eq!(j.items[0].status, ItemStatus::Pending);
@@ -547,7 +493,7 @@ mod tests {
 
     #[test]
     fn a_picture_waiting_for_its_full_size_gets_another_try_and_pictures_not_read_stay() {
-        let mut j = job(&format!("{SITE}/g"), None);
+        let mut j = job(&format!("{SITE}/g"));
         let mut w = JobItem::new(read(0, None));
         w.status = ItemStatus::Waiting;
         w.attempts = 2;
@@ -566,47 +512,12 @@ mod tests {
         assert_eq!((j.items[1].item.offset, j.items[1].status), (5, ItemStatus::Saved));
     }
 
-    #[test]
-    fn with_page_numbers_reading_the_pages_again_starts_at_the_first_page_with_a_picture_to_fetch() {
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), Some("page"));
-        j.items = (0..7).map(|i| saved(read(i, Some(i / 3)), &name(i))).collect();
-        j.items[4].status = ItemStatus::Failed; // on page=1
-        assert_eq!(
-            resume_at(&j),
-            Some(Resume {
-                page: 1,
-                offset: 3,
-                base: format!("{SITE}/s/7/0")
-            })
-        );
-        // everything saved: the last page read (the gallery may have more)
-        j.items[4].status = ItemStatus::Saved;
-        assert_eq!(resume_at(&j).map(|r| (r.page, r.offset)), Some((2, 6)));
-        // a picture to fetch on the first page: from the first page
-        j.items[1].status = ItemStatus::Pending;
-        assert_eq!(resume_at(&j), None);
-    }
-
-    #[test]
-    fn saved_pictures_whose_page_was_never_noted_dont_send_a_re_check_back_to_page_0() {
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), Some("page"));
-        j.items = (0..7).map(|i| saved(read(i, Some(i / 3)), &name(i))).collect();
-        for i in &mut j.items[..3] {
-            i.item.page = None;
-        }
-        assert_eq!(resume_at(&j).map(|r| r.page), Some(2));
-        // one still to fetch with no page noted: from the first page
-        j.items[0].status = ItemStatus::Pending;
-        assert_eq!(resume_at(&j), None);
-    }
-
     /// A stopped-early fresh walk moves the pictures it didn't read, and they lose the gallery page they were on (in
-    /// the job and in gallery.json): an ordinary run afterwards (`resume_at`) never starts from a page they no longer
-    /// are on, which would number pictures twice.
+    /// the job and in gallery.json): a refresh never reads a page they are no longer on.
     #[test]
     fn pictures_moved_by_a_stopped_early_walk_forget_their_page() {
         let page = |p: u32| format!("{SITE}/pictures/7?gid=1&view=2&page={p}");
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), Some("page"));
+        let mut j = job(&format!("{SITE}/pictures/7?gid=1"));
         j.items = (0..9).map(|i| saved(read(i, Some(i / 3)), &name(i))).collect();
         let files: Vec<_> = j
             .items
@@ -644,25 +555,6 @@ mod tests {
         let mut offsets: Vec<u32> = j.items.iter().map(|i| i.item.offset).collect();
         offsets.dedup();
         assert_eq!(offsets, (0..11).collect::<Vec<u32>>());
-        // once the two new ones are saved, the next ordinary run starts from a page whose pictures are where the job
-        // says (with the old pages kept it would start at page 2 and number pictures 6-8 twice)
-        for i in &mut j.items[..2] {
-            i.status = ItemStatus::Saved;
-        }
-        assert_eq!(resume_at(&j).map(|r| (r.page, r.offset)), Some((1, 3)));
-    }
-
-    #[test]
-    fn a_re_read_that_starts_at_page_0_says_why() {
-        // without page numbers, or read with other page settings: from the first page
-        let mut j = job(&format!("{SITE}/pictures/7?gid=1"), None);
-        j.items = (0..7).map(|i| saved(read(i, Some(i / 3)), &name(i))).collect();
-        assert_eq!(resume_at(&j), None, "no pageParam");
-        j.page_param = Some("page".into());
-        j.page_query = Some("view=3".into());
-        assert_eq!(resume_at(&j), None, "the page was read as view=2");
-        j.page_query = Some("view=2".into());
-        assert!(resume_at(&j).is_some());
     }
 
     #[test]
@@ -685,7 +577,7 @@ mod tests {
                 file(&name(3), 3, &read(3, None).via, None, Some(&p(1))),
             ],
         };
-        let mut j = job(&url, Some("page"));
+        let mut j = job(&url);
         seed_from_gallery(&mut j, &meta);
         let seeded: Vec<(u32, ItemStatus, Option<&str>)> = j
             .items
@@ -704,7 +596,7 @@ mod tests {
         // a gallery with another source too: not seeded
         meta.sources
             .push(json!({ "url": "https://b.com/g" }).as_object().unwrap().clone());
-        let mut j = job(&url, None);
+        let mut j = job(&url);
         seed_from_gallery(&mut j, &meta);
         assert_eq!(j.items, []);
     }

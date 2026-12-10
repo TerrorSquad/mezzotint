@@ -1,4 +1,4 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// A hook: read the picked source through `import` and describe the galleries to make.
 interface importer {

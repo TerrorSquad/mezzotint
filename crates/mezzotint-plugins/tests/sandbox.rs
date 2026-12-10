@@ -17,7 +17,7 @@ const MANIFEST: &str = r#"id = \"t\"\nname = \"Test\"\nversion = \"0.1.0\"\n"#;
 fn component(version: &str, imports: &str, body: &str, extra: &str) -> Vec<u8> {
     let text = format!(
         r#"(component
-  (@custom "stillroom-plugin" "{MANIFEST}")
+  (@custom "mezzotint-plugin" "{MANIFEST}")
   {imports}
   (core module $m
     (memory (export "mem") 1)
@@ -48,7 +48,7 @@ fn component(version: &str, imports: &str, body: &str, extra: &str) -> Vec<u8> {
   (instance $hook
     (export "target" (type $target))
     (export "run" (func $run)))
-  (export "stillroom:plugin/picture-action@{version}" (instance $hook))
+  (export "mezzotint:plugin/picture-action@{version}" (instance $hook))
 )"#
     );
     wat::parse_str(text).expect("the test component parses")
@@ -190,7 +190,7 @@ fn unknown_hook_version_refused() {
     assert!(matches!(err, LoadError::NewerHook(_)), "{err:?}");
     assert!(err.to_string().contains("newer Mezzotint"), "{err}");
     // An import of one of our interfaces in a version this build doesn't know is refused the same way.
-    let newer = r#"(import "stillroom:plugin/library@0.2.0" (instance))"#;
+    let newer = r#"(import "mezzotint:plugin/library@0.2.0" (instance))"#;
     let err = rt.load(&component("0.1.0", newer, "", "")).err().expect("refused");
     assert!(matches!(err, LoadError::Import(Undeclared::Newer(_))), "{err:?}");
 }
@@ -203,6 +203,15 @@ fn not_a_plugin_refused() {
     assert!(matches!(rt.load(&core), Err(LoadError::NotComponent)));
     let bare = wat::parse_str("(component)").expect("parses");
     assert!(matches!(rt.load(&bare), Err(LoadError::NoManifest)));
+    // A manifest under any other section name (a plugin built for an earlier interface) is no manifest at all:
+    // the same plain refusal, nothing read from it.
+    let other = wat::parse_str(format!(r#"(component (@custom "plugin" "{MANIFEST}"))"#)).expect("parses");
+    let err = rt.load(&other).err().expect("refused");
+    assert!(matches!(err, LoadError::NoManifest), "{err:?}");
+    assert_eq!(
+        err.to_string(),
+        "this isn't a Mezzotint plugin (no mezzotint-plugin section)"
+    );
 }
 
 /// wasmtime and cranelift are "Apache-2.0 WITH LLVM-exception": deny.toml must allow it for the tree to pass.

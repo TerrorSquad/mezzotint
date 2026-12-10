@@ -1,6 +1,5 @@
-//! A folder's file in `<data>/stillroom/favourites/`, the folders read before, where a found gallery already is, the
-//! view of what was found, and Settings' title words (the reference's `fileOf`, `folderState`, `save`,
-//! `favouriteFolders`, `whereIn`, `view` and `titleWordsSkip`).
+//! A folder's file in `<data>/mezzotint/favourites/`, the folders read before, where a found gallery already is, the
+//! view of what was found, and Settings' title words.
 
 use super::{FailedPhoto, FavouritesRead, FolderState, FolderSummary, FoundGallery, Known};
 use crate::key::Key;
@@ -16,8 +15,8 @@ use std::path::{Path, PathBuf};
 
 const DIR: &str = "favourites";
 
-/// `fileOf`: the folder's site and numbers, every char outside `[A-Za-z0-9_.-]` made `_` (one per UTF-16 unit, as
-/// the reference's regex replaces), plus `.json`. With a key the name is its keyed hash, so the folder doesn't list
+/// A folder's file name: its site and numbers, every char outside `[A-Za-z0-9_.-]` made `_` (one per UTF-16 unit,
+/// as a JavaScript regex replaces), plus `.json`. With a key the name is its keyed hash, so the folder doesn't list
 /// sites.
 pub fn file_name(url: &str, kind: &ListPage, key: Option<&Key>) -> Result<String, String> {
     let mut parts = vec![site_of(url)?];
@@ -58,7 +57,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// Bad JSON, or no `photos` object: the reference's "couldn't be read back" cases.
+/// Bad JSON, or no `photos` object: a file that couldn't be read back.
 fn parse_state(bytes: &[u8]) -> Result<FolderState, String> {
     let v: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     if !v.get("photos").is_some_and(Value::is_object) {
@@ -303,7 +302,7 @@ fn same(a: char, b: char) -> bool {
     a == b || a.to_lowercase().eq(b.to_lowercase())
 }
 
-/// The reference's `has`: the word or phrase in any case, only where neither neighbour is a letter or digit (its
+/// Whether a title has the word or phrase: in any case, only where neither neighbour is a letter or digit (its
 /// `\p{L}\p{N}` lookarounds). Every start is tried, so a match rejected for its neighbours doesn't hide a later
 /// one that overlaps it.
 fn has(title: &[char], word: &str) -> bool {
@@ -353,12 +352,12 @@ mod tests {
     }
 
     #[test]
-    fn file_name_matches_reference() {
+    fn file_name_is_site_and_numbers() {
         assert_eq!(
             name("https://www.example.com/showfavorites.php?userid=1&folderid=2", None),
             "example.com-1-2.json"
         );
-        // as the reference's own test names its files
+        // a port and a folder id with letters
         assert_eq!(
             name("http://127.0.0.1:4000/showfavorites.php?userid=1&folderid=2a", None),
             "127.0.0.1-1-2a.json"
@@ -481,7 +480,7 @@ mod tests {
         };
         let t = |title: Option<&str>, skip: &[&str], only: &[&str]| title_words_skip(title, &w(skip, only));
         let s = |r: &str| Some(r.to_string());
-        // the reference's own cases
+        // a word, a phrase, a neighbour that blocks
         assert_eq!(t(Some("Beach Party 2024"), &[], &[]), None);
         assert_eq!(t(Some("Beach Party 2024"), &["party"], &[]), s("Has “party”"));
         assert_eq!(t(Some("Beach Party 2024"), &["art"], &[]), None);

@@ -130,7 +130,7 @@ pub fn preview_text(path: &Path, text: &str, reg: &Registry, sites_dir: &Path) -
             .get(&d.id)
             .and_then(|o| match &o.source {
                 Source::User(p) => Some(p.clone()),
-                _ => None,
+                Source::Builtin => None,
             })
             .or_else(|| target.symlink_metadata().is_ok().then_some(target));
         replaces = own;

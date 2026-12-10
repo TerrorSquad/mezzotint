@@ -1,4 +1,4 @@
-//! Site health (ADR 0018): `<data>/stillroom/site-health.json`, sealed with a key. One record per job, subscription
+//! Site health (ADR 0018): `<data>/mezzotint/site-health.json`, sealed with a key. One record per job, subscription
 //! check or Find read (never per picture), from what the engine already knows: its error or its pictures. The last
 //! `KEPT` outcomes per site, `MAX_SITES` sites (the least recently used go). Sites are `site_of` keys, as every
 //! other stored site key; no address, cookie or folder is kept.

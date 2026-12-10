@@ -1,5 +1,5 @@
 //! The duplicate finder: near-copy pairs from the dHash table (`download::similar::near_index`), and the pairs the
-//! owner said are "not the same", kept in `<data>/stillroom/not-same.json` by file name. Names are content ids, so a
+//! owner said are "not the same", kept in `<data>/mezzotint/not-same.json` by file name. Names are content ids, so a
 //! dismissed pair stays dismissed when a gallery is merged or renamed.
 
 use crate::download::Stop;
@@ -175,7 +175,7 @@ impl OpenLibrary {
         Ok(Some((pairs, more)))
     }
 
-    /// Marks pairs "not the same" (or clears the mark): `<data>/stillroom/not-same.json`, file-name pairs sorted.
+    /// Marks pairs "not the same" (or clears the mark): `<data>/mezzotint/not-same.json`, file-name pairs sorted.
     pub fn set_not_same(&self, pairs: &[(Picture, Picture)], on: bool) -> Result<(), LibraryError> {
         for ((ga, fa), (gb, fb)) in pairs {
             // checks both names, so nothing but picture names goes into the file

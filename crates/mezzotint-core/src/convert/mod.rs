@@ -1,5 +1,5 @@
 //! Encrypting a plain library and changing an encrypted library's key: one engine, gallery by gallery, with a
-//! journal (`<data>/stillroom/convert.json`) that makes every step resumable after a crash or a stop (ADR 0016).
+//! journal (`<data>/mezzotint/convert.json`) that makes every step resumable after a crash or a stop (ADR 0016).
 //!
 //! `begin` checks, writes `key-check-next` (sealed with the new key) and the journal, and drops the index: from then
 //! on `OpenLibrary::open` refuses (`LibraryError::Converting`). `resume` converts each gallery into
@@ -50,7 +50,7 @@ pub struct Progress {
     pub galleries_done: AtomicUsize,
     pub galleries: AtomicUsize,
     /// Files that were unreadable before the conversion (sealed, and neither key opens them): carried over byte for
-    /// byte under their old names, never a reason to stop. Paths under the galleries folder or `<data>/stillroom/`.
+    /// byte under their old names, never a reason to stop. Paths under the galleries folder or `<data>/mezzotint/`.
     pub unreadable: std::sync::Mutex<Vec<String>>,
     pub stop: AtomicBool,
     /// Tests: stop (as a crash would, leaving everything as it is) right after this many steps; 0 never.
@@ -149,7 +149,7 @@ impl From<SealedError> for ConvertError {
     }
 }
 
-/// `<data>/stillroom/convert.json`.
+/// `<data>/mezzotint/convert.json`.
 #[must_use]
 pub fn journal_path(data_dir: &Path) -> PathBuf {
     data_dir.join(OWN_DIR).join(journal::FILE)
@@ -228,11 +228,9 @@ fn preflight(
     if thumbs_overlap(&lib) {
         return Err(ConvertError::ThumbsOverlap);
     }
-    // the data folder's sealed files are sealed again in place: a link would reach outside it
-    for f in ["settings.json", "profiles.json", "collections.json", "sessions"] {
-        if std::fs::symlink_metadata(data_dir.join(f)).is_ok_and(|m| m.file_type().is_symlink()) {
-            return Err(ConvertError::Symlink);
-        }
+    // the data folder's sealed file is sealed again in place: a link would reach outside it
+    if std::fs::symlink_metadata(data_dir.join("collections.json")).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(ConvertError::Symlink);
     }
     // a link among the own files would stop the own pass after every gallery was done: refused now instead
     own::check_links(&lib.own_dir)?;
@@ -362,7 +360,7 @@ pub fn resume(
         if key_state(data_dir, old) != before {
             return Err(ConvertError::KeyMismatch);
         }
-        let images = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k), old)?.images_dir;
+        let images = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k))?.images_dir;
         if !gallery::new_key_fits(&images, &j, new) {
             return Err(ConvertError::KeyMismatch);
         }
@@ -377,7 +375,7 @@ pub fn resume(
         (Kind::Rotate, KeyState::Ok) => old,
         _ => return Err(ConvertError::Locked),
     };
-    let lib = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k), old)?;
+    let lib = Library::locate_unlocked(data_dir.to_path_buf(), &|k: &str| env(k))?;
     lib.assert_available()?;
     if thumbs_overlap(&lib) {
         return Err(ConvertError::ThumbsOverlap);

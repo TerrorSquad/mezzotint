@@ -39,8 +39,6 @@ struct Text {
 /// as places (Help bolds them). Multi-word entries match as a phrase.
 const PROPER: &[&str] = &[
     "Mezzotint",
-    // the old name, once, in What's new's line about the rename
-    "Stillroom",
     "I",
     "Mac",
     "macOS",

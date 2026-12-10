@@ -44,8 +44,7 @@ pub struct SiteTest {
     /// Pictures on the first page with no full size (failed in a download).
     pub missing_full: usize,
     pub problem: Option<String>,
-    /// No definition reads the address: the page reader downloads it (nothing was asked for). With `definition`,
-    /// the page reader with that site's `profiles.json` settings (the profile's id is its site).
+    /// No definition reads the address: the page reader downloads it (nothing was asked for).
     pub page_reader: bool,
 }
 

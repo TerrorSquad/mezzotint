@@ -629,8 +629,8 @@ fn progress_hairline_tracks_clock(cx: &mut TestAppContext) {
 fn overlay_never_reveals_blurred_strip(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), None, &[("alpha", 4)]);
-    std::fs::create_dir_all(data.join("stillroom")).unwrap();
-    std::fs::write(data.join("stillroom/prefs.json"), r#"{"blur":true}"#).unwrap();
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/prefs.json"), r#"{"blur":true}"#).unwrap();
     let (view, _, cx) = open(cx, &data, d.path(), &[], Screen::Gallery("alpha".into()));
     cx.update(|window, _| window.activate_window());
     let v = view_at(&view, 0, cx);

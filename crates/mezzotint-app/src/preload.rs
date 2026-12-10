@@ -1,12 +1,11 @@
-//! The bounds on decoded pictures held for a slideshow: `MAX_DECODED` / `MAX_PIXELS` and `keep` from the library
-//! format's reference implementation (app/composables/useSlideshow.ts), "the reference" below. Pure bookkeeping:
+//! The bounds on decoded pictures held for a slideshow: `MAX_DECODED` / `MAX_PIXELS` and `keep`. Pure bookkeeping:
 //! the caller owns the images and drops what comes back.
 
 use std::collections::VecDeque;
 
-/// The reference's `MAX_DECODED`.
+/// The most decoded pictures held at once.
 pub const MAX_DECODED: usize = 200;
-/// The reference's `MAX_PIXELS`: about 600 MB decoded at worst.
+/// The most pixels held decoded at once: about 600 MB at worst.
 pub const MAX_PIXELS: u64 = 150_000_000;
 
 /// What a slideshow decodes for a picture.
@@ -49,7 +48,7 @@ impl<K: PartialEq, V> Budget<K, V> {
         self.entries.iter().any(|e| e.0 == *key)
     }
 
-    /// The reference's `keep`: a re-insert moves the key to the newest end without counting it twice; then the oldest
+    /// Keeps one more: a re-insert moves the key to the newest end without counting it twice; then the oldest
     /// unpinned entries go until both bounds hold, or only pinned ones and the new one are left. Returns every value
     /// let go (an old value under the same key included), for `drop_image`.
     pub fn insert(&mut self, key: K, value: V, pixels: u64, pinned: &[K]) -> Vec<V> {

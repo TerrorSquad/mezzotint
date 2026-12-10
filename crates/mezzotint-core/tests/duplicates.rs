@@ -26,7 +26,11 @@ fn data(root: &Path, k: Option<&str>) -> PathBuf {
     let data = root.join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     if let Some(k) = key(k) {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     data
 }
@@ -176,7 +180,7 @@ fn not_same_hides(k: Option<&str>) {
     lib.set_not_same(std::slice::from_ref(&pair), true).unwrap();
     assert_eq!(pairs(&lib), vec![], "marked: hidden");
 
-    let file = data.join("stillroom/not-same.json");
+    let file = data.join("mezzotint/not-same.json");
     let raw = std::fs::read(&file).unwrap();
     let text = String::from_utf8_lossy(&raw);
     if k.is_some() {
@@ -221,7 +225,7 @@ fn set_not_same_refuses_bad_names() {
         ("g".to_string(), "000000000001.png".to_string()),
     );
     assert!(lib.set_not_same(&[bad], true).is_err());
-    assert!(!data.join("stillroom/not-same.json").exists());
+    assert!(!data.join("mezzotint/not-same.json").exists());
 }
 
 #[test]
@@ -237,7 +241,7 @@ fn stop_records_nothing_partial() {
     let before = DHASHED.load(Ordering::Relaxed);
     assert_eq!(lib.duplicate_pairs(&stop).unwrap(), None, "stopped: no pairs");
     assert_eq!(DHASHED.load(Ordering::Relaxed), before, "nothing hashed after the stop");
-    assert!(!data.join("stillroom/not-same.json").exists());
+    assert!(!data.join("mezzotint/not-same.json").exists());
     // nothing was recorded as hashed (or as unreadable): all four are hashed now
     let before = DHASHED.load(Ordering::Relaxed);
     assert!(lib.duplicate_pairs(&Stop::new()).unwrap().is_some());

@@ -8,11 +8,11 @@
 Milestone 16 lets the owner rate galleries and pictures 1 to 5, give a gallery a colour label, put tags in
 coloured groups, see what they haven't opened yet, keep smart folders that fill themselves, and see the library's
 numbers. None of this is in the library format's organising files (ADR 0014): it is Mezzotint's own data, so it
-belongs in `<data>/stillroom/` with the rest of Mezzotint's files, sealed with a key like them.
+belongs in `<data>/mezzotint/` with the rest of Mezzotint's files, sealed with a key like them.
 
 ## Decision
 
-- **What lives where.** Four own files in `<data>/stillroom/`, each changed under the own files' one lock,
+- **What lives where.** Four own files in `<data>/mezzotint/`, each changed under the own files' one lock,
   read-modify-write, atomic, sealed with a key, keys Mezzotint doesn't know kept in place with `preserve_order`; a
   sealed file that won't open is an error, never an empty default. `labels.json`, `tag-groups.json` and
   `smart-folders.json`, whose edits undo, go through `update_own_json_strict`: a file that isn't JSON or isn't in
@@ -81,10 +81,7 @@ idea, a named query in the sidebar, kept twice. They are one now: **Smart folder
 - The filter bar's **Save** makes a smart folder (its place, Match all) through `Edit::SmartFolders`;
   `Edit::Searches`, the saved-search rows and their `searches.*` actions are gone (`actions::RETIRED` moves a key
   given to them to `smart.*`; a smart folder's row takes F2 and Delete as a saved search's did).
-- At open, once, `OpenLibrary::fold_searches` adds each saved search to `smart-folders.json` (its id when free, its
-  name, text and place, Match all) and then empties `searches.json` (an empty list: the file is never removed).
-  A search already there as a folder (same name, text and place) is left out, so a run cut short between the two
-  writes never makes one twice; what doesn't fit under `MAX_SMART` stays in `searches.json` for a later open. It is
-  a format upgrade, not an edit: no undo step. `searches.json` stays an own file (sealed, in `OWN_FILES`, backed
-  up) and is read only by this.
+- At open, once, `OpenLibrary::fold_searches` added each saved search to `smart-folders.json` and emptied
+  `searches.json`. *Amended by ADR 0034 (2026-12-10):* with no older library to open, the fold, `searches.json`
+  and the moved keys are gone.
 - Smart folders over pictures, left out above, are this much: a query at a picture grid, not a fixed screen.

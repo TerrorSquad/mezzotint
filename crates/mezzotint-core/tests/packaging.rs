@@ -37,7 +37,7 @@ fn detect_appimage_homebrew_aur_dev() {
     assert_eq!(detect(&env(&[]), app, &absent), Install::Native);
     assert_eq!(detect(&env(&[]), usr, &cask), Install::Native, "only the app's program");
     assert_eq!(detect(&env(&[]), usr, &absent), Install::Native);
-    let dev = Path::new("/home/u/src/stillroom/target/release/mezzotint");
+    let dev = Path::new("/home/u/src/mezzotint/target/release/mezzotint");
     assert_eq!(detect(&env(&[]), dev, &absent), Install::Dev);
     assert_eq!(
         detect(&env(&[]), Path::new("/home/u/.cargo/bin/mezzotint"), &absent),

@@ -1,5 +1,5 @@
-//! Reading a favourites folder or organizer against the local fake site: what it finds equals the reference's own
-//! read, only pages are asked for, a check stops it and keeps what was read, and a stopped read carries on from its
+//! Reading a favourites folder or organizer against the local fake site: what it finds is what the site lists,
+//! only pages are asked for, a check stops it and keeps what was read, and a stopped read carries on from its
 //! page without asking anything twice.
 #![allow(clippy::unwrap_used)]
 
@@ -49,7 +49,7 @@ struct Env {
     site: Site,
 }
 
-/// A temp library, the fake site (slow photos 300 ms), pages 20 ms apart; `settings` adds to `settings.json`.
+/// A temp library, the fake site (slow photos 300 ms), pages 20 ms apart; `settings` adds to the test settings.
 async fn env_with(settings: &Value) -> Env {
     let site = start("127.0.0.1").await;
     site.set(|k| k.photo_delay = Duration::from_millis(300));
@@ -60,11 +60,11 @@ async fn env_with(settings: &Value) -> Env {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
-    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), None, &no_env).unwrap()));
+    let settings = Arc::new(RwLock::new(read_settings(lib.paths(), None).unwrap()));
     let own_pace = Arc::new(Mutex::new(BTreeMap::new()));
-    let jar = Arc::new(load(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let jar = Arc::new(load(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: local_only,
         timeouts: Timeouts::default(),
@@ -298,7 +298,7 @@ async fn captcha_folder_page_stops() {
         r.error,
         Some(format!(
             "The site showed a captcha instead of the folder page (found a captcha box (g-recaptcha) on the page), \
-             on {}. Get past the check in a browser, export cookies.txt, then Carry on.",
+             on {}. Try again later with Carry on.",
             e.url(PAGE2)
         ))
     );
@@ -331,8 +331,8 @@ async fn suspects_in_a_row_stop() {
     assert_eq!(
         r.error,
         Some(format!(
-            "3 photos in a row showed no gallery ({CAPTCHA_SIGN}): the site may be showing a check, on {}. Get past \
-             the check in a browser, export cookies.txt, then Carry on.",
+            "3 photos in a row showed no gallery ({CAPTCHA_SIGN}): the site may be showing a check, on {}. Try \
+             again later with Carry on.",
             e.url("/photo/703?captcha=1")
         ))
     );
@@ -403,8 +403,7 @@ async fn emptied_folder_is_a_check_once() {
     e.site.set(|k| k.folder_empty = true);
     let want = format!(
         "The folder showed no photos, though it had some before: the site may be showing a check, or the folder is \
-         now empty (then Forget this folder to start over), on {}. Get past the check in a browser, export \
-         cookies.txt, then Carry on.",
+         now empty (then Forget this folder to start over), on {}. Try again later with Carry on.",
         e.url(FOLDER)
     );
     let r = e.read(FOLDER).await;

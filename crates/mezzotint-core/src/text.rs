@@ -1,6 +1,6 @@
 //! Words shown to people, shared by the engine's notes and the window.
 
-/// The reference's `plural`: the count (grouped in thousands, as `toLocaleString`) and the right word.
+/// The count (grouped in thousands, as `toLocaleString`) and the right word.
 #[must_use]
 pub fn plural(n: usize, one: &str, many: &str) -> String {
     let digits = n.to_string();

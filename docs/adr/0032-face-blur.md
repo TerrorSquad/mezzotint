@@ -5,7 +5,7 @@
 
 ## Context
 
-The owner asked for Loupe's AI features built into Mezzotint (plan `drafting-table/mezzotint/plans/2026-12-09-m36-ai-from-loupe.md`).
+The owner asked for AI features built into Mezzotint (M36's plan in `drafting-table/mezzotint/plans/`).
 They can't be plugins: the plugin sandbox (512 MiB, 30 s a call, no files) can't hold these models. The first with
 a model is **Blur faces**: a copy of a picture with every face blurred, for sharing a picture without the people in
 it.
@@ -21,7 +21,7 @@ it.
   checked on download and again on every load (a damaged file is removed).
 - **The download only on a click.** Settings › Search by look's **Blur faces** section has its own button; the
   file comes through `Downloads::fetch_model` (the same `Net`, the same one-at-a-time slot as CLIP's) into
-  `<data>/stillroom/models/yunet/`. Never at start, never by itself, never by the action: without the model
+  `<data>/mezzotint/models/yunet/`. Never at start, never by itself, never by the action: without the model
   **Blur faces** says where to get it and does nothing. It needn't have Search by look turned on. Settings names the
   model and its licence beside the button.
 - **Running it.** tract (the pinned 0.23.11), the picture fitted inside 640 × 640 at the top left as OpenCV feeds it
@@ -44,7 +44,7 @@ it.
 
 ## Consequences
 
-- One more pinned model file and one more own folder under `stillroom/models/`; like CLIP's it isn't sealed (it is
+- One more pinned model file and one more own folder under `mezzotint/models/`; like CLIP's it isn't sealed (it is
   public), so its presence shows the button was pressed.
 - A face turned away, very small or half hidden can be missed; Help says to look the copy over before sharing it.
 - Upscale (Real-ESRGAN, the plan's third step) follows the same rules: ADR 0033.

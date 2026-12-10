@@ -1,7 +1,7 @@
 //! One library through the whole engine against the local fake site, plain and keyed: an organizer's galleries are
 //! found, the ones not skipped are downloaded, a slow folder stopped by a shutdown carries on after a restart without
-//! asking for a photo twice, the result opens in the reference implementation, every folder file is sealed under a
-//! name that tells nothing, the reference's own `favourites/` is left alone, and the site is asked only for pages and
+//! asking for a photo twice, the downloaded galleries read back, every folder file is sealed under a
+//! name that tells nothing, a `favourites/` folder outside Mezzotint's own is left alone, and the site is asked only for pages and
 //! the ticked galleries' full-size pictures.
 #![allow(clippy::unwrap_used)]
 
@@ -47,13 +47,12 @@ struct Run {
     lib: Arc<OpenLibrary>,
     site: Site,
     data: PathBuf,
-    start_dir: PathBuf,
     key: Option<Key>,
     _rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
 }
 
-/// M5's end-to-end settings plus a skip word, and a planted `favourites/x.json` of the reference's.
+/// M5's end-to-end settings plus a skip word, and a planted `favourites/x.json` outside Mezzotint's own folder.
 fn library(keyed: bool) -> Run {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
@@ -64,31 +63,32 @@ fn library(keyed: bool) -> Run {
     site.set(|k| k.photo_delay = Duration::from_millis(300));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
     std::fs::create_dir_all(data.join("favourites")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let settings = json!({ "convertTo": "webp", "stripExif": true, "skipSimilar": 6, "pageDelayMs": 50,
                            "imageDelayMs": 10, "skipWords": ["Second"] });
     write_stored(
-        &data.join("settings.json"),
+        &data.join("test-downloads.json"),
         settings.to_string().as_bytes(),
         key.as_ref(),
     )
     .unwrap();
     std::fs::write(data.join("favourites/x.json"), r#"{"url":"planted","photos":{}}"#).unwrap();
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, keyed.then(|| Key::parse(K1).unwrap())).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     Run {
         dl: Some(dl),
         lib,
         site,
         data,
-        start_dir,
         key,
         _rt: rt,
         _d: d,
@@ -142,7 +142,7 @@ impl Run {
         let id = self.find(SLOW, GO);
         self.until(&id, |v| v.done >= 2);
         self.dl.take().unwrap().shutdown();
-        self.dl = Some(Downloads::start(self.lib.clone(), env(), self.start_dir.clone()).unwrap());
+        self.dl = Some(Downloads::start(self.lib.clone(), &env()).unwrap());
         let url = self.site.url(SLOW);
         let folders = self.dl().folders().unwrap();
         let slow = folders.iter().find(|f| f.url == url).unwrap();
@@ -262,7 +262,7 @@ fn e2e_keyed_all_sealed() {
     let mut r = library(true);
     r.find_then_download();
     r.restart_carries_on();
-    let own = r.data.join("stillroom");
+    let own = r.data.join("mezzotint");
     let folder_files = entries(&own.join("favourites"), false);
     assert_eq!(folder_files.len(), 2, "{folder_files:?}");
     for f in &folder_files {
@@ -297,10 +297,10 @@ fn e2e_keyed_all_sealed() {
     assert!(r.key.is_some());
 }
 
-// --- the reference's favourites ------------------------------------------------------------------------
+// --- a favourites folder that isn't Mezzotint's ---------------------------------------------------------
 
 #[test]
-fn e2e_reference_favourites_untouched() {
+fn e2e_other_favourites_untouched() {
     for keyed in [false, true] {
         let mut r = library(keyed);
         let planted = r.data.join("favourites/x.json");

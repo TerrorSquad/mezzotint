@@ -25,10 +25,6 @@ use std::time::{Duration, Instant};
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-fn no_env(_: &str) -> Option<String> {
-    None
-}
-
 /// The engine's environment: the fake site is on the loopback, which the guard lets through only with this.
 fn env() -> Env {
     Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()))
@@ -40,14 +36,13 @@ struct T {
     lib: Arc<OpenLibrary>,
     site: Site,
     data: PathBuf,
-    start_dir: PathBuf,
     key: Option<Key>,
     rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
 }
 
 /// A temp library (sealed with `key`), the fake site on 127.0.0.1, tiny gaps and retries; `settings` adds to
-/// `settings.json`.
+/// the test settings (`test-downloads.json`).
 fn setup_with(settings: &Value, key: Option<&str>) -> T {
     RETRY_DELAY_MS.store(10, Ordering::Relaxed);
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -58,23 +53,24 @@ fn setup_with(settings: &Value, key: Option<&str>) -> T {
     let site = rt.block_on(start("127.0.0.1"));
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
-    let start_dir = d.path().join("start");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    std::fs::create_dir_all(&start_dir).unwrap();
     let parse = || key.map(|k| Key::parse(k).unwrap());
     let key = parse();
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     write_settings(&data, key.as_ref(), settings);
-    let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, parse()).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), start_dir.clone()).unwrap();
+    let lib = Arc::new(OpenLibrary::open(data.clone(), &images_env(settings), parse()).unwrap());
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     T {
         dl: Some(dl),
         lib,
         site,
         data,
-        start_dir,
         key,
         rt,
         _d: d,
@@ -90,7 +86,7 @@ fn write_settings(data: &Path, key: Option<&Key>, settings: &Value) {
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), key).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), key).unwrap();
 }
 
 impl T {
@@ -133,7 +129,7 @@ impl T {
     }
 
     fn job_file(&self, id: &str) -> PathBuf {
-        self.data.join("stillroom/jobs").join(format!("{id}.json"))
+        self.data.join("mezzotint/jobs").join(format!("{id}.json"))
     }
 }
 
@@ -250,7 +246,7 @@ fn jobs_resume_after_restart() {
     let id = t.add("/g/r-6-800-0");
     // the picture on its way when the app closes has its first half kept in a piece
     let piece = || {
-        std::fs::read_dir(t.data.join("stillroom/partial"))
+        std::fs::read_dir(t.data.join("mezzotint/partial"))
             .into_iter()
             .flatten()
             .flatten()
@@ -262,7 +258,7 @@ fn jobs_resume_after_restart() {
     t.dl.take().unwrap().shutdown();
     let saved: Value = serde_json::from_slice(&std::fs::read(t.job_file(&id)).unwrap()).unwrap();
     assert_eq!(saved["status"], json!("queued"), "parked until the next start");
-    t.dl = Some(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     t.idle();
     let s = t.summary(&id);
     assert_eq!((s.status, s.counts.saved), (JobStatus::Done, 6), "{s:?}");
@@ -344,7 +340,7 @@ fn confirm_asks_then_yes() {
 
 #[test]
 fn bot_check_pauses_site() {
-    let t = setup(&json!({}));
+    let mut t = setup(&json!({}));
     let added = t.dl().add(&[t.url("/b/a-3-800-0"), t.url("/b/c-2-800-0")]);
     let ids: Vec<String> = added.into_iter().map(|a| a.unwrap().id).collect();
     t.idle();
@@ -354,20 +350,13 @@ fn bot_check_pauses_site() {
     assert_eq!(checked.status, JobStatus::Failed, "{snap:?}");
     assert_eq!(checked.reason, Some(FailReason::Blocked));
     assert!(checked.bot_check.as_deref().unwrap().contains("/b/"));
-    assert!(
-        checked
-            .notes
-            .iter()
-            .any(|n| n.contains("export cookies.txt, then Retry"))
-    );
+    assert!(checked.notes.iter().any(|n| n.contains("Try again later with Retry")));
     assert_eq!(waiting.status, JobStatus::Queued, "its site waits");
     assert_eq!(t.picture_hits(), 0);
-    // past the check in a browser, its cookies exported
-    std::fs::write(
-        t.start_dir.join("cookies.txt"),
-        "127.0.0.1\tFALSE\t/\tFALSE\t0\tpass\t1\n",
-    )
-    .unwrap();
+    // the site's cookie in the jar (the check lets it through), seen by the next start
+    t.dl.take().unwrap().shutdown();
+    crate::common::jar_cookie(&t.data, None, "127.0.0.1", "pass", "1");
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     assert!(t.dl().act(&checked.id, Action::Retry));
     t.idle();
     for id in &ids {
@@ -482,14 +471,18 @@ fn jobs_sealed_with_key() {
         job_id(&url, "#gallery", "#slideshow", None),
         "keyed, not the address's sha1"
     );
-    let jobs: Vec<PathBuf> = std::fs::read_dir(t.data.join("stillroom/jobs"))
+    let jobs: Vec<PathBuf> = std::fs::read_dir(t.data.join("mezzotint/jobs"))
         .unwrap()
         .map(|e| e.unwrap().path())
         .collect();
     assert_eq!(jobs, [t.job_file(&id)]);
-    assert!(std::fs::read(&jobs[0]).unwrap().starts_with(b"STILLRM1"));
+    assert!(
+        std::fs::read(&jobs[0])
+            .unwrap()
+            .starts_with(mezzotint_core::sealed::SEALED_MAGIC)
+    );
     // nothing Mezzotint keeps says what was downloaded
-    let mut stack = vec![t.data.join("stillroom")];
+    let mut stack = vec![t.data.join("mezzotint")];
     while let Some(dir) = stack.pop() {
         for e in std::fs::read_dir(dir).unwrap() {
             let p = e.unwrap().path();
@@ -576,17 +569,17 @@ fn odd_files_in_jobs_skipped() {
     let id = t.add("/g/o-1-800-0");
     t.idle();
     t.dl.take().unwrap().shutdown();
-    let jobs = t.data.join("stillroom/jobs");
+    let jobs = t.data.join("mezzotint/jobs");
     std::fs::create_dir(jobs.join("folder.json")).unwrap();
     std::fs::write(jobs.join("broken.json"), "{ half").unwrap();
-    t.dl = Some(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).unwrap());
+    t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
     assert_eq!(t.dl().snapshot().len(), 1);
     assert_eq!(t.summary(&id).status, JobStatus::Done);
     // a sealed job file that won't open stops the start: it would be written over
     t.dl.take().unwrap().shutdown();
     let k = Key::parse(K1).unwrap();
     std::fs::write(jobs.join("aaaaaaaaaaaa.json"), seal(b"{}", k.content())).unwrap();
-    assert!(Downloads::start(t.lib.clone(), env(), t.start_dir.clone()).is_err());
+    assert!(Downloads::start(t.lib.clone(), &env()).is_err());
 }
 
 #[test]
@@ -643,14 +636,14 @@ fn closed_engine_refuses_add_and_act() {
     t.idle();
     let dl = t.dl.as_ref().unwrap();
     dl.shutdown();
-    let before: Vec<_> = std::fs::read_dir(t.data.join("stillroom/jobs"))
+    let before: Vec<_> = std::fs::read_dir(t.data.join("mezzotint/jobs"))
         .unwrap()
         .flatten()
         .map(|e| e.file_name())
         .collect();
     assert!(dl.add(&[t.url("/g/x-1-800-0")])[0].is_err(), "no job after shutdown");
     assert!(!dl.act(&id, Action::Remove), "no action after shutdown");
-    let after: Vec<_> = std::fs::read_dir(t.data.join("stillroom/jobs"))
+    let after: Vec<_> = std::fs::read_dir(t.data.join("mezzotint/jobs"))
         .unwrap()
         .flatten()
         .map(|e| e.file_name())
@@ -792,4 +785,10 @@ fn reason_words_plain() {
     assert_eq!(plain_error("No longer there (HTTP 404)"), "No longer there (HTTP 404)");
     assert_eq!(plain_error("The page didn't load"), "The page didn't load");
     assert_eq!(status_words(403), "the site refused it");
+}
+
+/// The environment naming the galleries folder a test's settings give as `imagesDir`, if any.
+fn images_env(settings: &Value) -> impl Fn(&str) -> Option<String> + use<> {
+    let images = settings.get("imagesDir").and_then(Value::as_str).map(String::from);
+    move |k: &str| images.clone().filter(|_| k == "MEZZOTINT_IMAGES_DIR")
 }

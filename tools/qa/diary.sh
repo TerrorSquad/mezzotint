@@ -10,7 +10,7 @@ if [ $# -eq 0 ]; then
   if [ "$(uname)" = Darwin ]; then
     dir="$HOME/Library/Logs/Mezzotint/diary"
   else
-    dir="${XDG_STATE_HOME:-$HOME/.local/state}/stillroom/diary"
+    dir="${XDG_STATE_HOME:-$HOME/.local/state}/mezzotint/diary"
   fi
   shopt -s nullglob
   set -- "$dir"/*.jsonl

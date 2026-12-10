@@ -1,5 +1,5 @@
 //! Site plugins (ADR 0025, decision 2) through the `SiteHook` port, against the fake site: `resolve`'s place for
-//! them (the owner's TOML beats a plugin, a plugin beats profiles, built-ins and probes), the engine making every
+//! them (the owner's TOML beats a plugin, a plugin beats built-ins and probes), the engine making every
 //! request (pages on the address' own site, pictures through the picture fetch, a thumbnail never), the caps on
 //! rounds, pages and pictures, site health's two plugin causes, the Test writing nothing, Find reading a plugin's
 //! listing, a stopped call holding the job, and the CLI never running a plugin. The hook here is plain Rust standing
@@ -224,21 +224,24 @@ fn engine(keyed: bool, defs: &[(&str, &str)], hooked: bool) -> E {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let key = keyed.then(|| Key::parse(K1).unwrap());
     if let Some(k) = &key {
-        std::fs::write(data.join("key-check"), seal(b"stillroom-key-check-v1", k.content())).unwrap();
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
     }
     let put = |rel: &str, v: &Value| write_stored(&data.join(rel), v.to_string().as_bytes(), key.as_ref()).unwrap();
     put(
-        "settings.json",
+        "test-downloads.json",
         &json!({ "pageDelayMs": 0, "imageDelayMs": 0, "skipSimilar": 0 }),
     );
-    put("profiles.json", &json!({}));
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in defs {
         std::fs::write(dir.join(name), text).unwrap();
     }
     let lib = Arc::new(OpenLibrary::open(data.clone(), &no_env, key).unwrap());
-    let dl = Downloads::start(lib.clone(), env(), d.path().to_path_buf()).unwrap();
+    let dl = Downloads::start(lib.clone(), &env()).unwrap();
     let hook = Arc::new(Fake {
         site: Some(plugin_site("127.0.0.1")),
         ..Fake::default()
@@ -321,7 +324,7 @@ fn library(defs: &[(&str, &str)]) -> (tempfile::TempDir, OpenLibrary) {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
-    let dir = data.join("stillroom").join(USER_DIR);
+    let dir = data.join("mezzotint").join(USER_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in defs {
         std::fs::write(dir.join(name), text).unwrap();
@@ -344,7 +347,7 @@ const PLUGIN_ID: &str = "plugin:example/albums";
 #[test]
 fn resolve_user_def_beats_plugin() {
     let (_d, lib) = library(&[("own.toml", USER_DEF)]);
-    let mut reg = sites::load(&lib, &Value::Null);
+    let mut reg = sites::load(&lib);
     reg.set_plugin_sites(vec![plugin_site("example.org")]);
     assert_eq!(id_of(&reg.resolve("https://example.org/album/3", None)), "own-albums");
     // where the owner's file doesn't claim it, the plugin does
@@ -352,22 +355,16 @@ fn resolve_user_def_beats_plugin() {
 }
 
 #[test]
-fn resolve_plugin_beats_builtin_and_probe() {
+fn resolve_plugin_beats_probe() {
     let (_d, lib) = library(&[("fam.toml", &family("fam-a"))]);
-    let profiles = json!({ "example.org": { "selector": "#g" } });
-    let without = sites::load(&lib, &profiles);
-    assert_eq!(
-        id_of(&without.resolve("https://example.org/album/3", None)),
-        "example.org"
-    );
-    assert_eq!(id_of(&without.resolve("https://example.net/album/3", None)), "probe 1");
-    let mut reg = sites::load(&lib, &profiles);
+    let without = sites::load(&lib);
+    assert_eq!(id_of(&without.resolve("https://example.org/album/3", None)), "probe 1");
+    let mut reg = sites::load(&lib);
     reg.set_plugin_sites(vec![plugin_site("example.org"), plugin_site("example.net")]);
-    // over the profile (and so over a built-in site definition, which comes after it) and over the probe
     assert_eq!(id_of(&reg.resolve("https://example.org/album/3", None)), PLUGIN_ID);
     assert_eq!(id_of(&reg.resolve("https://example.net/album/3", None)), PLUGIN_ID);
     // its paths still decide
-    assert_eq!(id_of(&reg.resolve("https://example.org/about", None)), "example.org");
+    assert_eq!(id_of(&reg.resolve("https://example.org/about", None)), "scraper");
     // listed beside the definitions, naming the plugin
     let view = sites::view(&reg, &lib);
     assert_eq!(view.plugins.len(), 2);
@@ -379,7 +376,7 @@ fn resolve_plugin_beats_builtin_and_probe() {
 #[test]
 fn resolve_assigned_plugin() {
     let (_d, lib) = library(&[("own.toml", USER_DEF)]);
-    let mut reg = sites::load(&lib, &Value::Null);
+    let mut reg = sites::load(&lib);
     // a plugin site assigned to another host reads it, over the owner's file, when its paths match
     reg.set_plugin_sites(vec![plugin_site("example.com")]);
     assert_eq!(
@@ -391,7 +388,7 @@ fn resolve_assigned_plugin() {
         "scraper"
     );
     assign(&lib, "127.0.0.1", Some(PLUGIN_ID)).unwrap();
-    let mut reg = sites::load(&lib, &Value::Null);
+    let mut reg = sites::load(&lib);
     reg.set_plugin_sites(vec![plugin_site("example.com")]);
     let view = sites::view(&reg, &lib);
     assert_eq!(view.plugins[0].assigned, ["127.0.0.1"]);
@@ -401,7 +398,7 @@ fn resolve_assigned_plugin() {
 fn resolve_plugin_off_falls_through() {
     let (_d, lib) = library(&[("fam.toml", &family("fam-a"))]);
     set_on(&lib, PLUGIN_ID, false).unwrap();
-    let mut reg = sites::load(&lib, &Value::Null);
+    let mut reg = sites::load(&lib);
     reg.set_plugin_sites(vec![plugin_site("example.org")]);
     assert_eq!(id_of(&reg.resolve("https://example.org/album/3", None)), "probe 1");
     assert_eq!(
@@ -410,7 +407,7 @@ fn resolve_plugin_off_falls_through() {
     );
     assert!(!sites::view(&reg, &lib).plugins[0].on);
     // a plugin switched off, removed or ungranted is simply not among the hook's sites
-    let reg = sites::load(&lib, &Value::Null);
+    let reg = sites::load(&lib);
     assert_eq!(id_of(&reg.resolve("https://example.org/album/3", None)), "probe 1");
 }
 
@@ -503,14 +500,14 @@ fn net() -> (tempfile::TempDir, Net) {
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
     write_stored(
-        &data.join("settings.json"),
+        &data.join("test-downloads.json"),
         json!({ "pageDelayMs": 0 }).to_string().as_bytes(),
         None,
     )
     .unwrap();
     let lib = OpenLibrary::open(data, &no_env, None).unwrap();
-    let settings = read_settings(lib.paths(), None, &no_env).unwrap();
-    let jar = Arc::new(load_jar(&lib, &no_env, d.path(), 1_700_000_000_000.0).unwrap());
+    let settings = read_settings(lib.paths(), None).unwrap();
+    let jar = Arc::new(load_jar(&lib).unwrap());
     let net = Net::new(NetConfig {
         allow: |ip| ip == IpAddr::V4(Ipv4Addr::LOCALHOST),
         timeouts: Timeouts::default(),

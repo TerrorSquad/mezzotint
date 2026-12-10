@@ -1,6 +1,5 @@
-//! A downloaded picture as the settings want it on disk, as the reference's `prepareForDisk`
-//! (server/utils/scraper.ts): re-encoded as WebP when that is smaller (`convertTo`), without EXIF (camera, GPS) when
-//! asked (`stripExif`). Also `decodes` (a picture cut off on the way fails) and `withoutJpegExif`.
+//! A downloaded picture as the settings want it on disk: re-encoded as WebP when that is smaller (`convertTo`), without EXIF (camera, GPS) when
+//! asked (`stripExif`). Also `decodes` (a picture cut off on the way fails) and `without_jpeg_exif`.
 //!
 //! Everything here is CPU-bound: callers run it on the blocking pool.
 
@@ -18,7 +17,7 @@ use image::metadata::Orientation;
 use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageError, ImageReader, Limits};
 use std::io::Cursor;
 
-/// The reference's `DECODABLE`, less AVIF (there is no AVIF decoder here, so AVIF is stored as it came), plus JPEG XL
+/// The types checked by decoding, less AVIF (there is no AVIF decoder here, so AVIF is stored as it came), plus JPEG XL
 /// (checked by `decodes`, never converted or re-encoded: see `prepare_for_disk`).
 pub const DECODABLE: &[&str] = &[
     "image/jpeg",
@@ -70,17 +69,16 @@ pub(crate) fn open(bytes: &[u8]) -> Result<impl ImageDecoder + '_, ImageError> {
     Ok(decoder)
 }
 
-/// The reference's `decodes`: true when the picture decodes to the last pixel, so a file cut off or damaged on the
-/// way fails. Types outside `DECODABLE` are taken as they come. An animated GIF is checked by its first frame, as
-/// sharp does without `animated`. A picture too big to decode within `MAX_ALLOC` (but within the reference's pixel
-/// cap) passes on its header alone, and a JPEG on its end marker.
+/// True when the picture decodes to the last pixel, so a file cut off or damaged on the
+/// way fails. Types outside `DECODABLE` are taken as they come. An animated GIF is checked by its first
+/// frame. A picture too big to decode within `MAX_ALLOC` (but within `MAX_PIXELS`)
+/// passes on its header alone, and a JPEG on its end marker.
 #[must_use]
 pub fn decodes(bytes: &[u8], mime: &str) -> bool {
     if !DECODABLE.contains(&mime) {
         return true;
     }
-    // The JPEG decoder fills a cut-off scan with grey instead of failing (libjpeg warns, and sharp's
-    // failOn: 'truncated' turns that warning into a failure): a JPEG must reach its end-of-image marker.
+    // The JPEG decoder fills a cut-off scan with grey instead of failing: a JPEG must reach its end-of-image marker.
     if mime == "image/jpeg" && !ends_jpeg(bytes) {
         return false;
     }
@@ -105,7 +103,7 @@ fn ends_jpeg(b: &[u8]) -> bool {
     b.get(i..).unwrap_or(&[]).windows(2).any(|w| w == [0xff, 0xd9])
 }
 
-/// The reference's `withoutJpegExif`, byte for byte: the EXIF and XMP (APP1) segments of a JPEG dropped without
+/// The EXIF and XMP (APP1) segments of a JPEG dropped without
 /// re-encoding, up to the start of scan.
 #[must_use]
 pub fn without_jpeg_exif(buf: &[u8]) -> Vec<u8> {
@@ -219,7 +217,7 @@ fn webp_animated(frames: &[image::Frame], quality: f32) -> Option<Vec<u8>> {
 }
 
 /// The upright pixels encoded again in `mime`'s format: JPEG at quality 92, PNG lossless, WebP at quality 92, TIFF as
-/// the `image` crate writes it (sharp's `toFormat(format, { quality: 92 })`).
+/// the `image` crate writes it.
 fn reencode(img: &DynamicImage, mime: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     match mime {
@@ -288,8 +286,8 @@ fn strip_by_cutting(bytes: &[u8], mime: &str) -> Result<Vec<u8>, PrepareError> {
 /// `stripExif`'s half of `prepareForDisk`: `Ok(None)` when there is no EXIF, else the bytes without it. It fails
 /// closed: a picture whose EXIF can't be read or removed is cut by hand where possible, else it's an error.
 ///
-/// TIFF holds EXIF and GPS as tags of its own, which neither the `image` crate nor the reference's sharp report as
-/// EXIF (the reference stores such a TIFF with its GPS): here every TIFF is encoded again, which drops them.
+/// TIFF holds EXIF and GPS as tags of its own, which the `image` crate doesn't report as
+/// EXIF: here every TIFF is encoded again, which drops them.
 fn without_exif(bytes: &[u8], mime: &str) -> Result<Option<Vec<u8>>, PrepareError> {
     let Ok(mut decoder) = open(bytes) else {
         return strip_by_cutting(bytes, mime).map(Some);
@@ -306,7 +304,7 @@ fn without_exif(bytes: &[u8], mime: &str) -> Result<Option<Vec<u8>>, PrepareErro
     if mime == "image/jpeg" && orientation == Orientation::NoTransforms {
         return Ok(Some(without_jpeg_exif(bytes)));
     }
-    // upright, or animated (sharp never turns an animation): the chunks are cut, the animation kept
+    // upright, or animated (an animation is never turned): the chunks are cut, the animation kept
     if mime == "image/webp"
         && (orientation == Orientation::NoTransforms
             || WebPDecoder::new(Cursor::new(bytes)).is_ok_and(|d| d.has_animation()))
@@ -323,7 +321,7 @@ fn without_exif(bytes: &[u8], mime: &str) -> Result<Option<Vec<u8>>, PrepareErro
     }
 }
 
-/// The reference's `prepareForDisk`, branch for branch:
+/// A picture made ready for disk:
 /// - neither setting, or a type outside `DECODABLE`: the bytes as they came;
 /// - `convert_to_webp` and not WebP already: WebP at quality 85 (an animated GIF stays animated; a still picture is
 ///   turned upright by its EXIF orientation first), kept only when smaller than the input;

@@ -59,12 +59,12 @@ fn fixture(f: Family) -> Fixture {
     let d = tempfile::tempdir().unwrap();
     let data = common::library(d.path(), None, &[]);
     let s = json!({ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "skipSimilar": 0 });
-    write_stored(&data.join("settings.json"), s.to_string().as_bytes(), None).unwrap();
+    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
     Fixture { site, data, d, _rt: rt }
 }
 
 fn own(f: &Fixture) -> PathBuf {
-    f.data.join("stillroom")
+    f.data.join("mezzotint")
 }
 
 fn put_definition(f: &Fixture, name: &str, text: &str) {
@@ -161,17 +161,15 @@ fn hits(site: &Site, prefix: &str) -> Vec<String> {
 }
 
 #[gpui_kit::test]
-fn sites_lists_three_sources(cx: &mut TestAppContext) {
+fn sites_lists_both_sources(cx: &mut TestAppContext) {
     let f = fixture(Family::WordPress);
     put_definition(&f, "mine.toml", MINE);
-    let profiles = json!({ "example.com": { "selector": "a.big" } });
-    write_stored(&f.data.join("profiles.json"), profiles.to_string().as_bytes(), None).unwrap();
     let (view, cx) = open(cx, &f);
     assert!(shown(cx, "sites-section"), "the section is on the screen");
     assert!(!shown(cx, ("site-on", 0usize)), "collapsed at first");
     let s = open_section(&view, cx);
     let defs = s.read_with(cx, |s, _| s.view.clone().unwrap().defs);
-    for tag in ["Built in", "Your file", "Profile"] {
+    for tag in ["Built in", "Your file"] {
         assert!(
             defs.iter().any(|d| mezzotint_app::sites::source_tag(&d.source) == tag),
             "{tag}: {defs:?} {:?}",
@@ -181,10 +179,7 @@ fn sites_lists_three_sources(cx: &mut TestAppContext) {
     let mine = row_of(&s, cx, "mine");
     assert!(matches!(defs[mine].source, Source::User(_)));
     assert!(shown(cx, ("site-on", mine)));
-    let profile = row_of(&s, cx, "example.com");
-    assert_eq!(defs[profile].source, Source::Profile);
-    assert!(!shown(cx, ("site-on", profile)), "a profile has no switch");
-    assert!(cx.debug_bounds(selector(format!("site-tag-{profile}"))).is_some());
+    assert!(cx.debug_bounds(selector(format!("site-tag-{mine}"))).is_some());
     // a family says it reads any site running it; the generic listing is never offered for a site
     let wordpress = row_of(&s, cx, "wordpress");
     assert!(shown(cx, ("site-assign", wordpress)));

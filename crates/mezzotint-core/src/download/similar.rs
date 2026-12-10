@@ -1,22 +1,19 @@
-//! The near-copy index `skipSimilar` checks each new picture against, as the reference's `nearIndex`
-//! (server/utils/jobs/fetch.ts) over `hashPictures` (server/utils/similar.ts): every picture's 64-bit dHash, then the
+//! The near-copy index `skipSimilar` checks each new picture against: every picture's 64-bit dHash, then the
 //! closest one within the threshold.
 //!
-//! Hashes are kept in the index's own `hashes` table. A gallery's `hashes.json` (the reference's cache) is read as a
-//! seed when its time and size still match the file, and never written.
+//! Hashes are kept in the index's own `hashes` table.
 
 use super::Stop;
 use crate::gallery::is_video;
 use crate::index::{HashRow, nanos};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
-use crate::stored::{read_stored, read_stored_json};
-use serde::Deserialize;
+use crate::stored::read_stored;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NearPicture {
@@ -37,24 +34,7 @@ pub struct NearIndex {
 #[doc(hidden)]
 pub static DHASHED: AtomicUsize = AtomicUsize::new(0);
 
-/// A `hashes.json` entry: `h` null when the reference couldn't read the picture, `m` its `mtimeMs`, `s` its size.
-#[derive(Deserialize)]
-struct Seed {
-    h: Option<String>,
-    m: f64,
-    s: f64,
-}
-
-/// Node's `mtimeMs`: seconds × 1000 + nanoseconds / 1e6, in doubles, as `hashes.json` holds it.
-fn mtime_ms(t: SystemTime) -> f64 {
-    t.duration_since(UNIX_EPOCH).map_or(0.0, |d| {
-        #[allow(clippy::cast_precision_loss)]
-        let secs = d.as_secs() as f64;
-        secs * 1000.0 + f64::from(d.subsec_nanos()) / 1e6
-    })
-}
-
-/// The reference's `pixels`: width × height, a missing side as 0.
+/// Width × height, a missing side as 0.
 #[must_use]
 pub fn pixels(w: Option<u32>, h: Option<u32>) -> u64 {
     u64::from(w.unwrap_or(0)) * u64::from(h.unwrap_or(0))
@@ -76,9 +56,8 @@ struct Item {
     size: u64,
 }
 
-/// `nearIndex` + `hashPictures`: `None` when `threshold` is 0. Otherwise every picture in the index but videos, each
-/// with its hash: the own table's when the file's mtime and size match, else the gallery's `hashes.json` entry when
-/// its `m` and `s` match, else computed from the plain bytes (on `max(2, cores - 1)` threads) and recorded. A file
+/// `None` when `threshold` is 0. Otherwise every picture in the index but videos, each with its hash: the own
+/// table's when the file's mtime and size match, else computed from the plain bytes (on `max(2, cores - 1)` threads) and recorded. A file
 /// that didn't read is recorded as such and left out. The same file in two galleries is hashed once.
 ///
 /// A `stop` (Stop, Remove, the engine shutting down) ends the hashing early and gives `None`, recording nothing: the
@@ -112,7 +91,6 @@ pub fn near_index(lib: &OpenLibrary, threshold: u32, stop: &Stop) -> Result<Opti
 
     let mut hashes: Vec<Option<Option<String>>> = vec![None; items.len()];
     let mut fresh: Vec<((String, String), HashRow)> = Vec::new();
-    let mut seeds: HashMap<String, HashMap<String, Seed>> = HashMap::new();
     let row = |it: &Item, h: Option<String>| {
         let size = i64::try_from(it.size).unwrap_or(i64::MAX);
         ((it.gallery.clone(), it.file.clone()), (nanos(it.mtime), size, h))
@@ -124,21 +102,6 @@ pub fn near_index(lib: &OpenLibrary, threshold: u32, stop: &Stop) -> Result<Opti
             && u64::try_from(*s).ok() == Some(it.size)
         {
             *slot = Some(h.clone());
-            continue;
-        }
-        let seed = seeds.entry(it.gallery.clone()).or_insert_with(|| {
-            // only a cache: one that won't open (or a sealed one without the key) just isn't used
-            read_stored_json(&images.join(&it.gallery).join("hashes.json"), lib.key(), HashMap::new())
-                .unwrap_or_default()
-        });
-        #[allow(clippy::cast_precision_loss)]
-        if let Some(c) = seed.get(&it.file)
-            // within a microsecond: the JSON number may be a bit off the double Node wrote
-            && (c.m - mtime_ms(it.mtime)).abs() < 1e-3
-            && (c.s - it.size as f64).abs() < 0.5
-        {
-            *slot = Some(c.h.clone());
-            fresh.push(row(it, c.h.clone()));
         }
     }
 

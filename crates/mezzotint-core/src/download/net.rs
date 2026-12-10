@@ -1,4 +1,4 @@
-//! The polite HTTP client (the reference's `server/utils/http.ts` without the browser): per-host lanes with jittered
+//! The polite HTTP client: per-host lanes with jittered
 //! gaps, robots.txt and its Crawl-delay for pages, Retry-After pushing a whole host back, the private-network guard
 //! on every hop, thumbnail addresses never asked for, and two clocks (for the answer to start, then between bytes).
 //! This is the only file that names `reqwest` (ADR 0004): everything else sees `Net`, `Response` and `NetError`.
@@ -180,7 +180,7 @@ pub enum Refusal {
 
 // --- the private-network guard ---------------------------------------------------------------------
 
-// The reference's `PRIVATE`: loopback, private LANs, link-local (cloud metadata at 169.254.169.254), carrier NAT,
+// What isn't the public internet: loopback, private LANs, link-local (cloud metadata at 169.254.169.254), carrier NAT,
 // multicast and reserved ranges.
 const PRIVATE_V4: [([u8; 4], u32); 10] = [
     ([0, 0, 0, 0], 8),
@@ -220,7 +220,7 @@ fn embedded_v4(v6: Ipv6Addr) -> Option<Ipv4Addr> {
     }
 }
 
-/// Whether an address is on the public internet (the reference's `PRIVATE` list). An IPv6 address that carries an
+/// Whether an address is on the public internet (outside `PRIVATE`). An IPv6 address that carries an
 /// IPv4 one (mapped, NAT64, IPv4-compatible, 6to4) is judged by that IPv4 address, so `64:ff9b::7f00:1` can't
 /// reach loopback through a NAT64 gateway.
 #[must_use]
@@ -249,8 +249,8 @@ fn allow_all(_: IpAddr) -> bool {
     true
 }
 
-/// The guard from the environment: every address with `MEZZOTINT_ALLOW_PRIVATE_NETWORK=1` (LAN use, as the reference's
-/// switch), else only public ones.
+/// The guard from the environment: every address with `MEZZOTINT_ALLOW_PRIVATE_NETWORK=1` (for a gallery
+/// on the owner's LAN), else only public ones.
 #[must_use]
 pub fn allow_from_env(env: &impl Fn(&str) -> Option<String>) -> fn(IpAddr) -> bool {
     if env("MEZZOTINT_ALLOW_PRIVATE_NETWORK").as_deref() == Some("1") {
@@ -340,7 +340,7 @@ pub struct NetConfig {
     /// `is_public`, or `allow_from_env`'s answer; tests let their own fake site through.
     pub allow: fn(IpAddr) -> bool,
     pub timeouts: Timeouts,
-    /// `settings.json`, re-read by the engine at each job start; lanes see a new pace on their next request.
+    /// The settings, read again by the engine at each job start; lanes see a new pace on their next request.
     pub settings: Arc<RwLock<DownloadSettings>>,
     /// Mezzotint's own slow-downs (`prefs.json`).
     pub own_pace: Arc<Mutex<BTreeMap<String, AutoPace>>>,
@@ -812,7 +812,7 @@ impl Net {
     }
 
     /// How many requests of this kind may be under way to the site: pages one, pictures `pictures_at_once`, never
-    /// more than the reference's limit of 4 and never none (a hand-edited 0 would stall the lane for good).
+    /// more than 4 (the most Mezzotint asks of one site) and never none (a hand-edited 0 would stall the lane for good).
     fn at_once(&self, site: &str, kind: Kind) -> usize {
         match kind {
             Kind::Page => LIMITS.page_concurrency,
@@ -934,8 +934,7 @@ impl Net {
         Ok(cell)
     }
 
-    /// `guardedFetch` + `timedFetch`'s first clock: redirects followed by hand so every hop is checked, the jar's
-    /// cookies and user agent on each hop it speaks for, and what each hop sets kept. One clock covers all hops.
+    /// Redirects followed by hand so every hop is checked, the jar's cookies on each hop it speaks for, and what each hop sets kept. One clock covers all hops.
     /// `pinned` (a model file): every hop must be https, and the jar is neither read nor written.
     #[allow(clippy::too_many_lines)] // one hop loop: each rule it checks per hop reads best in its place
     async fn guarded(
@@ -947,7 +946,7 @@ impl Net {
         pinned: bool,
         stop: &Stop,
     ) -> Result<Response, NetError> {
-        // a plugin's request speaks for no session: no cookie sent, none kept, the plain user agent
+        // a plugin's request uses no jar: no cookie sent, none kept
         let jarless = pinned || matches!(hops, Hops::Granted(_));
         let hops = async {
             let mut current = url.to_string();
@@ -997,17 +996,10 @@ impl Net {
                         HeaderValue::from_str(value).map_err(|_| bad())?,
                     );
                 }
-                // the session's own headers go last, as `sessionHeaders` is spread over the rest
-                let (cookie, ua) = if jarless {
-                    (None, None)
-                } else {
-                    self.0.cfg.jar.headers_for(&current, now_ms())
-                };
-                let session = |v: String| HeaderValue::from_str(&v).ok();
-                if let Some(v) = ua.and_then(session) {
-                    headers.insert(USER_AGENT, v);
-                }
-                if let Some(v) = cookie.and_then(session) {
+                let cookie = (!jarless)
+                    .then(|| self.0.cfg.jar.header_for(&current, now_ms()))
+                    .flatten();
+                if let Some(v) = cookie.and_then(|v| HeaderValue::from_str(&v).ok()) {
                     headers.insert(reqwest::header::COOKIE, v);
                 }
                 let res = self
@@ -1072,7 +1064,7 @@ impl Net {
 
     /// A plugin's `net.get` (ADR 0025): a page through the same lane, gap, robots.txt, Crawl-delay, Retry-After,
     /// hours and pause gate and private-network guard as any page, but only to `hosts` (every redirect hop too: one
-    /// to another host isn't followed), without the cookie jar or a session's user agent (`UA` alone), and at most
+    /// to another host isn't followed), without the cookie jar, and at most
     /// `MAX_PLUGIN_BODY` of body. `json` asks for JSON. GET only, and no header a plugin chose.
     pub async fn plugin_get(
         &self,
@@ -1385,7 +1377,7 @@ pub fn check_page(url: &str, a: Answer) -> Result<Page, NetError> {
     Ok(Page { html, url: got })
 }
 
-// --- captcha and login signs (hand ports) ----------------------------------------------------------
+// --- captcha and login signs --------------------------------------------------------------------------
 
 // JS's /i without the u flag folds ASCII only, and its \b is ASCII: hence the (?i-u:…) and (?-u:\b) groups.
 /// Every gap between requests, scaled by this many thousandths (never above 1000: it can only shorten gaps). It
@@ -1421,7 +1413,7 @@ static CAPTCHA_WIDGET: LazyLock<Regex> = LazyLock::new(|| {
     ))
     .expect("valid")
 });
-// One alternative per tag in place of the reference's back reference (`<(script|…)\b…<\/\1>`): the leftmost
+// One alternative per tag, since `regex` has no back reference (`<(script|…)\b…<\/\1>`): the leftmost
 // opening tag still wins, and each closes only at its own end tag.
 static HIDDEN: LazyLock<Regex> = LazyLock::new(|| {
     let alt: Vec<String> = ["script", "style", "noscript", "template"]
