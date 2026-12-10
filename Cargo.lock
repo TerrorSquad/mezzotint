@@ -5305,7 +5305,7 @@ dependencies = [
 
 [[package]]
 name = "mezzotint-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-channel",
  "ed25519-dalek",
@@ -5348,7 +5348,7 @@ dependencies = [
 
 [[package]]
 name = "mezzotint-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -5397,7 +5397,7 @@ dependencies = [
 
 [[package]]
 name = "mezzotint-fake-site"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "image",
  "tokio",
@@ -5406,7 +5406,7 @@ dependencies = [
 
 [[package]]
 name = "mezzotint-plugins"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "image",
  "jiff 1.0.3",
@@ -5424,7 +5424,7 @@ dependencies = [
 
 [[package]]
 name = "mezzotint-sites"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ego-tree",
  "hex",
