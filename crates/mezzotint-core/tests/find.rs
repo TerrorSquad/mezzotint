@@ -47,7 +47,7 @@ struct T {
     dl: Option<Arc<Downloads>>,
     lib: Arc<OpenLibrary>,
     site: Site,
-    _rt: tokio::runtime::Runtime,
+    rt: tokio::runtime::Runtime,
     _d: tempfile::TempDir,
 }
 
@@ -73,7 +73,7 @@ fn setup_with(settings: &Value) -> T {
         dl: Some(dl),
         lib,
         site,
-        _rt: rt,
+        rt,
         _d: d,
     }
 }
@@ -606,7 +606,7 @@ fn photo_span(site: &Site) -> (Instant, Instant) {
 #[test]
 fn folders_on_two_sites_read_side_by_side() {
     let t = setup();
-    let other = t._rt.block_on(start("localhost"));
+    let other = t.rt.block_on(start("localhost"));
     other.set(|k| k.photo_delay = Duration::from_millis(300));
     let a = t.find(&slow(11), GO);
     let b = t.dl().find(&other.url(&slow(12)), GO).unwrap();
