@@ -2,8 +2,9 @@
 
 Guidance for Claude Code working in Mezzotint: a standalone native desktop app (Rust, GPUI) for browsing, viewing
 and downloading image galleries, with an optionally encrypted library on disk. Mezzotint owns its library format
-(ADR 0010, "The library format" below): a change that would stop an existing library opening needs a migration and
-a test that opens the old shape.
+(ADR 0010, "The library format" below): from the release after 2026-12-10 on (ADR 0034 broke compatibility once, on
+purpose, with no migration), a change that would stop an existing library opening needs a migration and a test that
+opens the old shape.
 
 ## Commands
 
@@ -97,7 +98,7 @@ a test that opens the old shape.
   ticked row, no request: `install_smoke_arrival_confirms`), Download, then `--uninstall-desktop`; `x-arrivals.png`,
   `x-arrived-done.png`. CI (started by hand before a release, `workflow_dispatch`) runs it on Linux; on macOS it checks the `--install-app` bundle (`plutil`, `codesign`,
   the scheme), and the Apple Event path is checked by hand on a Mac.
-- Libraries already on disk: `crates/mezzotint-core/tests/fixtures/` holds a small library (plain and keyed, with
+- Libraries on disk in the current format: `crates/mezzotint-core/tests/fixtures/` holds a small library (plain and keyed, with
   each file's time in `library-*.mtimes`), sealed files and a key-check; tests open them through
   `common::fixture_library` / `common::fixture`. The sealed ones (the keyed library from the plain one, `key-check-k1`,
   `sealed-*.bin` and fuzz's `sealed_open` seeds) are written by core's ignored `fixtures_write::write_sealed_fixtures`
@@ -111,9 +112,8 @@ a test that opens the old shape.
 - `crates/mezzotint-core`: headless library (keys, sealed files, galleries, pictures, stars, thumbnails, index) and the
   `mezzotint-cli` binary. No GUI dependency.
 - Search (M14): `crates/mezzotint-core/src/query.rs` (the `Query`: parser, canonical text, `FIELDS`; pure),
-  `query_sql.rs` (a `Query` compiled to a `WHERE` with bound parameters; `galleries_matching` / `pictures_matching`),
-  `searches.rs` (only the open-time fold of an older `searches.json` into smart folders: saved searches became
-  smart folders, ADR 0017's 2026-12-10 amendment); `crates/mezzotint-app/src/filter_bar.rs` (the filter bar's
+  `query_sql.rs` (a `Query` compiled to a `WHERE` with bound parameters; `galleries_matching` / `pictures_matching`);
+  `crates/mezzotint-app/src/filter_bar.rs` (the filter bar's
   chips and Save's name field: Save makes a smart folder at the search's place). Rules:
   - One evaluator: grids filter only through `galleries_matching` / `pictures_matching` (an oracle lives in tests
     only). The query's text is the one source of truth: the filter bar edits it through `Query::set` and writes
@@ -228,8 +228,7 @@ a test that opens the old shape.
     radius, shadow or unknown key reaches `look::apply`, and a file is refused, never half used, when a colour is
     bad (gradients included). The owner's accent (preset or `accentCustom`), text size and Font go over any theme;
     the viewer, stage and slideshow popover ignore the theme (`look.rs` constants), the stage only gets the lifted
-    accent. Titles use the interface's Font (the titles font, `appearance.titleFont`, went on 2026-12-10; an old
-    `prefs.json` holding it still opens).
+    accent. Titles use the interface's Font.
   - Built-in themes (M33): `themes::BUILTIN`, three files in `assets/themes/` (Catppuccin, Gruvbox, One Dark Pro) embedded
     with `include_str!`, checked once like an import (a failing one is left out and named, never a panic), ids
     `builtin:<name>`, listed after Mezzotint's own in the Theme select. Not in `themes.json`, not counted in
@@ -269,8 +268,7 @@ a test that opens the old shape.
     `viewer.wrap` (`SlidePrefs::wrap`, off by default); Home, End and the strip never wrap, and a playing show follows
     Loop (`loop_on`), not `wrap`.
   - The filmstrip and top bar follow `viewer.bars` (`SlidePrefs::bars`, Fade by default, or Stay): Fade adds the
-    window to `auto_hides()` with the same `IDLE_AFTER`, both bars together. A saved `seeThrough` (See-through, gone
-    2026-12-10) reads as Fade. Under `reduce_motion()` the bars come and go by cut (`bars_animate`).
+    window to `auto_hides()` with the same `IDLE_AFTER`, both bars together. Any other saved word reads as Fade. Under `reduce_motion()` the bars come and go by cut (`bars_animate`).
   - An animation holds at most `ring_len` frames, counted in the viewer's `Budget`; one decoder thread per
     animation, never one per seek. A canvas over the cap is a still.
   - The viewer's side arrows (`viewer-prev` / `viewer-next`, `Viewer::side_arrows`) show by the stage's `group_hover`
@@ -567,11 +565,10 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 
 ## The library format
 
-- The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`, `hidden.json`,
-  `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `hashes.json`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
+- The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`,
+  `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
   encrypted, and Mezzotint's own `<data>/mezzotint/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
-  `favourites/`, `subscriptions.json`, `archive/`, `searches.json` (read only to fold its saved searches into
-  `smart-folders.json` at open, then left an empty list, never removed), `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
+  `favourites/`, `subscriptions.json`, `archive/`, `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
   `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `plugins.json` and
 `plugins/<id>.wasm`, installed plugins and their grants (`askedHosts`, `netHosts` and `source`, file or directory,
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
@@ -739,8 +736,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   notice or the title; their text fields are made anew after use.
 - `<data>/mezzotint/passphrase.json`: the key text wrapped with AES-256-GCM under Argon2id (m 64 MiB, t 3, p 4, a
   16-byte salt, associated data `mezzotint-passphrase-v1`), mode 0600, atomic; `next` beside it during a rotation.
-  Read bounds: `m` <= 1 GiB, `t` <= 20, `p` <= 16, a 16-byte salt, else "damaged". Set or changed only when
-  `strong_enough` (at least 12 characters, trimmed).
+  Read bounds: `m` <= 1 GiB, `t` <= 20, `p` <= 16, a 16-byte salt, else "damaged". Set, changed or opened only when
+  `strong_enough` (at least 12 characters, trimmed; opening checks it after Argon2 has run).
 - A passphrase is a typed source (`lock::unlock_sources().typed`): after a lock it opens the library like a typed key.
 - Passphrase first (ADR 0016, amended 2026-12-22): Encrypt asks for a passphrase twice, then shows the key once as
   the **recovery key** (Copy, **I saved it**, or **Skip** behind its warning); Key needed and the lock ask for the
@@ -752,9 +749,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   `…-next/<id>`), the id from the plain `<data>/mezzotint/library-id.json` (`backup::library_id_made`). Nothing done
   for one library reads, replaces or deletes another's entry. The id is tied to its folder (a copy or move makes
   its own and remembers the earlier) by `folder`, a digest of the real path salted with the id (ADR 0019); a file
-  with the old unsalted digest of this folder is rewritten in place with the same id on its first read, even before
-  a key is known (the one write made then: the file is plain, the same id and path), and a backup's copy has no
-  `folder`.
+  whose digest isn't this folder's is a copy's, and a backup's copy has no `folder`.
   A missing own entry falls back to the earlier ids' (a copied or moved folder), used only when the key opens this
   `key-check`, copied in, never removed there.
 - At start a key from the environment or a `.env` that doesn't open the library doesn't hide the keychain's, which
@@ -801,8 +796,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   the library, a system folder or `sudo`. It is idempotent; uninstall removes only what install wrote (the desktop file
   only with `X-Mezzotint-Installed=true`, the icons by name, our `mimeapps.list` line). The `.app` is ad-hoc signed only. Helpers
   (`update-desktop-database`, `xdg-mime`, `codesign`, `lsregister`) are best effort.
-- The desktop file is `io.github.TerrorSquad.Mezzotint.desktop` (`install::app_id()`; uninstall also removes an old
-  `mezzotint.desktop` marked ours). From an AppImage the entry's `Exec` is `"$APPIMAGE" %u`, and nothing is written
+- The desktop file is `io.github.TerrorSquad.Mezzotint.desktop` (`install::app_id()`). From an AppImage the entry's `Exec` is `"$APPIMAGE" %u`, and nothing is written
   on first run.
 - Packaging (M26, ADR 0026, plan `drafting-table/mezzotint/plans/2026-12-18-m26-install-anywhere.md`): `packaging.rs` (core, pure:
   which install this is), `about.rs` (Settings › About), `packaging/` (the shared metainfo and desktop file in
@@ -838,7 +832,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   `mise run` task it names exists), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) and `SECURITY.md` at the root,
   sharing one contact (`repo_files::CONTACT`); `.github/ISSUE_TEMPLATE/` (issue forms that
   never ask for a library, a key, addresses or pictures) and `.github/pull_request_template.md`;
-  `docs/security/threat-model.md`. Their guards are core's `repo_files` module.
+  `docs/security/threat-model.md`. Their guards are core's `repo_files` module, with `no_old_names`: neither of the
+  app's earlier names (ADR 0030, 0034) appears in a tracked file, any case, but `CHANGELOG.md`'s past releases.
 - gitleaks (pinned in `mise.toml`, rules in `tools/scrub/gitleaks.toml`, known false positives in
   `tools/scrub/allow.toml`, each with a reason) runs on staged changes in the pre-commit hook and over the tree in
   `mise run check`. A real secret is never allow-listed: it is removed and rotated.
