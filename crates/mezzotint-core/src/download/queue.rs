@@ -1466,11 +1466,18 @@ impl Downloads {
         .unwrap_or(Err(PluginNetError::Stopped))
     }
 
-    /// Fetches every missing model file on the engine's runtime, one after another; returns at once. The app polls
+    /// Fetches every missing file of a pinned model (`files`, into `dir`: CLIP's or the face model's) on the
+    /// engine's runtime, one after another; returns at once. The app polls
     /// `fetch` (done and total bytes, then `result` once finished) on the executor clock. A lock or quit stops it
     /// like the other waited reads; a stopped fetch leaves no partial file. One at a time: a call while one runs is
     /// refused (its `result` says so at once).
-    pub fn fetch_model(&self, own_dir: PathBuf, fetch: Arc<ModelFetch>, stop: Stop) {
+    pub fn fetch_model(
+        &self,
+        dir: PathBuf,
+        files: &'static [crate::looks::model::ModelFile],
+        fetch: Arc<ModelFetch>,
+        stop: Stop,
+    ) {
         if self.model_running.swap(true, Ordering::SeqCst) {
             *lock(&fetch.result) = Some(Err(MODEL_RUNNING.into()));
             return;
@@ -1487,7 +1494,7 @@ impl Downloads {
         let (me, running) = (self.inner.clone(), Running(self.model_running.clone()));
         self.inner.handle.spawn(async move {
             // `running` frees the slot however the task ends, a panic too
-            let got = crate::looks::model::fetch_missing(&me.ctx.net, &own_dir, &fetch.done, &fetch.total, &stop)
+            let got = crate::looks::model::fetch_missing(&me.ctx.net, &dir, files, &fetch.done, &fetch.total, &stop)
                 .await
                 .map_err(|e| e.to_string());
             lock(&me.waited).retain(|(s, _)| !s.same(&stop));
@@ -3891,7 +3898,7 @@ mod tests {
         // one running: the next is refused at once, and nothing is spawned for it
         dl.model_running.store(true, Ordering::SeqCst);
         let second = Arc::new(ModelFetch::default());
-        dl.fetch_model(own.clone(), second.clone(), Stop::new());
+        dl.fetch_model(own.clone(), crate::looks::model::FILES, second.clone(), Stop::new());
         assert_eq!(*lock(&second.result), Some(Err(MODEL_RUNNING.into())));
         assert_eq!(second.total.load(Ordering::SeqCst), 0);
         // once it ends, the next one runs (stopped at once here) and frees the slot again
@@ -3899,7 +3906,7 @@ mod tests {
         let third = Arc::new(ModelFetch::default());
         let stop = Stop::new();
         stop.stop(StopWhy::Stop);
-        dl.fetch_model(own, third.clone(), stop);
+        dl.fetch_model(own, crate::looks::faces::FILES, third.clone(), stop);
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while lock(&third.result).is_none() {
             assert!(std::time::Instant::now() < deadline);

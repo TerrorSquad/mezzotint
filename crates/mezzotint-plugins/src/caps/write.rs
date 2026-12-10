@@ -114,6 +114,7 @@ impl Collected {
             parts.push(Edit::AddPictures {
                 gallery: g.clone(),
                 pictures: pictures.clone(),
+                after: None,
             });
         }
         if let Some(list) = self.with_collections(collections) {

@@ -203,6 +203,12 @@ impl OpenLibrary {
             .collect())
     }
 
+    /// The gallery has an `order.json` naming at least one picture (a custom Gallery order).
+    pub(crate) fn has_order(&self, gallery: &str) -> Result<bool, LibraryError> {
+        let path = self.paths().images_dir.join(gallery).join("order.json");
+        Ok(path.is_file() && !read_strings(&path, self.key())?.is_empty())
+    }
+
     /// A gallery's whole order with `front` first and every other picture (hidden ones too) after, in the order they
     /// have now: what a drag in a grid that shows only some pictures sends as `Edit::Order`.
     pub fn order_with(&self, gallery: &str, front: &[String]) -> Result<Vec<String>, LibraryError> {

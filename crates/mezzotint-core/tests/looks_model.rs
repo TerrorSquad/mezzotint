@@ -264,7 +264,7 @@ fn fetch_model_stopped_writes_nothing() {
     let fetch = Arc::new(ModelFetch::default());
     let stop = Stop::new();
     stop.stop(StopWhy::Stop);
-    dl.fetch_model(own.clone(), fetch.clone(), stop);
+    dl.fetch_model(own.join(DIR), FILES, fetch.clone(), stop);
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while fetch.result.lock().unwrap().is_none() {
         assert!(std::time::Instant::now() < deadline);
@@ -410,4 +410,22 @@ async fn part_name_keeps_odd_bytes() {
             .flatten()
             .all(|e| e.file_name() != dest.file_name().unwrap())
     );
+}
+
+/// The real face model, when `MEZZOTINT_FACE_MODEL` names its file (tests fetch nothing; without it this checks
+/// nothing): it loads in tract, its digest holds, and a blank picture has no face.
+#[test]
+fn real_face_model_runs() {
+    use mezzotint_core::looks::faces::{DIR as FACES, Finder};
+    let Ok(file) = std::env::var("MEZZOTINT_FACE_MODEL") else {
+        return;
+    };
+    let own = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(own.path().join(FACES)).unwrap();
+    std::fs::copy(file, own.path().join(FACES).join("face_detection_yunet_2023mar.onnx")).unwrap();
+    let finder = Finder::load(own.path()).unwrap();
+    let blank = image::RgbaImage::from_pixel(800, 600, image::Rgba([128, 128, 128, 255]));
+    let t = std::time::Instant::now();
+    assert_eq!(finder.find(&blank).unwrap(), Vec::new());
+    eprintln!("one picture: {:?}", t.elapsed());
 }

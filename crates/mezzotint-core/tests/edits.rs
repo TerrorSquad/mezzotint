@@ -449,6 +449,7 @@ fn add_pictures_undo_is_set_aside() {
                 PictureBytes::new(b"not a picture".to_vec()),
                 PictureBytes::new(png(2)),
             ],
+            after: None,
         };
         let a = lib.apply(&edit, NOW).unwrap();
         assert_eq!((a.done, a.skipped), (2, 1), "the non-picture is left out");
@@ -490,6 +491,42 @@ fn add_pictures_undo_is_set_aside() {
             );
         }
         assert!(matches!(back.undo, Edit::Restore(_)), "redo restores them");
+    }
+}
+
+/// Blur faces' copy: with a custom order it lands just after its original, and the undo puts the order back; with
+/// none, no `order.json` is made.
+#[test]
+fn add_pictures_after_keeps_the_order() {
+    use mezzotint_core::edits::PictureBytes;
+    for k in [None, Some(K1)] {
+        let (_d, data, lib) = fixture(k);
+        let g = lib.galleries().unwrap()[0].name.clone();
+        let order_file = data.join("images").join(&g).join("order.json");
+        let files: Vec<String> = lib.pictures(&g).unwrap().into_iter().map(|p| p.file).collect();
+        assert!(files.len() >= 2, "the fixture gallery has two pictures");
+        let first = files[0].clone();
+        let add = |seed| Edit::AddPictures {
+            gallery: g.clone(),
+            pictures: vec![PictureBytes::new(png(seed))],
+            after: Some(first.clone()),
+        };
+        // no custom order: nothing written for it
+        let a = lib.apply(&add(3), NOW).unwrap();
+        assert!(matches!(a.undo, Edit::SetAside(_)), "{:?}", a.undo);
+        assert!(!order_file.exists());
+        lib.apply(&a.undo, NOW).unwrap();
+        // a custom order, the first picture last: the copy goes right after it
+        let mut custom: Vec<String> = files.iter().skip(1).cloned().collect();
+        custom.push(first.clone());
+        lib.apply(&Edit::Order(g.clone(), custom.clone()), NOW).unwrap();
+        let a = lib.apply(&add(4), NOW).unwrap();
+        let shown: Vec<String> = lib.pictures(&g).unwrap().into_iter().map(|p| p.file).collect();
+        let at = shown.iter().position(|f| f == &first).unwrap();
+        assert_eq!(shown.len(), at + 2, "the copy is the one after the original: {shown:?}");
+        lib.apply(&a.undo, NOW).unwrap();
+        let back: Vec<String> = lib.pictures(&g).unwrap().into_iter().map(|p| p.file).collect();
+        assert_eq!(back, custom, "the undo puts the order back");
     }
 }
 

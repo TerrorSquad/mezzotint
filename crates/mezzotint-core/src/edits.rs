@@ -93,9 +93,12 @@ pub enum Edit {
     // A plugin's new pictures (ADR 0023): stored as an import stores a file, never a delete either way.
     /// New pictures in an existing gallery, appended to its `gallery.json` `files` with no `sources` entry (Repair
     /// never fetches them). Bytes that aren't a picture are left out. Its undo sets the pictures written aside.
+    /// With `after` (Blur faces' original) and a stored `order.json`, they go just after it there, and the undo
+    /// puts the order back too.
     AddPictures {
         gallery: String,
         pictures: Vec<PictureBytes>,
+        after: Option<String>,
     },
     /// A new gallery under a free name, titled and tagged, holding these pictures (a picture already in the library
     /// is skipped, as an import skips it). Its undo moves the gallery to the Trash.
@@ -440,10 +443,25 @@ impl OpenLibrary {
             }
             Edit::SmartFolders(list) => return self.apply_smart(list),
             Edit::Rules(list) => return self.apply_rules(list),
-            Edit::AddPictures { gallery, pictures } => {
+            Edit::AddPictures {
+                gallery,
+                pictures,
+                after,
+            } => {
                 let added = self.add_pictures(gallery, pictures)?;
                 done = added.len();
-                Edit::SetAside(added.into_iter().map(|f| (gallery.clone(), f)).collect())
+                let placed = match after {
+                    Some(a) if !added.is_empty() && self.has_order(gallery)? => {
+                        let order = self.order_moving(gallery, &added, None, Some(a))?;
+                        Some(self.apply_organise(&Edit::Order(gallery.clone(), order))?.undo)
+                    }
+                    _ => None,
+                };
+                let aside = Edit::SetAside(added.into_iter().map(|f| (gallery.clone(), f)).collect());
+                match placed {
+                    Some(old_order) => Edit::Batch(vec![aside, old_order]),
+                    None => aside,
+                }
             }
             Edit::Imported { title, tags, pictures } => {
                 let title = crate::organise::clean_title(title);

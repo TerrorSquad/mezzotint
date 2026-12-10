@@ -689,7 +689,12 @@ impl MezzotintApp {
             return;
         }
         let (fetch, stop) = (Arc::new(ModelFetch::default()), Stop::new());
-        dl.fetch_model(own, fetch.clone(), stop.clone());
+        dl.fetch_model(
+            own.join(mezzotint_core::looks::model::DIR),
+            mezzotint_core::looks::model::files(),
+            fetch.clone(),
+            stop.clone(),
+        );
         h.problem = None;
         h.fetch = Some((fetch, stop));
         cx.notify();
