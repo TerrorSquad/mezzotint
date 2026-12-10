@@ -17,8 +17,7 @@ Open **Settings** with the gear at the bottom of the sidebar. Changes apply at o
   sharing (macOS) and Clear what I've seen.
 - **Downloads:** Speed limit (whole KB/s, empty for none) and Download only between (whole hours).
 - **Security:** a passphrase (encrypted library), Rotate the key or Encrypt this library, and Verify the library.
-- **Backup:** a backup folder on another drive, Back up now, Check the backup and Restore from a backup. Download
-  settings (`settings.json`, `profiles.json`) and site sign-ins (`sessions/`) aren't in a backup.
+- **Backup:** a backup folder on another drive, Back up now, Check the backup and Restore from a backup.
 - **Search by look:** the offline model (downloaded only when you ask) for searching by colour, words or likeness.
 - **Desktop:** keep running in the tray, start at login. **Keyboard:** change any key. **Customise:** toolbar
   buttons, the sidebar and the start screen.
@@ -33,8 +32,6 @@ Open **Settings** with the gear at the bottom of the sidebar. Changes apply at o
 | `MEZZOTINT_IMAGES_DIR`           | Where the galleries live, if not `<data>/images` (`IMAGES_DIR` is read too).                                        |
 | `MEZZOTINT_THUMBS_DIR`           | Where thumbnails live, if not `<data>/thumbs` (`THUMBS_DIR` is read too).                                           |
 | `MEZZOTINT_KEY`                  | The library key (32 bytes, base64). Also read from `MEZZOTINT_ENV_FILE`, a `.env` file or the system keychain.      |
-| `MEZZOTINT_COOKIES`              | The `cookies.txt` to send with downloads, if not the one in the folder Mezzotint starts from.                       |
-| `MEZZOTINT_USER_AGENT`           | The browser identity sent with the cookies from `cookies.txt` (a saved session keeps its own otherwise).            |
 | `MEZZOTINT_ALLOW_PRIVATE_NETWORK`| `1` lets downloads reach private-network addresses (a gallery on your LAN).                                         |
 
 ## The key and the keychain

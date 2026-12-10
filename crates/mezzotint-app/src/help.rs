@@ -987,8 +987,7 @@ searches, smart folders, rules, plugins and what you've seen), the thumbnails it
 for this library when the key is forgotten, and its own files for this computer (the desktop settings, start at \
 login and the library it remembers).
 
-What stays: your galleries and every picture in them, the Trash, collections, the files Mezzotint only reads \
-(`settings.json`, `cookies.txt`, `sessions/`), your `.env`, your backups, and Mezzotint itself with its menu entry \
+What stays: your galleries and every picture in them, the Trash, collections, your `.env`, your backups, and Mezzotint itself with its menu entry \
 (`mezzotint --uninstall-desktop` or your package manager removes those). Your own site definitions stay unless you \
 tick **Also remove my site definitions**.
 
@@ -1161,7 +1160,7 @@ forget the passphrase, the pictures can never be opened again.
 
 Every file is sealed, gallery by gallery, and folder names become random ids. You can stop and carry on later; \
 until it ends the library doesn't open. Thumbnails and the index are made again afterwards (with Search by \
-look on, it looks at every picture again). Site sign-ins (`sessions/`) are sealed too. Anything in the \
+look on, it looks at every picture again). Anything in the \
 thumbnails folder that isn't Mezzotint's thumbnails stops it before it starts, with a list to move out. When it \
 ends, no readable file of the library is left in its folder, but see [what encryption protects](help:encryption) about \
 copies a disk may keep.",
@@ -1207,9 +1206,7 @@ press **Restore**. Each comes back as a new gallery beside what the library hold
 Undo sets them aside again.
 
 A backup is for one library and its recovery key. It carries the [passphrase](help:passphrase) too, so it opens with \
-either, and a restore brings the passphrase back to a library that has none (never over one it has). After you [change the key](help:change-key), back up into a new, empty folder. \
-Mezzotint's settings for downloads (`settings.json`, `profiles.json`) and site sign-ins \
-(`sessions/`) aren't in a backup.
+either, and a restore brings the passphrase back to a library that has none (never over one it has). After you [change the key](help:change-key), back up into a new, empty folder.
 
 A [rebuild file](help:rebuild) is a far smaller copy: no pictures, only where each gallery came from, so a \
 library can be downloaded again from it.",
@@ -2182,6 +2179,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
         lines: &[
             "Settings › Downloads has Smallest picture: a long side, width or height in pixels, a common size or \
 any number. Smaller pictures aren't downloaded, and Mezzotint stops reading one as soon as it knows its size.",
+            "Download settings and site sign-ins now come only from Mezzotint's own settings: files other programs \
+left in the library folder are no longer read.",
             "Upscale…, in a picture's menu, adds a copy twice or four times as big, its detail filled in by a model; the \
 original stays. It needs a small upscale model, downloaded from Settings › Search by look.",
             "Blur faces, in a picture's menu, adds a copy with every face blurred past recognition; the original stays. \

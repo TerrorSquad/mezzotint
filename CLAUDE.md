@@ -132,7 +132,7 @@ a test that opens the old shape.
   menu. The sidebar is drawn no wider than leaves `MAIN_MIN_REM` (45.75 rem, measured) to the main area.
 - `crates/mezzotint-core/src/download/`: the download engine. `Downloads` (`queue.rs`) owns a small tokio runtime and a
   sync API (`add`, `act`, `snapshot`, `wait_idle`, `shutdown`); the app never touches tokio. `settings.rs`/`pace.rs`
-  (settings.json, per-site pace, the night window: pure, clock and random passed in), `cookies.rs` (the jar),
+  (the engine's fixed settings, per-site pace, the night window: pure, clock and random passed in), `cookies.rs` (the jar),
   `net.rs` (the only file naming reqwest: lanes, robots, Retry-After, the private-network guard), `walk.rs` (the page
   walk), `fetch.rs` (one picture), `prepare.rs`/`store.rs`/`meta.rs` (what lands on disk), `similar.rs`
   (skipSimilar), `job.rs`/`merge.rs` (jobs). `archive.rs` (the download archive: digests of every picture address
@@ -145,7 +145,7 @@ a test that opens the old shape.
   `read.rs` (the walk and photo reads). `tests/find_e2e.rs` finds and downloads on the fake site, plain and keyed.
 - `crates/mezzotint-core/src/download/sites/`: site definitions (ADR 0011, docs/sites.md). `def.rs` (the TOML format,
   `deny_unknown_fields`, `validate`, the credential and same-site rules, `redact`), `jpath.rs` (the JSON path subset),
-  `mod.rs` (the registry: built-ins, the owner's `<data>/stillroom/sites/*.toml`, `profiles.json` read-only entries;
+  `mod.rs` (the registry: built-ins, the owner's `<data>/stillroom/sites/*.toml`;
   on/off in `prefs.json` `siteDefinitions`, a site's assigned or detected definition in `sites.<site>.definition`,
   each probed family's answer in `sites.<site>.families`;
   `resolve`), `walk.rs` (the one interpreter: list pages, `[post]`, `[listing]`, probes, the Test) and `builtin/*.toml`
@@ -574,9 +574,7 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
-  up: ADR 0031, `rebuild.rs`). It reads,
-  never writes, `settings.json`, `profiles.json`, `sessions/` and `cookies.txt` (except that an Encrypt seals
-  `sessions/*.json` and a key change seals sealed ones again).
+  up: ADR 0031, `rebuild.rs`).
 - Format identifiers (ADR 0010): sealed files start `STILLRM1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
   labels `stillroom/content|names|db`, a file's key from `stillroom/file`; `key-check` holds
   `stillroom-key-check-v1`. Changing any of them makes every encrypted library unreadable. They keep the Stillroom name, like `<data>/stillroom/`, the keychain entries, `stillroom-backup.json` and the plugin ABI (ADR 0030). Environment variables are
@@ -616,8 +614,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   `Library::locate` return `Converting`. It never follows a symlink (refused), refuses loose files and unknown dot-folders at the top of the galleries
   folder (listed), uses the custom folders exactly as opening does, and before the commit removes from the
   thumbnails folder only files shaped as its thumbnails (anything else there is refused up front and listed: a custom
-  `THUMBS_DIR` may be shared). The index goes whole (its `looks` table too; the indexer looks again). An Encrypt
-  seals `sessions/*.json`. A file
+  `THUMBS_DIR` may be shared). The index goes whole (its `looks` table too; the indexer looks again). A file
   no key opened before is carried over byte for byte and listed (`Progress::unreadable`). Own files in
   `own::OWN_FILES` (or already sealed) are sealed again one by one; other plain ones (the `lock`) are left alone;
   job, subscription and favourites names are made again under the new key; folder renames follow `FOLDER_REFS`.
@@ -641,7 +638,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   the shared one or another library's) and the presence-checked item; `desktop.json`, the start-at-login file only
   when marked ours, the remembered `data-dir` only when it names this library, and the config folder only when then
   empty. It keeps the galleries folder and everything in it (`.deleted` pictures and `images/.trash` too),
-  `collections.json`, `key-check`, `settings.json`, `profiles.json`, `sessions/`, `cookies.txt`, the `.env`,
+  `collections.json`, `key-check`, the `.env`,
   backups and the installed program and its menu entry. **Also remove the galleries** (off by default) takes
   gallery-shaped folders (a parsing `gallery.json`), `images/.trash/`, `images/.staging/`, `collections.json` and
   `key-check`, and the galleries folder only when then empty; everything else is listed and left. A symlink anywhere
@@ -670,12 +667,11 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - Every request goes through `Net::polite_get`. Per-host lanes: pages one at a time, pictures `pictures_at_once`
   (at most 4); jittered gaps (x0.75-1.25) of the slowest of the three paces; robots.txt and Crawl-delay for pages;
   Retry-After on 429/503 pushes the whole host back, at most 2 retries. The private-network guard checks every hop
-  (DNS and IP literals); no proxy. The User-Agent is `download::UA` (robots.txt token `mezzotint`), or the cookie
-  session's; `MEZZOTINT_USER_AGENT` replaces it only for sites in `cookies.txt` (saved sessions keep theirs).
+  (DNS and IP literals); no proxy. The User-Agent is always `download::UA` (robots.txt token `mezzotint`).
 - A thumbnail address is never requested, and a thumbnail is never saved as a full-size picture: it waits
   (`ONLY_THUMB`) for the night retry.
 - A cookie value never reaches a log, a job file, a note, an error, `Debug` output or the screen (counts and names
-  only). `sessions/` and `cookies.txt` are never written; `cookies.json` is 0600 and sealed with a key.
+  only). `cookies.json` is 0600 and sealed with a key.
 - A favourites read asks only for pages (folder pages and photo pages) through `Net::fetch_page`, on the same lanes
   as downloads: never a thumbnail, a picture or a gallery page. A check stops it at once. Nothing reads by itself
   (not after a restart, not when a folder is listed), and a read never queues a download: only the Find panel's
