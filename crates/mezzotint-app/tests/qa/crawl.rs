@@ -434,7 +434,14 @@ impl World<'_> {
         p
     }
 
+    /// The library's files, once the download engine has finished what a step sent it: a queued download (Find's
+    /// Download, Repair) runs on the engine's own threads and saves its job file as it ends, which on a busy machine
+    /// came after the step's own digest and was blamed on the next step.
     pub(super) fn digest(&self) -> Vec<Entry> {
+        if let Some(dl) = self.view.read_with(self.cx, |a, _| a.downloads.clone()) {
+            // bounded: a step that leaves work running for longer is still checked, its writes then the next step's
+            let _ = dl.wait_idle(Duration::from_secs(10));
+        }
         walk::tree_digest(&self.data, self.key.as_ref())
     }
 
