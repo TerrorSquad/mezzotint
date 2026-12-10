@@ -574,7 +574,9 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
-  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too).
+  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too; `history.json`, every address worked with (galleries, folders, organizers,
+  listings, watched pages) and its outcome, sealed, at most 100,000, kept after its gallery goes, cleared only by
+  **Clear history…** or Start over, backed up, not in the rebuild file: ADR 0035, `download/history.rs`).
 - Format identifiers (ADR 0010): sealed files start `MZTSEAL1` (`sealed::SEALED_MAGIC`); sub-keys come from HKDF
   labels `mezzotint/content|names|db` (`key.rs`), a file's key from `mezzotint/file`; `key-check` holds
   `mezzotint-key-check-v1` (`key::CHECK_TEXT`); the passphrase wrap's associated data is `mezzotint-passphrase-v1`
