@@ -1557,6 +1557,81 @@ fn find_screenshot() {
     assert_eq!(ticks, [false, false, true], "known, skipped, ticked");
 }
 
+/// Find on two folders at once: one read to the end with its galleries ticked, one stopped at the site's check with
+/// Carry on; then two list pages arrived from outside, the arrivals panel offering to find the galleries of both.
+#[test]
+fn find_many_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21108));
+    let vars = [
+        ("DATA_DIR", data.to_str().unwrap()),
+        ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),
+    ];
+    let Some(mut shot) = Shot::start(env(d.path(), &vars)) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    let screen = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.downloads_view.clone())
+        .unwrap();
+    let urls = vec![
+        site.url("/showfavorites.php?userid=5&folderid=1"),
+        site.url("/showfavorites.php?userid=7&folderid=captcha"),
+    ];
+    screen.update(&mut shot.cx, |v, cx| v.open_finds(urls.clone(), cx));
+    let panel = screen.read_with(&shot.cx, |v, _| v.finds.clone()).unwrap();
+    let ended = |shot: &Shot| {
+        panel.read_with(&shot.cx, |p, cx| {
+            p.folders
+                .iter()
+                .all(|f| f.read(cx).read.as_ref().is_some_and(|r| r.finished))
+        })
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !ended(&shot) {
+        assert!(std::time::Instant::now() < deadline, "both reads ended");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        // the headless executor's clock moves only when told: the folders' 500 ms refresh
+        shot.cx.advance_clock(mezzotint_app::find::POLL);
+        shot.frames();
+    }
+    shot.frames();
+    shot.twins("find-many");
+    let (checked, ticked) = panel.read_with(&shot.cx, |p, cx| {
+        let check = p.folders[1].read(cx).read.as_ref().unwrap().check.is_some();
+        (check, p.ticked.len())
+    });
+    assert!(checked, "the second folder stopped at the check");
+    assert!(ticked > 0, "the first folder's galleries are ticked");
+
+    // two list pages and a gallery arrived: nothing is read until a press
+    panel.update(&mut shot.cx, mezzotint_app::find_many::FindsView::close);
+    shot.frames();
+    let a = mezzotint_app::send::Arrival {
+        addresses: vec![
+            site.url("/showfavorites.php?userid=6&folderid=1"),
+            site.url("/g/sent-2-800-0"),
+            site.url("/organizer/5/trip"),
+        ],
+        ignored: 0,
+    };
+    let app = shot.app.clone();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| app.update(cx, |app, cx| app.receive(a, w, cx)))
+        .unwrap();
+    shot.frames();
+    shot.twins("arrivals-find-many");
+}
+
 /// The quick-hide cover paints only the theme's background and its muted text (and the blends between them where
 /// the clock's edges are smoothed), in light and dark, even with a loud accent chosen: no accent, no tile colour.
 #[test]
