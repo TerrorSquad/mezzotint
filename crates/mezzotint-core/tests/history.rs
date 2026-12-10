@@ -374,5 +374,6 @@ fn hundred_thousand() {
     let rows = history::rows(&lib, opened.entries()).unwrap();
     assert_eq!(rows.len(), MAX);
     assert_eq!(rows.iter().filter(|r| r.url.is_none()).count(), MAX / 10);
-    assert!(started.elapsed() < Duration::from_secs(15), "{:?}", started.elapsed());
+    // about 7 s alone in a debug build, twice that beside the rest of the suite; a quadratic slip takes minutes
+    assert!(started.elapsed() < Duration::from_secs(45), "{:?}", started.elapsed());
 }
