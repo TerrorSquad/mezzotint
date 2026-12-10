@@ -259,7 +259,8 @@ The starting speed, transition, loop and order are under **Slideshow**, on the *
 another screen (Help with {key:app.help} too) ends the slideshow.
 
 The transition is a crossfade, Ken Burns or none. Ken Burns crossfades between pictures and also moves each picture \
-slowly, zooming in or out a little toward one of its corners, over the whole time it is shown. It applies to a \
+slowly, zooming in or out a little toward what stands out in it (a face, bright colour or fine detail), over the \
+whole time it is shown. It applies to a \
 picture at its fitted size that you haven't zoomed yourself, and not in a spread or a strip. Pausing \
 holds the picture where it is, and playing again carries on from there. When the system asks for less motion, a \
 Ken Burns show crossfades and doesn't move.
@@ -2131,6 +2132,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Ken Burns moves toward what stands out in each picture, a face, bright colour or fine detail, instead of one \
+of its corners.",
             "Settings › Backup can write a rebuild file each day: a small sealed list of where every gallery came \
 from, kept in a folder your sync program uploads. Open rebuild file… in the File menu downloads a library again \
 from one, and so does Rebuild from a file… on the first start.",
