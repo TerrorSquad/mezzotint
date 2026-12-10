@@ -380,7 +380,7 @@ impl Render for LogView {
                     "Nothing in the log yet.",
                     "Each download and Find read lists what it did here, a step at a time: the pages and pictures it \
                      asked for, how the site answered, what it waited for and what it skipped.",
-                    Some(chrome::learn_more("log")),
+                    Some(chrome::learn_more("history-and-log")),
                 ))
                 .test_support()
                 .into_any_element(),

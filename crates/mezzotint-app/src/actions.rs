@@ -228,18 +228,11 @@ actions!(gallery, [ContinueGallery]);
 actions!(library, [Surprise]);
 actions!(pictures, [OpenPicture]);
 
-/// Opens one Help topic (by its id).
+/// Opens one page of the guide in the browser (by its name, `site::GUIDE`).
 #[derive(Clone, PartialEq, Default, Debug, Action)]
 #[action(namespace = app, no_json)]
 pub struct OpenHelp {
-    pub topic: String,
-}
-
-/// Goes to the control a Help topic names and rings it.
-#[derive(Clone, PartialEq, Default, Debug, Action)]
-#[action(namespace = app, no_json)]
-pub struct ShowMe {
-    pub topic: String,
+    pub page: String,
 }
 
 /// Starts one guided tour (by its id, `tours::TOURS`).
@@ -249,7 +242,7 @@ pub struct StartTour {
     pub id: String,
 }
 
-// Take a tour… (ADR 0028): opens Help at its Tours.
+// Take a tour… (ADR 0028): the Tours card.
 actions!(app, [Tours]);
 
 actions!(grid, [ToggleFilter]);
@@ -380,8 +373,8 @@ pub const CHEAT_SHEET: &str = "CheatSheet";
 /// Text fields' key context (gpui-component's input).
 const TEXT_FIELD: &str = "Input";
 
-/// The registry actions the root handles before a library opens (Help and the keys are static text; Esc leaves
-/// them; the palette lists only static entries); the cheat-sheet lists only these then.
+/// The registry actions the root handles before a library opens (Help opens the site, the keys are static text; Esc
+/// closes them; the palette lists only static entries); the cheat-sheet lists only these then.
 /// `library_actions_need_a_library` holds it to the dispatch tree.
 pub const BEFORE_UNLOCK: &[&str] = &[
     "app.quit",
@@ -547,13 +540,13 @@ table! {
     "app.settings" => OpenSettings, Everywhere, None, ["secondary-,"], Some(IconName::Settings),
         "Settings", "Opens Settings.";
     "app.help" => Help, Everywhere, None, ["f1"], Some(IconName::CircleQuestionMark),
-        "Help", "Opens Help: how to use Mezzotint and where things are.";
+        "Help", "Opens the guide on Mezzotint's website, in your browser.";
     "app.keys" => ShowKeys, Everywhere, None, ["?", "shift-/"], None,
         "Keyboard shortcuts", "Shows the keys and what they do.";
-    // its handler is drawn only while there is something to close (the cheat-sheet, Help), so elsewhere Esc goes
-    // on to the screen's own use of it
+    // its handler is drawn only while there is something to close (the cheat-sheet, the Tours card, a tour), so
+    // elsewhere Esc goes on to the screen's own use of it
     "app.back" => Back, Everywhere, None, ["escape"], None,
-        "Close or go back", "Closes the list of keys, or leaves Help.";
+        "Close or go back", "Closes the list of keys, the tours or a tour.";
     "app.toggle_blur" => ToggleBlur, Everywhere, None, [], Some(IconName::Eye),
         "Blur thumbnails", "Blurs thumbnails until you point at one, or stops blurring them.";
     // secondary only: plain `+`, `-` and `0` are the viewer's (slideshow speed, ratings); `+` is shift-= on most
@@ -565,11 +558,9 @@ table! {
     "app.zoom_reset" => ZoomReset, Everywhere, None, ["secondary-0"], None,
         "Actual size", "Sets the window's zoom back to 100%.";
     "app.open_help" => OpenHelp::default(), Everywhere, None, [], None,
-        "Open a help topic", "Opens one Help topic.";
-    "app.show_me" => ShowMe::default(), Everywhere, None, [], None,
-        "Show me", "Goes to the control a Help topic names and rings it.";
+        "Open a guide page", "Opens one page of the guide in your browser.";
     "app.tours" => Tours, Everywhere + dialog, None, [], None,
-        "Take a tour…", "Opens Help at its tours, which walk you through Mezzotint a control at a time.";
+        "Take a tour…", "Lists the tours, which walk you through Mezzotint a control at a time.";
     "help.start_tour" => StartTour::default(), Everywhere, None, [], None,
         "Take the tour", "Walks you through one part of Mezzotint, a control at a time.";
 
@@ -640,7 +631,7 @@ table! {
     "about.release_notes" => ReleaseNotes, Everywhere, None, [], Some(IconName::ExternalLink),
         "Open release notes", "Opens the newer release's page in your browser.";
     "app.palette" => Palette, Everywhere, None, ["secondary-k"], Some(IconName::Search),
-        "Find anything", "Finds an action, a help topic, a setting, a gallery or a smart folder by typing.";
+        "Find anything", "Finds an action, a gallery or a smart folder by typing.";
     "app.go_trash" => GoTrash, Everywhere, None, ["secondary-4"], Some(IconName::Trash),
         "Trash", "Shows what was moved to the Trash, to get it back within 30 days.";
     "app.go_history" => GoHistory, Everywhere, None, [], Some(IconName::Clock),
@@ -1358,7 +1349,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
         ],
     ),
     ("Downloads", &["app.pause_everything", "-", "sites.new", "sites.import"]),
-    ("Help", &["app.help", "app.tours", "app.keys", "app.show_me"]),
+    ("Help", &["app.help", "app.tours", "app.keys"]),
 ];
 
 /// `MENU_BAR` as GPUI menus, with macOS's Services in the app menu; the switches in `checked` (registry ids) show a
@@ -1831,8 +1822,8 @@ pub fn key_name(key: &str) -> String {
 }
 
 /// `text` with each `{key:<action id>}` replaced by the keys `keys_of(id)` gives (space-separated, as `keys_for`
-/// writes them), each named (`key_name`) as inline code: help bodies and What's new name keys this way, so they
-/// follow the registry.
+/// writes them), each named (`key_name`) as inline code: a tour's
+/// steps name keys this way, so they follow the registry.
 #[must_use]
 pub fn fill_keys(text: &str, keys_of: impl Fn(&str) -> String) -> String {
     let mut out = String::with_capacity(text.len());
@@ -1863,12 +1854,15 @@ pub fn fill_keys(text: &str, keys_of: impl Fn(&str) -> String) -> String {
 /// and only those whose label or description holds every word of `query` (any case, any accent).
 #[must_use]
 pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'static str, &'static str)> {
-    let words: Vec<String> = crate::help::fold(query).split_whitespace().map(String::from).collect();
+    let words: Vec<String> = crate::palette::fold(query)
+        .split_whitespace()
+        .map(String::from)
+        .collect();
     ACTIONS
         .iter()
         .filter(|d| d.group == group)
         .filter(|d| {
-            let text = crate::help::fold(&format!("{} {}", d.label, d.description));
+            let text = crate::palette::fold(&format!("{} {}", d.label, d.description));
             words.iter().all(|w| text.contains(w.as_str()))
         })
         .filter_map(|d| {

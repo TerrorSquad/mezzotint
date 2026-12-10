@@ -725,7 +725,7 @@ impl World<'_> {
             !shared || self.done.insert(format!("sidebar:{}", show(c)))
         });
         // only Settings scrolls a control into view (`click`): elsewhere one drawn off the window is counted, not
-        // walked to (Help's long topic list)
+        // walked to
         if self.cx.update(|window, _| window.try_find("settings").is_none()) {
             let size = self.cx.update(|window, _| window.viewport_size());
             let before = list.len();
@@ -1288,29 +1288,26 @@ fn download_details(w: &mut World) {
     );
 }
 
-pub(super) fn help_routes() -> Vec<Route> {
-    // its actions are the ones every screen has, run on the other routes: Help's own cost is its many links
-    let mut help = route("help", |w| w.go(Screen::Help(None)));
-    help.actions = false;
-    // a guided tour, started from Help's Tours and Next to its last step: its card's Back, Done and Skip tour, and
-    // the scrim under it taking every other click; Esc ends it back on Help. The actions are every screen's, held
+pub(super) fn tour_routes() -> Vec<Route> {
+    // a guided tour, started on Galleries and Next to its last step: its card's Back, Done and Skip tour, and the
+    // scrim under it taking every other click; Esc ends it back on Galleries. The actions are every screen's, held
     // while it shows. Like a dialog it starts over something (its card and scrim are an overlay), so it names the
-    // place under it: Help's Tours, where it began and where ending it returns.
+    // place under it: Galleries, where it began and where ending it returns.
     let tour = Route {
         name: "tour",
         enter: tour_to_the_end,
         actions: false,
-        behind: Some(help_tours),
+        behind: Some(tour_start),
     };
-    vec![help, tour]
+    vec![tour]
 }
 
-fn help_tours(w: &mut World) {
-    w.go(Screen::Help(Some("tours".into())));
+fn tour_start(w: &mut World) {
+    w.go(Screen::Galleries);
 }
 
 fn tour_to_the_end(w: &mut World) {
-    help_tours(w);
+    tour_start(w);
     trail("start the first-look tour");
     let start = actions::StartTour {
         id: "first-look".into(),
@@ -1404,7 +1401,7 @@ fn plugins_screen(w: &mut World) {
 const DIALOG_NEEDS_NO_ROUTE: &[(&str, &str)] = &[
     (
         "app.tours",
-        "Take a tour… opens Help at its Tours, a screen (the help route); the tour it leads to is the tour route",
+        "Take a tour… opens the Tours card, whose rows each start a tour: the tour route",
     ),
     (
         "smart.rename",
@@ -1455,7 +1452,6 @@ fn routes_cover_every_screen() {
             Screen::Search(_) => "search",
             Screen::Downloads => "downloads",
             Screen::Settings => "settings appearance",
-            Screen::Help(_) => "help",
             Screen::Trash => "trash",
             Screen::History => "history",
             Screen::Log => "log",
@@ -1476,7 +1472,7 @@ fn routes_cover_every_screen() {
         settings_routes(),
         downloads_routes(),
         plugins_rules_routes(),
-        help_routes(),
+        tour_routes(),
     ]
     .concat();
     let samples = [
@@ -1487,7 +1483,6 @@ fn routes_cover_every_screen() {
         Screen::Search(String::new()),
         Screen::Downloads,
         Screen::Settings,
-        Screen::Help(None),
         Screen::Trash,
         Screen::History,
         Screen::Log,
@@ -1579,10 +1574,10 @@ fn crawl_plugins_rules(cx: &mut TestAppContext) {
     crawl_group(cx, "plugins, rules and import", None, &plugins_rules_routes());
 }
 
-/// Help on its own: its topics and links are many, and each opens another page.
+/// A guided tour to its last step.
 #[gpui_kit::test]
-fn crawl_help(cx: &mut TestAppContext) {
-    crawl_group(cx, "help", None, &help_routes());
+fn crawl_tours(cx: &mut TestAppContext) {
+    crawl_group(cx, "tours", None, &tour_routes());
 }
 
 #[gpui_kit::test]

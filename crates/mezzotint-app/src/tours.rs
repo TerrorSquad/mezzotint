@@ -2,10 +2,10 @@
 //! control with a card beside it. Data only, pure: `tour_view.rs` draws the scrim and the card, the app keeps the
 //! tour on screen (memory only, nothing saved) and Show me's `app.show` does the going and the ringing.
 //!
-//! A body is Markdown like Help's, keys named through `{key:…}` (never written out). No `**bold**`: in Help bold is a
-//! label a test finds on screen, and a step's control is the ring itself.
+//! A body is Markdown, keys named through `{key:…}` (never written out, so a step follows the keys bound now). No
+//! `**bold**`: a step's control is the ring itself.
 
-use crate::help::Place;
+use crate::showme::Place;
 
 /// The most steps a tour shows on one system: a look around, not a course.
 pub const MAX_STEPS: usize = 7;
@@ -35,7 +35,7 @@ pub struct Tour {
     /// "first-look": `help.start_tour`'s id.
     pub id: &'static str,
     pub title: &'static str,
-    /// One line under its title in Help's Tours group.
+    /// One line under its title on the Tours card.
     pub blurb: &'static str,
     pub steps: &'static [Step],
 }
@@ -86,8 +86,8 @@ window back.",
                 Place::Galleries,
                 "nav-help",
                 "Help",
-                "Help explains every screen, and its Show me points at the control a page names. {key:app.help} opens \
-it, and {key:app.keys} lists the keys.",
+                "Help opens the guide on Mezzotint's website, in your browser: a page for every screen. {key:app.help} \
+opens it too, and {key:app.keys} lists the keys.",
             ),
             step(
                 Place::Galleries,

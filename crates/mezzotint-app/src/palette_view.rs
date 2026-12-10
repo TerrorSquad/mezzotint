@@ -1,6 +1,6 @@
 //! The palette overlay (`app.palette`): gpui-kit's `Command` over the current screen, its own filter off and our
 //! ranking (`palette::rank`) fed through `on_query`. Its entries are made when it opens (the actions available at
-//! that moment, help topics, Settings sections, and the open library's galleries) and dropped when it closes:
+//! that moment, and the open library's galleries and smart folders) and dropped when it closes:
 //! nothing of what is opened is kept.
 
 use crate::app::MezzotintApp;
@@ -151,13 +151,11 @@ impl Palette {
 /// The palette's search field: its placeholder, and so its accessible name.
 /// The search field's accessible name.
 pub const FIELD_NAME: &str = "Command palette";
-pub const SEARCH_NAME: &str = "Find an action, a help topic, a setting or a gallery";
+pub const SEARCH_NAME: &str = "Find an action or a gallery";
 
 fn group_of(e: &Entry) -> &'static str {
     match e {
         Entry::Action(_) | Entry::Plugin { .. } => "Actions",
-        Entry::Topic(_) => "Help",
-        Entry::Setting(_) => "Settings",
         Entry::Gallery { .. } => "Galleries",
         Entry::Smart { .. } => "Smart folders",
     }
@@ -168,8 +166,6 @@ fn item(entries: &Rc<Vec<Entry>>, keys: &Rc<Vec<Vec<Keystroke>>>, i: usize) -> C
     let e = &entries[i];
     let icon: Icon = match e {
         Entry::Action(d) => d.icon.unwrap_or(IconName::ChevronRight).into(),
-        Entry::Topic(_) => IconName::CircleQuestionMark.into(),
-        Entry::Setting(_) => IconName::Settings.into(),
         Entry::Gallery { .. } => IconName::Images.into(),
         Entry::Smart { .. } => IconName::Funnel.into(),
         Entry::Plugin { .. } => IconName::Puzzle.into(),

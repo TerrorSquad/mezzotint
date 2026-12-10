@@ -12,7 +12,7 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Bounds, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use mezzotint_app::actions::StartTour;
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::help::Place;
+use mezzotint_app::showme::Place;
 use mezzotint_app::showme::{Anchors, Placed};
 use mezzotint_app::thumbs::QaKnobs;
 use mezzotint_app::tours::{MAX_STEPS, TOURS};
@@ -187,27 +187,24 @@ fn tour_keys(cx: &mut TestAppContext) {
     assert_eq!(screen(&view, cx), Screen::Galleries);
 }
 
-/// Done, Skip tour and Esc each come back to the screen the tour began on, Help's Back with it.
+/// Done, Skip tour and Esc each come back to the screen the tour began on.
 #[gpui_kit::test]
 fn tour_returns_to_start(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let (view, cx) = open(cx, d.path(), false);
-    // from Help's Tours, by its row, to the end
+    // from the Tours card over Trash, by its row, to the end
     view.update(cx, |app, cx| app.go(Screen::Trash, cx));
-    view.update(cx, |app, cx| app.go(Screen::Help(Some("tours".into())), cx));
+    cx.update(|window, cx| window.dispatch_action(Box::new(mezzotint_app::actions::Tours), cx));
     frames(cx);
-    cx.update(|window, cx| window.click("help-tour-download", cx));
+    cx.update(|window, cx| window.click("tour-download", cx));
     frames(cx);
     assert_eq!(touring(&view, cx), Some(("download", 0)));
     assert_eq!(screen(&view, cx), Screen::Downloads);
+    assert!(view.read_with(cx, |app, _| !app.tours_card), "the card went");
     while touring(&view, cx).is_some() {
         cx.update(|window, cx| window.click("tour-next", cx));
         frames(cx);
     }
-    assert_eq!(screen(&view, cx), Screen::Help(Some("tours".into())));
-    // Help's Back still leads where it did before the tour
-    cx.update(|window, cx| window.click("help-back", cx));
-    frames(cx);
     assert_eq!(screen(&view, cx), Screen::Trash);
     // Skip tour, from a later step on another screen
     start_tour(cx, "privacy");

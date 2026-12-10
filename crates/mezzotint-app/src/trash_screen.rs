@@ -611,7 +611,7 @@ impl Render for TrashView {
                     "Nothing set aside.",
                     "Galleries and pictures you set aside, from a grid, the viewer or Duplicates, wait here. Restore \
                      them within 30 days: after that they're deleted for good.",
-                    Some(chrome::help_link("trash")),
+                    Some(chrome::help_link("trash-and-undo")),
                 ))
                 .test_support()
                 .into_any_element(),

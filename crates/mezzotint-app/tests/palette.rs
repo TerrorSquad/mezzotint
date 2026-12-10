@@ -79,8 +79,6 @@ fn palette_finds_things(cx: &mut TestAppContext) {
 
     open_palette(&view, cx);
     typed(cx, "quick");
-    let topic = mezzotint_app::help::topic("quick-hide").unwrap().title;
-    assert!(shown(&view, cx).iter().any(|t| t == topic), "{:?}", shown(&view, cx));
     // Esc closes it and changes nothing
     keys(cx, "escape");
     assert!(view.read_with(cx, |a, _| a.palette.is_none()));
@@ -107,10 +105,9 @@ fn palette_before_unlock(cx: &mut TestAppContext) {
     frames(cx);
     assert!(matches!(screen(&view, cx), Screen::KeyNeeded { .. }));
     open_palette(&view, cx);
-    let (topics, galleries, library_actions) = view.read_with(cx, |a, _| {
+    let (galleries, library_actions) = view.read_with(cx, |a, _| {
         let entries = &a.palette.as_ref().unwrap().entries;
         (
-            entries.iter().filter(|e| matches!(e, Entry::Topic(_))).count(),
             entries.iter().filter(|e| matches!(e, Entry::Gallery { .. })).count(),
             entries
                 .iter()
@@ -118,7 +115,6 @@ fn palette_before_unlock(cx: &mut TestAppContext) {
                 .count(),
         )
     });
-    assert!(topics > 5, "help is listed");
     assert_eq!(galleries, 0, "no gallery before the library opens");
     assert_eq!(library_actions, 0, "nor the library's actions");
     typed(cx, "alpha");

@@ -325,8 +325,8 @@ fn export_from_chooser_takes_esc(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 1), ("beta", 1)]);
     let (view, cx) = open(cx, &data, d.path(), None);
-    // from Help, where nothing is picked: the soak's walk
-    view.update(cx, |a, cx| a.go(Screen::Help(None), cx));
+    // from Settings, where nothing is picked: the soak's walk
+    view.update(cx, |a, cx| a.go(Screen::Settings, cx));
     frames(cx);
     cx.update(|window, cx| window.dispatch_action(Box::new(mezzotint_app::actions::ExportTo), cx));
     frames(cx);
@@ -338,7 +338,7 @@ fn export_from_chooser_takes_esc(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.export.is_none()), "Esc closed it");
     assert_eq!(
         view.read_with(cx, |a, _| a.screen.clone()),
-        Screen::Help(None),
+        Screen::Settings,
         "and only it"
     );
 }

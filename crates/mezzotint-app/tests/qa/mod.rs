@@ -56,7 +56,6 @@ fn needs(screen: &Screen) -> Needs {
         | Screen::Search(_)
         | Screen::Downloads
         | Screen::Settings
-        | Screen::Help(_)
         | Screen::Trash
         | Screen::History
         | Screen::Log
@@ -79,7 +78,6 @@ fn library_routes() -> Vec<Screen> {
         Screen::Search("alpha".into()),
         Screen::Downloads,
         Screen::Settings,
-        Screen::Help(None),
         Screen::Trash,
         Screen::History,
         Screen::Log,

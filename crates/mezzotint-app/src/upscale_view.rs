@@ -592,7 +592,7 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
             .flex()
             .flex_col()
             .gap_2()
-            .child(section_title_help("Upscale", "upscale"))
+            .child(section_title_help("Upscale", "search-by-look"))
             .child(boxed_list(None, vec![row], cx))
             .when_some(app.upscale.problem.clone(), |d, p| {
                 d.child(

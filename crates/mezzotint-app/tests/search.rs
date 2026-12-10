@@ -14,7 +14,7 @@ use mezzotint_app::galleries::GalleriesView;
 use mezzotint_app::listing::SEARCH_PAUSE;
 use mezzotint_app::pictures::PicturesView;
 use mezzotint_core::library::OpenLibrary;
-use mezzotint_core::query::{FIELDS, parse};
+use mezzotint_core::query::parse;
 use mezzotint_core::query_sql::PictureScope;
 use std::path::Path;
 use std::time::Duration;
@@ -429,17 +429,6 @@ fn select_all_acts_on_filtered(cx: &mut TestAppContext) {
     let mut want: Vec<String> = want.into_iter().map(|(_, f)| f).collect();
     want.sort();
     assert_eq!(starred, want, "only the shown pictures");
-}
-
-#[test]
-fn search_syntax_topic_generated() {
-    let table = mezzotint_app::help::syntax_table();
-    let rows: Vec<&str> = table.lines().filter(|l| l.starts_with("| ")).skip(2).collect();
-    assert_eq!(rows.len(), FIELDS.len());
-    for (row, f) in rows.iter().zip(FIELDS) {
-        assert!(row.contains(f.example) && row.contains(f.meaning), "{row}");
-    }
-    assert!(mezzotint_app::help::topic("search-syntax").is_some());
 }
 
 #[gpui_kit::test]

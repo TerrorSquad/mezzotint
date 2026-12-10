@@ -2002,7 +2002,7 @@ impl PicturesView {
                          a picture.",
                         crate::actions::keys_for("viewer.star", window)
                     ),
-                    vec![open, chrome::learn_more("starring")],
+                    vec![open, chrome::learn_more("organising")],
                 ),
             )
         } else if !self.items.is_empty()

@@ -308,11 +308,7 @@ fn plugins_feature_has_its_screen() {
     for id in ids {
         assert!(mezzotint_app::actions::find(id).is_some(), "{id}");
     }
-    let topic = mezzotint_app::help::topic("plugins").unwrap();
-    assert_eq!(
-        topic.place.map(mezzotint_app::help::Place::screen),
-        Some(Screen::Plugins)
-    );
+    assert_eq!(mezzotint_app::showme::Place::Plugins.screen(), Screen::Plugins);
 }
 
 // ---- Task 8: stopping at lock, cover, panic and narrowing ----

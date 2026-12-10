@@ -3,8 +3,8 @@
 //! library locks or closes. A listed plugin installs through the same install card as a file, which then says it was
 //! checked instead of the unsigned warning; an installed one with a newer entry says **Update available**, and
 //! nothing updates by itself. While `directory::ENABLED` is false (the list's repository isn't public yet) the tab
-//! isn't drawn and its actions aren't offered (`open`); the release that turns it on brings back Help's
-//! `plugin-directory` topic (removed 2026-12-09) and a What's new line.
+//! isn't drawn and its actions aren't offered (`open`); the release that turns it on adds the directory to
+//! the guide's Plugins page.
 
 use crate::chrome;
 use crate::plugins_screen::PluginsView;

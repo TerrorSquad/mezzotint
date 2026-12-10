@@ -273,23 +273,14 @@ fn watch_hint_after_a_finished_download(cx: &mut TestAppContext) {
     frame(cx);
     assert!(shown(cx, "watch-hint"));
     assert!(labels_now(cx).contains(&mezzotint_app::downloads::WATCH_HINT.to_string()));
-    let topic = mezzotint_app::help::topic("watching").unwrap();
-    let named = mezzotint_app::help::labels(topic.body);
-    assert!(named.contains(&"Watch") && labels_now(cx).contains(&"Watch".to_string()));
+    assert!(labels_now(cx).contains(&"Watch".to_string()));
+    let page = mezzotint_app::site::url("watching");
     click(cx, "help-watching");
-    assert_eq!(
-        view.read_with(cx, |app, _| app.screen.clone()),
-        Screen::Help(Some("watching".into()))
-    );
-    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
-    frame(cx);
+    assert_eq!(cx.opened_url(), page, "the guide's page, in the browser");
     click(cx, ("job-watch", 0usize));
     assert!(shown(cx, "watching") && !shown(cx, "watch-hint"), "the section instead");
-    assert!(named.contains(&"Watching") && labels_now(cx).contains(&"Watching".to_string()));
-    // the section's own ? goes to the same topic
+    assert!(labels_now(cx).contains(&"Watching".to_string()));
+    // the section's own ? goes to the same page
     click(cx, "help-watching");
-    assert_eq!(
-        view.read_with(cx, |app, _| app.screen.clone()),
-        Screen::Help(Some("watching".into()))
-    );
+    assert_eq!(cx.opened_url(), page);
 }

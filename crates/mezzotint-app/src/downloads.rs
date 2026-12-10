@@ -2499,7 +2499,7 @@ impl DownloadsView {
                                     cx.notify();
                                 })),
                         ))
-                        .child(chrome::help_link("archive")),
+                        .child(chrome::help_link("downloading")),
                 )
                 .child(crate::showme::anchor(
                     "open-address-list",

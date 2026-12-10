@@ -2,9 +2,39 @@
 //! Nothing about what the owner opens is kept: no recents, no counts.
 
 use crate::actions::ActionDef;
-use crate::help::{self, Place};
 use mezzotint_core::gallery::GallerySummary;
 use mezzotint_core::smart::SmartFolder;
+
+/// Lower case without accents, for matching typed words.
+// ponytail: Latin-1 and Latin Extended-A only, no ligatures (ß, æ); a Unicode decomposition if Mezzotint is translated
+#[must_use]
+pub fn fold(s: &str) -> String {
+    const FOLD: &[(&str, char)] = &[
+        ("àáâãäåāăą", 'a'),
+        ("çćĉċč", 'c'),
+        ("ďđ", 'd'),
+        ("èéêëēĕėęě", 'e'),
+        ("ĝğġģ", 'g'),
+        ("ĥħ", 'h'),
+        ("ìíîïĩīĭįı", 'i'),
+        ("ĵ", 'j'),
+        ("ķ", 'k'),
+        ("ĺļľŀł", 'l'),
+        ("ñńņňŉ", 'n'),
+        ("òóôõöøōŏő", 'o'),
+        ("ŕŗř", 'r'),
+        ("śŝşš", 's'),
+        ("ţťŧ", 't'),
+        ("ùúûüũūŭůűų", 'u'),
+        ("ŵ", 'w'),
+        ("ýÿŷ", 'y'),
+        ("źżž", 'z'),
+    ];
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| FOLD.iter().find(|(from, _)| from.contains(c)).map_or(c, |&(_, to)| to))
+        .collect()
+}
 
 pub const LIMIT: usize = 50;
 
@@ -32,11 +62,13 @@ pub const RISKY: &[&str] = &[
 /// Registry rows that make no sense typed, each with its reason: they need a payload (an id from the row they act on),
 /// or are the palette itself. Every other action is listed wherever it is available (`everything_in_palette`).
 pub const NOT_LISTED: &[(&str, &str)] = &[
-    ("app.open_help", "opens one Help topic by its id, from a link or a `?`"),
-    ("app.show_me", "rings one named control, from a Help topic's Show me"),
+    (
+        "app.open_help",
+        "opens one guide page by its name, from a `?` or a Learn more",
+    ),
     (
         "help.start_tour",
-        "starts one tour by its id, from Help's Tours, a topic's Take the tour or the welcome; Take a tour… lists them",
+        "starts one tour by its id, from the Tours card or the welcome; Take a tour… lists them",
     ),
     ("app.palette", "the palette itself"),
     (
@@ -121,9 +153,6 @@ pub fn not_listed(id: &str) -> bool {
 
 pub enum Entry {
     Action(&'static ActionDef),
-    Topic(&'static help::Topic),
-    /// A Settings section: runs `app.show_me` for its topic ("Settings: Appearance").
-    Setting(&'static help::Topic),
     Gallery {
         name: String,
         title: String,
@@ -148,41 +177,24 @@ impl Entry {
     pub fn text(&self) -> String {
         match self {
             Entry::Action(d) => d.label.to_string(),
-            Entry::Topic(t) => t.title.to_string(),
-            Entry::Setting(t) => format!("Settings: {}", t.title),
             Entry::Gallery { title, .. } => title.clone(),
             Entry::Smart { name, .. } => name.clone(),
             Entry::Plugin { text, .. } => text.clone(),
         }
     }
 
-    /// Other words that find it, ranked below its own words: a topic's id ("quick-hide") and keywords.
-    fn also(&self) -> Vec<String> {
-        match self {
-            Entry::Topic(t) | Entry::Setting(t) => std::iter::once(t.id.replace('-', " "))
-                .chain(t.keywords.iter().map(|k| (*k).to_string()))
-                .collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    /// How well `query` finds it: its words first, else (at half) its other words.
+    /// How well `query` finds it.
     fn score(&self, query: &str) -> Option<u32> {
-        score(query, &self.text()).or_else(|| self.also().iter().filter_map(|t| score(query, t)).max().map(|s| s / 2))
+        score(query, &self.text())
     }
 }
 
-/// The palette's entries: `available` actions, every help topic, the Settings sections, and the open library's
+/// The palette's entries: `available` actions, and the open library's
 /// galleries and smart folders. `library` is `None` until a library is open, so nothing of it is listed before then.
 #[must_use]
 pub fn entries(available: &[&'static ActionDef], library: Option<(&[GallerySummary], &[SmartFolder])>) -> Vec<Entry> {
     let (galleries, smart) = library.unzip();
     let actions = available.iter().filter(|d| !not_listed(d.id)).map(|d| Entry::Action(d));
-    let topics = help::TOPICS.iter().map(Entry::Topic);
-    let settings = help::TOPICS
-        .iter()
-        .filter(|t| t.place == Some(Place::Settings) && t.show_me.is_some())
-        .map(Entry::Setting);
     let galleries = galleries.into_iter().flatten().map(|g| Entry::Gallery {
         name: g.name.clone(),
         title: g.title.clone(),
@@ -191,23 +203,18 @@ pub fn entries(available: &[&'static ActionDef], library: Option<(&[GallerySumma
         id: s.id.clone(),
         name: s.name.clone(),
     });
-    actions
-        .chain(topics)
-        .chain(settings)
-        .chain(galleries)
-        .chain(smart)
-        .collect()
+    actions.chain(galleries).chain(smart).collect()
 }
 
-/// None when `query` isn't a subsequence of `text` (case and accents folded as `help::search` folds them; spaces in
+/// None when `query` isn't a subsequence of `text` (case and accents folded by `fold`; spaces in
 /// the query are skipped); higher is better: a match at the start, at word starts, and in runs scores more.
 #[must_use]
 pub fn score(query: &str, text: &str) -> Option<u32> {
     const START: u32 = 8;
     const WORD: u32 = 4;
     const RUN: u32 = 3;
-    let q: Vec<char> = help::fold(query).chars().filter(|c| !c.is_whitespace()).collect();
-    let t: Vec<char> = help::fold(text).chars().collect();
+    let q: Vec<char> = fold(query).chars().filter(|c| !c.is_whitespace()).collect();
+    let t: Vec<char> = fold(text).chars().collect();
     if q.is_empty() {
         return Some(0);
     }
@@ -242,15 +249,13 @@ pub fn score(query: &str, text: &str) -> Option<u32> {
 }
 
 /// Indexes into `entries`, best first (ties in list order), at most `limit`. Empty query: actions in table order
-/// with the `RISKY` ones last among them, then topics, then settings; no galleries or smart folders.
+/// with the `RISKY` ones last among them; no galleries or smart folders.
 #[must_use]
 pub fn rank(query: &str, entries: &[Entry], limit: usize) -> Vec<usize> {
     if query.trim().is_empty() {
         let kind = |e: &Entry| match e {
             Entry::Action(d) if RISKY.contains(&d.id) => Some(1),
             Entry::Action(_) | Entry::Plugin { .. } => Some(0),
-            Entry::Topic(_) => Some(2),
-            Entry::Setting(_) => Some(3),
             Entry::Gallery { .. } | Entry::Smart { .. } => None,
         };
         let mut shown: Vec<(u8, usize)> = entries
@@ -330,13 +335,10 @@ mod tests {
             .iter()
             .map(|&i| match list[i] {
                 Entry::Action(_) | Entry::Plugin { .. } => 0,
-                Entry::Topic(_) => 1,
-                Entry::Setting(_) => 2,
-                Entry::Gallery { .. } | Entry::Smart { .. } => 3,
+                Entry::Gallery { .. } | Entry::Smart { .. } => 1,
             })
             .collect();
-        assert!(kinds.is_sorted(), "actions, then topics, then settings");
-        assert!(kinds.contains(&2), "some settings sections");
+        assert!(kinds.iter().all(|k| *k == 0), "actions only");
         let Entry::Action(first) = list[ranked[0]] else {
             panic!()
         };
@@ -357,13 +359,6 @@ mod tests {
             "quit, panic and the like come after every other action"
         );
         assert_eq!(rank("", &list, 3).len(), 3);
-        // a topic is found by its id and keywords too, below what its title finds
-        let quick = rank("quick", &list, LIMIT);
-        assert!(
-            quick
-                .iter()
-                .any(|&i| matches!(list[i], Entry::Topic(t) if t.id == "quick-hide"))
-        );
         assert!(rank("gal", &list, LIMIT).contains(&0), "galleries once typed for");
     }
 

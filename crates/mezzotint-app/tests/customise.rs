@@ -1008,7 +1008,6 @@ fn unfold_button_only_folded(cx: &mut TestAppContext) {
         Screen::Duplicates,
         Screen::Import,
         Screen::Rules,
-        Screen::Help(None),
     ];
     for screen in &screens {
         view.update(cx, |app, cx| app.go(screen.clone(), cx));
@@ -1054,7 +1053,7 @@ fn show_me_unfolds_and_folds_back(cx: &mut TestAppContext) {
     frames(cx);
     wait_saved(&data, cx, |p| p["sidebar"]["folded"] == json!(true));
     view.update(cx, |app, cx| {
-        app.show(mezzotint_app::help::Place::Galleries, "nav-trash", cx);
+        app.show(mezzotint_app::showme::Place::Galleries, "nav-trash", cx);
     });
     frames(cx);
     assert!(has(cx, "sidebar"), "unfolded for the ring");
@@ -1079,7 +1078,7 @@ fn show_me_unfolds_and_folds_back(cx: &mut TestAppContext) {
     assert!(has(cx, "sidebar"), "and it stays out after the ring");
     view.update(cx, MezzotintApp::toggle_sidebar);
     view.update(cx, |app, cx| {
-        app.show(mezzotint_app::help::Place::Galleries, "nav-trash", cx);
+        app.show(mezzotint_app::showme::Place::Galleries, "nav-trash", cx);
     });
     frames(cx);
     cx.executor()
@@ -1089,13 +1088,13 @@ fn show_me_unfolds_and_folds_back(cx: &mut TestAppContext) {
     assert_eq!(saved(&data)["sidebar"]["folded"], json!(true), "nothing saved");
     // a ring on a control outside the sidebar leaves it folded
     view.update(cx, |app, cx| {
-        app.show(mezzotint_app::help::Place::Galleries, "app-menu", cx);
+        app.show(mezzotint_app::showme::Place::Galleries, "app-menu", cx);
     });
     frames(cx);
     assert!(!has(cx, "sidebar"));
     // a click on the ringed row itself: the ring goes on the press, the row still takes the click
     view.update(cx, |app, cx| {
-        app.show(mezzotint_app::help::Place::Galleries, "nav-trash", cx);
+        app.show(mezzotint_app::showme::Place::Galleries, "nav-trash", cx);
     });
     frames(cx);
     click(cx, "nav-trash");
@@ -1114,7 +1113,7 @@ fn held_sidebar_goes_on_any_release(cx: &mut TestAppContext) {
     frames(cx);
     let ring_on_trash = |cx: &mut VisualTestContext| {
         view.update(cx, |app, cx| {
-            app.show(mezzotint_app::help::Place::Galleries, "nav-trash", cx);
+            app.show(mezzotint_app::showme::Place::Galleries, "nav-trash", cx);
         });
         frames(cx);
         assert!(has(cx, "sidebar"), "unfolded for the ring");

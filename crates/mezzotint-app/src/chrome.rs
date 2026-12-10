@@ -32,7 +32,7 @@ pub fn section_title(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(rems(1.125))
         .font_weight(FontWeight::SEMIBOLD)
-        // Help's labels test finds it (nothing in the app's own build)
+        // UI tests find it (nothing in the app's own build)
         .child(text.clone().test_text(text))
 }
 
@@ -64,7 +64,7 @@ pub fn toolbar(
         .truncate()
         .child(first)
         .test_support()
-        // the whole title for Help's labels test and the UI tests (nothing in the app's own build)
+        // the whole title for the UI tests (nothing in the app's own build)
         .test_text(title.clone())
         .into_any_element();
     let rest = rest.map(|rest| {
@@ -263,42 +263,42 @@ pub fn action_toggle(id: impl Into<ElementId>, action: &'static str, on: bool) -
     button.tooltip_with_action(format!("{} ({state})", def.label), &*(def.make)(), def.context)
 }
 
-/// Opens the Help topic `topic`: what a `?` link and a "Learn more" do.
-pub fn open_help(topic: &'static str) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+/// Opens the guide's page `page` (`site::GUIDE`) in the browser: what a `?` and a Learn more do.
+pub fn open_help(page: &'static str) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, window, cx| {
-        let action = crate::actions::OpenHelp { topic: topic.into() };
+        let action = crate::actions::OpenHelp { page: page.into() };
         window.dispatch_action(Box::new(action), cx);
     }
 }
 
-/// The small `?` beside a tricky control, opening its Help topic; named "Help: <title>".
+/// The small `?` beside a tricky control, opening its guide page; named "Guide: <page>".
 #[must_use]
-pub fn help_link(topic: &'static str) -> Button {
-    let title = crate::help::topic(topic).map_or(topic, |t| t.title);
-    let name = format!("Help: {title}");
-    let id = ElementId::from(SharedString::from(format!("help-{topic}")));
-    crate::qa::note(&id, crate::qa::Kind::Link, Some("app.help"));
+pub fn help_link(page: &'static str) -> Button {
+    let words = page.replace('-', " ");
+    let name = format!("Guide: {}{}", words[..1].to_uppercase(), &words[1..]);
+    let id = ElementId::from(SharedString::from(format!("help-{page}")));
+    crate::qa::note(&id, crate::qa::Kind::Link, Some("app.open_help"));
     Button::new(id)
         .icon(gpui_kit::assets::IconName::CircleQuestionMark)
         .ghost()
         .xsmall()
         .tooltip(name.clone())
         .accessibility_label(name)
-        .on_click(open_help(topic))
+        .on_click(open_help(page))
 }
 
 /// A section title with its `?` beside it.
 #[must_use]
-pub fn section_title_help(title: &'static str, topic: &'static str) -> Div {
+pub fn section_title_help(title: &'static str, page: &'static str) -> Div {
     div()
         .flex()
         .items_center()
         .gap_1()
         .child(section_title(title))
-        .child(help_link(topic))
+        .child(help_link(page))
 }
 
-/// What an empty screen says: an icon, a title, what the screen is for, then the one next step (and a Learn more).
+/// What an empty screen says: an icon, a title, what the screen is for, then the one next step (and a Learn more, to the guide).
 pub fn empty_state(
     icon: impl Into<Icon>,
     title: &str,
@@ -308,12 +308,12 @@ pub fn empty_state(
     empty(icon, title, body, actions).into_any_element()
 }
 
-/// An empty state's quiet link to the Help topic that says more.
+/// An empty state's quiet link to the guide's page that says more, in the browser.
 #[must_use]
-pub fn learn_more(topic: &'static str) -> Button {
-    let id = ElementId::from(SharedString::from(format!("learn-{topic}")));
-    crate::qa::note(&id, crate::qa::Kind::Link, Some("app.help"));
-    Button::new(id).label("Learn more").link().on_click(open_help(topic))
+pub fn learn_more(page: &'static str) -> Button {
+    let id = ElementId::from(SharedString::from(format!("learn-{page}")));
+    crate::qa::note(&id, crate::qa::Kind::Link, Some("app.open_help"));
+    Button::new(id).label("Learn more").link().on_click(open_help(page))
 }
 
 /// The bar that stands in for a grid's toolbar buttons while picking: the most used actions with their names, a
@@ -601,7 +601,7 @@ pub fn centred_card(
                         div()
                             .text_size(rems(1.5))
                             .font_weight(FontWeight::SEMIBOLD)
-                            // Help's labels test finds it (nothing in the app's own build)
+                            // UI tests find it (nothing in the app's own build)
                             .child(SharedString::from(title.to_string()).test_text(title.to_string())),
                     )
                     .children(children)

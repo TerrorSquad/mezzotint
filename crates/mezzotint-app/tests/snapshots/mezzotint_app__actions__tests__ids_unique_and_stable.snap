@@ -16,7 +16,6 @@ app.zoom_in
 app.zoom_out
 app.zoom_reset
 app.open_help
-app.show_me
 app.tours
 help.start_tour
 galleries.search

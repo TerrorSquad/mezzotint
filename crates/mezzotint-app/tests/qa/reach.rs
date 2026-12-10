@@ -26,8 +26,8 @@ const N: usize = 3;
 const BURIED_OK: &[(&str, &str)] = &[
     (
         "app.tours",
-        "Take a tour… only opens Help at its Tours, which Help (one click from anywhere) lists first and starts \
-         from its rows; the palette and the Help menu run it from anywhere",
+        "Take a tour… only opens the Tours card, whose rows start a tour; the palette, the ☰ menu's Help group and \
+         the first start's welcome run it from anywhere",
     ),
     (
         "about.open",
@@ -71,7 +71,7 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
 /// route that makes it, as well as from the screens they apply to.
 const ENABLED_BY: &[(&str, &str)] = &[
     ("edit.redo", "undone"),
-    ("app.back", "help"),
+    ("app.back", "keys"),
     ("library.hide_again", "revealed"),
     ("selection.unhide", "marked picked"),
     ("selection.unmark_safe", "marked picked"),
@@ -239,7 +239,11 @@ fn run(w: &mut World, id: &str) {
 
 fn extra_routes() -> Vec<Route> {
     vec![
-        route("help", |w| w.go(Screen::Help(None))),
+        // the cheat-sheet up over Galleries: what Esc (`app.back`) closes
+        route("keys", |w| {
+            w.go(Screen::Galleries);
+            run(w, "app.keys");
+        }),
         // `go` alone shows the editor's placeholder: New definition makes it
         route("site editor open", |w| {
             w.go(Screen::Downloads);
@@ -916,7 +920,7 @@ fn everything_in_palette(cx: &mut TestAppContext) {
 }
 
 /// The actions `nothing_buried_*` measure. The palette's unlisted rows act on one item by its id (a collection, a
-/// rule, a Help topic): each is reached at that item's row or link, not as a command of its own.
+/// rule, a guide page): each is reached at that item's row or link, not as a command of its own.
 fn measured_ids() -> impl Iterator<Item = &'static ActionDef> {
     actions::ACTIONS
         .iter()
@@ -931,7 +935,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         &[
             "galleries",
             "gallery",
-            "help",
+            "keys",
             "undone",
             "revealed",
             "trash",

@@ -46,7 +46,6 @@ pub fn screen_name(screen: &Screen) -> &'static str {
         Screen::Search(_) => "search",
         Screen::Downloads => "downloads",
         Screen::Settings => "settings",
-        Screen::Help(_) => "help",
         Screen::Trash => "trash",
         Screen::History => "history",
         Screen::Log => "log",

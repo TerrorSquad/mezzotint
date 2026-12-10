@@ -151,7 +151,7 @@ fn routes() -> Vec<Route> {
         crawl::settings_routes(),
         crawl::downloads_routes(),
         crawl::plugins_rules_routes(),
-        crawl::help_routes(),
+        crawl::tour_routes(),
         crawl::dialog_routes(),
     ]
     .concat()
