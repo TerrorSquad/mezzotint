@@ -160,6 +160,7 @@ ruling 2026-11-29).
   **Dismiss**; never a notification, never under the cover, never in the title.
 - **Release notes is the second place the window opens a browser,** after Open the source page: `html_url` only,
   one open per click, through the same path as `listing::web_page`.
+  (Amended by [0036](0036-guide-on-the-site.md): the guide and What's new on the website are the third.)
 
 ### 6. Settings › About
 

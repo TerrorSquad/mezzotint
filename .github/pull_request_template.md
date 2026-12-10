@@ -3,7 +3,7 @@
 ## Checklist
 
 - [ ] `mise run check` is green
-- [ ] Help and `WHATS_NEW` are updated for any visible change
+- [ ] The guide (`docs/guide/`) is updated for any visible change
 - [ ] An ADR in `docs/adr/` records any significant decision
 - [ ] A test holds every new behaviour
 - [ ] No secrets, personal paths, real site addresses or private pictures in the diff

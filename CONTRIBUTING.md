@@ -66,7 +66,8 @@ it (`mise run check` runs `tools/check-dist.sh`, which fails when they disagree)
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): …`, `fix(app): …`).
 - **Significant decisions** are recorded as an ADR in [docs/adr/](docs/adr/README.md).
 - **Every behaviour gets a test.** Comments say why, in plain English.
-- **Every visible change** updates its Help topic and gets a plain line in `WHATS_NEW` (`crates/mezzotint-app/src/help.rs`).
+- **Every visible change** updates its page of the guide, in Markdown under `docs/guide/` (`mise run site` builds
+  it); the changelog is What's new.
 - **The window's QA rules** (CLAUDE.md, "QA (M32)"): a clickable control goes through a `chrome` helper; a new
   screen, Settings page or dialog action is a route in the crawler; a new user task gets a `.walk` script and a click
   budget; labels follow the copy lint's lists.
