@@ -5,6 +5,8 @@ key ctrl+k
 type switch library
 shot palette
 key Return
+shot start
+click start-open
 pick library
 wait nav-galleries
 shot switched

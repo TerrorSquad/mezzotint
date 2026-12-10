@@ -132,12 +132,12 @@ fn first_run_asks_for_folder(cx: &mut TestAppContext) {
     let e = env(d.path(), &[]);
     let (view, cx) = start(cx, e.clone());
     let suggestion = d.path().join("Pictures/Mezzotint");
-    assert_eq!(screen(&view, cx), Screen::ChooseFolder { suggestion });
+    assert!(matches!(screen(&view, cx), Screen::Start(s) if s.suggestion == suggestion && s.first_run));
 
     // through the real button, so the screen renders and is wired
     cx.update(|window, cx| {
         window.render_frame(cx);
-        window.click("choose-folder", cx);
+        window.click("start-open", cx);
     });
     let picked = data.clone();
     cx.simulate_path_prompt_response(move |options| {
@@ -278,12 +278,10 @@ fn missing_folder_is_reported(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let x = d.path().join("x");
     let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", x.to_str().unwrap())]));
-    assert_eq!(
-        screen(&view, cx),
-        Screen::Problem(format!(
-            "The library folder {} isn't there. Is the drive plugged in?",
-            x.display()
-        ))
+    assert!(
+        matches!(screen(&view, cx), Screen::Start(ref s) if s.missing == Some((x.clone(), mezzotint_core::paths::Missing::Moved))),
+        "{:?}",
+        screen(&view, cx)
     );
     assert!(!x.exists());
 }
@@ -319,7 +317,7 @@ fn overlapping_opens_keep_the_last(cx: &mut TestAppContext) {
         app.open(d.path().join("gone"), cx);
     });
     cx.run_until_parked();
-    assert!(matches!(screen(&view, cx), Screen::Problem(_)));
+    assert!(matches!(screen(&view, cx), Screen::Start(_)));
 }
 
 /// After a failed open the sidebar is gone: nothing leads back to the old library.
@@ -339,7 +337,7 @@ fn failed_open_forgets_the_old_library(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update(cx, |app, cx| app.open(d.path().join("gone"), cx));
     cx.run_until_parked();
-    assert!(matches!(screen(&view, cx), Screen::Problem(_)));
+    assert!(matches!(screen(&view, cx), Screen::Start(_)));
     assert_eq!(library_dir(&view, cx), None, "any other error forgets it");
 }
 

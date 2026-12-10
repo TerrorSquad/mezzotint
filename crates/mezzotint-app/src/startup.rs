@@ -124,9 +124,15 @@ pub fn data_dir(env: &impl Fn(&str) -> Option<String>, remembered: Option<PathBu
     match data_dir_from_env(env).or(remembered) {
         Some(dir) => DataDir::Found(dir),
         None => DataDir::Ask {
-            suggestion: PathBuf::from(env("HOME").unwrap_or_default()).join("Pictures/Mezzotint"),
+            suggestion: suggestion(env),
         },
     }
+}
+
+/// Where **Start a new library** proposes one: `Mezzotint` in the OS pictures folder.
+#[must_use]
+pub fn suggestion(env: &impl Fn(&str) -> Option<String>) -> PathBuf {
+    PathBuf::from(env("HOME").unwrap_or_default()).join("Pictures/Mezzotint")
 }
 
 /// `MEZZOTINT_KEY`, `MEZZOTINT_ENV_FILE` or a `.env` (the first valid key wins), else the keychain. Env always comes first, so a key in the keychain never overrides one the user set in the shell.

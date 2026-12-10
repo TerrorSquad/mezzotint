@@ -1618,7 +1618,7 @@ fn encrypt_a_new_library(cx: &mut TestAppContext) {
     keychain(cx);
     let (view, cx) = start(cx, env(d.path(), &[]));
     frames(cx);
-    click(cx, "new-library");
+    click(cx, "start-new");
     let data = d.path().join("Pictures/Mezzotint");
     assert!(!data.join("images").exists(), "no galleries folder yet");
     cx.simulate_resize(gpui_kit::size(gpui_kit::px(1280.), gpui_kit::px(2850.)));

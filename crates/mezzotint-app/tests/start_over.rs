@@ -126,7 +126,7 @@ fn confirm(cx: &mut VisualTestContext, view: &Entity<MezzotintApp>) {
 }
 
 fn choose_folder(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> bool {
-    view.read_with(cx, |a, _| matches!(a.screen, Screen::ChooseFolder { .. }))
+    view.read_with(cx, |a, _| matches!(a.screen, Screen::Start(_)))
 }
 
 #[gpui_kit::test]
@@ -432,11 +432,11 @@ fn reopen_after_start_over(cx: &mut TestAppContext) {
     type_in(cx, &dialog, false, "start over");
     confirm(cx, &view);
     let suggested = view.read_with(cx, |a, _| match &a.screen {
-        Screen::ChooseFolder { suggestion, .. } => Some(suggestion.clone()),
+        Screen::Start(s) => Some(s.suggestion.clone()),
         _ => None,
     });
     assert_eq!(suggested.as_deref(), Some(data.as_path()), "the same folder suggested");
-    click(cx, "use-folder");
+    click(cx, "start-this");
     until(cx, &view, |a, cx| {
         a.library.is_some() && a.galleries.as_ref().is_some_and(|g| g.read(cx).list.len() == 2)
     });
@@ -524,6 +524,8 @@ fn switch_library_with_no_library_open(cx: &mut TestAppContext) {
     let (_data, view, cx) = key_needed(cx, home.path());
     let ran = cx.update(|window, cx| mezzotint_app::actions::run("library.switch", window, cx));
     assert!(ran, "Switch library… on Key needed");
+    frames(cx);
+    click(cx, "start-open");
     let other = library(&home.path().join("other"), None, &[("gamma", 1)]);
     cx.simulate_path_prompt_response(move |_| Some(vec![other]));
     until(cx, &view, |a, _| a.library.is_some());

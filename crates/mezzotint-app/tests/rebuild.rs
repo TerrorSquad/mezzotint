@@ -338,20 +338,15 @@ fn cover_closes_the_dialog(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.rebuild.is_none()), "Esc closed it");
 }
 
-/// Choose folder's **Rebuild from a file…** makes the new library first, then the dialog opens on it.
+/// The start screen's **Rebuild from a file…** makes the new library first, then the dialog opens on it.
 #[gpui_kit::test]
 fn first_screen_makes_a_library_then_asks_for_the_file(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let (view, cx) = start(cx, env(d.path(), &[]));
     frames(cx);
     let suggestion = d.path().join("Pictures/Mezzotint");
-    assert_eq!(
-        view.read_with(cx, |a, _| a.screen.clone()),
-        Screen::ChooseFolder {
-            suggestion: suggestion.clone()
-        }
-    );
-    click(cx, "rebuild-from-file");
+    assert!(matches!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Start(s) if s.suggestion == suggestion));
+    click(cx, "start-rebuild");
     frames(cx);
     assert!(suggestion.is_dir(), "the new library was made");
     assert!(view.read_with(cx, |a, _| a.library.is_some()));

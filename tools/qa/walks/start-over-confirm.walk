@@ -7,8 +7,8 @@ key Return
 shot start-over
 type start over
 click start-over-confirm
-wait use-folder
-shot choose-folder
-click use-folder
+wait start-this
+shot start
+click start-this
 wait nav-galleries
 shot reopened

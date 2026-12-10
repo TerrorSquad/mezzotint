@@ -1,4 +1,5 @@
-//! The screens before a library is open (Choose folder, Key needed, a problem) and small shared pieces.
+//! The screens before a library is open (Key needed, a problem) and small shared pieces; the start screen is
+//! `start_screen.rs`.
 
 use crate::actions::Help;
 use crate::app::MezzotintApp;
@@ -20,10 +21,7 @@ use std::path::Path;
 pub fn problem_text(e: &LibraryError) -> String {
     match e {
         LibraryError::OutOfSight => crate::out_of_sight::NOT_AVAILABLE.into(),
-        LibraryError::NotFound(p) => format!(
-            "The library folder {} isn't there. Is the drive plugged in?",
-            p.display()
-        ),
+        LibraryError::NotFound(p) => format!("Mezzotint can't find {}. {}", p.display(), crate::start_screen::MOVED),
         LibraryError::Unplugged(p) => {
             format!(
                 "The pictures folder {} isn't there. Is the drive plugged in?",
@@ -278,7 +276,7 @@ pub fn updated_card(cx: &mut Context<MezzotintApp>) -> AnyElement {
 
 /// A startup card's quiet links to the guide on the site (an outside page, so drawn as links); Key needed adds the
 /// encryption page.
-fn help_links(encryption: bool) -> AnyElement {
+pub(crate) fn help_links(encryption: bool) -> AnyElement {
     let encryption = encryption.then(|| {
         chrome::button("help-encryption", crate::qa::Kind::Link)
             .label("What does encryption protect?")
@@ -299,68 +297,9 @@ fn help_links(encryption: bool) -> AnyElement {
         .into_any_element()
 }
 
-/// What Choose folder says a library is, in one line (M31 decision 1.1).
+/// What the first start says a library is, in one line (M31 decision 1.1).
 pub const LIBRARY_IS: &str = "A library is a folder where Mezzotint keeps your galleries and pictures. Start a new one in \
                               the folder below, or open one you already have.";
-
-/// The first-start card: two plain choices, **Start a new library** in the suggested folder (made on the click) and
-/// **Open a library…** (the folder picker). A suggestion that is a library already there (the folder Start over
-/// left) is offered where it is, never moved or copied.
-pub fn choose_folder(suggestion: &Path, cx: &mut Context<MezzotintApp>) -> AnyElement {
-    let suggested = suggestion.to_path_buf();
-    // a folder that already holds a library (the one Start over left, with its galleries) is opened, not started
-    let existing = ["images", mezzotint_core::paths::OWN_DIR]
-        .iter()
-        .any(|d| suggestion.join(d).is_dir());
-    let (title, intro, open_label) = if existing {
-        (
-            "Open your library",
-            "Your library is in this folder. It stays where it is: nothing is moved or copied.",
-            "Open another library\u{2026}",
-        )
-    } else {
-        ("Your library", LIBRARY_IS, "Open a library\u{2026}")
-    };
-    // the same new library (or the one already there), then Open rebuild file…'s dialog once it is open
-    let rebuild_into = suggestion.to_path_buf();
-    let rebuild = chrome::button("rebuild-from-file", crate::qa::Kind::Button)
-        .label("Rebuild from a file\u{2026}")
-        .ghost()
-        .on_click(cx.listener(move |app, _, _, cx| {
-            app.rebuild_after_open = true;
-            if existing {
-                app.open(rebuild_into.clone(), cx);
-            } else {
-                app.start_new_library(rebuild_into.clone(), cx);
-            }
-        }));
-    let main = if existing {
-        chrome::button("use-folder", crate::qa::Kind::Button)
-            .label("Open this library")
-            .primary()
-            .on_click(cx.listener(move |app, _, _, cx| app.open(suggested.clone(), cx)))
-    } else {
-        chrome::button("new-library", crate::qa::Kind::Button)
-            .label("Start a new library")
-            .primary()
-            .on_click(cx.listener(move |app, _, _, cx| app.start_new_library(suggested.clone(), cx)))
-    };
-    let children = [
-        div().child(chrome::text(intro)).into_any_element(),
-        chrome::path_box(suggestion.display().to_string(), cx),
-        chrome::button_row(vec![
-            chrome::button("choose-folder", crate::qa::Kind::Button)
-                .label(open_label)
-                .outline()
-                .on_click(cx.listener(|app, _, _, cx| app.choose_folder(cx))),
-            main,
-        ]),
-        // a third, rarer choice on its own row, so the two usual ones keep the line together
-        chrome::button_row(vec![rebuild]),
-        help_links(false),
-    ];
-    chrome::centred_card(IconName::FolderOpen, title, children, cx)
-}
 
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the screen's state, as `MezzotintApp` holds it
 pub fn key_needed(

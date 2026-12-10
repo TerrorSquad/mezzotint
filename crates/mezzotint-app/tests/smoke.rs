@@ -949,9 +949,9 @@ fn locked_and_first_run_screens() {
     let mut shot = Shot::start(env(&home, &[])).unwrap();
     assert!(matches!(
         shot.app.read_with(&shot.cx, |app, _| app.screen.clone()),
-        Screen::ChooseFolder { .. }
+        Screen::Start(_)
     ));
-    shot.twins("choose-folder");
+    shot.twins("start-first");
 
     let empty = library(&d.path().join("empty"), None, &[]);
     let mut shot = Shot::start(env(d.path(), &[("DATA_DIR", empty.to_str().unwrap())])).unwrap();

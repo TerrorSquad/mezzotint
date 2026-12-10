@@ -509,7 +509,7 @@ fn panic_during_first_open_locks(cx: &mut TestAppContext) {
     let f = fixture(Some(K1));
     // no folder yet: the window asks for one
     let (view, cx) = start(cx, env(f.d.path(), &[("MEZZOTINT_KEY", K1)]));
-    assert!(view.read_with(cx, |app, _| matches!(app.screen, Screen::ChooseFolder { .. })));
+    assert!(view.read_with(cx, |app, _| matches!(app.screen, Screen::Start(_))));
     let data = f.data.clone();
     view.update(cx, |app, cx| app.open(data, cx));
     assert!(view.read_with(cx, |app, _| app.library.is_none() && app.busy));

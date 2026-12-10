@@ -1441,7 +1441,7 @@ fn crawl_group(cx: &mut TestAppContext, group: &str, key: Option<&str>, routes: 
 fn routes_cover_every_screen() {
     fn covered(screen: &Screen) -> &'static str {
         match screen {
-            Screen::ChooseFolder { .. } => "crawl_closed: choose folder",
+            Screen::Start(_) => "crawl_closed: start",
             Screen::KeyNeeded { .. } => "crawl_closed: key needed",
             Screen::Problem(_) => "crawl_closed: problem",
             Screen::Converting => "crawl_closed: converting",
@@ -1654,12 +1654,8 @@ fn crawl_closed(cx: &mut TestAppContext) {
         // problem card) and Open a library…
         route("choose folder", |w| {
             w.view.update(w.cx, |a, cx| {
-                a.go(
-                    Screen::ChooseFolder {
-                        suggestion: PathBuf::from("/nowhere/Mezzotint"),
-                    },
-                    cx,
-                );
+                let s = a.start(None, true, PathBuf::from("/nowhere/Mezzotint"));
+                a.go(s, cx);
             });
             frames(w.cx);
         }),
@@ -1669,7 +1665,8 @@ fn crawl_closed(cx: &mut TestAppContext) {
             let there = w.data.with_file_name("there");
             std::fs::create_dir_all(there.join("mezzotint")).unwrap();
             w.view.update(w.cx, |a, cx| {
-                a.go(Screen::ChooseFolder { suggestion: there }, cx);
+                let s = a.start(None, true, there);
+                a.go(s, cx);
             });
             frames(w.cx);
         }),
