@@ -584,6 +584,9 @@ pub fn locked_says(said: SharedString) -> SharedString {
     }
 }
 
+/// The Locked screen's line under the passphrase field, over **Use the recovery key**.
+pub const FORGOT_PASSPHRASE: &str = "Forgot your passphrase? Use the recovery key instead.";
+
 /// Key needed after an auto-lock: the key field and Unlock, and nothing of the library (no names, no counts). Only a
 /// typed key, or the keychain item the OS checks the person for first, opens it again.
 fn locked(
@@ -603,6 +606,17 @@ fn locked(
             .into_any_element(),
         key_field(input, label),
     ];
+    // the one question a locked screen raises, answered here: the guide can't open while locked (ADR 0036), and
+    // the way out is the link just below
+    if has_passphrase && label == crate::app::PASSPHRASE_PLACEHOLDER {
+        children.push(
+            div()
+                .id("forgot-passphrase")
+                .test_support()
+                .child(chrome::meta(FORGOT_PASSPHRASE, cx))
+                .into_any_element(),
+        );
+    }
     children.extend(switch_link(label, has_passphrase, cx));
     children.extend(said.map(|s| {
         div()

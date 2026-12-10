@@ -1047,6 +1047,38 @@ fn welcome_before_whats_new(cx: &mut TestAppContext) {
     assert!(exists(cx, "whats-new-notice") && !exists(cx, "welcome"));
 }
 
+/// The Locked screen answers its one question in place: the guide can't open while locked, so a line under the
+/// passphrase field points at **Use the recovery key** just below it. Only a library with a passphrase shows it.
+#[gpui_kit::test]
+fn locked_forgot_passphrase(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), Some(K1), &[("alpha", 2)]);
+    {
+        let (view, cx) = start(
+            cx,
+            env(d.path(), &[("DATA_DIR", data.to_str().unwrap()), ("MEZZOTINT_KEY", K1)]),
+        );
+        frames(cx);
+        view.update(cx, MezzotintApp::lock);
+        frames(cx);
+        assert!(!exists(cx, "forgot-passphrase"), "no passphrase, nothing to forget");
+    }
+    let fast = mezzotint_core::passphrase::Params { m_kib: 64, t: 1, p: 1 };
+    let key = mezzotint_core::key::Key::parse(K1).unwrap();
+    mezzotint_core::passphrase::set(&data, &key, "a passphrase to forget", fast).unwrap();
+    let vars = [("DATA_DIR", data.to_str().unwrap()), ("MEZZOTINT_KEY", K1)];
+    let (view, cx) = start(cx, env(d.path(), &vars));
+    frames(cx);
+    view.update(cx, MezzotintApp::lock);
+    frames(cx);
+    assert!(painted(cx).contains(mezzotint_app::screens::FORGOT_PASSPHRASE));
+    assert!(exists(cx, "key-use-recovery"), "the way it points at is there");
+    // and it goes once the field takes the recovery key
+    click(cx, "key-use-recovery");
+    assert!(!exists(cx, "forgot-passphrase"));
+    assert_eq!(cx.opened_url(), None, "nothing opened while locked");
+}
+
 /// The threat model (docs/security/threat-model.md) is the long form of the guide's Encryption page: the facts they
 /// share read the same in both, and match the code. One changing alone is the likely failure (ADR 0027).
 #[test]
