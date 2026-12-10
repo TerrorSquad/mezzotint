@@ -178,6 +178,11 @@ fn show_me_targets_drawn_keyed(cx: &mut TestAppContext) {
 /// Each must still be a label of its topic, so this list can't outlive the text.
 const ELSEWHERE: &[(&str, &str, &str)] = &[
     (
+        "sign-ins",
+        "Forget",
+        "Settings › Sign-ins, on a site's row once the jar holds one (empty_import_list_and_forget, tests/sign_ins.rs)",
+    ),
+    (
         "start-over",
         "Also remove my site definitions",
         "the Start over dialog (start_over_flow, tests/start_over.rs)",

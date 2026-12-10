@@ -298,7 +298,7 @@ async fn captcha_folder_page_stops() {
         r.error,
         Some(format!(
             "The site showed a captcha instead of the folder page (found a captcha box (g-recaptcha) on the page), \
-             on {}. Try again later with Carry on.",
+             on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
             e.url(PAGE2)
         ))
     );
@@ -331,9 +331,9 @@ async fn suspects_in_a_row_stop() {
     assert_eq!(
         r.error,
         Some(format!(
-            "3 photos in a row showed no gallery ({CAPTCHA_SIGN}): the site may be showing a check, on {}. Try \
-             again later with Carry on.",
-            e.url("/photo/703?captcha=1")
+            "3 photos in a row showed no gallery ({CAPTCHA_SIGN}): the site may be showing a check, on {}. {}",
+            e.url("/photo/703?captcha=1"),
+            mezzotint_core::download::favourites::read::CHECK_ADVICE
         ))
     );
     let s = e.state(CAPTCHA);
@@ -403,7 +403,7 @@ async fn emptied_folder_is_a_check_once() {
     e.site.set(|k| k.folder_empty = true);
     let want = format!(
         "The folder showed no photos, though it had some before: the site may be showing a check, or the folder is \
-         now empty (then Forget this folder to start over), on {}. Try again later with Carry on.",
+         now empty (then Forget this folder to start over), on {}. Try again later with Carry on. A sign-in from Settings › Sign-ins may get past it.",
         e.url(FOLDER)
     );
     let r = e.read(FOLDER).await;

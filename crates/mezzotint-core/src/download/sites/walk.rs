@@ -30,7 +30,8 @@ pub const MAX_LISTED: usize = 10_000;
 /// The most pages one listing read follows.
 pub const MAX_LISTING_PAGES: u32 = 50;
 /// A failed item's words when the site shows no full size: never a sample in its place.
-pub const GUESTS: &str = "The site doesn't show this picture's full size to guests";
+pub const GUESTS: &str =
+    "The site doesn't show this picture's full size to guests: a sign-in from Settings › Sign-ins may help";
 
 /// What a Test of a definition found, from at most three page requests (never a picture or thumbnail).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
