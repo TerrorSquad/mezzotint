@@ -84,6 +84,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "mezzotint-plugin-psd"
+version = "0.1.0"
+dependencies = [
+ "psd",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "prettyplease"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -166,14 +174,6 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
-]
-
-[[package]]
-name = "stillroom-plugin-psd"
-version = "0.1.0"
-dependencies = [
- "psd",
- "wit-bindgen",
 ]
 
 [[package]]

@@ -21,7 +21,7 @@ fn manifest(permissions: &str, hosts: Option<&str>) -> String {
 /// A component carrying `manifest` and importing nothing.
 fn component(manifest: &str) -> Vec<u8> {
     let escaped = manifest.replace('"', "\\\"").replace('\n', "\\n");
-    wat::parse_str(format!(r#"(component (@custom "stillroom-plugin" "{escaped}"))"#)).unwrap()
+    wat::parse_str(format!(r#"(component (@custom "mezzotint-plugin" "{escaped}"))"#)).unwrap()
 }
 
 fn library() -> (tempfile::TempDir, PathBuf, OpenLibrary) {

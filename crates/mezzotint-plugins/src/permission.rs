@@ -76,7 +76,7 @@ impl FromStr for Permission {
 }
 
 /// The WIT package every interface lives in, and its version.
-pub const PACKAGE: &str = "stillroom:plugin";
+pub const PACKAGE: &str = "mezzotint:plugin";
 pub const VERSION: &str = "0.1.0";
 
 /// What importing an interface needs.
@@ -102,7 +102,7 @@ pub const IMPORTS: &[(&str, Need)] = &[
 /// The hooks a plugin exports (never imports).
 pub const HOOKS: &[&str] = &["picture-action", "importer", "exporter", "decoder", "site"];
 
-/// The full name a component uses for one of our interfaces: `stillroom:plugin/library@0.1.0`.
+/// The full name a component uses for one of our interfaces: `mezzotint:plugin/library@0.1.0`.
 #[must_use]
 pub fn qualified(interface: &str) -> String {
     format!("{PACKAGE}/{interface}@{VERSION}")

@@ -1,4 +1,4 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// A hook: one of the manifest's actions run on the pictures or galleries it was invoked on.
 interface picture-action {

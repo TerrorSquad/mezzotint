@@ -1,6 +1,6 @@
 [package]
-name = "stillroom-plugin-crop"
-description = "A first-party example Stillroom plugin: Crop to square and Trim borders, each a new picture in the same gallery"
+name = "mezzotint-plugin-crop"
+description = "A first-party example Mezzotint plugin: Crop to square and Trim borders, each a new picture in the same gallery"
 edition = "2024"
 version = "0.1.0"
 license = "GPL-3.0-or-later"

@@ -16,7 +16,7 @@ sysroot="$(rustc --print sysroot)"
 commit="$(rustc -vV | sed -n 's/^commit-hash: //p')"
 # CARGO_ENCODED_RUSTFLAGS, not RUSTFLAGS: it wins over a RUSTFLAGS from mise.local.toml (mise's shim sets that
 # again for the inner cargo), whose native linker flags rust-lld refuses
-flags="--remap-path-prefix=$root=/stillroom --remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$sysroot=/rustc \
+flags="--remap-path-prefix=$root=/mezzotint --remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$sysroot=/rustc \
 --remap-path-prefix=$sysroot/lib/rustlib/src/rust=/rustc/$commit"
 
 cargo build --quiet -p mezzotint-plugins --bin embed-manifest --manifest-path "$root/Cargo.toml"
@@ -29,7 +29,7 @@ build() {
   shift 2
   CARGO_ENCODED_RUSTFLAGS="$(printf %s "$flags" | tr " " "\037")" CARGO_TARGET_DIR="$target/plugins/$name" cargo build --quiet --release --locked \
     --target wasm32-unknown-unknown --manifest-path "$root/plugins/$dir/Cargo.toml" "$@"
-  core="$target/plugins/$name/wasm32-unknown-unknown/release/stillroom_plugin_$dir.wasm"
+  core="$target/plugins/$name/wasm32-unknown-unknown/release/mezzotint_plugin_$dir.wasm"
   wasm-tools component new "$core" -o "$target/plugins/$name/component.wasm"
   "$embed" "$target/plugins/$name/component.wasm" "$root/plugins/$dir/manifest.toml" "$out/$name.wasm"
 }

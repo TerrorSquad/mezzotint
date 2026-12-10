@@ -1,6 +1,6 @@
 [package]
-name = "stillroom-plugin-cbz-import"
-description = "A first-party example Stillroom plugin: imports a .cbz or .zip comic archive as one gallery"
+name = "mezzotint-plugin-cbz-import"
+description = "A first-party example Mezzotint plugin: imports a .cbz or .zip comic archive as one gallery"
 edition = "2024"
 version = "0.1.0"
 license = "GPL-3.0-or-later"

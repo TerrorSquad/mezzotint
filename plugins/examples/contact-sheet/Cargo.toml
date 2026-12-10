@@ -1,6 +1,6 @@
 [package]
-name = "stillroom-plugin-contact-sheet"
-description = "A first-party example Stillroom plugin: contact sheets of the chosen galleries as PNG pages"
+name = "mezzotint-plugin-contact-sheet"
+description = "A first-party example Mezzotint plugin: contact sheets of the chosen galleries as PNG pages"
 edition = "2024"
 version = "0.1.0"
 license = "GPL-3.0-or-later"

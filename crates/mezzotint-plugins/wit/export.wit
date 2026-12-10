@@ -1,4 +1,4 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// `files.export`: a file into the folder the owner picked in the Export dialog. A name is one plain file name: no
 /// separator, no `..`, no leading dot; a taken name gets " (2)".

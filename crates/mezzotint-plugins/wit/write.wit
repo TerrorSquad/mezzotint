@@ -1,4 +1,4 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// `library.write`: organising writes and new pictures, collected by the host and applied as one undoable edit
 /// after the call returns ok. No deletes of any kind.

@@ -48,7 +48,7 @@ fn component(id: &str, version: &str, permissions: &[&str], imports: &str) -> Ve
         asked.join(", ")
     );
     wat::parse_str(format!(
-        r#"(component (@custom "stillroom-plugin" "{manifest}") {imports})"#
+        r#"(component (@custom "mezzotint-plugin" "{manifest}") {imports})"#
     ))
     .unwrap()
 }
@@ -145,7 +145,7 @@ fn undeclared_import_refused() {
     let rt = Runtime::new().unwrap();
     let (_d, data) = library(None);
     let _lib = open(&data, None).unwrap();
-    let import = r#"(import "stillroom:plugin/library@0.1.0" (instance))"#;
+    let import = r#"(import "mezzotint:plugin/library@0.1.0" (instance))"#;
     let err = grants::install(&rt, component("peek", "1", &[], import)).err().unwrap();
     assert!(
         matches!(err, GrantsError::Load(LoadError::Import(Undeclared::NotDeclared { permission, .. }))

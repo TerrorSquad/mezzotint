@@ -1,6 +1,6 @@
 [package]
-name = "stillroom-plugin-sample"
-description = "Stillroom's sample plugin, a test fixture (tools/plugin-fixture.sh builds it into crates/stillroom-plugins/tests/fixtures/)"
+name = "mezzotint-plugin-sample"
+description = "Mezzotint's sample plugin, a test fixture (tools/plugin-fixture.sh builds it into crates/mezzotint-plugins/tests/fixtures/)"
 edition = "2024"
 version = "0.1.0"
 license = "GPL-3.0-or-later"

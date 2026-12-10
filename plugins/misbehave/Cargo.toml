@@ -1,6 +1,6 @@
 [package]
-name = "stillroom-plugin-misbehave"
-description = "Stillroom's misbehave plugin, a test fixture (tools/plugin-fixture.sh builds it into crates/stillroom-plugins/tests/fixtures/)"
+name = "mezzotint-plugin-misbehave"
+description = "Mezzotint's misbehave plugin, a test fixture (tools/plugin-fixture.sh builds it into crates/mezzotint-plugins/tests/fixtures/)"
 edition = "2024"
 version = "0.1.0"
 license = "GPL-3.0-or-later"

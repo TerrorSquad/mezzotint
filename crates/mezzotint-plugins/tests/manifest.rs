@@ -158,7 +158,7 @@ fn undeclared_interface_refused() {
         Err(Undeclared::NotOffered(_))
     ));
     assert!(matches!(
-        m.imports_allowed(&["stillroom:plugin/library@9.0.0"]),
+        m.imports_allowed(&["mezzotint:plugin/library@9.0.0"]),
         Err(Undeclared::Newer(_))
     ));
     assert_eq!(

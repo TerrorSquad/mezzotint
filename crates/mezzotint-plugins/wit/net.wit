@@ -1,8 +1,8 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
-/// `net`: one page from a site the owner granted, through Stillroom's polite downloader (its lanes, gaps,
+/// `net`: one page from a site the owner granted, through Mezzotint's polite downloader (its lanes, gaps,
 /// robots.txt, Retry-After and private-network guard). GET only; no headers in or out, no cookies; a redirect to a
-/// host not granted isn't followed. Never pictures: a plugin returns their addresses and Stillroom fetches them.
+/// host not granted isn't followed. Never pictures: a plugin returns their addresses and Mezzotint fetches them.
 interface net {
   enum fetch-kind {
     /// Asks for HTML.

@@ -1,4 +1,4 @@
-//! Stillroom's sample plugin (ADR 0023): the one every plugin test runs, and the shape `docs/plugins.md` shows.
+//! Mezzotint's sample plugin (ADR 0023): the one every plugin test runs, and the shape `docs/plugins.md` shows.
 //! Two picture actions ("Tag as landscape", "Mirror copy"), a gallery action reading one page through `net`
 //! ("Fetch example.org"), an importer of a `list.txt` folder, an exporter writing an `index.html` page and a toy
 //! decoder for binary PPM (`P6`, plain and tiny, M25). Built by `tools/plugin-fixture.sh`.
@@ -9,14 +9,14 @@
 use std::fmt::Write as _;
 use std::io::Cursor;
 
-use exports::stillroom::plugin::decoder::{self, Image};
-use exports::stillroom::plugin::exporter;
-use exports::stillroom::plugin::importer::{self, NewGallery, PictureFrom};
-use exports::stillroom::plugin::picture_action::{self, Target};
-use exports::stillroom::plugin::site::{self, GalleryAnswer, Page, PageRequest, PictureRef, SiteAnswer};
-use stillroom::plugin::net::{self, FetchKind, NetError};
-use stillroom::plugin::types::{Error, Gallery};
-use stillroom::plugin::{export, import, library, pictures, write};
+use exports::mezzotint::plugin::decoder::{self, Image};
+use exports::mezzotint::plugin::exporter;
+use exports::mezzotint::plugin::importer::{self, NewGallery, PictureFrom};
+use exports::mezzotint::plugin::picture_action::{self, Target};
+use exports::mezzotint::plugin::site::{self, GalleryAnswer, Page, PageRequest, PictureRef, SiteAnswer};
+use mezzotint::plugin::net::{self, FetchKind, NetError};
+use mezzotint::plugin::types::{Error, Gallery};
+use mezzotint::plugin::{export, import, library, pictures, write};
 
 wit_bindgen::generate!({
     path: "../../crates/mezzotint-plugins/wit",

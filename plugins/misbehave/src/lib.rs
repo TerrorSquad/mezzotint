@@ -11,12 +11,12 @@
 use std::hint::black_box;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use exports::stillroom::plugin::picture_action::{self, Target};
-use exports::stillroom::plugin::decoder::{self, Image};
-use exports::stillroom::plugin::site::{self, GalleryAnswer, Page, PageRequest, PictureRef, SiteAnswer};
-use exports::stillroom::plugin::{exporter, importer};
-use stillroom::plugin::types::Gallery;
-use stillroom::plugin::write;
+use exports::mezzotint::plugin::picture_action::{self, Target};
+use exports::mezzotint::plugin::decoder::{self, Image};
+use exports::mezzotint::plugin::site::{self, GalleryAnswer, Page, PageRequest, PictureRef, SiteAnswer};
+use exports::mezzotint::plugin::{exporter, importer};
+use mezzotint::plugin::types::Gallery;
+use mezzotint::plugin::write;
 
 #[cfg(not(feature = "wasi"))]
 wit_bindgen::generate!({
@@ -27,7 +27,7 @@ wit_bindgen::generate!({
 #[cfg(feature = "wasi")]
 wit_bindgen::generate!({
     path: ["../../crates/mezzotint-plugins/wit", "wit/wasi-filesystem", "wit/misbehave"],
-    world: "stillroom:misbehave/misbehave-wasi",
+    world: "mezzotint:misbehave/misbehave-wasi",
     generate_all,
 });
 

@@ -1,4 +1,4 @@
-package stillroom:plugin@0.1.0;
+package mezzotint:plugin@0.1.0;
 
 /// The source the owner picked for an importer, read only. Names are relative to the pick, symlinks skipped, at
 /// most 10 000 entries, 128 MiB per read.
