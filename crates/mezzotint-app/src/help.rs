@@ -14,7 +14,6 @@ pub enum Place {
     Settings,
     Trash,
     Duplicates,
-    Statistics,
     Rules,
     /// The Plugins screen (only in a build with the plugin host).
     #[cfg(feature = "plugins")]
@@ -33,7 +32,6 @@ impl Place {
             Place::Settings => Screen::Settings,
             Place::Trash => Screen::Trash,
             Place::Duplicates => Screen::Duplicates,
-            Place::Statistics => Screen::Statistics,
             Place::Rules => Screen::Rules,
             #[cfg(feature = "plugins")]
             Place::Plugins => Screen::Plugins,
@@ -136,7 +134,7 @@ search with fields such as `site:example.org` or `w>2000` (see [searching with f
 **Save** keeps the search in the sidebar (see [saved searches](help:saved-searches)).
 - The sort beside it orders the cards: **Newest**, **Largest**, **Most pictures** or **Name**.
 - **More** (the … button) holds **Play all**, which plays a slideshow of every gallery (see \
-[slideshows](help:slideshow)), **Show pictures** and [Statistics](help:statistics).
+[slideshows](help:slideshow)) and **Show pictures**.
 - **Select** lets you pick galleries by clicking their cards, then play them, set them aside or open the page \
 they came from. {key:galleries.leave_select} stops selecting. See [picking many at once](help:selecting).
 - Picked galleries can be renamed, merged or kept in a [collection](help:collections); see \
@@ -1698,14 +1696,14 @@ too (see [Where I was](help:where-i-was)); that can't be undone.",
         title: "Statistics",
         keywords: &["statistics", "stats", "numbers", "size", "disk", "space", "largest", "growth", "sites", "types"],
         body: "\
-**Statistics**, in the **More** menu (the … button) on **Galleries** or in the palette ({key:app.palette}), shows \
-the library's numbers: its galleries and pictures, the room they take on disk, how many pictures are rated and \
+The **Statistics** page of **Settings** (also Statistics in the palette, {key:app.palette}) shows the library's \
+numbers: its galleries and pictures, the room they take on disk, how many pictures are rated and \
 how many galleries you haven't opened yet.
 
 Below them: the **Largest galleries** (click one to open it), the **Sites** they came from (click one to see its galleries, \
 searched with `site:`), the library's \
 **Growth** month by month and its **File types**. Growth counts each picture in the month it was saved here.",
-        place: Some(Place::Statistics),
+        place: Some(Place::Settings),
         show_me: Some("stats"),
         tour: None,
     },
@@ -2100,6 +2098,8 @@ pub static WHATS_NEW: &[WhatsNew] = &[
     WhatsNew {
         date: "2026-12-09",
         lines: &[
+            "Statistics moved to Settings, as its own page: open it there or from the palette. Galleries' More \
+menu no longer lists it.",
             "Plugins no longer shows a Directory tab: the plugin directory isn't open yet, and the tab only said so. \
 It comes back when the directory opens.",
             "Surprise mix is gone: Surprise me opens a gallery picked for you, and Play plays it. A key you gave \

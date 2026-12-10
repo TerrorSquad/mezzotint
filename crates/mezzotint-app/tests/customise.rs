@@ -994,7 +994,6 @@ fn unfold_button_only_folded(cx: &mut TestAppContext) {
         Screen::Downloads,
         Screen::Settings,
         Screen::Trash,
-        Screen::Statistics,
         Screen::Duplicates,
         Screen::Import,
         Screen::Rules,

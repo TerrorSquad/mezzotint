@@ -1,4 +1,5 @@
-//! The Statistics screen: opened from Galleries' More menu, its numbers drawn, a gallery row opening that gallery,
+//! Settings › Statistics: opened from the page list (and the palette's action, not Galleries' More menu), its numbers
+//! drawn, a gallery row opening that gallery,
 //! and nothing of it painted under quick-hide's cover.
 #![allow(clippy::unwrap_used)]
 
@@ -56,20 +57,27 @@ fn open<'a>(cx: &'a mut TestAppContext, data: &Path, home: &Path) -> (Entity<Mez
     (view, cx)
 }
 
-/// Statistics, from the Galleries toolbar's More menu.
+/// Statistics, from Settings' list of pages.
 fn statistics(cx: &mut VisualTestContext) {
-    click(cx, "galleries-more");
-    let at = cx.update(|window, cx| {
-        window.render_frame(cx);
-        gpui_kit::test::TestQueryExt::find_all_by_role(&*window, gpui_kit::Role::MenuItem)
-            .into_iter()
-            .find(|e| e.label() == Some("Statistics"))
-            .unwrap()
-            .bounds()
-            .center()
-    });
-    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    click(cx, "nav-settings");
+    click(cx, "settings-cat-statistics");
+}
+
+/// The palette's Statistics opens the page; Galleries' More menu no longer lists it.
+#[gpui_kit::test]
+fn statistics_action_opens_settings_page(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path());
+    assert!(!mezzotint_app::actions::GALLERIES_MORE.contains(&"library.statistics"));
+    assert!(cx.update(|window, cx| mezzotint_app::actions::run("library.statistics", window, cx)));
     frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Settings);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.settings_category),
+        mezzotint_app::settings::Category::Statistics
+    );
+    assert!(drawn(cx, "stats-figures"));
 }
 
 #[gpui_kit::test]
@@ -78,14 +86,14 @@ fn stats_screen_draws(cx: &mut TestAppContext) {
     let data = library(d.path(), None, &[("alpha", 3), ("beta", 1)]);
     let (view, cx) = open(cx, &data, d.path());
     statistics(cx);
-    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Statistics);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Settings);
     assert!(drawn(cx, "stats-screen") && drawn(cx, "stats-figures"));
     let stats = view.read_with(cx, |a, _| a.stats.clone()).unwrap();
     let s = stats.read_with(cx, |v, _| v.stats.clone()).unwrap().unwrap();
     assert_eq!((s.galleries, s.pictures, s.unseen), (2, 4, 2));
     let text = painted(cx);
     for words in [
-        "Statistics",
+        "Settings",
         "Galleries",
         "Pictures",
         "Largest galleries",
@@ -111,7 +119,9 @@ fn stats_hidden_by_cover(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 2)]);
     let (view, cx) = open(cx, &data, d.path());
-    view.update(cx, |a, cx| a.go(Screen::Statistics, cx));
+    view.update(cx, |a, cx| {
+        a.open_settings(mezzotint_app::settings::Category::Statistics, cx)
+    });
     frames(cx);
     assert!(drawn(cx, "stats-figures"));
     view.update(cx, MezzotintApp::toggle_hidden);

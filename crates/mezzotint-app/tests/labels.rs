@@ -428,7 +428,9 @@ fn seen_write_refreshes_unseen(cx: &mut TestAppContext) {
 
     // Statistics open while a write lands
     gallery(&view, cx, "beta");
-    view.update(cx, |a, cx| a.go(Screen::Statistics, cx));
+    view.update(cx, |a, cx| {
+        a.open_settings(mezzotint_app::settings::Category::Statistics, cx)
+    });
     frames(cx);
     let unseen = |cx: &mut VisualTestContext| {
         view.read_with(cx, |a, cx| {

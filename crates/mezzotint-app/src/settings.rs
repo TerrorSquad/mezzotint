@@ -47,11 +47,12 @@ pub enum Category {
     Desktop,
     Keyboard,
     Customise,
+    Statistics,
     About,
 }
 
 impl Category {
-    pub const ALL: [Category; 12] = [
+    pub const ALL: [Category; 13] = [
         Category::Appearance,
         Category::Browsing,
         Category::Viewer,
@@ -63,6 +64,7 @@ impl Category {
         Category::Desktop,
         Category::Keyboard,
         Category::Customise,
+        Category::Statistics,
         Category::About,
     ];
 
@@ -81,6 +83,7 @@ impl Category {
             Category::Desktop => "Desktop",
             Category::Keyboard => "Keyboard",
             Category::Customise => "Customise",
+            Category::Statistics => "Statistics",
             Category::About => "About",
         }
     }
@@ -100,6 +103,7 @@ impl Category {
             Category::Desktop => "settings-cat-desktop",
             Category::Keyboard => "settings-cat-keyboard",
             Category::Customise => "settings-cat-customise",
+            Category::Statistics => "settings-cat-statistics",
             Category::About => "settings-cat-about",
         }
     }
@@ -223,6 +227,7 @@ pub const ENTRIES: &[Entry] = &[
     entry("Toolbars", Category::Customise, "toolbars-section", Only::Always),
     entry("Sidebar", Category::Customise, "sidebar-section", Only::Always),
     entry("Start screen", Category::Customise, "start-screen", Only::Always),
+    entry("Statistics", Category::Statistics, "stats", Only::Always),
     entry("Version", Category::About, "Version", Only::Always),
     entry("Data folder", Category::About, "Data folder", Only::Always),
     entry("Third-party licences", Category::About, "about-section", Only::Always),
@@ -1460,6 +1465,7 @@ impl MezzotintApp {
         match category {
             Category::Downloads => self.settings_row_shown(Only::Engine),
             Category::Desktop => self.settings_row_shown(Only::Tray) || self.settings_row_shown(Only::LoginItem),
+            Category::Statistics => self.library.is_some(),
             _ => true,
         }
     }
@@ -1475,7 +1481,7 @@ impl MezzotintApp {
 }
 
 /// The page Settings shows: the one last opened, or Appearance when that one has nothing to show now.
-fn page(app: &MezzotintApp) -> Category {
+pub(crate) fn page(app: &MezzotintApp) -> Category {
     if app.settings_category_shown(app.settings_category) {
         app.settings_category
     } else {
@@ -1553,6 +1559,12 @@ fn sections(
         Category::Desktop => desktop(app, cx).into_iter().collect(),
         Category::Keyboard => crate::keys_settings::section(app, window, cx).into_iter().collect(),
         Category::Customise => crate::customise::settings(app, cx),
+        // the numbers' view, made (and its read started) by the app while this page shows
+        Category::Statistics => vec![
+            app.stats
+                .clone()
+                .map_or_else(screens::opening, IntoElement::into_any_element),
+        ],
         Category::About => crate::about::page(app, cx),
     }
 }
@@ -1772,6 +1784,7 @@ mod tests {
             ("verify-run", Category::Security),
             ("desktop-section", Category::Desktop),
             ("updates-section", Category::About),
+            ("stats", Category::Statistics),
             ("appearance", Category::Appearance),
         ] {
             assert_eq!(category_of(target), page, "{target}");

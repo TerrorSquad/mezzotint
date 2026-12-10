@@ -175,8 +175,6 @@ pub enum Screen {
     Collection(String),
     /// A smart folder's galleries (its id): the Galleries grid limited to what its rules match now.
     SmartFolder(String),
-    /// The library's numbers.
-    Statistics,
     /// The automation rules (ADR 0025).
     Rules,
     /// The installed plugins, their permissions, and Install from file… (ADR 0023).
@@ -403,7 +401,7 @@ pub struct MezzotintApp {
     /// The Trash screen, made when it opens and let go when it closes.
     pub trash: Option<Entity<TrashView>>,
     trash_watch: Option<Subscription>,
-    /// The Statistics screen, made when it opens and let go (its read stopped) when it closes.
+    /// Settings › Statistics' view, made when the page opens and let go (its read stopped) when it closes.
     pub stats: Option<Entity<StatsView>>,
     stats_watch: Vec<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
@@ -2433,12 +2431,12 @@ impl MezzotintApp {
         Some(screens::plugin_running(&run.label, cx))
     }
 
-    /// The Statistics screen while it shows, made once the library is synced.
-    fn stats_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<StatsView>> {
-        if self.screen != Screen::Statistics {
+    /// Settings › Statistics' view while that page shows, made once the library is synced.
+    fn stats_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.stats_shown() {
             self.stats_watch.clear();
             self.stats = None;
-            return None;
+            return;
         }
         if self.stats.is_none()
             && !self.busy
@@ -2456,7 +2454,11 @@ impl MezzotintApp {
             ];
             self.stats = Some(view);
         }
-        self.stats.clone()
+    }
+
+    /// Settings is up at its Statistics page.
+    fn stats_shown(&self) -> bool {
+        self.screen == Screen::Settings && settings::page(self) == settings::Category::Statistics
     }
 
     /// The Rules screen while it shows, made once the library is synced; given the rules and the plugin actions on
@@ -4263,7 +4265,7 @@ impl MezzotintApp {
                 .as_ref()
                 .is_none_or(|p| p.read(cx).gallery.is_none() && p.read(cx).problem.is_none())
             // the numbers too, read off the UI thread when Statistics opens
-            || self.screen == Screen::Statistics && self.stats.as_ref().is_none_or(|s| s.read(cx).stats.is_none());
+            || self.stats_shown() && self.stats.as_ref().is_none_or(|s| s.read(cx).stats.is_none());
         showme::ring(
             self.ring
                 .filter(|r| r.until > cx.background_executor().now() && !listing),
@@ -7256,7 +7258,7 @@ impl MezzotintApp {
                 app.go(Screen::Duplicates, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::ShowStatistics, _, cx| {
-                app.go(Screen::Statistics, cx);
+                app.open_settings(settings::Category::Statistics, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::OpenRules, _, cx| {
                 app.go(Screen::Rules, cx);
@@ -8357,7 +8359,7 @@ impl MezzotintApp {
         let pictures = self.pictures_grid(window, cx);
         let downloads = self.downloads_screen(window, cx);
         let trash = self.trash_screen(cx);
-        let stats = self.stats_screen(window, cx);
+        self.stats_screen(window, cx);
         let rules = self.rules_screen(cx);
         let duplicates = self.duplicates_screen(window, cx);
         let import = self.import_screen(cx);
@@ -8454,7 +8456,6 @@ impl MezzotintApp {
             Screen::Settings => settings::render(self, window, cx),
             Screen::Help(open) => help_screen::render(self, open.as_deref(), window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
-            Screen::Statistics => stats.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::Rules => rules.map_or_else(screens::opening, IntoElement::into_any_element),
             #[cfg(feature = "plugins")]
             Screen::Plugins => self

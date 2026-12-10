@@ -673,7 +673,6 @@ impl GalleriesView {
             | "selection.set_aside" => !self.selected.is_empty(),
             // the app's own screens and dialogs, listed in More: always there to open
             "galleries.import"
-            | "library.statistics"
             | "library.surprise"
             | "rules.open"
             | "app.plugins"

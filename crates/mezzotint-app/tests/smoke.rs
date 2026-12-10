@@ -2029,7 +2029,7 @@ fn smart_screenshots() {
     shot.twins("tag-groups");
 }
 
-/// The Statistics screen on the fixture, with a rating and a gallery opened so its numbers aren't all one kind.
+/// Settings › Statistics on the fixture, with a rating and a gallery opened so its numbers aren't all one kind.
 #[test]
 fn stats_screenshots() {
     use mezzotint_core::edits::Edit;
@@ -2043,7 +2043,7 @@ fn stats_screenshots() {
     let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
         return;
     };
-    shot.act(|app, cx| app.go(Screen::Statistics, cx));
+    shot.act(|app, cx| app.open_settings(mezzotint_app::settings::Category::Statistics, cx));
     let read = shot
         .app
         .read_with(&shot.cx, |app, cx| app.stats.as_ref().unwrap().read(cx).stats.clone());

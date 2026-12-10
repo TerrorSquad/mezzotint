@@ -1119,11 +1119,7 @@ fn galleries_more_rows_run(cx: &mut TestAppContext) {
     let mut w = open_world(cx, dir.path(), None);
     let r = routes();
     // with no plugin that imports, More's one Import row is Import a folder (Import from… stands in once one does)
-    let mut rows = vec![
-        ("Rules", Some("rules")),
-        ("Statistics", Some("statistics")),
-        ("Import a folder", Some("import")),
-    ];
+    let mut rows = vec![("Rules", Some("rules")), ("Import a folder", Some("import"))];
     if cfg!(feature = "plugins") {
         rows.push(("Plugins", Some("plugins")));
     }

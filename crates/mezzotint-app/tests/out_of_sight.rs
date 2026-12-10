@@ -187,7 +187,9 @@ fn hide_and_reveal_flow(cx: &mut TestAppContext) {
     frames(cx);
     assert!(g.read_with(cx, |g, _| g.shown.is_empty()), "a search finds nothing");
     g.update_in(cx, GalleriesView::clear_search);
-    view.update(cx, |a, cx| a.go(Screen::Statistics, cx));
+    view.update(cx, |a, cx| {
+        a.open_settings(mezzotint_app::settings::Category::Statistics, cx)
+    });
     frames(cx);
     let stats = view.read_with(cx, |a, _| a.stats.clone()).unwrap();
     let count = stats.read_with(cx, |s, _| s.stats.as_ref().unwrap().as_ref().unwrap().galleries);
@@ -552,7 +554,9 @@ fn late_and_looked_up_name_nothing(cx: &mut TestAppContext) {
     );
 
     // Statistics: a read the view changed under is dropped
-    view.update(cx, |a, cx| a.go(Screen::Statistics, cx));
+    view.update(cx, |a, cx| {
+        a.open_settings(mezzotint_app::settings::Category::Statistics, cx)
+    });
     frames(cx);
     let stats = view.read_with(cx, |a, _| a.stats.clone()).unwrap();
     assert!(stats.read_with(cx, |s, _| s.stats.is_some()));

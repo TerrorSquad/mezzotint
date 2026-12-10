@@ -810,7 +810,7 @@ table! {
     "smart.delete" => DeleteSmartFolder::default(), Everywhere, None, [], Some(IconName::Trash),
         "Delete", "Deletes a smart folder, not its galleries (it undoes).";
     "library.statistics" => ShowStatistics, Everywhere, None, [], Some(IconName::ChartPie),
-        "Statistics", "Shows the library's numbers: sizes, sites, the largest galleries and how it grew.";
+        "Statistics", "Shows the library's numbers in Settings: sizes, sites, the largest galleries and how it grew.";
     "rules.open" => OpenRules, Everywhere, None, [], Some(IconName::Repeat),
         "Rules", "Shows the rules that tag, rate, label or file galleries as they arrive.";
     "rules.new" => NewRule, Everywhere + dialog, None, [], Some(IconName::Plus),
@@ -1016,7 +1016,6 @@ pub const GALLERIES_MORE: &[&str] = &[
     "galleries.import",
     "library.import_from",
     "library.export_to",
-    "library.statistics",
     "rules.open",
     "app.plugins",
     "library.surprise",

@@ -1025,7 +1025,6 @@ pub(super) fn galleries_routes() -> Vec<Route> {
         route("smart folder", |w| w.go(Screen::SmartFolder("smart000".into()))),
         route("trash", |w| w.go(Screen::Trash)),
         route("trash picked", trash_picked),
-        route("statistics", |w| w.go(Screen::Statistics)),
         route("duplicates", duplicates),
         route("search", |w| w.go(Screen::Search("alpha".into()))),
         // the sidebar folded away (M33): the toolbar's unfold button and, on Linux, its ☰; the actions are every
@@ -1039,9 +1038,9 @@ pub(super) fn galleries_routes() -> Vec<Route> {
     ]
 }
 
-/// Statistics (a short toolbar) with the sidebar folded away.
+/// Trash (a short toolbar) with the sidebar folded away.
 fn folded(w: &mut World) {
-    w.go(Screen::Statistics);
+    w.go(Screen::Trash);
     trail("fold the sidebar away");
     w.view.update(w.cx, MezzotintApp::toggle_sidebar);
     frames(w.cx);
@@ -1082,7 +1081,7 @@ macro_rules! settings_route {
 pub(super) fn settings_routes() -> Vec<Route> {
     assert_eq!(
         mezzotint_app::settings::Category::ALL.len(),
-        12,
+        13,
         "a new Settings page needs its route"
     );
     vec![
@@ -1097,7 +1096,8 @@ pub(super) fn settings_routes() -> Vec<Route> {
         settings_route!("settings desktop", 8),
         settings_route!("settings keyboard", 9),
         settings_route!("settings customise", 10),
-        settings_route!("settings about", 11),
+        settings_route!("settings statistics", 11),
+        settings_route!("settings about", 12),
     ]
 }
 
@@ -1339,7 +1339,6 @@ fn routes_cover_every_screen() {
             Screen::Import => "import",
             Screen::Collection(_) => "collection",
             Screen::SmartFolder(_) => "smart folder",
-            Screen::Statistics => "statistics",
             Screen::Rules => "rules",
             #[cfg(feature = "plugins")]
             Screen::Plugins => "plugins",
@@ -1369,7 +1368,6 @@ fn routes_cover_every_screen() {
         Screen::Import,
         Screen::Collection(String::new()),
         Screen::SmartFolder(String::new()),
-        Screen::Statistics,
         Screen::Rules,
         #[cfg(feature = "plugins")]
         Screen::Plugins,
