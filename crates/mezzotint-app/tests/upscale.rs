@@ -9,9 +9,9 @@ use common::{env, library, start};
 // not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
-use mezzotint_app::actions::UpscaleShown;
+use mezzotint_app::actions::{PlayPause, UpscaleShown};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::upscale_view::{NO_MODEL, outcome};
+use mezzotint_app::upscale_view::{NO_MODEL, NOT_IN_SHOW, STOPPED_FOR_SHOW, outcome};
 use mezzotint_core::looks::upscale::{self, RUN_FOR_TESTS};
 use std::path::{Path, PathBuf};
 
@@ -206,4 +206,66 @@ fn sizes_follow_the_caps() {
     assert!(outcome(9000, 9000, 2).is_none());
     assert_eq!(mezzotint_app::upscale_view::about(40), "about 40 s");
     assert_eq!(mezzotint_app::upscale_view::about(200), "about 4 min");
+}
+
+/// One frame drawn with no background work run: a run just started is still going.
+fn frame_only(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        window.refresh();
+        window.render_frame(cx);
+    });
+}
+
+fn drawn(id: &'static str, cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
+/// In the viewer the run shows its progress and Stop in the viewer's own chrome, and Stop ends it with nothing
+/// written; a finished one's toast shows over the viewer.
+#[gpui_kit::test]
+fn the_viewer_shows_the_run_and_stops_it(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, dir, cx) = open(cx, d.path(), true);
+    let before = files(&dir);
+    ask(cx);
+    cx.update(|window, cx| window.click("upscale-confirm", cx));
+    frame_only(cx);
+    assert!(view.read_with(cx, |a, _| a.viewer_shown() && a.upscale.run.is_some()));
+    assert!(drawn("upscale-running", cx), "the progress shows over the viewer");
+    assert!(drawn("upscale-progress", cx));
+    cx.update(|window, cx| window.click("upscale-stop", cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.upscale.run.is_none()));
+    assert!(!drawn("upscale-running", cx));
+    assert_eq!(files(&dir), before, "a stopped upscale adds nothing");
+    // run to the end this time: the result's toast is drawn over the viewer
+    cx.update(|window, cx| window.dispatch_action(Box::new(UpscaleShown), cx));
+    frames(cx);
+    cx.update(|window, cx| window.click("upscale-confirm", cx));
+    frames(cx);
+    assert_eq!(files(&dir).len(), before.len() + 1);
+    assert!(view.read_with(cx, |a, _| a.viewer_shown()));
+    assert!(drawn("toast", cx), "the result's toast shows in the viewer");
+}
+
+/// A slideshow starting stops a running upscale (nothing written, a toast says why); while one plays Upscale is
+/// refused.
+#[gpui_kit::test]
+fn a_slideshow_stops_an_upscale(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, dir, cx) = open(cx, d.path(), true);
+    let before = files(&dir);
+    ask(cx);
+    cx.update(|window, cx| window.click("upscale-confirm", cx));
+    assert!(view.read_with(cx, |a, _| a.upscale.run.is_some()));
+    cx.update(|window, cx| window.dispatch_action(Box::new(PlayPause), cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, cx| a.viewer.as_ref().unwrap().read(cx).playing));
+    assert!(view.read_with(cx, |a, _| a.upscale.run.is_none()));
+    assert_eq!(toast(&view, cx).as_deref(), Some(STOPPED_FOR_SHOW));
+    assert_eq!(files(&dir), before, "nothing written");
+    cx.update(|window, cx| window.dispatch_action(Box::new(UpscaleShown), cx));
+    frames(cx);
+    assert!(dialog_size(&view, cx).is_none(), "no dialog while the show plays");
+    assert_eq!(toast(&view, cx).as_deref(), Some(NOT_IN_SHOW));
 }

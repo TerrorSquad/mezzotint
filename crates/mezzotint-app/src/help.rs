@@ -1481,7 +1481,8 @@ A face turned away, very small or half hidden may be missed: look the copy over 
 Upscale…, in a picture's menu in the viewer or a gallery, adds a copy of the picture twice or four times as big, \
 its detail filled in by a model rather than only stretched. Pick the size in the dialog: it says how big the copy \
 will be and about how long it takes, and offers only sizes Mezzotint can open. While it runs a bar shows how far it \
-got, with Stop; a stopped upscale adds nothing. The original stays as it was; the copy sits right after it when the \
+got, with Stop, over the viewer too; a stopped upscale adds nothing. It waits while a slideshow plays, and \
+starting one stops an upscale under way. The original stays as it was; the copy sits right after it when the \
 gallery has its own order, and Undo takes it away again.
 
 It needs the upscale model, downloaded once (about 5 MB) from **Upscale model** in Settings under **Upscale**, \

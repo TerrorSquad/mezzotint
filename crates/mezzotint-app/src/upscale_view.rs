@@ -32,6 +32,9 @@ use std::time::Duration;
 pub struct UpscaleAsk(pub BlurAsk);
 
 pub const NO_MODEL: &str = "Upscale needs the upscale model: download it in Settings › Search by look";
+/// Upscale and a slideshow don't run together: a show is heavy work's pause (the look indexer waits for it too).
+pub const NOT_IN_SHOW: &str = "Stop the slideshow to upscale";
+pub const STOPPED_FOR_SHOW: &str = "Upscale stopped for the slideshow";
 /// The banner's and the download's redraws.
 const POLL: Duration = Duration::from_millis(250);
 
@@ -158,6 +161,9 @@ impl MezzotintApp {
         if !self.upscale_model_ready() {
             return self.show_toast(NO_MODEL.into(), false, cx);
         }
+        if self.slideshow_playing(cx) {
+            return self.show_toast(NOT_IN_SHOW.into(), false, cx);
+        }
         let focus = self.upscale.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         self.upscale.back = window.focused(cx);
         let task = cx.spawn_in(window, async move |this: WeakEntity<Self>, cx| {
@@ -271,6 +277,24 @@ impl MezzotintApp {
             total: (cols * rows) as usize,
             _task: task,
         });
+        cx.notify();
+    }
+
+    /// A slideshow plays in the viewer.
+    fn slideshow_playing(&self, cx: &gpui_kit::App) -> bool {
+        self.viewer.as_ref().is_some_and(|v| v.read(cx).playing)
+    }
+
+    /// A slideshow started: a running upscale stops (nothing written) and says so; an open dialog closes.
+    pub fn upscale_yields_to_show(&mut self, cx: &mut Context<Self>) {
+        if !self.slideshow_playing(cx) || (self.upscale.run.is_none() && !self.upscale.dialog_open()) {
+            return;
+        }
+        let ran = self.upscale.run.is_some();
+        self.upscale.drop_work();
+        if ran {
+            self.show_toast(STOPPED_FOR_SHOW.into(), false, cx);
+        }
         cx.notify();
     }
 
@@ -430,41 +454,82 @@ pub fn dialog(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
     )
 }
 
-/// The banner while an upscale runs: the tiles done and **Stop**. Under the cover the window draws none of it.
-pub fn banner(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
-    let run = app.upscale.run.as_ref()?;
-    let theme = cx.theme();
+/// A run's progress: the words, the bar and **Stop**, in a row.
+fn progress_row(run: &Run) -> gpui_kit::Stateful<gpui_kit::Div> {
     let done = run.done.load(Ordering::SeqCst).min(run.total);
     #[allow(clippy::cast_precision_loss)] // a percentage
     let pct = done as f32 * 100. / run.total.max(1) as f32;
+    div()
+        .id("upscale-running")
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .gap_3()
+        .child(div().flex_1().child(crate::chrome::text("Upscaling a picture…")))
+        .child(
+            div().w(rems(8.)).child(
+                Progress::new("upscale-progress")
+                    .value(pct)
+                    .accessibility_label("Upscaling a picture"),
+            ),
+        )
+}
+
+fn stop_button(cx: &mut Context<MezzotintApp>) -> Button {
+    crate::chrome::button("upscale-stop", crate::qa::Kind::Button)
+        .label("Stop")
+        .small()
+        .on_click(cx.listener(|app, _, _, cx| app.stop_upscale(cx)))
+}
+
+/// The banner over a screen while an upscale runs (not over the viewer, which draws `viewer_pill`). Under the cover
+/// the window draws none of it.
+pub fn banner(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
+    let run = app.upscale.run.as_ref()?;
+    if app.viewer_shown() {
+        return None;
+    }
+    let theme = cx.theme().clone();
     Some(
-        div()
-            .id("upscale-running")
-            .test_support()
-            .flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap_3()
+        progress_row(run)
             .px_3()
             .py_2()
             .bg(theme.muted)
             .border_b_1()
             .border_color(theme.border)
-            .child(div().flex_1().child(crate::chrome::text("Upscaling a picture…")))
-            .child(
-                div().w(rems(8.)).child(
-                    Progress::new("upscale-progress")
-                        .value(pct)
-                        .accessibility_label("Upscaling a picture"),
-                ),
-            )
-            .child(
-                crate::chrome::button("upscale-stop", crate::qa::Kind::Button)
-                    .label("Stop")
-                    .outline()
-                    .small()
-                    .on_click(cx.listener(|app, _, _, cx| app.stop_upscale(cx))),
-            )
+            .child(stop_button(cx).outline())
+            .test_support()
+            .into_any_element(),
+    )
+}
+
+/// The same row over the viewer, in its always-dark chrome, under its top bar. It stays while the run lasts, whatever
+/// the bars do (Fade hides them when idle): the run is live work with a Stop, and it doesn't move, so
+/// `reduce_motion()` has nothing to hold back.
+pub fn viewer_pill(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
+    let run = app.upscale.run.as_ref()?;
+    if !app.viewer_shown() {
+        return None;
+    }
+    let row = progress_row(run)
+        .occlude()
+        .px_3()
+        .py_1()
+        .rounded(rems(0.5))
+        .bg(crate::look::PANEL)
+        .text_color(crate::look::CHROME_FG)
+        .text_sm()
+        .child(crate::viewer::on_dark(stop_button(cx), cx))
+        .test_support();
+    Some(
+        div()
+            .absolute()
+            .top(rems(3.5))
+            .left_0()
+            .right_0()
+            .flex()
+            .justify_center()
+            .child(row)
             .into_any_element(),
     )
 }

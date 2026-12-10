@@ -2648,7 +2648,9 @@ impl Viewer {
             "viewer.open_source" => self.source_page().is_some(),
             "viewer.anim_toggle" | "viewer.anim_prev" | "viewer.anim_next" => self.anim_here().is_some(),
             // a video isn't turned, and spreads and the strip show pictures as they are turned in one picture
-            "viewer.blur_faces" | "viewer.upscale" => !is_video(&self.item().1.file),
+            "viewer.blur_faces" => !is_video(&self.item().1.file),
+            // heavy work waits for a show to stop (the look indexer's rule)
+            "viewer.upscale" => !is_video(&self.item().1.file) && !self.playing,
             "viewer.rotate_cw" | "viewer.rotate_ccw" | "viewer.flip" => {
                 self.mode == Mode::Single && !is_video(&self.item().1.file)
             }

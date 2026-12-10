@@ -2900,12 +2900,16 @@ impl MezzotintApp {
                 },
             ),
             // a slideshow playing pauses the look indexer
-            cx.observe(&viewer, |app, _, cx| app.sync_looks_pause(cx)),
+            cx.observe(&viewer, |app, _, cx| {
+                app.sync_looks_pause(cx);
+                app.upscale_yields_to_show(cx);
+            }),
         ];
         let focus = viewer.read(cx).focus.clone();
         focus.focus(window, cx);
         self.viewer = Some(viewer);
         self.sync_looks_pause(cx);
+        self.upscale_yields_to_show(cx);
         cx.notify();
     }
 
@@ -8139,17 +8143,8 @@ impl MezzotintApp {
         notices.extend(self.plugin_banner(cx));
         // the toast floats over the screen, bottom centre, so it never moves the layout (the tile under the pointer
         // stays put as it comes and goes: M31 decision 1, the owner's note)
-        let toast = self.toast_slot(cx).map(|t| {
-            div()
-                .absolute()
-                .bottom(rems(1.5))
-                .left_0()
-                .right_0()
-                .flex()
-                .justify_center()
-                .px_4()
-                .child(t)
-        });
+        let toast = self.toast_slot(cx).map(Self::toast_at_foot);
+        let pill = crate::upscale_view::viewer_pill(self, cx);
         // min_w_0: the column takes the width left by the sidebar, never its content's, so a toolbar too wide for it
         // shrinks instead of pushing its buttons out of the window; and the screen takes the height the notices
         // leave (min_h_0), so a short window still scrolls its list into view rather than out of the window
@@ -8161,7 +8156,21 @@ impl MezzotintApp {
             .min_w_0()
             .children(notices)
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
+            .children(pill)
             .children(toast)
+    }
+
+    /// The toast floating at the foot of what it is drawn over, centred.
+    fn toast_at_foot(t: gpui_kit::AnyElement) -> gpui_kit::Div {
+        div()
+            .absolute()
+            .bottom(rems(1.5))
+            .left_0()
+            .right_0()
+            .flex()
+            .justify_center()
+            .px_4()
+            .child(t)
     }
 
     /// Whether the viewer is what the screen shows now.
@@ -8518,7 +8527,16 @@ impl MezzotintApp {
             );
         // a full-screen viewer is drawn alone
         if self.library.is_none() || (self.viewer.is_some() && window.is_fullscreen()) {
-            return root.relative().child(body).children(sheet).into_any_element();
+            // a full-screen viewer still shows an upscale's progress and the toast its result leaves
+            let pill = crate::upscale_view::viewer_pill(self, cx);
+            let toast = self.toast_slot(cx).map(Self::toast_at_foot);
+            return root
+                .relative()
+                .child(body)
+                .children(pill)
+                .children(toast)
+                .children(sheet)
+                .into_any_element();
         }
         let column = self.column(body, window, cx);
         // the viewer is immersive: the light sidebar folds away while it shows, unless the owner brought it back
