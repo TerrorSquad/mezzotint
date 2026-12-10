@@ -76,8 +76,12 @@ pub enum Step {
     InArchive {
         url: String,
     },
-    /// Already in the library (this address in another gallery, or a near copy).
+    /// Already in the library: this address in another gallery.
     InLibrary {
+        url: String,
+    },
+    /// A near copy of a picture the library has at least as big (skipSimilar): fetched, compared, not kept.
+    Similar {
         url: String,
     },
     /// A check (a captcha, a bot check, a login wall) stopped the read: the engine's words for what it found.
@@ -160,6 +164,7 @@ impl Step {
             | Step::TooSmall { url, .. }
             | Step::InArchive { url }
             | Step::InLibrary { url }
+            | Step::Similar { url }
             | Step::Check { url, .. }
             | Step::Robots { url }
             | Step::PrivateNetwork { url }
@@ -192,7 +197,9 @@ impl Step {
             Step::Asked { picture: false, .. } | Step::Redirected { .. } => Sort::Page,
             Step::Asked { picture: true, .. } | Step::Received { .. } => Sort::Picture,
             Step::Held { .. } => Sort::Wait,
-            Step::TooSmall { .. } | Step::InArchive { .. } | Step::InLibrary { .. } => Sort::Skip,
+            Step::TooSmall { .. } | Step::InArchive { .. } | Step::InLibrary { .. } | Step::Similar { .. } => {
+                Sort::Skip
+            }
             _ => Sort::Mark,
         }
     }
@@ -237,6 +244,7 @@ impl Step {
             Step::TooSmall { width, height, .. } => format!("Too small ({width} × {height}), not kept"),
             Step::InArchive { .. } => "Already in the download archive: not asked for again".into(),
             Step::InLibrary { .. } => "Already in the library: not asked for again".into(),
+            Step::Similar { .. } => "Similar to a picture you have: not kept".into(),
             Step::Check { words, .. } if open => format!("Stopped by a check: {words}"),
             Step::Check { .. } => "Stopped by a check".into(),
             Step::Robots { .. } => "robots.txt asks scrapers to stay away: not asked for".into(),

@@ -16,7 +16,8 @@ be undone; galleries and downloads stay.
 ## The log
 
 **Log**, beside History, shows what each download and Find read did, a step at a time: pages and pictures asked
-for and how the site answered, waits, redirects, robots.txt, the download hours and checks. **Show log** on a
+for and how the site answered, waits, redirects, robots.txt, the download hours and checks, and pictures skipped
+(too small, already in the library or the archive, or similar to a picture you have). **Show log** on a
 download's row shows its last 500 steps, kept with the download. Otherwise the log holds this session's steps until
 Mezzotint locks, closes or quits.
 
