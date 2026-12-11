@@ -17,7 +17,7 @@ use gpui_kit::{
 use mezzotint_core::download::queue::ModelFetch;
 use mezzotint_core::download::{Stop, StopWhy};
 use mezzotint_core::edits::{Edit, PictureBytes};
-use mezzotint_core::looks::faces::{self, Finder};
+use mezzotint_core::looks::faces::{self, Finder, Outliner};
 use mezzotint_core::looks::model::ModelState;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -61,14 +61,23 @@ pub(crate) fn pixels(ask: &BlurAsk, lib: &mezzotint_core::library::OpenLibrary) 
 
 fn blur(ask: &BlurAsk, lib: &mezzotint_core::library::OpenLibrary) -> Blurred {
     let run = || -> Result<Blurred, String> {
-        let finder = Finder::load(&lib.paths().own_dir).map_err(|e| e.to_string())?;
-        let img = pixels(ask, lib)?;
+        let own = &lib.paths().own_dir;
+        let (finder, outliner) = (
+            Finder::load(own).map_err(|e| e.to_string())?,
+            Outliner::load(own).map_err(|e| e.to_string())?,
+        );
+        let mut img = pixels(ask, lib)?;
         let found = finder.find(&img).map_err(|e| e.to_string())?;
         if found.is_empty() {
             return Ok(Blurred::NoFaces);
         }
-        let out = faces::blur_faces(&img, &found);
-        faces::encode_like(&ask.file, &out)
+        let masks = found
+            .iter()
+            .map(|b| outliner.outline(&img, b))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        faces::hide(&mut img, &masks, faces::Style::Blur);
+        mezzotint_core::looks::upscale::encode_like(&ask.file, &img)
             .map(Blurred::Copy)
             .map_err(|_| "The blurred copy couldn't be saved".into())
     };

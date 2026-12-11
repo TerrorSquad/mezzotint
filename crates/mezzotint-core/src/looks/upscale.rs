@@ -8,7 +8,7 @@ use super::LooksError;
 use super::model::{ModelFile, ModelState, Plan, read_pinned, state_of};
 use crate::limits::{MAX_ALLOC, MAX_PIXELS};
 use image::imageops::{self, FilterType};
-use image::{Rgb, RgbImage, RgbaImage};
+use image::{DynamicImage, ImageEncoder as _, Rgb, RgbImage, RgbaImage};
 use std::io::Read as _;
 use std::path::Path;
 use std::sync::Mutex;
@@ -354,6 +354,41 @@ pub fn blend(out: &mut RgbaImage, original: &RgbaImage) {
     }
 }
 
+/// `img` as a file of the picture `file`'s kind where Mezzotint writes it (JPEG, WebP), else PNG (a WebP too big
+/// for libwebp too).
+pub fn encode_like(file: &str, img: &RgbaImage) -> Result<Vec<u8>, image::ImageError> {
+    let ext = Path::new(file)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    let mut out = Vec::new();
+    match ext.as_deref() {
+        Some("jpg" | "jpeg") => {
+            let rgb = DynamicImage::ImageRgba8(img.clone()).to_rgb8();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92).write_image(
+                &rgb,
+                rgb.width(),
+                rgb.height(),
+                image::ExtendedColorType::Rgb8,
+            )?;
+            return Ok(out);
+        }
+        Some("webp") => {
+            if let Some(w) = crate::download::prepare::webp_still(&DynamicImage::ImageRgba8(img.clone()), 92.0) {
+                return Ok(w);
+            }
+        }
+        _ => {}
+    }
+    image::codecs::png::PngEncoder::new(&mut out).write_image(
+        img,
+        img.width(),
+        img.height(),
+        image::ExtendedColorType::Rgba8,
+    )?;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,5 +551,17 @@ mod tests {
         );
         assert!(f.url.ends_with(f.name));
         assert_eq!(f.sha256.len(), 64);
+    }
+
+    #[test]
+    fn encode_like_keeps_the_kind() {
+        let img = RgbaImage::from_pixel(8, 8, image::Rgba([200, 10, 10, 255]));
+        let sniff = |b: &[u8]| crate::import::picture_mime(b);
+        assert_eq!(sniff(&encode_like("a.jpg", &img).unwrap()), Some("image/jpeg"));
+        assert_eq!(sniff(&encode_like("a.JPEG", &img).unwrap()), Some("image/jpeg"));
+        assert_eq!(sniff(&encode_like("a.webp", &img).unwrap()), Some("image/webp"));
+        for other in ["a.png", "a.gif", "a.jxl", "a.bmp", "a"] {
+            assert_eq!(sniff(&encode_like(other, &img).unwrap()), Some("image/png"), "{other}");
+        }
     }
 }

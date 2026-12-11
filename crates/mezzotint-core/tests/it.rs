@@ -18,6 +18,7 @@ mod download_settings;
 mod duplicates;
 mod edits;
 mod export;
+mod faces;
 mod families_galleries;
 mod faults;
 mod favourites;

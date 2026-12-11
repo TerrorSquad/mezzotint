@@ -134,7 +134,7 @@ fn work(
     else {
         return Ok(None);
     };
-    let bytes = mezzotint_core::looks::faces::encode_like(&asked.file, &out)
+    let bytes = mezzotint_core::looks::upscale::encode_like(&asked.file, &out)
         .map_err(|_| "The upscaled copy couldn't be saved".to_string())?;
     if bytes.len() > mezzotint_core::import::MAX_PICTURE_BYTES {
         return Err("The upscaled copy is too big to keep".into());

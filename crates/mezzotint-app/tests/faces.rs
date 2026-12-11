@@ -57,14 +57,14 @@ fn open<'a>(
         )
     });
     if model {
-        // the stand-in never reads it: only its pinned size counts as downloaded
-        let f = &faces::FILES[0];
+        // the stand-in never reads them: only their pinned sizes count as downloaded (sparse, so nothing is written)
         std::fs::create_dir_all(own.join(faces::DIR)).unwrap();
-        std::fs::write(
-            own.join(faces::DIR).join(f.name),
-            vec![0; usize::try_from(f.bytes).unwrap()],
-        )
-        .unwrap();
+        for f in faces::FILES {
+            std::fs::File::create(own.join(faces::DIR).join(f.name))
+                .unwrap()
+                .set_len(f.bytes)
+                .unwrap();
+        }
     }
     view.update(cx, |app, cx| app.go(Screen::Gallery(name), cx));
     frames(cx);
