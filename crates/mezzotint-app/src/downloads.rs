@@ -2600,7 +2600,6 @@ fn paste_parts<'a>(
     Some((inserted, before))
 }
 
-/// The toolbar's **History** (ADR 0035): every address worked with.
 /// The toolbar's **Find galleries**: the Find screen, with its folders read before and what this session found.
 fn find_button() -> AnyElement {
     chrome::action_button("downloads-find", "downloads.find_screen")
@@ -2610,6 +2609,7 @@ fn find_button() -> AnyElement {
         .into_any_element()
 }
 
+/// The toolbar's **History** (ADR 0035): every address worked with.
 fn history_button() -> AnyElement {
     crate::showme::anchor(
         "downloads-history",

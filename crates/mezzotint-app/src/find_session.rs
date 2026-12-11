@@ -465,10 +465,14 @@ impl FindSession {
     }
 }
 
-/// What a row reads: its title, else its address (a hidden row shows neither: the screen says "Hidden gallery").
+/// What a row reads: its title, else a name made from its address as the library shows an untitled gallery
+/// ("summer holiday (example.org)"), else the address (a hidden row shows neither: the screen says "Hidden gallery").
 #[must_use]
-pub fn label(r: &Row) -> &str {
-    r.title.as_deref().filter(|t| !t.is_empty()).unwrap_or(&r.url)
+pub fn label(r: &Row) -> std::borrow::Cow<'_, str> {
+    match r.title.as_deref().filter(|t| !t.is_empty()) {
+        Some(t) => t.into(),
+        None => mezzotint_core::gallery::title_from_url(&r.url).map_or(r.url.as_str().into(), Into::into),
+    }
 }
 
 /// A folder's name: the engine's label of it ("organizer 12"), else its site and path.
