@@ -146,9 +146,12 @@ lock_5=(850 372)    # Settings > Security > Lock after > 5 min, under the Securi
 # Recovery key rows are taller (Lock after 40 px lower), and both key cards carry Use the recovery key under the
 # field (Locked 13 px taller, Key needed's field higher). Each is the earlier coordinate plus the change measured in
 # a 1280x800 test window on the same library, before and after M34.
-unlock=(813 492)    # the Locked screen's Unlock button, its card centred in the window
-key_field=(640 404) # its passphrase field once a message line shows (the card stays centred, so it rises)
-key_field_first=(640 379) # Key needed's field on the first start (read off x-passphrase.png)
+# Review 2026-12-11 item 9 gave both cards Remember on this computer over the buttons (about 32 px) and Locked a Lost
+# the key? under them (about 36 px); Key needed lost its Save in keychain button (same row). Reasoned, not measured:
+# the centred Locked card rises 34 px (Unlock 2 px up), Key needed's 16 px.
+unlock=(813 490)    # the Locked screen's Unlock button, its card centred in the window
+key_field=(640 370) # its passphrase field once a message line shows (the card stays centred, so it rises)
+key_field_first=(640 363) # Key needed's field on the first start (read off x-passphrase.png)
 menu_hide=(420 405) # Hide in the first card's right-click menu (opened at the card), after Play, Continue and the Star, Tag... group
 # Settings is a list of pages on its left: Security, Desktop and Customise there
 settings_security=(250 250)
