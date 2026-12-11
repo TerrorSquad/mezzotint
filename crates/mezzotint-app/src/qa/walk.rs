@@ -40,6 +40,7 @@ pub fn place(app: &MezzotintApp, cx: &App) -> Place {
     on(app.colour_picker.is_some(), "colour-picker");
     on(app.clear_seen_ask, "clear-seen");
     on(app.delete_now_ask.is_some(), "delete-now");
+    on(app.keep_bigger_ask.is_some(), "keep-bigger");
     on(app.start_over.is_some(), "start-over");
     on(app.rebuild.is_some(), "rebuild");
     on(app.reveal_prompt.is_some(), "reveal-prompt");
