@@ -4433,6 +4433,10 @@ impl MezzotintApp {
         if self.prefs.sidebar.is_collapsed("collections") {
             self.toggle_section("collections", cx);
         }
+        // over the viewer, the sidebar it hides comes back as its own B brings it, or Esc closes the viewer instead
+        if self.viewer_shown() {
+            self.sidebar_in_viewer = true;
+        }
         let input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("Collection name")
