@@ -673,7 +673,8 @@ fn delete_this_library_closes_with_nothing_removed(cx: &mut TestAppContext) {
 }
 
 /// A library locked a moment ago, or whose key is in the keychain or `.env` but isn't read after a lock, must not
-/// look lost: the Locked card has no Lost the key?, and the dialog can't be opened there.
+/// look lost: the Locked card's Lost the key? only says where the key may be (no delete, no other folder), and the
+/// dialog can't be opened there.
 #[gpui_kit::test]
 fn key_lost_never_after_lock(cx: &mut TestAppContext) {
     let home = tempfile::tempdir().unwrap();
@@ -684,10 +685,11 @@ fn key_lost_never_after_lock(cx: &mut TestAppContext) {
         a.screen,
         Screen::KeyNeeded { after_lock: true, .. }
     )));
-    assert!(!drawn(cx, "key-lost") && !drawn(cx, "key-open-other"));
+    assert!(!drawn(cx, "key-open-other"));
     cx.update(|window, cx| view.update(cx, |a, cx| a.open_key_lost(window, cx)));
     view.update(cx, MezzotintApp::toggle_key_lost);
     frames(cx);
+    assert!(drawn(cx, "key-lost-text") && !drawn(cx, "key-lost-delete"));
     assert!(view.read_with(cx, |a, _| a.start_over.is_none() && !a.key_lost_keychain));
     assert!(data.join("key-check").exists() && data.join("mezzotint").exists());
 }

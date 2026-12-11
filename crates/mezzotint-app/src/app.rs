@@ -591,8 +591,12 @@ pub struct MezzotintApp {
     pub more_open: Vec<customise::Place>,
     /// Key needed's **Where Mezzotint looked** is open (the places a key is read from, in order).
     pub key_places_shown: bool,
-    /// Key needed's **Lost the key?** is open (never offered after a lock: `key_needed` draws the Locked card then).
+    /// **Lost the key?** is open, on Key needed or Locked (Locked's only says where the key may be: no delete after a
+    /// lock, ADR 0028 amended 2026-12-22).
     pub key_lost_shown: bool,
+    /// **Remember on this computer** is ticked: Open or Unlock saves the key that opens the library in the keychain
+    /// first (the key a passphrase unwraps, never the passphrase). Memory only, unticked whenever the card comes up.
+    pub remember_key: bool,
     /// This library's own keychain entry exists, though it didn't open it: said under **Lost the key?** (read only
     /// when that opens, never after a lock).
     pub key_lost_keychain: bool,
@@ -1378,6 +1382,7 @@ impl MezzotintApp {
             verify: None,
             verify_banner_off: false,
             key_places_shown: false,
+            remember_key: false,
             key_lost_shown: false,
             key_lost_keychain: false,
             key_passphrase: false,
@@ -1577,6 +1582,8 @@ impl MezzotintApp {
         self.key_passphrase =
             mezzotint_core::passphrase::has_passphrase(&data_dir.join(mezzotint_core::paths::OWN_DIR));
         self.key_recovery = false;
+        self.key_lost_shown = false;
+        self.remember_key = false;
     }
 
     /// **Use the recovery key** / **Use the passphrase**: the field asks for the other, made anew.
@@ -6870,7 +6877,7 @@ impl MezzotintApp {
             self.open(dir, cx);
             return;
         }
-        self.submit_typed(dir, typed, false, cx);
+        self.submit_typed(dir, typed, self.remember_key, cx);
     }
 
     /// The typed key or passphrase, worked out off the UI thread (a passphrase runs Argon2), then the library opens
@@ -6919,7 +6926,13 @@ impl MezzotintApp {
         cx.notify();
     }
 
-    /// "Save in keychain": only a key that opens this library is written (the key a passphrase unwraps, never the
+    /// **Remember on this computer**, ticked or not.
+    pub fn toggle_remember_key(&mut self, cx: &mut Context<Self>) {
+        self.remember_key = !self.remember_key;
+        cx.notify();
+    }
+
+    /// Open with **Remember on this computer** ticked: only a key that opens this library is written (the key a passphrase unwraps, never the
     /// passphrase), then the library opens with it.
     pub fn save_in_keychain(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.interrupted = None;
@@ -7359,8 +7372,9 @@ impl MezzotintApp {
             }
             return;
         }
-        // a passphrase is a typed source too (ADR 0016): still no environment, `.env` or plain keychain entry
-        self.submit_typed(dir, typed, false, cx);
+        // a passphrase is a typed source too (ADR 0016): still no environment, `.env` or plain keychain entry (saving
+        // the key there, ticked, is the owner's choice for the next start; nothing reads it until then)
+        self.submit_typed(dir, typed, self.remember_key, cx);
     }
 
     /// "Unlock with Touch ID or password": the OS asks the person, then hands over the key (off the UI thread).
@@ -9274,6 +9288,7 @@ impl MezzotintApp {
                 self.unlocking,
                 self.key_places_shown,
                 self.key_lost_shown.then_some(self.key_lost_keychain),
+                self.remember_key,
                 cx,
             ),
             Screen::Problem(text) => screens::problem(text, cx),

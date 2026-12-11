@@ -43,12 +43,15 @@ empty folder afterwards.
 ## Where the key comes from
 
 In order: the `MEZZOTINT_KEY` setting, a `.env` file (the one `MEZZOTINT_ENV_FILE` names, else the one beside the
-library folder), then the system keychain. With none, **Key needed** asks for the passphrase (or the recovery key)
-and can save the key in the keychain; **Where Mezzotint looked** lists the places.
+library folder), then the system keychain. With none, **Key needed** asks for the passphrase (or the recovery key);
+tick **Remember on this computer** to save the key in the keychain as it opens. **Where Mezzotint looked** lists the
+places.
 
 If you lose both the passphrase and the recovery key, nobody can open the library: there is no reset and no back
 door. **Lost the key?** on Key needed says where the key might still be; if it is gone for good, **Delete this
-library…** removes the library without opening it.
+library…** removes the library without opening it. The **Locked** screen has **Lost the key?** too, but never the
+delete: a library locked a moment ago isn't lost. Quit and start Mezzotint again; when nothing opens it, Key needed
+offers the delete.
 
 ## Locking
 
