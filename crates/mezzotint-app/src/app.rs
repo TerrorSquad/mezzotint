@@ -12,7 +12,7 @@ use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
 use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog};
-use crate::duplicates_screen::{AskKeepBigger, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
+use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
 use crate::filter_bar::SaveSearch;
@@ -1963,6 +1963,7 @@ impl MezzotintApp {
                 cx.subscribe_in(&view, window, |app, _, AskKeepBigger, window, cx| {
                     app.ask_keep_bigger(window, cx);
                 }),
+                cx.subscribe(&view, |_, _, BiggerCounted, cx| cx.notify()),
             ];
             self.duplicates = Some(view);
         }
@@ -5786,13 +5787,23 @@ impl MezzotintApp {
         if self.hidden || self.screen != Screen::Duplicates || self.duplicates.is_none() {
             return;
         }
-        self.keep_bigger_ask = Some(crate::duplicates_screen::KEEP_BIGGER_AT);
+        self.keep_bigger_at(crate::duplicates_screen::KEEP_BIGGER_AT, cx);
         self.keep_bigger_back = window.focused(cx);
         self.colour_focus.focus(window, cx);
         cx.notify();
     }
 
-    /// The answer: Move to Trash sets aside the smaller of each pair at the chosen likeness, as one edit.
+    /// Keep all the bigger ones…' likeness chosen: its count starts over the whole library, the dialog says
+    /// "Counting…" until it lands.
+    pub fn keep_bigger_at(&mut self, at: u32, cx: &mut Context<Self>) {
+        self.keep_bigger_ask = Some(at);
+        if let Some(view) = &self.duplicates {
+            view.update(cx, |v, cx| v.count_bigger(at, cx));
+        }
+        cx.notify();
+    }
+
+    /// The answer: Move to Trash sets aside the counted batch at the chosen likeness, as one edit.
     pub fn answer_keep_bigger(&mut self, yes: bool, cx: &mut Context<Self>) {
         let at = self.keep_bigger_ask.take();
         match self.keep_bigger_back.take() {
@@ -5800,23 +5811,24 @@ impl MezzotintApp {
             None => self.refocus = true,
         }
         cx.notify();
-        if let (Some(at), true, Some(view)) = (at, yes, &self.duplicates) {
-            view.update(cx, |v, cx| v.keep_bigger(at, cx));
+        if let Some(view) = &self.duplicates {
+            view.update(cx, |v, cx| {
+                if let (Some(at), true) = (at, yes) {
+                    v.keep_bigger(at, cx);
+                }
+                v.stop_counting();
+            });
         }
     }
 
     fn keep_bigger_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
         let at = self.keep_bigger_ask?;
         let view = self.duplicates.as_ref()?.read(cx);
-        let counts = crate::duplicates_screen::ALIKE_LEVELS.map(|l| view.bigger_batch(l).len());
         Some(crate::duplicates_screen::keep_bigger_dialog(
             &self.colour_focus,
             at,
-            counts,
-            |app: &mut Self, at, cx| {
-                app.keep_bigger_ask = Some(at);
-                cx.notify();
-            },
+            view.bigger_count(at),
+            |app: &mut Self, at, cx| app.keep_bigger_at(at, cx),
             |app: &mut Self, yes, cx| app.answer_keep_bigger(yes, cx),
             cx,
         ))

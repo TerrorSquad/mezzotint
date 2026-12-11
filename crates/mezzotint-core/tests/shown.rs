@@ -482,6 +482,8 @@ const FILTERED: &[(&str, &str)] = &[
     ("looks/mod.rs:search_looks", "search_looks"),
     ("looks/duplicates.rs:duplicate_pairs", "duplicate_pairs"),
     ("looks/duplicates.rs:duplicate_pairs_capped", "duplicate_pairs"),
+    // Reads `near_files` like the pair list, so the pair list's row holds it.
+    ("looks/duplicates.rs:bigger_batch_all", "duplicate_pairs"),
     ("smart.rs:smart_galleries", "smart_galleries"),
     ("trash.rs:trash", "trash"),
     ("shown.rs:out_of_sight", "out_of_sight"),
