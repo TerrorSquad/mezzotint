@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.7.0](https://github.com/TerrorSquad/mezzotint/compare/v0.6.0...v0.7.0) (2026-12-11)
+
+
+### Features
+
+* **app:** star a gallery from its card, its menus and S; Starred lists galleries first ([6fc3b1d](https://github.com/TerrorSquad/mezzotint/commit/6fc3b1dc05eb17cb4a300d04bab2a2423b59f776))
+* blur faces while browsing (M44) ([a6a60ad](https://github.com/TerrorSquad/mezzotint/commit/a6a60ad3dc97d1a37c3834ca09ccb774f7335fb4))
+* **core:** a gallery's star in labels.json, Edit::GalleryStars and starred:yes ([1a61eb8](https://github.com/TerrorSquad/mezzotint/commit/1a61eb88e2cae689ca95f0e69b978a5538b85f04))
+* **downloads:** open and copy any address a row shows; remove a Read before row ([f34cc02](https://github.com/TerrorSquad/mezzotint/commit/f34cc026af21d4efa3acf3c7b6b25c2801d7e781))
+* **downloads:** the engine's speed limit can be read back ([f83a783](https://github.com/TerrorSquad/mezzotint/commit/f83a78392f51cc1b00bb53d126e30fb51f42890c))
+* **duplicates:** the bigger-picture batch over every near pair in the library ([8ae4e9e](https://github.com/TerrorSquad/mezzotint/commit/8ae4e9e5d25b9e8302b218a83d5f6fd6184e24b0))
+* **faces:** blur a gallery's faces from its menu, and by hand in the viewer ([4e1e782](https://github.com/TerrorSquad/mezzotint/commit/4e1e78261f937ede6e253a635e232e5e3108fd52))
+* **faces:** every decode of a blurred gallery's picture hides its faces ([ef6207e](https://github.com/TerrorSquad/mezzotint/commit/ef6207ee76228c368b39b56f11e286c73d100b94))
+* **faces:** face-blur.json, which galleries are blurred and where their faces are ([2eff169](https://github.com/TerrorSquad/mezzotint/commit/2eff169af19821553b6222155cde88993d587d63))
+* **faces:** YOLOv11l-face finder and head outlines, hidden by blur or pixelate ([64db45e](https://github.com/TerrorSquad/mezzotint/commit/64db45ed284a90cd5c3b472189b22e7cc29f4e62))
+* **find:** read a folder read before without reading it, and keep 60 finished reads ([fc991a7](https://github.com/TerrorSquad/mezzotint/commit/fc991a7ed12ac4eecefa93d29465e7b818ba3226))
+* **find:** the Find screen, in place of the panel beside the downloads ([c6c9462](https://github.com/TerrorSquad/mezzotint/commit/c6c9462c8329ac5f3c79daa997574e1078f9fe05))
+* **find:** the Find screen's session model, pure ([0689fdf](https://github.com/TerrorSquad/mezzotint/commit/0689fdfbb6c0fed152bd4f8d66ae0c29a30b18a7))
+* open and copy addresses, forget expired cookies, remove a Read before row ([4d59b83](https://github.com/TerrorSquad/mezzotint/commit/4d59b833d449bdf0d2d8f96115bbeb0aec4b3644))
+* **settings:** Reset to defaults on each page that holds preferences ([3df3fe8](https://github.com/TerrorSquad/mezzotint/commit/3df3fe87c46a43e4515eab69f812e1e14127966a))
+* **settings:** Reset to defaults on each page that holds preferences ([b7efa9f](https://github.com/TerrorSquad/mezzotint/commit/b7efa9faaa71c3501a6ea37ea8bdba2a8c9124cb))
+* **sign-ins:** forget all expired cookies at once ([59881a2](https://github.com/TerrorSquad/mezzotint/commit/59881a238650e0a2b6f88d7ab2c6a675a58912a5))
+* star a gallery; date the metainfo's release on the release PR ([f3a690f](https://github.com/TerrorSquad/mezzotint/commit/f3a690f05e0df416b5c123b878f9208e5e2a4988))
+* the Find screen, deciding gallery by gallery across many folders (M45) ([0e6f387](https://github.com/TerrorSquad/mezzotint/commit/0e6f38742b52890225582fcdc82048534d857dad))
+
+
+### Bug Fixes
+
+* a gallery never shows its generated folder name; every download gets a title ([c9eb7cc](https://github.com/TerrorSquad/mezzotint/commit/c9eb7cc4adb604838693074e37b55a6293dc4d13))
+* **download:** give every downloaded gallery a title ([1d900b0](https://github.com/TerrorSquad/mezzotint/commit/1d900b026ea97d66a3a305fbb23573e06237d986))
+* **duplicates:** Keep all the bigger ones counts every pair at the chosen likeness ([fe75c2b](https://github.com/TerrorSquad/mezzotint/commit/fe75c2b39b6eea998187762fbc214b6e578b80ce))
+* **duplicates:** Keep all the bigger ones counts every pair at the chosen likeness ([44831d4](https://github.com/TerrorSquad/mezzotint/commit/44831d44b4b95c606fdac8677a414c5d7e9ceb1c))
+* **faces:** the style reads blur by default, and Blur faces' help opens a guide page there is ([281452b](https://github.com/TerrorSquad/mezzotint/commit/281452b1eb7a1b13affdae1fb84dc548a59430d2))
+* **find:** untitled rows read their address' name; shorter word hint; screens update approves small real changes ([e60f192](https://github.com/TerrorSquad/mezzotint/commit/e60f192e5f969a1c5caa1ac75667b7157fcc2897))
+* **gallery:** never show a made-up folder id as a gallery's name ([6d1d956](https://github.com/TerrorSquad/mezzotint/commit/6d1d9568e0244e3d97cd009d879421687b38d28a))
+* **packaging:** 0.6.0's release date in the metainfo is the changelog's ([c68221f](https://github.com/TerrorSquad/mezzotint/commit/c68221f6e9fcfb694b3557e9a2ea28a12b5f9c7b))
+* **qa:** Surprise me draws from a sequence a seeded walk replays; address actions need a row ([265bac7](https://github.com/TerrorSquad/mezzotint/commit/265bac75db2cd0885025fd2ee147d2db7bd2bf96))
+
 ## [0.6.0](https://github.com/TerrorSquad/mezzotint/compare/v0.5.0...v0.6.0) (2026-12-11)
 
 
