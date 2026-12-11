@@ -151,7 +151,7 @@ sites=(246 213)     # the Sites row under the box, which opens the section
 site_test_address=(600 250) # its "Try an address" box
 site_test=(1240 250) # and its Test button
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-smart_0=(100 405)   # the first smart folder's row in the sidebar, under Collections (its hint) and Smart folders
+smart_0=(100 505)   # the first smart folder's row in the sidebar, under Automate's Rules and Plugins, Collections (its hint) and Smart folders
 editor_text=(580 250) # the definition editor's text
 editor_address=(1115 105) # and its Address box
 : >"$out/app.log"

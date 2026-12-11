@@ -7442,6 +7442,13 @@ impl MezzotintApp {
                     )
                     .into_any_element(),
                 ),
+                "nav.rules" => {
+                    Some(entry("nav-rules", "rules.open", "Rules", Screen::Rules, window, cx).into_any_element())
+                }
+                #[cfg(feature = "plugins")]
+                "nav.plugins" => {
+                    Some(entry("nav-plugins", "app.plugins", "Plugins", Screen::Plugins, window, cx).into_any_element())
+                }
                 "collections" => collections_view::section(self, window, cx),
                 "smart" => smart_view::section(self, window, cx),
                 _ => None,

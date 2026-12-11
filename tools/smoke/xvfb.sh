@@ -117,7 +117,7 @@ shot() { sleep "${2:-3}"; import -window root "$out/$1"; }
 # Where things are in the 1280x800 window: the sidebar is 14.5 rem at the 14 px rem (203 px), each screen's
 # toolbar 48 px tall, the grids below it. Galleries, Downloads and Settings are reached by their keys (Ctrl+1, Ctrl+3,
 # Ctrl+,) and Hide again, Safe mode, Start over and the tours from the palette, so the sidebar's rows can move; the
-# sidebar's rows under their Library, Get and Tidy labels, its foot two rows (Find anything, then the ☰, Privacy,
+# sidebar's rows under their Library, Get, Tidy and Automate labels (each label about 29 px, each row 35), its foot two rows (Find anything, then the ☰, Privacy,
 # Hide now, ? and the gear), with Safe mode's or a reveal's row above it while on
 card=(380 150)      # the first gallery card
 tile=(310 150)      # the first picture tile
@@ -134,8 +134,8 @@ duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
 search_save=(973 23) # Galleries' Save (the bookmark) beside the search, left of the sort
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-collection_new=(179 317) # the + beside Collections, under Tidy's Duplicates and Trash
-collection_0=(100 346) # the first collection's row
+collection_new=(179 417) # the + beside Collections, under Tidy's Duplicates and Trash and Automate's Rules and Plugins
+collection_0=(100 446) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
 galleries_more=(1255 24) # Galleries' More (the … button), last on its toolbar

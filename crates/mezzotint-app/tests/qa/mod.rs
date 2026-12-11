@@ -271,7 +271,7 @@ fn controls_listed_on_galleries(cx: &mut TestAppContext) {
         rows.iter().all(|r| r.action.is_some() && r.bounds.is_some()),
         "{rows:#?}"
     );
-    assert!(rows.iter().any(|r| r.action == Some("rules.open")), "{rows:#?}");
+    assert!(rows.iter().any(|r| r.action == Some("library.surprise")), "{rows:#?}");
 }
 
 /// No two controls drawn in one frame share an id: the walks' `where <id>`, the crawler and UI tests find a control

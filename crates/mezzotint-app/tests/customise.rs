@@ -90,6 +90,8 @@ fn sections_table() {
             "nav.duplicates",
             "smart",
             "nav.trash",
+            "nav.rules",
+            "nav.plugins",
             "collections"
         ]
     );
@@ -536,6 +538,8 @@ fn sidebar_flow(cx: &mut TestAppContext) {
             "nav.duplicates",
             "nav.downloads",
             "nav.import",
+            "nav.rules",
+            "nav.plugins",
             "collections",
             "smart"
         ]
@@ -754,14 +758,24 @@ fn sidebar_drag_starts_from_drawn_width(cx: &mut TestAppContext) {
     );
 }
 
-/// The group labels follow the owner's order: Library, Get and Tidy over their rows in the default order and in one
+/// The group labels follow the owner's order: Library, Get, Tidy and Automate over their rows in the default order and in one
 /// that keeps the groups together; none at all when the order splits a group or puts a row below the lists.
 #[test]
 fn group_labels_follow_the_order() {
     let default = sections(&SidebarPrefs::default());
     assert_eq!(
         group_labels(&default),
-        Some(vec![None, Some("Get"), None, Some("Tidy"), None, None, None]),
+        Some(vec![
+            None,
+            Some("Get"),
+            None,
+            Some("Tidy"),
+            None,
+            Some("Automate"),
+            None,
+            None,
+            None
+        ]),
         "Starred under Library, which is drawn over Galleries"
     );
     // Trash above Duplicates and Starred hidden: still whole groups
@@ -773,6 +787,30 @@ fn group_labels_follow_the_order() {
     assert_eq!(group_labels(&["nav.trash", "nav.downloads", "nav.duplicates"]), None);
     assert_eq!(group_labels(&["nav.downloads", "nav.starred"]), None);
     assert_eq!(group_labels(&["nav.starred", "collections", "nav.trash"]), None);
+}
+
+/// Rules and Plugins are sidebar rows under Automate (review 2026-12-11 N1): each opens its screen and shows as the
+/// current row there; Customise hides each.
+#[gpui_kit::test]
+fn automate_rows(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    assert!(has(cx, "group-automate"));
+    click(cx, "nav-rules");
+    assert_eq!(screen(&view, cx), Screen::Rules);
+    assert_eq!(cx.update(|window, _| window.find("nav-rules").selected()), Some(true));
+    #[cfg(feature = "plugins")]
+    {
+        click(cx, "nav-plugins");
+        assert_eq!(screen(&view, cx), Screen::Plugins);
+        on_settings(cx);
+        click(cx, "sb-show-nav.plugins");
+        assert!(!has(cx, "nav-plugins"), "hidden");
+    }
+    on_settings(cx);
+    click(cx, "sb-show-nav.rules");
+    assert!(!has(cx, "nav-rules"), "hidden");
 }
 
 /// Import is a sidebar row under Get (M31 decision 4): it opens the Import screen, as Import a folder does, and

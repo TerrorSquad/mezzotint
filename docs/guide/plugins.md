@@ -1,7 +1,7 @@
 # Plugins
 
 A plugin adds to Mezzotint: actions on pictures, an importer or exporter, a site it reads for downloads, or a picture
-format. Open **Plugins** from the More menu on Galleries or the palette. Writing one is in
+format. Open **Plugins** from the sidebar, under Automate, or the palette. Writing one is in
 [docs/plugins.md](https://github.com/TerrorSquad/mezzotint/blob/main/docs/plugins.md).
 
 **Install from file…** picks a `.wasm` file. Before anything is installed Mezzotint shows what the plugin is and

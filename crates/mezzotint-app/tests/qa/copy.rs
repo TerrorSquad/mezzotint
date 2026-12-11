@@ -245,10 +245,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("action:rules.", "rules", "the Rules screen's own actions"),
     ("control:rules:", "rule", "the Rules screen"),
     ("control:rules:", "rules", "the Rules screen"),
+    // the sidebar row that opens the Rules screen, drawn beside every screen (a leading `*` matches the place's end)
     (
-        "control:galleries-more:MenuItem:Name(\"menu:Rules\")",
+        "*:Navigates:Name(\"nav-rules\")",
         "rules",
-        "the row that opens the Rules screen",
+        "the sidebar row that opens the Rules screen",
     ),
     // the plugin directory is a list of plugins online, not a folder
     ("action:plugins.", "directory", "the plugin directory"),
@@ -328,9 +329,12 @@ fn texts(cx: &mut TestAppContext) -> Vec<Text> {
 }
 
 fn allowed(place: &str, word: &str) -> bool {
-    ALLOWED
-        .iter()
-        .any(|&(p, w, _)| place.starts_with(p) && w.eq_ignore_ascii_case(word))
+    ALLOWED.iter().any(|&(p, w, _)| {
+        let at = p
+            .strip_prefix('*')
+            .map_or_else(|| place.starts_with(p), |end| place.ends_with(end));
+        at && w.eq_ignore_ascii_case(word)
+    })
 }
 
 fn report(rule: &str, mut found: Vec<String>) {
