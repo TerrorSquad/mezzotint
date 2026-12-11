@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.6.0](https://github.com/TerrorSquad/mezzotint/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **app:** Help opens the guide on the site, and an update card replaces What's new ([e286485](https://github.com/TerrorSquad/mezzotint/commit/e286485391aa4dce1089a671f8a2fd59a55ce1b6))
+* **duplicates:** Keep both is remembered, the bigger on the left, Find again, Keep all the bigger ones… ([30242f1](https://github.com/TerrorSquad/mezzotint/commit/30242f190ab8cfbe02ab73014b47f2d212ab51e5))
+* Go to gallery; Duplicates remember Keep both, bigger on the left, Find again, Keep all the bigger ones (M43) ([0f20c1c](https://github.com/TerrorSquad/mezzotint/commit/0f20c1c60d08e9206d30d6d50fc270f4f1e9226e))
+* **help:** the guide and What's new move to the site; an update card in the app (M41) ([45d76fb](https://github.com/TerrorSquad/mezzotint/commit/45d76fb587c36590dd042cd9f238b3b57db67399))
+* **paths:** tell a moved library from an unplugged drive ([677f1e6](https://github.com/TerrorSquad/mezzotint/commit/677f1e6529242243b780a236d8ffdcb32088fc3f))
+* **pictures:** Go to gallery from Starred, searches, mixes, the viewer and Duplicates ([b0b6184](https://github.com/TerrorSquad/mezzotint/commit/b0b61848c038c0ca13fff241d578527410c8c131))
+* **recents:** remember the libraries opened, beside the data folder ([3d044fd](https://github.com/TerrorSquad/mezzotint/commit/3d044fd286416493f0ec9f6c2cf76c253fd89866))
+* **start:** one start screen: honest when the library moved, Find it…, recent libraries (M42) ([ca19da7](https://github.com/TerrorSquad/mezzotint/commit/ca19da7e9a3e59f6804d773d7abad767a08e8c9a))
+* **start:** one start screen: missing, Find it…, recent libraries ([3e3ba9d](https://github.com/TerrorSquad/mezzotint/commit/3e3ba9d8333cb71499263587e5890651fec9780a))
+
+
+### Bug Fixes
+
+* **app:** each ? on a screen has its own id, and a test holds ids unique per frame ([34d842b](https://github.com/TerrorSquad/mezzotint/commit/34d842b2cfa6847095f349ca53a4c03e97c97c60))
+* **app:** Locked answers a forgotten passphrase in place, pointing at the recovery key ([995709d](https://github.com/TerrorSquad/mezzotint/commit/995709d279a0406578f5276b1c9ea9f8710b2192))
+* **collections:** New collection over the viewer brings the sidebar back beside it ([8522bc6](https://github.com/TerrorSquad/mezzotint/commit/8522bc6890e5d6f35b982e0c077d61eba4b4c2ce))
+* **download:** the log calls a near copy skipped Similar, not already in the library ([7c372e2](https://github.com/TerrorSquad/mezzotint/commit/7c372e2101f307719074f673a076442da980b748))
+* **duplicates:** the capped list's notice names Find again, the button's label ([ba298c6](https://github.com/TerrorSquad/mezzotint/commit/ba298c636f75e6aae9c105e26217bdb52575d899))
+* **privacy:** the quick-hide cover shows the clock and nothing else ([46a3cff](https://github.com/TerrorSquad/mezzotint/commit/46a3cff543eb3acf0cc99634000dfa789051604f))
+* **qa:** the Place names Keep all the bigger ones' question ([f2e1ce9](https://github.com/TerrorSquad/mezzotint/commit/f2e1ce9812e314eb0f17e3f3c14b7c265d80a34e))
+* **sidebar:** the foot's controls in rows that fit the narrowest sidebar ([e3c74bb](https://github.com/TerrorSquad/mezzotint/commit/e3c74bbcd059fe878ab9d414d391d515e51c6da8))
+* **start:** look at the recent libraries' folders off the UI thread ([0618873](https://github.com/TerrorSquad/mezzotint/commit/06188739a6093325335808a337603459930d9946))
+* **start:** the panel wide enough for Rebuild from a file… in the CI font; approve the start screen ([f9e3f11](https://github.com/TerrorSquad/mezzotint/commit/f9e3f116cab9b4c69203b3b784184af7c5b4afcc))
+* the sidebar's foot fits, with bigger buttons; the quick-hide cover shows no hint ([8e3f74b](https://github.com/TerrorSquad/mezzotint/commit/8e3f74b67972548ac6dec7e988e8919d9c0c9f99))
+
 ## [0.5.0](https://github.com/TerrorSquad/mezzotint/compare/v0.4.0...v0.5.0) (2026-12-10)
 
 
