@@ -1,9 +1,10 @@
 //! The Duplicates screen: Find duplicates runs the duplicate finder off the UI thread (stoppable), then lists the
-//! near-copy pairs in a strip on the left and shows the chosen one large, side by side, to keep the better copy.
-//! Keep left / right ask the app for an `Edit::SetAside` of the other (so it undoes and waits in the Trash); Keep
-//! both moves on; Not the same marks the pair in `not-same.json`. A pair decided keeps its row with a ✓ and what was
-//! decided, and the choice moves on to the next undecided pair. The list lives in memory only, for as long as the
-//! library is open.
+//! near-copy pairs in a strip on the left and shows the chosen one large, side by side (the bigger on the left), to
+//! keep the better copy. Keep left / right ask the app for an `Edit::SetAside` of the other (so it undoes and waits in
+//! the Trash); Keep both and Not the same settle the pair in `not-same.json`, so no later Find lists it. **Keep all
+//! the bigger ones…** sets aside the smaller of every listed pair at least so alike, as one edit. A pair decided keeps
+//! its row with a ✓ and what was decided, and the choice moves on to the next undecided pair. The list lives in
+//! memory only, for as long as the library is open.
 
 use crate::chrome;
 use crate::privacy::{Reveal, pointer_watch};
@@ -12,7 +13,8 @@ use crate::thumbs::{Thumbs, Tile};
 use crate::undo::EditRequest;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon};
+use gpui_kit::component::menu::DropdownMenu as _;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight,
@@ -43,8 +45,35 @@ const STRIP_CAP: (usize, usize) = (120, 2000);
 /// sits over a picture's details.
 const TOAST_ROOM: f32 = 4.5;
 
-/// A pair marked "not the same": the toast says so, and its Undo clears the mark.
-pub struct NotSameMarked(pub Picture, pub Picture);
+/// How a pair was settled for good: remembered in `not-same.json`, never listed by a later Find.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Settle {
+    NotSame,
+    KeptBoth,
+}
+
+impl Settle {
+    /// What the toast says.
+    #[must_use]
+    pub fn toast(self) -> &'static str {
+        match self {
+            Settle::NotSame => "Marked as not the same",
+            Settle::KeptBoth => "Kept both",
+        }
+    }
+}
+
+/// A pair settled: the toast says so, and its Undo clears the mark.
+pub struct PairSettled(pub Settle, pub Picture, pub Picture);
+
+/// **Keep all the bigger ones…** asked for: the app shows its dialog.
+pub struct AskKeepBigger;
+
+/// The likeness levels of the finder's scale (64 bits, at most `NEAR_BITS` apart), highest first.
+pub const ALIKE_LEVELS: [u32; 7] = [100, 98, 96, 95, 93, 92, 90];
+
+/// Keep all the bigger ones…' likeness until the owner picks another.
+pub const KEEP_BIGGER_AT: u32 = 95;
 
 /// A problem to say in the toast (plain words, never a picture's name).
 pub struct DuplicatesProblem(pub String);
@@ -95,10 +124,6 @@ impl Side {
     fn images(self) -> impl Iterator<Item = Arc<RenderImage>> {
         self.image.into_iter().chain(self.blurred)
     }
-
-    fn area(&self) -> u64 {
-        self.pixels.map_or(0, |(w, h)| u64::from(w) * u64::from(h))
-    }
 }
 
 /// "JPEG" from "a1b2c3d4e5f6.jpg".
@@ -111,24 +136,42 @@ fn kind(file: &str) -> String {
     }
 }
 
-/// How alike a pair is, from its dHash distance (64 bits): "Same file" for one file in two galleries.
+/// How alike a pair is in percent, from its dHash distance (64 bits).
+#[must_use]
+pub fn alike_pct(p: &Pair) -> u32 {
+    64u32.saturating_sub(p.distance) * 100 / 64
+}
+
+/// How alike a pair is: "Same file" for one file in two galleries.
 #[must_use]
 pub fn alike(p: &Pair) -> String {
     if p.identical {
         "Same file".into()
     } else {
-        format!("{} % alike", 64u32.saturating_sub(p.distance) * 100 / 64)
+        format!("{} % alike", alike_pct(p))
     }
 }
 
-/// Which of the two is bigger: more pixels, else more bytes; None when they are the same.
+/// What Keep all the bigger ones sets aside: the smaller of each pair `open` says is undecided, at least `at_least` %
+/// alike and with a bigger side (`a`). Best first (the list is closest first), and a pair is skipped when its bigger
+/// picture is going already or its smaller one is kept by a pair before it, so a picture two pairs share is never
+/// both kept and set aside.
 #[must_use]
-pub fn bigger(left: (u64, u64), right: (u64, u64)) -> Option<usize> {
-    match left.cmp(&right) {
-        std::cmp::Ordering::Greater => Some(0),
-        std::cmp::Ordering::Less => Some(1),
-        std::cmp::Ordering::Equal => None,
+pub fn bigger_batch(pairs: &[Pair], open: impl Fn(usize) -> bool, at_least: u32) -> Vec<Picture> {
+    let mut order: Vec<usize> = (0..pairs.len()).collect();
+    order.sort_by_key(|&i| pairs[i].distance);
+    let (mut kept, mut going): (HashSet<&Picture>, Vec<&Picture>) = (HashSet::new(), Vec::new());
+    for i in order {
+        let p = &pairs[i];
+        if !p.a_bigger || alike_pct(p) < at_least || !open(i) || going.contains(&&p.a) || kept.contains(&p.b) {
+            continue;
+        }
+        kept.insert(&p.a);
+        if !going.contains(&&p.b) {
+            going.push(&p.b);
+        }
     }
+    going.into_iter().cloned().collect()
 }
 
 /// The undecided pair after `from` (wrapping round to the top), never `skip`; `open` says which are undecided.
@@ -181,7 +224,8 @@ pub struct DuplicatesView {
 }
 
 impl EventEmitter<EditRequest> for DuplicatesView {}
-impl EventEmitter<NotSameMarked> for DuplicatesView {}
+impl EventEmitter<PairSettled> for DuplicatesView {}
+impl EventEmitter<AskKeepBigger> for DuplicatesView {}
 impl EventEmitter<DuplicatesProblem> for DuplicatesView {}
 impl EventEmitter<crate::pictures::GoToGallery> for DuplicatesView {}
 
@@ -420,18 +464,18 @@ impl DuplicatesView {
         }
     }
 
+    /// Keep both: remembered (`not-same.json`), so no later Find lists the pair.
     pub fn keep_both(&mut self, cx: &mut Context<Self>) {
-        if !self.can_decide() {
-            return;
-        }
-        if let Some((i, _, _)) = self.current() {
-            self.kept_both.insert(i);
-            self.advance(i, cx);
-        }
+        self.settle(Settle::KeptBoth, cx);
     }
 
-    /// Not the same: recorded off the UI thread, then the pair's row says so; the choice moves on at once.
+    /// Not the same: remembered, so no later Find lists the pair.
     pub fn not_same(&mut self, cx: &mut Context<Self>) {
+        self.settle(Settle::NotSame, cx);
+    }
+
+    /// Settles the pair on show: recorded off the UI thread, then its row says so; the choice moves on at once.
+    fn settle(&mut self, kind: Settle, cx: &mut Context<Self>) {
         if !self.can_decide() {
             return;
         }
@@ -440,16 +484,23 @@ impl DuplicatesView {
         let (lib, generation) = (self.lib.clone(), self.find_generation);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let pair = [(a.clone(), b.clone())];
-            let got = cx.background_spawn(async move { lib.set_not_same(&pair, true) }).await;
+            let got = cx
+                .background_spawn(async move {
+                    match kind {
+                        Settle::NotSame => lib.set_not_same(&pair, true),
+                        Settle::KeptBoth => lib.set_kept_both(&pair, true),
+                    }
+                })
+                .await;
             let _ = this.update(cx, |v, cx| {
                 match got {
                     Ok(()) => {
                         // a Find meanwhile made a new list: `i` is another pair there (the mark on disk leaves this
                         // one out of it already)
                         if v.find_generation == generation {
-                            v.not_same.insert(i);
+                            v.marks(kind).insert(i);
                         }
-                        cx.emit(NotSameMarked(a, b));
+                        cx.emit(PairSettled(kind, a, b));
                     }
                     Err(e) => cx.emit(DuplicatesProblem(format!(
                         "Couldn't mark them: {}",
@@ -463,16 +514,55 @@ impl DuplicatesView {
         self.advance(i, cx);
     }
 
+    fn marks(&mut self, kind: Settle) -> &mut HashSet<usize> {
+        match kind {
+            Settle::NotSame => &mut self.not_same,
+            Settle::KeptBoth => &mut self.kept_both,
+        }
+    }
+
     /// The mark was cleared (the toast's Undo): the pair is undecided again, and shown.
-    pub fn not_same_cleared(&mut self, a: &Picture, b: &Picture, cx: &mut Context<Self>) {
-        let cleared = self
-            .not_same
-            .iter()
-            .copied()
-            .find(|&i| self.pairs[i].a == *a && self.pairs[i].b == *b);
+    pub fn settled_cleared(&mut self, kind: Settle, a: &Picture, b: &Picture, cx: &mut Context<Self>) {
+        let pairs = &self.pairs;
+        let marks = match kind {
+            Settle::NotSame => &self.not_same,
+            Settle::KeptBoth => &self.kept_both,
+        };
+        let cleared = marks.iter().copied().find(|&i| pairs[i].a == *a && pairs[i].b == *b);
         if let Some(i) = cleared {
-            self.not_same.remove(&i);
+            self.marks(kind).remove(&i);
             self.select(i, cx);
+        }
+        cx.notify();
+    }
+
+    /// Keep all the bigger ones can act: a listed, undecided pair with a bigger side, and no Keep waiting.
+    #[must_use]
+    pub fn can_keep_bigger(&self) -> bool {
+        !self.waiting()
+            && matches!(self.finding, Finding::Done)
+            && !self.bigger_batch(*ALIKE_LEVELS.last().unwrap_or(&0)).is_empty()
+    }
+
+    /// What Keep all the bigger ones would set aside at `at_least` % alike.
+    #[must_use]
+    pub fn bigger_batch(&self, at_least: u32) -> Vec<Picture> {
+        bigger_batch(&self.pairs, |i| self.open(i), at_least)
+    }
+
+    /// Keep all the bigger ones at `at_least` % alike: one set-aside through the app's edit path (one undo step).
+    pub fn keep_bigger(&mut self, at_least: u32, cx: &mut Context<Self>) {
+        if !self.can_keep_bigger() {
+            return;
+        }
+        let batch = self.bigger_batch(at_least);
+        let Some(first) = batch.first().cloned() else { return };
+        // the choices wait until it has run, as after a Keep
+        self.pending = Some(first);
+        cx.emit(EditRequest(Edit::SetAside(batch)));
+        let at = self.current().map_or(0, |(i, _, _)| i);
+        if !self.open(at) {
+            self.advance(at, cx);
         }
         cx.notify();
     }
@@ -582,10 +672,8 @@ impl DuplicatesView {
     fn side(&self, at: usize, file: &str, cx: &mut Context<Self>) -> AnyElement {
         let id: SharedString = if at == 0 { "duplicate-left" } else { "duplicate-right" }.into();
         let side = self.sides.as_ref().map(|s| &s[at]);
-        let big = self
-            .sides
-            .as_ref()
-            .and_then(|s| bigger((s[0].area(), s[0].bytes), (s[1].area(), s[1].bytes)));
+        // the finder put the bigger on the left
+        let big = self.pair().and_then(|p| p.a_bigger.then_some(0));
         let media = match self.shown_image(at) {
             Some(image) => img(image).size_full().object_fit(ObjectFit::Contain).into_any_element(),
             None => div().into_any_element(),
@@ -696,13 +784,13 @@ impl DuplicatesView {
                         .bg(theme.accent)
                         .text_color(theme.accent_foreground)
                         .text_size(rems(0.75))
-                        .child("Bigger"),
+                        .child(chrome::text("Bigger")),
                 )
             })
             .into_any_element()
     }
 
-    /// The pair's five choices, on the toolbar. They act on the pair on show while it is undecided (or kept both, or not the same).
+    /// The pair's four choices, on the toolbar (Compare is in More, beside them). They act on the pair on show while it is undecided (or kept both, or not the same).
     fn choices(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let live = self.can_decide();
         // each key is in its button's tooltip (the registry's, with the key bound now) and in Help: beside the name
@@ -733,13 +821,6 @@ impl DuplicatesView {
                 "duplicate-not-same",
                 choice("duplicate-not-same", "Not the same", "duplicates.not_same")
                     .on_click(cx.listener(|v, _, _, cx| v.not_same(cx))),
-            )
-            .into_any_element(),
-            crate::showme::anchor(
-                "duplicate-compare",
-                choice("duplicate-compare", "Compare", "duplicates.compare")
-                    .disabled(!live || self.compare.is_some())
-                    .on_click(cx.listener(|v, _, _, cx| v.open_compare(cx))),
             )
             .into_any_element(),
         ]
@@ -892,8 +973,9 @@ impl DuplicatesView {
                     cx.notify();
                 }))
         } else if listed {
-            // the pair's choices fill the bar: finding again is the same command, by its icon (its name the tooltip)
-            chrome::icon_button("duplicates-find", IconName::Search, "Find duplicates")
+            Button::new("duplicates-find")
+                .icon(IconName::Search)
+                .label("Find again")
                 .outline()
                 .on_click(cx.listener(|v, _, _, cx| v.find(cx)))
         } else {
@@ -905,8 +987,41 @@ impl DuplicatesView {
         };
         let meta = self.where_text().filter(|_| listed).map(SharedString::from);
         let mut actions = if listed { self.choices(cx) } else { Vec::new() };
+        if listed {
+            actions.push(self.more_button(cx));
+        }
         actions.push(crate::showme::anchor("duplicates-find", action).into_any_element());
         chrome::toolbar("Duplicates", meta, actions, cx)
+    }
+
+    /// More (the … button): Compare, and what acts on the whole list, less often than the pair's choices.
+    fn more_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        let (view, focus) = (cx.entity().downgrade(), self.focus.clone());
+        let more = chrome::button("duplicates-more", crate::qa::Kind::Menu)
+            .icon(IconName::Ellipsis)
+            .accessibility_label("More")
+            .tooltip("More")
+            .ghost()
+            .compact()
+            .flex_shrink_0()
+            .dropdown_menu(move |menu, _, cx| {
+                let Some(view) = view.upgrade() else { return menu };
+                crate::actions::menu(
+                    menu,
+                    crate::actions::DUPLICATES_MORE,
+                    &focus,
+                    |id| {
+                        let v = view.read(cx);
+                        match id {
+                            "duplicates.compare" => v.can_decide() && v.compare.is_none(),
+                            "duplicates.keep_bigger" => v.can_keep_bigger(),
+                            _ => false,
+                        }
+                    },
+                    cx,
+                )
+            });
+        crate::showme::anchor("duplicates-more", more).into_any_element()
     }
 
     /// The pair on show, side by side, with what was decided over it and its details under each picture; room kept
@@ -1030,6 +1145,9 @@ impl Render for DuplicatesView {
                 crate::actions::DUPLICATES
             })
             .map(|d| self.compare_keys(d, cx))
+            .when(self.can_keep_bigger(), |d| {
+                d.on_action(cx.listener(|_, _: &crate::actions::KeepBigger, _, cx| cx.emit(AskKeepBigger)))
+            })
             .when(listed, |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::PrevPair, _, cx| v.step(false, cx)))
                     .on_action(cx.listener(|v, _: &crate::actions::NextPair, _, cx| v.step(true, cx)))
@@ -1055,16 +1173,137 @@ impl Render for DuplicatesView {
     }
 }
 
+/// Keep all the bigger ones…' likeness levels, the one in force picked.
+fn alike_levels<V: 'static>(
+    at: u32,
+    choose: impl Fn(&mut V, u32, &mut Context<V>) + Clone + 'static,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    use gpui_kit::component::Selectable as _;
+    let levels = ALIKE_LEVELS.iter().map(|&level| {
+        let choose = choose.clone();
+        chrome::button(
+            ElementId::from(("keep-bigger-at", level as usize)),
+            crate::qa::Kind::Toggle,
+        )
+        .label(format!("{level} %"))
+        .small()
+        .outline()
+        .selected(level == at)
+        .on_click(cx.listener(move |v, _, _, cx| choose(v, level, cx)))
+    });
+    div()
+        .id("keep-bigger-levels")
+        .role(Role::Group)
+        .aria_label("How alike")
+        .flex()
+        .flex_wrap()
+        .gap_1()
+        .children(levels)
+        .test_support()
+        .into_any_element()
+}
+
+/// **Keep all the bigger ones…** asking first: how alike a pair must be (the finder's own scale, `ALIKE_LEVELS`), how
+/// many smaller pictures that sets aside (`counts`, one per level), then Set aside or Cancel (Esc, a click outside).
+pub fn keep_bigger_dialog<V: 'static>(
+    focus: &FocusHandle,
+    at: u32,
+    counts: [usize; ALIKE_LEVELS.len()],
+    choose: impl Fn(&mut V, u32, &mut Context<V>) + Clone + 'static,
+    answer: impl Fn(&mut V, bool, &mut Context<V>) + Clone + 'static,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    use gpui_kit::{KeyDownEvent, MouseButton};
+    let theme = cx.theme().clone();
+    let (out, key, no, yes) = (answer.clone(), answer.clone(), answer.clone(), answer);
+    let n = ALIKE_LEVELS.iter().position(|l| *l == at).map_or(0, |i| counts[i]);
+    let says = match n {
+        0 => "No pair that alike has a bigger picture.".to_string(),
+        1 => "Moves 1 smaller picture to the Trash.".to_string(),
+        n => format!(
+            "Moves {} smaller pictures to the Trash.",
+            crate::looks_view::thousands(n)
+        ),
+    };
+    div()
+        .id("keep-bigger-backdrop")
+        .absolute()
+        .size_full()
+        .occlude()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |v, _, _, cx| {
+                cx.stop_propagation();
+                out(v, false, cx);
+            }),
+        )
+        .flex()
+        .items_center()
+        .justify_center()
+        .p_4()
+        .child(
+            div()
+                .id("keep-bigger-dialog")
+                .track_focus(focus)
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_key_down(cx.listener(move |v, e: &KeyDownEvent, _, cx| {
+                    if e.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        key(v, false, cx);
+                    }
+                }))
+                .w(rems(30.))
+                .max_w_full()
+                .p_4()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .rounded(theme.radius_lg)
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .text_color(theme.popover_foreground)
+                .shadow_lg()
+                .child(chrome::section_title("Keep the bigger picture of each pair?"))
+                .child(chrome::text(
+                    "Choose how alike a listed pair must be. The smaller picture of each goes to the Trash, where it \
+                     waits 30 days; pairs the same size are left for you to choose.",
+                ))
+                .child(alike_levels(at, choose, cx))
+                .child(chrome::text(says))
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            chrome::button("keep-bigger-cancel", crate::qa::Kind::Button)
+                                .label("Cancel")
+                                .outline()
+                                .on_click(cx.listener(move |v, _, _, cx| no(v, false, cx))),
+                        )
+                        .child(
+                            chrome::button("keep-bigger-confirm", crate::qa::Kind::Button)
+                                .label("Move to Trash")
+                                .primary()
+                                .disabled(n == 0)
+                                .on_click(cx.listener(move |v, _, _, cx| yes(v, true, cx))),
+                        ),
+                )
+                .test_support(),
+        )
+        .into_any_element()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{alike, bigger, kind, next_open};
-    use mezzotint_core::looks::duplicates::Pair;
+    use super::{ALIKE_LEVELS, alike, bigger_batch, kind, next_open};
+    use mezzotint_core::looks::duplicates::{NEAR_BITS, Pair};
 
     #[test]
-    fn bigger_and_kind() {
-        assert_eq!(bigger((100, 5), (50, 9)), Some(0), "more pixels wins over bytes");
-        assert_eq!(bigger((100, 5), (100, 9)), Some(1), "same pixels: more bytes");
-        assert_eq!(bigger((100, 5), (100, 5)), None);
+    fn kinds() {
         assert_eq!(kind("a1b2c3d4e5f6.jpg"), "JPEG");
         assert_eq!(kind("a1b2c3d4e5f6.jxl"), "JPEG XL");
         assert_eq!(kind("a1b2c3d4e5f6.webp"), "WEBP");
@@ -1086,9 +1325,50 @@ mod tests {
             b: ("g".into(), "b.png".into()),
             distance,
             identical,
+            a_bigger: false,
         };
         assert_eq!(alike(&pair(0, true)), "Same file");
         assert_eq!(alike(&pair(0, false)), "100 % alike");
         assert_eq!(alike(&pair(6, false)), "90 % alike");
+    }
+
+    fn pair(a: &str, b: &str, distance: u32, a_bigger: bool) -> Pair {
+        Pair {
+            a: ("g".into(), a.into()),
+            b: ("g".into(), b.into()),
+            distance,
+            identical: false,
+            a_bigger,
+        }
+    }
+
+    #[test]
+    fn levels_are_the_finders_scale() {
+        let got: Vec<u32> = (0..=NEAR_BITS)
+            .map(|d| super::alike_pct(&pair("a", "b", d, false)))
+            .collect();
+        assert_eq!(got, ALIKE_LEVELS);
+    }
+
+    #[test]
+    fn bigger_batch_keeps_shared_skips_equal_and_far() {
+        let pairs = [
+            pair("big", "small", 0, true),
+            // the same size: no bigger side, left alone
+            pair("same1", "same2", 0, false),
+            // "small" is going already: nothing here to decide
+            pair("small", "smaller", 1, true),
+            // "big" is kept above: never set aside below
+            pair("bigger", "big", 2, true),
+            // under 95 %: left alone at 95
+            pair("far", "farther", 5, true),
+            // decided already
+            pair("done", "gone", 0, true),
+        ];
+        let open = |i: usize| i != 5;
+        let names = |at| -> Vec<String> { bigger_batch(&pairs, open, at).into_iter().map(|(_, f)| f).collect() };
+        assert_eq!(names(95), ["small"]);
+        assert_eq!(names(90), ["small", "farther"]);
+        assert_eq!(names(100), ["small"]);
     }
 }

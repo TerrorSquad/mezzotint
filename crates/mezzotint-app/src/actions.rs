@@ -171,7 +171,9 @@ pub struct RevokeHost {
 
 actions!(
     duplicates,
-    [KeepLeft, KeepRight, KeepBoth, NotSame, Compare, PrevPair, NextPair]
+    [
+        KeepLeft, KeepRight, KeepBoth, NotSame, Compare, PrevPair, NextPair, KeepBigger
+    ]
 );
 // The compare view over a pair (ADR 0024 decision 5).
 actions!(
@@ -689,7 +691,10 @@ table! {
     "duplicates.keep_right" => KeepRight, Duplicates, D, ["2"], None,
         "Keep right", "Keeps the right picture and sets the left one aside.";
     "duplicates.keep_both" => KeepBoth, Duplicates, D, ["3"], None,
-        "Keep both", "Keeps both pictures and goes to the next pair.";
+        "Keep both", "Keeps both pictures and goes to the next pair; no later find lists them.";
+    "duplicates.keep_bigger" => KeepBigger, Duplicates + dialog, D, [], None,
+        "Keep all the bigger ones…",
+        "Moves the smaller picture of every pair at least so alike to the Trash, after asking how alike.";
     "duplicates.not_same" => NotSame, Duplicates, D, ["n"], None,
         "Not the same", "Marks the pair as different pictures, so it isn't shown again.";
     "duplicates.compare" => Compare, Duplicates, D, ["c"], None,
@@ -1084,6 +1089,10 @@ pub const VIEWER_MENU: &[&str] = &[
     "-",
     "viewer.copy",
 ];
+
+/// The Duplicates bar's More menu (the … beside Find again): Compare, and what acts on the whole list; the bar holds
+/// the pair's four choices, the count and Find again at 1024 px with Larger text.
+pub const DUPLICATES_MORE: &[&str] = &["duplicates.compare", "-", "duplicates.keep_bigger"];
 
 /// The Galleries bar's More menu while picking (the … beside Play, Tag and Move to Trash): what acts on the picks
 /// less often. Remove from collection only on a collection's screen.

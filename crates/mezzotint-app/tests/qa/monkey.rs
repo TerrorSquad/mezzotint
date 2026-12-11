@@ -269,7 +269,7 @@ fn checked(w: &mut World, step: &Step, chosen: Option<Control>, digests: bool) -
     }
     let recorded = now != top
         || w.view
-            .read_with(w.cx, |a, _| a.toast.as_ref().is_some_and(|t| t.not_same.is_some()));
+            .read_with(w.cx, |a, _| a.toast.as_ref().is_some_and(|t| t.settled.is_some()));
     if !recorded {
         return Err(Failure {
             kind: "no undo recorded".into(),

@@ -12,7 +12,7 @@ use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
 use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog};
-use crate::duplicates_screen::{DuplicatesProblem, DuplicatesView, NotSameMarked};
+use crate::duplicates_screen::{AskKeepBigger, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::BlurAsk;
 use crate::filter_bar::SaveSearch;
@@ -203,8 +203,9 @@ pub struct Toast {
     /// The undo entry its Undo button takes back: shown only while that entry is still on top, so a later edit
     /// recorded without a toast (a star) is never what it undoes.
     pub undo: Option<u64>,
-    /// A pair just marked "not the same": its Undo clears the mark (not an edit, so not on the undo stack).
-    pub not_same: Option<(Picture, Picture)>,
+    /// A pair just settled ("not the same", or "keep both"): its Undo clears the mark (not an edit, so not on the
+    /// undo stack).
+    pub settled: Option<(Settle, Picture, Picture)>,
     /// A download started from elsewhere (a Repair): its **Show in Downloads** button goes there.
     pub show_downloads: bool,
     _timer: Task<()>,
@@ -533,6 +534,10 @@ pub struct MezzotintApp {
     pub delete_now_ask: Option<mezzotint_core::trash::TrashPick>,
     /// What had the keyboard when Delete now asked.
     delete_now_back: Option<FocusHandle>,
+    /// **Keep all the bigger ones…** is asking first: how alike a pair must be, in percent.
+    pub keep_bigger_ask: Option<u32>,
+    /// What had the keyboard when Keep all the bigger ones asked.
+    keep_bigger_back: Option<FocusHandle>,
     /// Start over's dialog (ADR 0028), and its watch.
     pub start_over: Option<(Entity<crate::start_over_view::StartOverDialog>, Subscription)>,
     /// Start over's steps are running: the library is closed and the window says so until they end.
@@ -1320,6 +1325,8 @@ impl MezzotintApp {
             clear_seen_back: None,
             delete_now_ask: None,
             delete_now_back: None,
+            keep_bigger_ask: None,
+            keep_bigger_back: None,
             start_over: None,
             starting_over: false,
             me: cx.weak_entity(),
@@ -1465,6 +1472,7 @@ impl MezzotintApp {
         self.colour_picker = None;
         self.clear_seen_ask = false;
         self.delete_now_ask = None;
+        self.keep_bigger_ask = None;
         self.about_text = None;
         self.key_input = None;
         // the atlas went with the window
@@ -1936,33 +1944,43 @@ impl MezzotintApp {
             let view = cx.new(|cx| DuplicatesView::new(lib, blur, window, cx));
             self.duplicates_watch = vec![
                 cx.subscribe(&view, |app, _, EditRequest(edit), cx| app.apply_edit(edit.clone(), cx)),
-                cx.subscribe(&view, |app, _, NotSameMarked(a, b), cx| {
-                    app.show_toast("Marked as not the same".into(), false, cx);
+                cx.subscribe(&view, |app, _, PairSettled(kind, a, b), cx| {
+                    app.show_toast(kind.toast().into(), false, cx);
                     if let Some(t) = &mut app.toast {
-                        t.not_same = Some((a.clone(), b.clone()));
+                        t.settled = Some((*kind, a.clone(), b.clone()));
                     }
                 }),
                 cx.subscribe(&view, |app, _, DuplicatesProblem(text), cx| {
                     app.show_toast(text.clone(), false, cx);
                 }),
                 cx.subscribe(&view, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
+                cx.subscribe_in(&view, window, |app, _, AskKeepBigger, window, cx| {
+                    app.ask_keep_bigger(window, cx);
+                }),
             ];
             self.duplicates = Some(view);
         }
         self.duplicates.clone()
     }
 
-    /// The not-same toast's Undo: the mark is cleared off the UI thread, and the pair is listed again.
-    fn clear_not_same(&mut self, (a, b): (Picture, Picture), cx: &mut Context<Self>) {
+    /// A settled pair's toast Undo: the mark is cleared off the UI thread, and the pair is undecided again.
+    fn clear_settled(&mut self, (kind, a, b): (Settle, Picture, Picture), cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         self.toast = None;
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let pair = [(a.clone(), b.clone())];
-            let got = cx.background_spawn(async move { lib.set_not_same(&pair, false) }).await;
+            let got = cx
+                .background_spawn(async move {
+                    match kind {
+                        Settle::NotSame => lib.set_not_same(&pair, false),
+                        Settle::KeptBoth => lib.set_kept_both(&pair, false),
+                    }
+                })
+                .await;
             let _ = this.update(cx, |app, cx| match got {
                 Ok(()) => {
                     if let Some(view) = &app.duplicates {
-                        view.update(cx, |v, cx| v.not_same_cleared(&a, &b, cx));
+                        view.update(cx, |v, cx| v.settled_cleared(kind, &a, &b, cx));
                     }
                 }
                 Err(e) => app.show_toast(format!("Couldn't undo it: {}", screens::problem_text(&e)), false, cx),
@@ -3775,6 +3793,7 @@ impl MezzotintApp {
             || self.colour_picker.is_some()
             || self.clear_seen_ask
             || self.delete_now_ask.is_some()
+            || self.keep_bigger_ask.is_some()
             || self.start_over.is_some()
             || self.rebuild.is_some()
             || self.about_text.is_some()
@@ -4810,10 +4829,10 @@ impl MezzotintApp {
         }
         let (undo, redo) = self.undo.depths();
         crate::diary::edit("undo", undo, redo);
-        // Not the same isn't an edit on the stack: while its toast shows it is the newest change, and Undo takes it
-        // back as the toast's own Undo does, never the edit before it
-        if let Some(pair) = self.toast.as_ref().and_then(|t| t.not_same.clone()) {
-            return self.clear_not_same(pair, cx);
+        // Not the same and Keep both aren't edits on the stack: while the toast shows it is the newest change, and
+        // Undo takes it back as the toast's own Undo does, never the edit before it
+        if let Some(settled) = self.toast.as_ref().and_then(|t| t.settled.clone()) {
+            return self.clear_settled(settled, cx);
         }
         if self.undo.busy {
             self.queued.push((Step::Undo, None));
@@ -5740,6 +5759,47 @@ impl MezzotintApp {
         })
     }
 
+    /// **Keep all the bigger ones…** asks first: only on Duplicates with a list, nothing covering it.
+    pub fn ask_keep_bigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.screen != Screen::Duplicates || self.duplicates.is_none() {
+            return;
+        }
+        self.keep_bigger_ask = Some(crate::duplicates_screen::KEEP_BIGGER_AT);
+        self.keep_bigger_back = window.focused(cx);
+        self.colour_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    /// The answer: Move to Trash sets aside the smaller of each pair at the chosen likeness, as one edit.
+    pub fn answer_keep_bigger(&mut self, yes: bool, cx: &mut Context<Self>) {
+        let at = self.keep_bigger_ask.take();
+        match self.keep_bigger_back.take() {
+            Some(back) => self.restore_focus = Some(back),
+            None => self.refocus = true,
+        }
+        cx.notify();
+        if let (Some(at), true, Some(view)) = (at, yes, &self.duplicates) {
+            view.update(cx, |v, cx| v.keep_bigger(at, cx));
+        }
+    }
+
+    fn keep_bigger_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        let at = self.keep_bigger_ask?;
+        let view = self.duplicates.as_ref()?.read(cx);
+        let counts = crate::duplicates_screen::ALIKE_LEVELS.map(|l| view.bigger_batch(l).len());
+        Some(crate::duplicates_screen::keep_bigger_dialog(
+            &self.colour_focus,
+            at,
+            counts,
+            |app: &mut Self, at, cx| {
+                app.keep_bigger_ask = Some(at);
+                cx.notify();
+            },
+            |app: &mut Self, yes, cx| app.answer_keep_bigger(yes, cx),
+            cx,
+        ))
+    }
+
     fn clear_seen_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
         self.clear_seen_ask.then(|| {
             crate::rating::clear_seen_dialog(
@@ -6048,7 +6108,7 @@ impl MezzotintApp {
         self.toast = Some(Toast {
             text: text.into(),
             undo: self.undo.top().filter(|_| undo),
-            not_same: None,
+            settled: None,
             show_downloads: false,
             _timer: timer,
         });
@@ -6175,6 +6235,7 @@ impl MezzotintApp {
             self.clear_seen_ask = false;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
             self.delete_now_ask = None;
+            self.keep_bigger_ask = None;
             if let Some(trash) = &self.trash {
                 trash.update(cx, TrashView::clear_picks);
             }
@@ -6679,6 +6740,7 @@ impl MezzotintApp {
         self.colour_picker = None;
         self.clear_seen_ask = false;
         self.delete_now_ask = None;
+        self.keep_bigger_ask = None;
         self.start_over = None;
         // a tour looks round the library's screens: it ends where it stands (Locked or Converting comes next)
         self.end_tour(false, cx);
@@ -7712,9 +7774,11 @@ impl MezzotintApp {
                     app.set_reveal(false, cx);
                 }))
             })
-            .when(self.undo.can_undo(), |r| {
-                r.on_action(Self::held(cx, |app, _: &actions::Undo, _, cx| app.undo_last(cx)))
-            })
+            // a settled pair's toast is an undo too, with nothing on the stack
+            .when(
+                self.undo.can_undo() || self.toast.as_ref().is_some_and(|t| t.settled.is_some()),
+                |r| r.on_action(Self::held(cx, |app, _: &actions::Undo, _, cx| app.undo_last(cx))),
+            )
             .when(self.undo.can_redo(), |r| {
                 r.on_action(Self::held(cx, |app, _: &Redo, _, cx| app.redo_last(cx)))
             });
@@ -8607,10 +8671,10 @@ impl MezzotintApp {
     fn toast_slot(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
         let t = self.toast.as_ref()?;
         let id = t.undo.filter(|id| self.undo.top() == Some(*id));
-        let not_same = t.not_same.clone();
-        let on_undo = (id.is_some() || not_same.is_some()).then(|| {
-            cx.listener(move |app, _, _, cx| match (&not_same, id) {
-                (Some(pair), _) => app.clear_not_same(pair.clone(), cx),
+        let settled = t.settled.clone();
+        let on_undo = (id.is_some() || settled.is_some()).then(|| {
+            cx.listener(move |app, _, _, cx| match (&settled, id) {
+                (Some(settled), _) => app.clear_settled(settled.clone(), cx),
                 (None, Some(id)) if app.undo.top() == Some(id) => app.undo_last(cx),
                 _ => {}
             })
@@ -8690,6 +8754,7 @@ impl MezzotintApp {
             (self.start_over.is_some(), "start-over"),
             (self.rebuild.is_some(), "rebuild"),
             (self.delete_now_ask.is_some(), "delete-now"),
+            (self.keep_bigger_ask.is_some(), "keep-bigger"),
         ];
         open.into_iter().find(|(on, _)| *on).map(|(_, kind)| kind)
     }
@@ -8912,6 +8977,7 @@ impl MezzotintApp {
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))
             .chain(self.delete_now_overlay(cx))
+            .chain(self.keep_bigger_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.rebuild.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(

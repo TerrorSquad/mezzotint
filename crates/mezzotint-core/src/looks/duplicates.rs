@@ -1,9 +1,10 @@
-//! The duplicate finder: near-copy pairs from the dHash table (`download::similar::near_index`), and the pairs the
-//! owner said are "not the same", kept in `<data>/mezzotint/not-same.json` by file name. Names are content ids, so a
-//! dismissed pair stays dismissed when a gallery is merged or renamed.
+//! The duplicate finder: near-copy pairs from the dHash table (`download::similar::near_index`), the bigger picture of
+//! each first, and the pairs the owner settled: "not the same" (`pairs`) and "keep both" (`keptBoth`), both kept in
+//! `<data>/mezzotint/not-same.json` by file name and never listed again. Names are content ids, so a settled pair stays
+//! settled when a gallery is merged or renamed. A file from before Keep both was remembered has `pairs` only.
 
 use crate::download::Stop;
-use crate::download::similar::near_index;
+use crate::download::similar::{near_index, pixels};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use std::collections::{BTreeSet, HashMap};
@@ -18,18 +19,32 @@ pub const NEAR_BITS: u32 = 6;
 pub const PAIRS_KEPT: usize = 2_000;
 
 const NOT_SAME: &str = "not-same.json";
+/// `not-same.json`'s two lists: pairs marked not the same, and pairs kept both.
+const NOT_SAME_KEY: &str = "pairs";
+const KEPT_BOTH_KEY: &str = "keptBoth";
 
 /// A picture as (gallery, file).
 pub type Picture = (String, String);
 
 /// Two pictures, each (gallery, file), `distance` bits apart; `identical` when they are the same file in two
-/// galleries.
+/// galleries. The bigger of the two is `a`; `a_bigger` is false when they are the same size.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pair {
     pub a: (String, String),
     pub b: (String, String),
     pub distance: u32,
     pub identical: bool,
+    pub a_bigger: bool,
+}
+
+/// Which of two (pixels, bytes) is bigger: more pixels, else more bytes; None when they are the same.
+#[must_use]
+pub fn bigger(left: (u64, u64), right: (u64, u64)) -> Option<usize> {
+    match left.cmp(&right) {
+        std::cmp::Ordering::Greater => Some(0),
+        std::cmp::Ordering::Less => Some(1),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// (distance, i, j): two hashes' places and how many bits apart they are.
@@ -122,7 +137,7 @@ impl OpenLibrary {
         let Some(near) = near_index(self, NEAR_BITS, stop)? else {
             return Ok(None);
         };
-        let not_same = self.not_same()?;
+        let not_same = self.settled()?;
         let visible = self.visible()?;
         // one hash per file name (the same name is the same picture), with the galleries showing it
         let mut files: Vec<(String, u64)> = Vec::new();
@@ -154,6 +169,7 @@ impl OpenLibrary {
                         b: (g.clone(), file.clone()),
                         distance: 0,
                         identical: true,
+                        a_bigger: false,
                     });
                 }
             }
@@ -166,24 +182,57 @@ impl OpenLibrary {
                     b: (first(fb), fb.clone()),
                     distance,
                     identical: false,
+                    a_bigger: false,
                 });
             }
         }
         pairs.sort_by(|x, y| (x.distance, !x.identical, &x.a, &x.b).cmp(&(y.distance, !y.identical, &y.a, &y.b)));
         more |= pairs.len() > cap;
         pairs.truncate(cap);
+        // the bigger on the left: listed pixels, then the file's size on disk (the same order sealed or plain)
+        let dims: HashMap<&str, (Option<u32>, Option<u32>)> = near
+            .pictures
+            .iter()
+            .map(|p| (p.file.as_str(), (p.width, p.height)))
+            .collect();
+        let images = &self.paths().images_dir;
+        let size = |(g, f): &Picture| {
+            let (w, h) = dims.get(f.as_str()).copied().unwrap_or_default();
+            let bytes = std::fs::metadata(images.join(g).join(f)).map_or(0, |m| m.len());
+            (pixels(w, h), bytes)
+        };
+        for p in pairs.iter_mut().filter(|p| !p.identical) {
+            match bigger(size(&p.a), size(&p.b)) {
+                Some(0) => p.a_bigger = true,
+                Some(_) => {
+                    std::mem::swap(&mut p.a, &mut p.b);
+                    p.a_bigger = true;
+                }
+                None => {}
+            }
+        }
         Ok(Some((pairs, more)))
     }
 
     /// Marks pairs "not the same" (or clears the mark): `<data>/mezzotint/not-same.json`, file-name pairs sorted.
     pub fn set_not_same(&self, pairs: &[(Picture, Picture)], on: bool) -> Result<(), LibraryError> {
+        self.settle(NOT_SAME_KEY, pairs, on)
+    }
+
+    /// Marks pairs "keep both" (or clears the mark, Keep both's undo), beside the "not the same" ones.
+    pub fn set_kept_both(&self, pairs: &[(Picture, Picture)], on: bool) -> Result<(), LibraryError> {
+        self.settle(KEPT_BOTH_KEY, pairs, on)
+    }
+
+    /// Adds pairs to (or takes them from) the list `key` of `not-same.json`; the other list is kept as it is.
+    fn settle(&self, key: &str, pairs: &[(Picture, Picture)], on: bool) -> Result<(), LibraryError> {
         for ((ga, fa), (gb, fb)) in pairs {
             // checks both names, so nothing but picture names goes into the file
             self.picture_path(ga, fa)?;
             self.picture_path(gb, fb)?;
         }
         self.update_own_json(NOT_SAME, |v| {
-            let mut set: BTreeSet<(String, String)> = serde_json::from_value(v["pairs"].take()).unwrap_or_default();
+            let mut set: BTreeSet<(String, String)> = serde_json::from_value(v[key].take()).unwrap_or_default();
             for ((_, fa), (_, fb)) in pairs {
                 if on {
                     set.insert(sorted(fa, fb));
@@ -191,18 +240,22 @@ impl OpenLibrary {
                     set.remove(&sorted(fa, fb));
                 }
             }
-            v["pairs"] = serde_json::json!(set);
+            v[key] = serde_json::json!(set);
         })
     }
 
-    /// The "not the same" file-name pairs.
-    fn not_same(&self) -> Result<BTreeSet<(String, String)>, LibraryError> {
+    /// The settled file-name pairs: not the same, and kept both.
+    fn settled(&self) -> Result<BTreeSet<(String, String)>, LibraryError> {
         #[derive(serde::Deserialize, Default)]
-        struct NotSame {
+        struct Settled {
             #[serde(default)]
             pairs: BTreeSet<(String, String)>,
+            #[serde(default, rename = "keptBoth")]
+            kept_both: BTreeSet<(String, String)>,
         }
-        Ok(self.read_own_json(NOT_SAME, NotSame::default())?.pairs)
+        let mut s = self.read_own_json(NOT_SAME, Settled::default())?;
+        s.pairs.append(&mut s.kept_both);
+        Ok(s.pairs)
     }
 }
 

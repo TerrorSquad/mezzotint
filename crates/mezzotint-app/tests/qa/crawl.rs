@@ -583,7 +583,7 @@ impl World<'_> {
             let recorded = self.undo_top() != top
                 || self
                     .view
-                    .read_with(self.cx, |a, _| a.toast.as_ref().is_some_and(|t| t.not_same.is_some()));
+                    .read_with(self.cx, |a, _| a.toast.as_ref().is_some_and(|t| t.settled.is_some()));
             if !exempt && !recorded {
                 problems.push(format!(
                     "changed the library and recorded no undo: {:?}",

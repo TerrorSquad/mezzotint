@@ -461,7 +461,6 @@ fn toolbar_choices_are_the_keys(cx: &mut TestAppContext) {
         ("duplicate-keep-right", "duplicates.keep_right"),
         ("duplicate-keep-both", "duplicates.keep_both"),
         ("duplicate-not-same", "duplicates.not_same"),
-        ("duplicate-compare", "duplicates.compare"),
     ] {
         assert!(
             noted.iter().any(|(n, a)| n.contains(id) && *a == Some(action)),
@@ -581,7 +580,7 @@ fn toolbar_fits_at_larger_text(cx: &mut TestAppContext) {
             "duplicate-keep-right",
             "duplicate-keep-both",
             "duplicate-not-same",
-            "duplicate-compare",
+            "duplicates-more",
             "duplicates-find",
         ] {
             let b = window.find(id).bounds();
@@ -589,8 +588,8 @@ fn toolbar_fits_at_larger_text(cx: &mut TestAppContext) {
                 b.left() >= gpui_kit::px(0.) && b.right() <= width,
                 "{id} off screen: {b:?} in {width:?}"
             );
-            // Find duplicates is an icon once the pairs are listed
-            let least = if id == "duplicates-find" { rem * 1.5 } else { rem * 3. };
+            // More is an icon; Find again keeps its name once the pairs are listed
+            let least = if id == "duplicates-more" { rem * 1.2 } else { rem * 3. };
             assert!(b.size.width > least, "{id} squeezed: {b:?}");
         }
     });
@@ -615,4 +614,150 @@ fn side_title_goes_to_its_gallery(cx: &mut TestAppContext) {
         .read_with(cx, |a, _| a.pictures.clone())
         .expect("the gallery's grid");
     assert_eq!(grid.read_with(cx, |g, _| g.cursor.clone()), Some(p.b));
+}
+
+/// Keep both is remembered: a new Find and a reopened library leave the pair out; its toast's Undo lists it again.
+#[gpui_kit::test]
+fn keep_both_is_remembered(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let (first, _, _) = pair(&view, cx).unwrap();
+    click(cx, "duplicate-keep-both");
+    let dups = screen_view(&view, cx);
+    assert_eq!(dups.read_with(cx, |d, _| d.decision(0)), Some(Decision::KeptBoth));
+    assert!(painted(cx).contains("Kept both"), "the toast says so");
+    let listed = |cx: &mut VisualTestContext| dups.read_with(cx, |d, _| d.pairs.clone());
+    // the toast's Undo clears the mark: the pair is undecided again, and a Find lists it
+    let z = secondary("z", cx);
+    keys(cx, &z);
+    assert_eq!(dups.read_with(cx, |d, _| d.decision(0)), None, "undecided again");
+    find(&view, cx);
+    assert!(listed(cx).contains(&first), "listed again after the undo");
+    let at = listed(cx).iter().position(|p| *p == first).unwrap();
+    dups.update(cx, |d, cx| d.select(at, cx));
+    frames(cx);
+    click(cx, "duplicate-keep-both");
+    find(&view, cx);
+    assert_eq!(listed(cx).len(), 1, "a new Find leaves it out");
+    assert!(!listed(cx).contains(&first));
+    // the library opened again (another one between): still left out
+    let other = library(&d.path().join("other"), None, &[("beta", 1)]);
+    view.update(cx, |a, cx| a.open(other.clone(), cx));
+    frames(cx);
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    cx.run_until_parked();
+    view.update(cx, |a, cx| a.open(data.clone(), cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.library.is_some()), "reopened");
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let again = screen_view(&view, cx).read_with(cx, |d, _| d.pairs.clone());
+    assert_eq!(again.len(), 1);
+    assert!(!again.contains(&first), "after a reopen too");
+}
+
+/// The bigger picture is on the left whatever order the finder met them in, and "Bigger" says so there.
+#[gpui_kit::test]
+fn bigger_on_the_left(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    // the small copy first in the gallery and by offset
+    let data = library_painted(d.path(), None, &[("alpha", 2)], &|i, _| {
+        if i == 0 { scene(1, 80, 60) } else { scene(1, 96, 72) }
+    });
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let (p, _, _) = pair(&view, cx).unwrap();
+    let pictures = view.read_with(cx, |a, _| a.library.as_ref().unwrap().pictures("alpha").unwrap());
+    let width = |f: &str| pictures.iter().find(|x| x.file == f).unwrap().width;
+    assert_eq!(width(&p.a.1), Some(96), "the bigger on the left");
+    assert_eq!(width(&p.b.1), Some(80));
+    assert!(p.a_bigger);
+    cx.update(|window, _| {
+        let left = window.find("duplicate-left-details").bounds();
+        let badge = texts(window)
+            .into_iter()
+            .find(|t| t.text() == "Bigger")
+            .expect("the badge");
+        assert!(
+            left.contains(&badge.bounds().center()),
+            "Bigger is under the left picture"
+        );
+    });
+}
+
+/// Keep all the bigger ones…: one batch at the chosen likeness, the smaller of each pair set aside, one undo.
+#[gpui_kit::test]
+fn keep_bigger_batch_and_undo(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let listed = screen_view(&view, cx).read_with(cx, |d, _| d.pairs.clone());
+    assert_eq!(listed.len(), 3);
+    assert!(cx.update(|window, cx| actions::run("duplicates.keep_bigger", window, cx)));
+    frames(cx);
+    assert!(
+        view.read_with(cx, |a, _| a.keep_bigger_ask.is_some()),
+        "the dialog is up"
+    );
+    assert!(
+        painted(cx).contains("Moves 3 smaller pictures to the Trash"),
+        "{}",
+        painted(cx)
+    );
+    click(cx, "keep-bigger-confirm");
+    assert!(
+        view.read_with(cx, |a, _| a.keep_bigger_ask.is_none()),
+        "the dialog closed"
+    );
+    for p in &listed {
+        assert!(aside(&data, &p.b), "the smaller one is set aside");
+        assert!(!aside(&data, &p.a), "the bigger one stays");
+    }
+    let dups = screen_view(&view, cx);
+    assert!(
+        (0..3).all(|i| dups.read_with(cx, |d, _| d.decision(i)) == Some(Decision::KeptLeft)),
+        "each row says so"
+    );
+    let z = secondary("z", cx);
+    keys(cx, &z);
+    for p in &listed {
+        assert!(!aside(&data, &p.b), "one undo puts them all back");
+    }
+}
+
+/// Esc and Cancel close Keep all the bigger ones… with nothing set aside.
+#[gpui_kit::test]
+fn keep_bigger_cancel(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let listed = screen_view(&view, cx).read_with(cx, |d, _| d.pairs.clone());
+    assert!(cx.update(|window, cx| actions::run("duplicates.keep_bigger", window, cx)));
+    frames(cx);
+    keys(cx, "escape");
+    assert!(view.read_with(cx, |a, _| a.keep_bigger_ask.is_none()), "Esc closed it");
+    assert!(cx.update(|window, cx| actions::run("duplicates.keep_bigger", window, cx)));
+    frames(cx);
+    click(cx, "keep-bigger-cancel");
+    assert!(
+        view.read_with(cx, |a, _| a.keep_bigger_ask.is_none()),
+        "Cancel closed it"
+    );
+    assert!(
+        listed.iter().all(|p| !aside(&data, &p.a) && !aside(&data, &p.b)),
+        "nothing set aside"
+    );
 }
