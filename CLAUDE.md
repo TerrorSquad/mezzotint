@@ -837,8 +837,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   release's Linux binaries into the AppImage, uploads it with its `.sha256` and attestation, and writes the release
   notes. The macOS half is `tools/macos-release.sh <tag>`, run by the owner on a Mac: it builds Apple silicon only (no Intel since 0.5.0)
   from the tag with the pinned Rust, packs the `Mezzotint.app` zip (the bundle from `--install-app
-  --to`, the CLI added, signed ad hoc), uploads it with its `.sha256`, adds the macOS row to the notes and
-  pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
+  --to`, the CLI added, signed ad hoc), uploads it with its `.sha256`, adds the macOS row to the notes (either order:
+  Release extras writes that row itself when the zip is already there) and pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
   the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the metainfo's release (`extra-files`). macOS
   stays unsigned: the cask's caveat and the README say Open Anyway in Privacy & Security, or `xattr -dr
   com.apple.quarantine` (right-click › Open stopped working in macOS 15).
