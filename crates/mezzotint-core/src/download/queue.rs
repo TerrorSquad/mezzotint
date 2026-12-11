@@ -10,8 +10,8 @@ use super::archive::{Archive, archive_ids, archived, note_archived};
 use super::cookies::Jar;
 use super::favourites::read::{ReadCtx, Run, read_favourites};
 use super::favourites::state::{
-    TitleWords, Where, forget_folder_file, list_folders, load_folder, relabel, restore_folder_file, title_words_skip,
-    view, where_in,
+    TitleWords, Where, forget_folder_file, list_folders, load_folder, peek_folder, relabel, restore_folder_file,
+    title_words_skip, view, where_in,
 };
 use super::favourites::{FavouritesRead, FindHow, FolderState, FolderSummary, KEEP};
 use super::fetch::{Ctx, JobRun, download_item, probe, purge_partials, slow_site};
@@ -991,6 +991,13 @@ impl Downloads {
     /// comes back.
     pub fn restore_folder(&self, url: &str) -> bool {
         self.inner.forget_or_restore(url.trim(), false)
+    }
+
+    /// A folder read before, as saved, without reading it: its galleries labelled like `refresh_known` (where they
+    /// are now, skipped under Settings' words now), `finished`, and no read started or request made. `None` when
+    /// nothing of it is saved. Reads disk: off the UI thread.
+    pub fn folder_view(&self, url: &str) -> Result<Option<FavouritesRead>, LibraryError> {
+        self.inner.folder_view(url.trim())
     }
 
     /// `favouriteFolders`: the folders read before, newest first. Reads disk: off the UI thread.
@@ -3077,6 +3084,38 @@ impl Inner {
         let w = Arc::new(where_in(&library, &list));
         *lock(&self.known) = w.clone();
         w
+    }
+
+    fn folder_view(&self, url: &str) -> Result<Option<FavouritesRead>, LibraryError> {
+        let Some(kind) = list_page_of(url) else {
+            return Ok(None);
+        };
+        let Ok(key) = folder_id(url, kind) else {
+            return Ok(None);
+        };
+        // a kept read's state is newer than its file while it puts it away
+        let cached = lock(&self.finds).cache.get(&key).cloned();
+        let state = match cached {
+            Some(s) => s,
+            None => match peek_folder(&self.ctx.lib, url, kind)? {
+                Some(s) => s,
+                None => return Ok(None),
+            },
+        };
+        let settings = self.fresh_settings()?;
+        let words = TitleWords {
+            skip: settings.skip_words,
+            only: settings.only_words,
+        };
+        let known = self.store_known();
+        let Ok(run) = Run::new(url, state, false, (*known).clone(), words) else {
+            return Ok(None);
+        };
+        let mut read = run.read;
+        view(&run.state, &mut read, &run.where_, &run.words);
+        read.seq = self.find_seq.fetch_add(1, Ordering::SeqCst) + 1;
+        read.finished = true;
+        Ok(Some(read))
     }
 
     fn find(self: &Arc<Self>, url: &str, how: FindHow) -> Result<Arc<FavouritesRead>, String> {

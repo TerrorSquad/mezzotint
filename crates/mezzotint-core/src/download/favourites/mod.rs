@@ -13,8 +13,9 @@ use std::time::SystemTime;
 pub const MAX_PAGES: u32 = 2000;
 /// `favouritesLimits.suspectsInARow`: photos in a row that show no gallery before the read stops as a check.
 pub const SUSPECTS_IN_A_ROW: usize = 3;
-/// `KEEP`: finished reads kept for the panel to come back to.
-pub const KEEP: usize = 10;
+/// `KEEP`: finished reads kept for the Find screen to come back to: as many as its session holds folders, so every
+/// folder row's counts stay current.
+pub const KEEP: usize = 60;
 
 /// How a read is started: `carry_on` after getting past a check (a read the site stopped is otherwise answered as
 /// it is), `retry` for only the failed photos again.

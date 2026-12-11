@@ -52,6 +52,10 @@ struct T {
 }
 
 fn setup_with(settings: &Value) -> T {
+    setup_keyed(settings, false)
+}
+
+fn setup_keyed(settings: &Value, keyed: bool) -> T {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -62,12 +66,25 @@ fn setup_with(settings: &Value) -> T {
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("data");
     std::fs::create_dir_all(data.join("images")).unwrap();
+    let key = keyed.then(|| Key::parse(K1).unwrap());
+    if let Some(k) = &key {
+        std::fs::write(
+            data.join("key-check"),
+            seal(mezzotint_core::key::CHECK_TEXT, k.content()),
+        )
+        .unwrap();
+    }
     let mut s = json!({ "pageDelayMs": 20, "imageDelayMs": 0, "minFreeMB": 0 });
     for (k, v) in settings.as_object().unwrap() {
         s[k] = v.clone();
     }
-    write_stored(&data.join("test-downloads.json"), s.to_string().as_bytes(), None).unwrap();
-    let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
+    write_stored(
+        &data.join("test-downloads.json"),
+        s.to_string().as_bytes(),
+        key.as_ref(),
+    )
+    .unwrap();
+    let lib = Arc::new(OpenLibrary::open(data, &no_env, key).unwrap());
     let dl = Downloads::start(lib.clone(), &env()).unwrap();
     T {
         dl: Some(dl),
@@ -649,4 +666,82 @@ fn folders_on_one_site_take_turns() {
     let (fa, fb) = (t.file(&slow(13)), t.file(&slow(14)));
     assert_ne!(fa, fb);
     assert!(fa.is_file() && fb.is_file(), "{fa:?} {fb:?}");
+}
+
+/// The galleries as the Find screen compares them: address, title, favourites, where.
+fn found(v: &FavouritesRead) -> Vec<(String, Option<String>, u32, Option<Known>)> {
+    v.galleries
+        .iter()
+        .map(|g| (g.url.clone(), g.title.clone(), g.favourites, g.known))
+        .collect()
+}
+
+#[test]
+fn folder_view_reads_nothing() {
+    for keyed in [false, true] {
+        let mut t = setup_keyed(&json!({}), keyed);
+        let a = t.find(FOLDER, GO);
+        let read = t.finished(&a.id);
+        let asked = t.hits().len();
+        // while the engine keeps the read, and after a restart from the file alone
+        let v = t.dl().folder_view(&t.url(FOLDER)).unwrap().unwrap();
+        assert!(v.finished, "keyed {keyed}");
+        assert_eq!(found(&v), found(&read), "keyed {keyed}");
+        t.dl.take().unwrap().shutdown();
+        t.dl = Some(Downloads::start(t.lib.clone(), &env()).unwrap());
+        let v = t.dl().folder_view(&t.url(FOLDER)).unwrap().unwrap();
+        assert_eq!(found(&v), found(&read), "keyed {keyed}");
+        assert_eq!(v.url, t.url(FOLDER));
+        assert_ne!(v.folder, "");
+        assert_eq!(t.hits().len(), asked, "no request, keyed {keyed}");
+        assert!(t.dl().snapshot().is_empty(), "nothing queued");
+    }
+}
+
+#[test]
+fn folder_view_labels_known() {
+    for keyed in [false, true] {
+        let t = setup_keyed(&json!({ "onlyWords": ["zzz"] }), keyed);
+        let a = t.find(FOLDER, GO);
+        t.finished(&a.id);
+        t.dl().add(&[t.url("/gallery/5")]);
+        assert!(t.dl().wait_idle(Duration::from_secs(20)));
+        let v = t.dl().folder_view(&t.url(FOLDER)).unwrap().unwrap();
+        assert_eq!(t.gallery(&v, 5), Some(Known::Library), "keyed {keyed}");
+        for g in &v.galleries {
+            assert_eq!(g.skipped.is_some(), g.known.is_none(), "{g:?}");
+        }
+    }
+}
+
+#[test]
+fn folder_view_none_when_unread() {
+    for keyed in [false, true] {
+        let t = setup_keyed(&json!({}), keyed);
+        assert_eq!(t.dl().folder_view(&t.url(FOLDER)).unwrap(), None);
+        assert_eq!(
+            t.dl().folder_view(&t.url("/gallery/5")).unwrap(),
+            None,
+            "not a list page"
+        );
+        assert_eq!(t.hits().len(), 0);
+    }
+}
+
+#[test]
+fn keep_holds_sixty() {
+    let t = setup();
+    let ids: Vec<String> = (1..=61)
+        .map(|n| {
+            let a = t.find(&format!("/organizer/{}/name", n * 10), GO);
+            t.finished(&a.id);
+            a.id.clone()
+        })
+        .collect();
+    // the next start lets the oldest go: 61 finished beside it is one past KEEP (a moment for the last read's task
+    // to end after its last view)
+    std::thread::sleep(Duration::from_millis(300));
+    t.find(&format!("/organizer/{}/name", 62 * 10), GO);
+    assert!(t.dl().find_view(&ids[0]).is_none());
+    assert!(t.dl().find_view(&ids[1]).is_some());
 }
