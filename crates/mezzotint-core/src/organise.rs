@@ -457,13 +457,8 @@ impl OpenLibrary {
                     let _meta = crate::download::meta::meta_lock();
                     let path = dir.join("gallery.json");
                     let mut meta = read_object(&path, key)?;
-                    // no title shows the folder name: the undo of a missing one is the folder name, which means the same
-                    let old = meta
-                        .get("title")
-                        .and_then(Value::as_str)
-                        .filter(|t| !clean_title(t).is_empty())
-                        .unwrap_or(g)
-                        .to_string();
+                    // no title shows a name: the undo of a missing one is the name shown, never a made-up folder id
+                    let old = crate::gallery::shown_title(&Value::Object(meta.clone()), g, key.is_some());
                     // the same title again changes nothing: no write, and no undo step that would undo nothing
                     if old == title {
                         return Ok((0, Vec::new()));

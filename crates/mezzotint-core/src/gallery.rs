@@ -34,7 +34,7 @@ pub fn size_label(bytes: u64) -> String {
 pub struct GallerySummary {
     /// The folder name.
     pub name: String,
-    /// `gallery.json` `title`, else the folder name.
+    /// What the gallery is called: `shown_title`.
     pub title: String,
     pub count: usize,
     /// Everything in the folder (pictures, its JSON files, subfolders) and its thumbnails, as stored on disk;
@@ -66,6 +66,71 @@ pub struct Picture {
     pub src: Option<String>,
     /// `gallery.json` `files[].page`: the web page it was found on.
     pub page: Option<String>,
+}
+
+/// What a gallery with no name of its own and no address is called.
+pub const UNTITLED: &str = "Untitled gallery";
+
+/// A folder name Mezzotint made up, not one a person would know the gallery by: a random 10-character id (with
+/// `keyed`, a key's library, any 10 of a-z and 0-9; else one with both letters and digits, so `landscapes` stays a
+/// name) or a hash (16 or more hex digits, letters and digits both).
+#[must_use]
+pub fn is_generated_name(name: &str, keyed: bool) -> bool {
+    let b = name.as_bytes();
+    let mixed = b.iter().any(u8::is_ascii_digit) && b.iter().any(u8::is_ascii_alphabetic);
+    let id = b.len() == 10 && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) && (keyed || mixed);
+    let hash = b.len() >= 16 && b.iter().all(u8::is_ascii_hexdigit) && mixed;
+    id || hash
+}
+
+/// A name for a gallery made from its address: the last path segment that says something (decoded, its extension
+/// and `-` / `_` taken out; a hash-like one skipped) and the site, `summer holiday (example.org)`; the site alone
+/// when no segment says anything. None for what isn't an address with a host.
+#[must_use]
+pub fn title_from_url(url: &str) -> Option<String> {
+    let u = url::Url::parse(url).ok()?;
+    let host = u.host_str()?;
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let segment = u
+        .path_segments()
+        .into_iter()
+        .flatten()
+        .rev()
+        .find(|s| !s.is_empty())
+        .map(|s| percent_encoding::percent_decode_str(s).decode_utf8_lossy().into_owned())
+        .map(|s| match s.rsplit_once('.') {
+            Some((stem, ext)) if !stem.is_empty() && (1..=4).contains(&ext.len()) => stem.to_string(),
+            _ => s,
+        })
+        .map(|s| s.replace(['-', '_'], " ").trim().to_string())
+        .filter(|s| !s.is_empty() && !is_generated_name(s, false));
+    Some(segment.map_or_else(|| host.to_string(), |s| format!("{s} ({host})")))
+}
+
+/// What a gallery is called wherever it shows (its row, search, sort by name, Rename, the viewer): `gallery.json`'s
+/// `title`, else its folder name when a person chose it, else a name from its first address, else `UNTITLED`. A
+/// made-up name is never shown, nor a title that is the folder's made-up name (written by an older Rename's undo). Shown
+/// only: nothing is written.
+#[must_use]
+pub fn shown_title(meta: &Value, folder: &str, keyed: bool) -> String {
+    let title = meta
+        .get("title")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|t| !(t.is_empty() || (*t == folder && is_generated_name(t, keyed))));
+    if let Some(t) = title {
+        return t.to_string();
+    }
+    if !is_generated_name(folder, keyed) {
+        return folder.to_string();
+    }
+    meta.get("sources")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|s| s.get("url").and_then(Value::as_str))
+        .find_map(title_from_url)
+        .unwrap_or_else(|| UNTITLED.to_string())
 }
 
 /// A gallery folder's name, `^[a-z0-9-]{1,80}$`.
@@ -264,12 +329,7 @@ pub(crate) fn scan(
     let pinned: Value = read_stored_json(&dir.join("cover.json"), key, Value::Null)?;
     let pinned = pinned.get("file").and_then(Value::as_str);
 
-    let title = meta
-        .get("title")
-        .and_then(Value::as_str)
-        .filter(|t| !t.is_empty())
-        .unwrap_or(name)
-        .to_string();
+    let title = shown_title(&meta, name, key.is_some());
     let sources = meta
         .get("sources")
         .and_then(Value::as_array)

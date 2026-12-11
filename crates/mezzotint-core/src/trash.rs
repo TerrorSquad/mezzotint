@@ -531,12 +531,7 @@ impl OpenLibrary {
                 continue;
             }
             let meta = read_stored_json(&path.join("gallery.json"), self.key(), Value::Null).unwrap_or(Value::Null);
-            let title = meta
-                .get("title")
-                .and_then(Value::as_str)
-                .filter(|t| !t.is_empty())
-                .unwrap_or(&name)
-                .to_string();
+            let title = crate::gallery::shown_title(&meta, &name, self.key().is_some());
             let count = std::fs::read_dir(&path).map_or(0, |entries| {
                 entries
                     .flatten()
