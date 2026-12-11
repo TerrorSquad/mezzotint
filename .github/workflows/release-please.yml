@@ -29,3 +29,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
         run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f tag="$TAG"
+      # Release Please moves the metainfo's version (its x-release-please-version marker) but not the date beside it,
+      # so a release on a later day than the last would carry the old date (metainfo_releases_match_changelog). The
+      # changelog it just wrote is dated today (UTC): the same date goes beside the version on the release PR's branch.
+      - uses: actions/checkout@v4
+        if: ${{ steps.release.outputs.pr }}
+      - name: Date the metainfo's release
+        if: ${{ steps.release.outputs.pr }}
+        env:
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: |
+          git fetch --depth 1 origin "$BRANCH"
+          git checkout -B "$BRANCH" FETCH_HEAD
+          today=$(date -u +%Y-%m-%d)
+          file=packaging/linux/io.github.TerrorSquad.Mezzotint.metainfo.xml
+          sed -i -E "s|(<release version=\"[^\"]+\" date=\")[0-9-]+(\"/> <!-- x-release-please-version -->)|\1${today}\2|" "$file"
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "chore: date the metainfo's release"
+          git push origin "HEAD:$BRANCH"
