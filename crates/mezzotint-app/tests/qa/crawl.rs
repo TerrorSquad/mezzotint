@@ -1125,6 +1125,13 @@ pub(super) fn viewer_routes() -> Vec<Route> {
         route("starred", |w| w.go(Screen::Starred)),
         route("play", |w| w.go(Screen::Play(PlaySource::All))),
         route("looks", looks),
+    ]
+}
+
+/// A picture search, picking and in the viewer, where Go to gallery applies: its own group, since each is a whole grid
+/// or viewer walk and `crawl_viewer` alone was near nextest's 5 minutes with them.
+pub(super) fn search_routes() -> Vec<Route> {
+    vec![
         route("search picking", search_picking),
         route("search viewer", search_viewer),
     ]
@@ -1134,9 +1141,9 @@ pub(super) fn viewer_routes() -> Vec<Route> {
 /// fresh stand (the grid's order can differ between stands).
 fn searched(w: &mut World) -> usize {
     w.go(Screen::Search("alpha".into()));
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
     w.cx.executor().advance_clock(Duration::from_secs(1));
     frames(w.cx);
-    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
     grid.read_with(w.cx, |g, _| {
         (0..g.shown.len())
             .min_by_key(|&at| {
@@ -1156,8 +1163,15 @@ pub(super) fn search_picking(w: &mut World) {
         w.cx.update(|window, cx| actions::run("pictures.select", window, cx));
         frames(w.cx);
     }
-    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
-    frames(w.cx);
+    // Select picks the picture under the keyboard cursor, left on this tile by the stand before: a click would unpick it
+    let picked = grid.read_with(w.cx, |g, _| {
+        let (gallery, p) = &g.items[g.shown[at]];
+        g.selected.contains(&(gallery.clone(), p.file.clone()))
+    });
+    if !picked {
+        w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
+        frames(w.cx);
+    }
 }
 
 /// The viewer over a picture search: Go to gallery applies.
@@ -1596,6 +1610,11 @@ fn crawl_galleries(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn crawl_viewer(cx: &mut TestAppContext) {
     crawl_group(cx, "viewer", None, &viewer_routes());
+}
+
+#[gpui_kit::test]
+fn crawl_search(cx: &mut TestAppContext) {
+    crawl_group(cx, "search", None, &search_routes());
 }
 
 /// Settings' first six pages (the rest in `crawl_settings_more`: two tests keep each under the slow mark).

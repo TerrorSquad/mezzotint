@@ -327,5 +327,8 @@ fn new_collection_over_the_viewer(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.sidebar_shown()), "the sidebar came back");
     keys(cx, "escape");
     assert!(view.read_with(cx, |a, _| a.collection_naming.is_none()), "Esc ended it");
-    assert!(view.read_with(cx, |a, _| a.viewer.is_some()), "and left the viewer open");
+    assert!(
+        view.read_with(cx, |a, _| a.viewer.is_some()),
+        "and left the viewer open"
+    );
 }

@@ -51,7 +51,7 @@ was added or moved. The tools, their outputs and their exemption lists: `referen
 | Screen | Crawl group | Reach group | Walk / budget |
 |---|---|---|---|
 | Galleries, collections, smart folders, search, Trash, Statistics, Duplicates | `crawl_galleries` (an empty library: `crawl_empty_library`) | `nothing_buried_library`, `_picking`, `_picking_more` | tag-gallery, add-to-collection, undo-trash, restore-trash, find-by-tag, search-picture, hide-reveal |
-| A gallery, Starred, the viewer, Play, look search | `crawl_viewer` | `nothing_buried_library` | rate-picture, slideshow |
+| A gallery, Starred, the viewer, Play, look search, a picture search | `crawl_viewer`, `crawl_search` | `nothing_buried_library` | rate-picture, slideshow |
 | Settings pages | `crawl_settings`, `crawl_settings_more` | `nothing_buried_settings` | backup, lock-unlock, lock-now, import-zed-theme, start-over, start-over-confirm |
 | Downloads, Sites, the definition editor, Find, Watching | `crawl_downloads` | `nothing_buried_downloads` | download-gallery, failed-download |
 | Import, Rules, Plugins | `crawl_plugins_rules` (their dialogs: `crawl_dialogs`) | `nothing_buried_screens` | install-plugin, make-rule |

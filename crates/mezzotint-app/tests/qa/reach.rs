@@ -151,6 +151,7 @@ fn routes() -> BTreeMap<&'static str, Route> {
     [
         crawl::galleries_routes(),
         crawl::viewer_routes(),
+        crawl::search_routes(),
         crawl::settings_routes(),
         crawl::downloads_routes(),
         crawl::plugins_rules_routes(),
