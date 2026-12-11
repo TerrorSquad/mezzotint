@@ -1600,7 +1600,7 @@ impl GalleriesView {
         let (title, words) = match &s.why {
             Some(why) => (
                 "These rules don't read",
-                format!("{why}. Right-click the smart folder in the sidebar and choose Edit rules."),
+                format!("{why}. Right-click the smart folder in the sidebar and choose Edit conditions."),
             ),
             None => (
                 "Nothing matches these rules yet",

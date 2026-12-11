@@ -234,7 +234,7 @@ all at once.",
                 Place::Galleries,
                 "smart-new",
                 "Smart folders",
-                "The + beside Smart folders makes a folder that keeps every gallery matching its rules, as they \
+                "The + beside Smart folders makes a folder that keeps every gallery matching its conditions, as they \
 change.",
             ),
             step(

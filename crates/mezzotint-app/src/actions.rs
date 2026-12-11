@@ -851,13 +851,13 @@ table! {
     "app.menu" => AppMenu, Everywhere, None, ["f10"], Some(IconName::Menu),
         "Menu", "Opens every command by menu, as a Mac's menu bar has them (a Mac has its menu bar instead).";
     "smart.new" => NewSmartFolder, Everywhere + dialog, None, [], Some(IconName::Plus),
-        "New smart folder…", "Makes a smart folder in the sidebar, which fills itself from rules.";
+        "New smart folder…", "Makes a smart folder in the sidebar, which fills itself from conditions.";
     "smart.open" => OpenSmartFolder::default(), Everywhere, None, [], Some(IconName::Funnel),
-        "Open smart folder", "Shows what a smart folder's rules match now, where it was made.";
+        "Open smart folder", "Shows what a smart folder's conditions match now, where it was made.";
     "smart.rename" => RenameSmartFolder::default(), Everywhere + dialog, S, ["f2"], None,
         "Rename…", "Renames a smart folder (the one the keyboard is on in the sidebar).";
     "smart.edit" => EditSmartFolder::default(), Everywhere + dialog, None, [], None,
-        "Edit rules…", "Changes the rules a smart folder fills itself from.";
+        "Edit conditions…", "Changes the conditions a smart folder fills itself from.";
     "smart.delete" => DeleteSmartFolder::default(), Everywhere, S, ["delete"], Some(IconName::Trash),
         "Delete", "Deletes a smart folder (the one the keyboard is on in the sidebar), not its galleries (it undoes).";
     "library.statistics" => ShowStatistics, Everywhere, None, [], Some(IconName::ChartPie),

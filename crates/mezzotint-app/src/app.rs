@@ -479,7 +479,7 @@ pub struct MezzotintApp {
     pub smart_folders: Option<Vec<SmartFolder>>,
     /// Counts reads of the smart folders: only the newest may land.
     pub smart_read: u64,
-    /// New smart folder, Edit rules or Rename, while open, and its close watch.
+    /// New smart folder, Edit conditions or Rename, while open, and its close watch.
     pub smart_dialog: Option<(Entity<SmartDialog>, Subscription)>,
     /// The open library's rules machinery (`rules_run.rs`): its bus, plans and plugin actions waiting.
     pub rules: Option<crate::rules_run::RulesRun>,
@@ -4356,7 +4356,7 @@ impl MezzotintApp {
         }
     }
 
-    /// New smart folder (`id` none), Edit rules, or Rename (`rename_only`): the rule dialog, its name field focused.
+    /// New smart folder (`id` none), Edit conditions, or Rename (`rename_only`): the rule dialog, its name field focused.
     pub fn open_smart_dialog(
         &mut self,
         id: Option<String>,
