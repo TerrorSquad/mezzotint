@@ -1261,3 +1261,56 @@ fn menu_shows_the_half_that_applies(cx: &mut TestAppContext) {
     // Repair stays the last row
     assert_eq!(r.last(), Some(&"gallery.repair"));
 }
+
+/// The sidebar's foot at its narrowest with Larger text, with Downloads paused, Safe mode on and a reveal: every row
+/// and button inside the sidebar's edges. Then the reveal's row alone (Safe mode wins over a reveal, so the two rows
+/// never show together).
+#[gpui_kit::test]
+fn foot_fits_narrowest_sidebar(cx: &mut TestAppContext) {
+    use mezzotint_app::look::{self, Look, TextSize};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1024.), gpui_kit::px(700.)));
+    cx.update(|window, cx| {
+        let look = Look {
+            text_size: TextSize::Larger,
+            ..Look::default()
+        };
+        look::apply(look, window.appearance(), cx);
+    });
+    view.update(cx, |a, cx| {
+        a.set_sidebar_width(*mezzotint_app::customise::SIDEBAR_REM.start(), cx);
+        a.set_pause_everything(true, cx);
+        a.set_reveal(true, cx);
+    });
+    assert!(run("library.safe_mode", cx));
+    let fits = |cx: &mut VisualTestContext, ids: &[&'static str]| {
+        cx.update(|window, cx| {
+            begin_frame(window);
+            window.render_frame(cx);
+            let side = window.find("sidebar").bounds();
+            let mut ids = ids.to_vec();
+            if window.try_find(mezzotint_app::app_menu::BUTTON).is_some() {
+                ids.push(mezzotint_app::app_menu::BUTTON);
+            }
+            for id in ids {
+                let b = window.find(id).bounds();
+                assert!(
+                    b.left() >= side.left() && b.right() <= side.right(),
+                    "{id} past the sidebar's edge: {b:?} in {side:?}"
+                );
+                assert!(b.size.width > gpui_kit::px(12.), "{id} squeezed: {b:?}");
+            }
+        });
+    };
+    let buttons = ["palette-hint", "privacy", "hide-now", "nav-help", "nav-settings"];
+    let mut ids = vec!["downloads-paused", "pause-everything", "safe-mode-on"];
+    ids.extend(buttons);
+    fits(cx, &ids);
+    assert!(!drawn(cx, "hidden-shown"), "Safe mode wins over a reveal");
+    assert!(run("library.safe_mode", cx));
+    let mut ids = vec!["hidden-shown", "hide-again"];
+    ids.extend(buttons);
+    fits(cx, &ids);
+}

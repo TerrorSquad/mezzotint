@@ -941,25 +941,23 @@ fn welcome_hide_key_readable(cx: &mut TestAppContext) {
     assert!(painted(cx).contains("Backtick (`)"), "{}", painted(cx));
 }
 
-/// The cover says how to lift it with the key drawn as a keycap, named, at least 2 rem wide: the one moment the key
-/// matters (first five minutes, finding 5).
+/// The cover draws the clock and nothing else: no line naming the key that lifts it (owner, 2026-12-11), so it
+/// tells an onlooker nothing, not even the program's name.
 #[gpui_kit::test]
-fn cover_key_readable(cx: &mut TestAppContext) {
+fn cover_shows_only_the_clock(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[("alpha", 2)]);
     let (view, cx) = open(cx, &data, d.path());
     view.update(cx, MezzotintApp::toggle_hidden);
     frames(cx);
-    let (cap, rem) = cx.update(|window, cx| {
+    assert!(exists(cx, "cover"));
+    assert!(!exists(cx, "cover-hint") && !exists(cx, "cover-key"));
+    let text = cx.update(|window, cx| {
         window.render_frame(cx);
-        (window.find("cover-key").bounds(), window.rem_size())
+        texts(window).iter().map(|t| t.text().to_string()).collect::<Vec<_>>()
     });
-    assert!(cap.size.width >= rem * 2., "{cap:?}");
-    let text = painted(cx);
-    assert!(
-        text.contains("Backtick (`)") && text.contains("to show Mezzotint"),
-        "{text}"
-    );
+    // the clock is plain text, not a labelled one: nothing labelled is drawn
+    assert!(text.is_empty(), "nothing but the clock: {text:?}");
 }
 
 /// The welcome has one primary button (review 2026-12-02): no Import pictures… of its own (the empty Galleries under

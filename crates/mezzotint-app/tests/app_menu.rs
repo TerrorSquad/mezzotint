@@ -238,7 +238,7 @@ fn menu_button_absent_on_macos(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.app_menu.is_none()));
     let listed = cx.update(|window, cx| actions::available(window, cx).iter().any(|d| d.id == app_menu::ACTION));
     assert!(!listed, "the palette leaves Menu out");
-    // the knob on: the button is drawn first in the foot, before Privacy
+    // the knob on: the button is drawn first in the foot's bottom row, before Privacy
     cx.update(|_, cx| {
         cx.set_global(QaKnobs {
             menu_button: Some(true),
@@ -255,7 +255,7 @@ fn menu_button_absent_on_macos(cx: &mut TestAppContext) {
             window.find("sidebar").bounds(),
         )
     });
-    assert!(menu.right() <= hint.left(), "{menu:?} before Find anything {hint:?}");
+    assert!(menu.top() >= hint.bottom(), "{menu:?} in the bottom row, under Find anything {hint:?}");
     assert!(menu.left() <= privacy.left(), "first in the foot");
     assert!(
         hint.right() <= sidebar.right() && settings.right() <= sidebar.right(),

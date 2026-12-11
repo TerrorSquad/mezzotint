@@ -18,51 +18,19 @@ pub fn clock() -> String {
     jiff::ZonedDateTime::now().strftime("%H:%M").to_string()
 }
 
-/// The cover's one line under the clock: how to lift it, nothing of the library (no name, no count). The key is
-/// named (`actions::key_name`); on screen it is a keycap between the words.
-#[must_use]
-pub fn cover_hint(keys: &str) -> String {
-    match keys.split_whitespace().next() {
-        Some(key) => format!("Press {} to show Mezzotint", crate::actions::key_name(key)),
-        None => "Choose Hide now again to show Mezzotint".into(),
-    }
-}
-
-/// What the window shows while hidden: the plain background, a small clock and the quiet hint that lifts it (`keys`:
-/// quick-hide's keys now, the first drawn as a keycap and named, so a backtick isn't a speck), and nothing of the
-/// library.
-pub fn cover(keys: &str, cx: &App) -> impl IntoElement {
+/// What the window shows while hidden: the plain background and a small clock, nothing else. No hint of the key
+/// that lifts it, no name: a glance over the shoulder learns nothing, not even which program this is.
+pub fn cover(cx: &App) -> impl IntoElement {
     let theme = cx.theme();
-    let hint = match keys.split_whitespace().next() {
-        Some(key) => div()
-            .flex()
-            .items_center()
-            .gap_1p5()
-            .child(crate::chrome::text("Press"))
-            // the keycap in the cover's own muted ink, edge and letters alike: the cover paints nothing but the
-            // background and muted text (`cover_is_neutral_in_both_themes`)
-            .child(
-                crate::chrome::keycap(key, cx)
-                    .border_color(theme.muted_foreground)
-                    .text_color(theme.muted_foreground)
-                    .id("cover-key")
-                    .test_support(),
-            )
-            .child(crate::chrome::text("to show Mezzotint")),
-        None => div().child(crate::chrome::text(cover_hint(keys))),
-    };
     div()
         .id("cover")
         .size_full()
         .flex()
-        .flex_col()
-        .gap_2()
         .items_center()
         .justify_center()
         .bg(theme.background)
         .text_color(theme.muted_foreground)
         .child(div().text_size(rems(2.)).child(clock()))
-        .child(div().id("cover-hint").text_sm().child(hint))
         // findable by UI tests (a no-op in the app's own build)
         .test_support()
 }

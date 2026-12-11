@@ -12,7 +12,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
+    AnyElement, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, SharedString, Styled as _, Subscription, TestSupportExt as _, WeakEntity, Window,
     div, rems,
 };
@@ -32,8 +32,8 @@ pub const NOT_AVAILABLE: &str = "This gallery isn't available.";
 pub const WRONG_PASSPHRASE: &str = "That passphrase doesn't open this library";
 /// The sidebar's chip while hidden galleries are revealed.
 pub const SHOWN_LABEL: &str = "Hidden galleries shown";
-/// The foot's chip while Safe mode is on.
-pub const SAFE_CHIP: &str = "Safe mode";
+/// The sidebar's row while Safe mode is on.
+pub const SAFE_CHIP: &str = "Safe mode is on";
 /// Safe mode on, and nothing marked safe.
 pub const NO_SAFE: &str = "No galleries are marked safe";
 /// The marks file didn't read: nothing lists (hiding fails closed).
@@ -383,13 +383,34 @@ pub fn prompt(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
     )
 }
 
-/// The sidebar's part above its foot: **Hidden galleries shown** with **Hide again** while revealed. Only with a
-/// library open (the sidebar is), never under the cover.
+/// The sidebar's part above its foot, each a full-width row: **Safe mode is on** while Safe mode is, so the state is
+/// always in sight (its switch is in the Privacy popover), and **Hidden galleries shown** with **Hide again** while
+/// revealed. Only with a library open (the sidebar is), never under the cover.
 pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
     let lib = app.library.as_ref()?;
     let shown = lib.shown();
     let theme = cx.theme();
     let accent = theme.sidebar_accent;
+    let safe = shown.safe_only.then(|| {
+        div()
+            .id("safe-mode-on")
+            .test_support()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded(chrome::NAV_RADIUS)
+            .bg(accent)
+            .child(Icon::new(IconName::ShieldCheck).small())
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(rems(0.8125))
+                    .child(chrome::text(SAFE_CHIP)),
+            )
+    });
     let chip = (shown.reveal && !shown.safe_only).then(|| {
         // the label on its own line, whole (the sidebar is too narrow for it and the button side by side), and
         // Hide again under it
@@ -420,26 +441,15 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<Any
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::HideAgain), cx)),
             )
     });
-    Some(div().flex().flex_col().gap_1().children(chip).into_any_element())
-}
-
-/// The foot's **Safe mode** chip while Safe mode is on, so the state is always in sight (its switch is in the
-/// Privacy popover).
-pub fn safe_chip(cx: &App) -> AnyElement {
-    let accent = cx.theme().sidebar_accent;
-    div()
-        .id("safe-mode-on")
-        .test_support()
-        .flex()
-        .items_center()
-        .gap_1()
-        .px_2()
-        .rounded(chrome::NAV_RADIUS)
-        .bg(accent)
-        .text_size(rems(0.8125))
-        .child(Icon::new(IconName::ShieldCheck).small())
-        .child(chrome::text(SAFE_CHIP))
-        .into_any_element()
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(safe)
+            .children(chip)
+            .into_any_element(),
+    )
 }
 
 /// Whether a mark change under `shown` takes something out of view: a hide (`hide_on`) where hidden galleries don't

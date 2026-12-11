@@ -3927,7 +3927,8 @@ impl MezzotintApp {
 
     /// The ☰ button, first in the sidebar's foot (or beside the unfold button in a toolbar, folded).
     fn app_menu_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        menu_button(cx.weak_entity(), self.app_menu.is_some(), &self.menu_focus)
+        let side = look::current(cx).metrics().nav_row;
+        menu_button(cx.weak_entity(), self.app_menu.is_some(), &self.menu_focus, Some(side))
     }
 
     /// Whether the sidebar is drawn: in the viewer only when its `B` asked (`sidebar_in_viewer`); elsewhere unless
@@ -3986,7 +3987,7 @@ impl MezzotintApp {
         std::rc::Rc::new(move || {
             let mut lead = vec![fold_button(true, false, &fold).into_any_element()];
             if let Some((open, focus)) = &menu {
-                lead.push(menu_button(app.clone(), *open, focus).into_any_element());
+                lead.push(menu_button(app.clone(), *open, focus, None).into_any_element());
             }
             lead
         })
@@ -7347,7 +7348,7 @@ impl MezzotintApp {
             .border_r_1()
             .border_color(edge)
             // the top row: Library's title and, at the edge it folds towards, the fold button, where a folded
-            // sidebar's unfold button sits in the toolbar (the foot's row is full with the ☰ and Find anything's key).
+            // sidebar's unfold button sits in the toolbar (the foot's icon row is full).
             // Its real state, so while Show me or a tour holds a folded sidebar out it reads on and a press unfolds
             // it for good; none in the viewer, whose sidebar is `B`'s and where the key does nothing
             .child(
@@ -7924,7 +7925,14 @@ impl MezzotintApp {
                 .rounded(chrome::NAV_RADIUS)
                 .bg(cx.theme().sidebar_accent)
                 .child(Icon::new(IconName::Pause).small())
-                .child(div().flex_1().text_size(rems(0.8125)).child(chrome::text(PAUSED_LABEL)))
+                // the label wraps before Resume runs past a narrow sidebar's edge
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(rems(0.8125))
+                        .child(chrome::text(PAUSED_LABEL)),
+                )
                 .child(
                     Button::new("pause-everything")
                         .label("Resume")
@@ -7949,33 +7957,34 @@ impl MezzotintApp {
         Some(crate::showme::anchor("pause-everything", body).into_any_element())
     }
 
-    /// The sidebar's foot: the palette's hint over the Privacy button (its popover above it), Hide now, the Safe mode
-    /// chip while on, Help and Settings.
+    /// The sidebar's foot: **Find anything** on its own row over a row of icon buttons spread across the width: the ☰
+    /// menu (not on macOS), Privacy (its popover above it), Hide now, Help and Settings, each `Metrics::nav_row`
+    /// square, so the row fits the narrowest sidebar at Larger text. Safe mode's and a reveal's rows sit above it
+    /// (`out_of_sight::section`).
     fn sidebar_footer(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Div {
         let open = self.privacy_open;
         let hint = palette_hint(window, cx);
-        let safe_chip = self
-            .library
-            .as_ref()
-            .is_some_and(|l| l.shown().safe_only)
-            .then(|| crate::out_of_sight::safe_chip(cx));
+        let side = look::current(cx).metrics().nav_row;
         let row = div()
             .flex()
             .items_center()
-            .gap_1()
+            .justify_between()
+            .when(crate::app_menu::shown(cx), |row| row.child(self.app_menu_button(cx)))
             .child(crate::showme::anchor(
                 "privacy",
-                Button::new("privacy")
-                    .icon(IconName::ShieldCheck)
-                    .label("Privacy")
-                    .ghost()
-                    .compact()
-                    .selected(open)
-                    .accessibility_label("Privacy")
-                    .on_click(cx.listener(|app, _, _, cx| {
-                        app.privacy_open = !app.privacy_open;
-                        cx.notify();
-                    })),
+                chrome::foot_icon(
+                    chrome::button("privacy", crate::qa::Kind::Menu)
+                        .ghost()
+                        .selected(open)
+                        .tooltip("Privacy")
+                        .accessibility_label("Privacy")
+                        .on_click(cx.listener(|app, _, _, cx| {
+                            app.privacy_open = !app.privacy_open;
+                            cx.notify();
+                        })),
+                    IconName::ShieldCheck,
+                    side,
+                ),
             ))
             .child(
                 // Hide now stays out here as well as in the popover: a panic button must never wait on a second
@@ -7989,7 +7998,7 @@ impl MezzotintApp {
                     })
                     .child(crate::showme::anchor(
                         "hide-now",
-                        chrome::action_button("hide-now", "app.quick_hide")
+                        chrome::foot_action("hide-now", "app.quick_hide", side)
                             // the pointer hid above already; this is Enter or Space with the button focused
                             .on_click(|e, window, cx| {
                                 if e.is_keyboard() {
@@ -7998,25 +8007,17 @@ impl MezzotintApp {
                             }),
                     )),
             )
-            .children(safe_chip)
-            .child(div().flex_1())
             .child(crate::showme::anchor(
                 "nav-help",
-                chrome::action_button("nav-help", "app.help")
+                chrome::foot_action("nav-help", "app.help", side)
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(Help), cx)),
             ))
             .child(
-                chrome::action_button("nav-settings", "app.settings")
+                chrome::foot_action("nav-settings", "app.settings", side)
                     .selected(self.screen == Screen::Settings)
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenSettings), cx)),
             );
-        // the ☰ menu (not on macOS) first in the foot, beside Find anything: the row under it is full
-        let top = div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .when(crate::app_menu::shown(cx), |top| top.child(self.app_menu_button(cx)))
-            .child(showme::anchor("palette-hint", hint));
+        let top = showme::anchor("palette-hint", hint);
         div()
             .relative()
             .flex()
@@ -8817,7 +8818,7 @@ impl MezzotintApp {
             }
             return div()
                 .size_full()
-                .child(privacy::cover(&actions::keys_for("app.quick_hide", window), cx))
+                .child(privacy::cover(cx))
                 .children(watch)
                 .into_any_element();
         }
@@ -9061,7 +9062,12 @@ fn fold_button(folded: bool, in_sidebar: bool, focus: &FocusHandle) -> Button {
 /// The ☰ button: its click opens or closes the menu. A press while the menu is open closes it on its own (a press
 /// outside a menu dismisses it), so that press's click doesn't open it again. `app` is the window's root: the button
 /// is drawn by the sidebar or, folded, by each screen's toolbar.
-fn menu_button(app: WeakEntity<MezzotintApp>, open: bool, focus: &FocusHandle) -> impl IntoElement + use<> {
+fn menu_button(
+    app: WeakEntity<MezzotintApp>,
+    open: bool,
+    focus: &FocusHandle,
+    side: Option<gpui_kit::Pixels>,
+) -> impl IntoElement + use<> {
     let press = app.clone();
     div()
         .flex_shrink_0()
@@ -9070,7 +9076,7 @@ fn menu_button(app: WeakEntity<MezzotintApp>, open: bool, focus: &FocusHandle) -
         })
         .child(showme::anchor(
             crate::app_menu::BUTTON,
-            crate::app_menu::button(open, focus).on_click(move |_, window, cx| {
+            crate::app_menu::button(open, focus, side).on_click(move |_, window, cx| {
                 let _ = app.update(cx, |app, cx| {
                     if std::mem::take(&mut app.menu_press) {
                         return;
@@ -9128,8 +9134,6 @@ fn palette_hint(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                 .take(1)
                 .map(gpui_kit::component::kbd::Kbd::new),
         )
-        // the rest of its row, beside the ☰ menu where there is one
-        .flex_1()
         .min_w_0()
 }
 
