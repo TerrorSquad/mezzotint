@@ -1,0 +1,21 @@
+# Decide what to download from two favourites folders: find their galleries, tick three, Download.
+open plain
+note I have two favourites folders and want only some of the galleries they list.
+click nav-downloads
+click label:Paste gallery addresses, one per line
+type $SITE/showfavorites.php?userid=5&folderid=1
+key Return
+type $SITE/showfavorites.php?userid=6&folderid=1
+click download-add
+wait find-row-4
+note Both folders' galleries in one list, the new ones ticked.
+shot found
+click find-untick-shown
+click find-row-0
+click find-row-1
+click find-row-2
+shot ticked
+click find-download
+note The three are downloading; the other two wait in New.
+expect-not find-row-2
+shot queued

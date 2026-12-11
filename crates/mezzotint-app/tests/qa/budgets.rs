@@ -338,6 +338,7 @@ mod click_budgets_hold {
         first_start => "first-start",
         download_gallery => "download-gallery",
         failed_download => "failed-download",
+        find_decide => "find-decide",
         find_by_tag => "find-by-tag",
         rate_picture => "rate-picture",
         tag_gallery => "tag-gallery",

@@ -1623,8 +1623,8 @@ fn watching_screenshot() {
 }
 
 /// The Find screen on two folders: one read to the end with one gallery in the library and the rest ticked, one
-/// stopped at the site's check with Carry on (`find-screen`); then a skip word typed for this session, a gallery
-/// skipped by it and Save to Settings offered (`find-screen-words`). Then two list pages arrived from outside, the
+/// stopped at the site's check with Carry on (`find-screen`); then an only word typed for this session, the
+/// galleries it skips unticked and Save to Settings offered (`find-screen-words`). Then two list pages arrived from outside, the
 /// arrivals panel offering to find the galleries of both.
 #[test]
 fn find_screen_screenshots() {
@@ -1690,15 +1690,21 @@ fn find_screen_screenshots() {
     assert!(checked, "the second folder stopped at the check");
     assert!(ticked > 0, "the first folder's galleries are ticked");
 
-    let skip = find.read_with(&shot.cx, |f, _| f.skip.clone());
+    // only titles with "First": the untitled galleries are skipped and unticked
+    let only = find.read_with(&shot.cx, |f, _| f.only.clone());
     shot.cx
         .update_window(shot.window, |_, w, cx| {
-            skip.update(cx, |i, cx| i.set_value("Second", w, cx));
+            only.update(cx, |i, cx| i.set_value("First", w, cx));
         })
         .unwrap();
     find.update(&mut shot.cx, mezzotint_app::find_screen::FindScreen::words_changed);
     shot.frames();
     assert!(find.read_with(&shot.cx, |f, _| f.words_differ()));
+    assert_eq!(
+        find.read_with(&shot.cx, |f, _| f.session.ticked().len()),
+        0,
+        "nothing new is left"
+    );
     shot.twins("find-screen-words");
 
     // two list pages and a gallery arrived: nothing is read until a press

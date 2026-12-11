@@ -780,14 +780,11 @@ impl FindScreen {
     fn folder_row(&self, i: usize, f: &FolderRow, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let selected = self.filter.folders.contains(&f.url);
-        let counts = format!(
-            "{} \u{b7} {} new \u{b7} {} have \u{b7} {} skipped",
-            f.site, f.new, f.have, f.skipped
-        );
+        let counts = format!("{} new \u{b7} {} have \u{b7} {} skipped", f.new, f.have, f.skipped);
         let failed = matches!(f.state, ReadState::Failed(_));
         let url = f.url.clone();
         let read = self.session.read(&f.url).cloned();
-        let mut state = state_label(&f.state);
+        let mut state = format!("{} \u{b7} {}", f.site, state_label(&f.state));
         if let Some(n) = read.as_ref().map(|r| r.failed.len()).filter(|n| *n > 0) {
             state = format!("{state} \u{b7} {} failed", plural(n, "photo", "photos"));
         }
@@ -855,7 +852,7 @@ impl FindScreen {
             .flex()
             .flex_col()
             .child(div().flex().items_start().gap_1().child(row).child(menu))
-            .children(carry.map(|b| div().pl_2().pb_1().child(b)))
+            .children(carry.map(|b| div().flex().pl_2().pb_1().child(b)))
             .into_any_element()
     }
 

@@ -145,9 +145,19 @@ opens the old shape.
   `watch.rs` (subscriptions: `<data>/mezzotint/subscriptions.json`, the pure scheduling maths, what a check does).
   `tests/download_e2e.rs` runs the whole engine on the fake site; `tests/watch_e2e.rs` the subscriptions.
 - `crates/mezzotint-core/src/download/favourites/`: Find its galleries (a favourites folder or organizer), inside the
-  same `Downloads` engine (`find`, `find_view`, `find_stop`, `folders`, `forget_folder`, `restore_folder`).
-  `state.rs` (the per-folder file in `<data>/mezzotint/favourites/`, `FolderState`, and the view),
-  `read.rs` (the walk and photo reads). `tests/find_e2e.rs` finds and downloads on the fake site, plain and keyed.
+  same `Downloads` engine (`find`, `find_view`, `find_stop`, `folders`, `forget_folder`, `restore_folder`, and
+  `folder_view`: a folder read before, from its file, labelled like `refresh_known`, no request; the engine keeps
+  `KEEP` = 60 finished reads). `state.rs` (the per-folder file in `<data>/mezzotint/favourites/`, `FolderState`, and
+  the view), `read.rs` (the walk and photo reads). `tests/find_e2e.rs` finds and downloads on the fake site, plain
+  and keyed.
+- The Find screen (M45, `Screen::Find`): app `find_session.rs` (`FindSession`, pure: the folders, rows, chips,
+  ticks and this session's words) and `find_screen.rs` (the view, held by `DownloadsView` so its 500 ms polls, one
+  per running read, carry on off screen; let go with the engine at lock and close). Rules: nothing requests by
+  itself (opening the screen, a Read before folder, a filter or a word); **New** is `known == None` and `skipped ==
+  None`; only a read started this session ticks, and a tick by hand never changes for a filter or a word; 20
+  folders a press (`find_many::MAX_FOLDERS`), 60 a session (`find_session::MAX_SESSION`); a gallery in a hidden
+  gallery reads "Hidden gallery" (no title, address or Copy) and counts as had; Download queues the ticked
+  galleries, shown or not, and leaves running reads running; the folder menu has no Open in browser.
 - `crates/mezzotint-core/src/download/sites/`: site definitions (ADR 0011, docs/sites.md). `def.rs` (the TOML format,
   `deny_unknown_fields`, `validate`, the credential and same-site rules, `redact`), `jpath.rs` (the JSON path subset),
   `mod.rs` (the registry: built-ins, the owner's `<data>/mezzotint/sites/*.toml`;
@@ -710,7 +720,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   or copies the picked file. **Forget** asks in its row first, with no undo: the jar is the engine's, not an `Edit`.
 - A favourites read asks only for pages (folder pages and photo pages) through `Net::fetch_page`, on the same lanes
   as downloads: never a thumbnail, a picture or a gallery page. A check stops it at once. Nothing reads by itself
-  (not after a restart, not when a folder is listed), and a read never queues a download: only the Find panel's
+  (not after a restart, not when a folder is listed), and a read never queues a download: only the Find screen's
   Download button does, with the galleries ticked. The one exception is a subscription (below), the owner's standing
   click.
 - Subscriptions (ADR 0009): made only with a Watch button, never by an arrival. A check is an ordinary job (a

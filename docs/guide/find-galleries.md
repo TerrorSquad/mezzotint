@@ -1,17 +1,41 @@
 # Favourites folders and lists
 
 Paste the address of a favourites folder, an organizer or a page listing galleries in the box on Downloads and
-press **Find its galleries** (for a folder, **Download** itself says so).
+press **Find its galleries** (for a folder, **Download** itself says so). Several addresses, one per line, read
+several folders at once; up to 20 are read each press, and folders on one site take turns at its pace.
 
-Mezzotint reads the folder page by page and lists each gallery it finds, ticked unless you have it already. Untick
-what you don't want and press **Download**: only the ticked ones download, and nothing downloads while it reads. A
-gallery whose title has one of your skip words starts unticked and says which word (see
-[Download settings](download-settings.md)).
+The **Find galleries** screen opens. Mezzotint reads each folder page by page and lists every gallery it finds, one
+row each, ticked when it's new: not in your library yet and not skipped by a word. Nothing downloads while it reads,
+and the reads carry on when you go to another screen; Downloads shows how far they are, with **Open** to come back.
+**Find galleries** in the Downloads toolbar (or the palette) opens the screen too.
 
-- If the page lists no galleries, the panel says "No galleries found" and shows what a folder's address looks like.
-- A site's check stops the read; carry on later. Empty pages at a folder's end are its end, not a check.
-- A folder read before stays under **Read before**, to read again or forget.
-- Several addresses, one per line, read several folders at once: a row each, their galleries in one list, one
-  **Download**. Folders on one site take turns at its pace; up to 20 are read at a time.
+## Folders
 
-**Watch this folder** downloads the galleries added to it from then on: see [Watching](watching.md).
+On the left, **All folders** shows every folder's galleries; click a folder to see only its galleries, or Ctrl-click
+(Cmd-click on a Mac) to add one to what shows. Each folder says how many galleries are new, in your library and
+skipped, and how its read is going. When a site's check or **Stop** stopped a read, **Carry on** reads on from there;
+what was read before stays listed.
+
+The … button beside a folder, **Folder actions**, holds **Read again** (from the start), **Stop**, **Try failed
+again** (the photos that didn't load), **Watch this folder** (see [Watching](watching.md)), **Copy address** and
+**Forget**, which leaves an **Undo**.
+
+Under **Read before** are folders read in an earlier session: opening one shows what was found then, without asking
+the site anything and with nothing ticked. On Downloads, a **Read before** row's **Check for new** reads it again.
+The screen holds up to 60 folders at a time; forget one to read more.
+
+## Choosing
+
+- **New**, **All**, **In the library** and **Skipped** choose which galleries show; the box beside them filters by
+  title.
+- **Skip titles with** and **Only titles with** start as your [Download settings](download-settings.md) words and
+  apply to this screen only: changing them skips or unskips every gallery you haven't ticked or unticked yourself.
+  **Save to Settings** keeps them for next time.
+- ↑ and ↓ move through the list, Space ticks or unticks, Shift with ↑ or ↓ marks a range and Shift+Space ticks it.
+  **Tick all shown** (Ctrl+A) and **Untick all shown** (Ctrl+Shift+A) act on what the filters show.
+- A gallery in your library inside a hidden gallery reads "Hidden gallery", with no title or address.
+
+The foot counts what is ticked across all folders, shown or not, and **Download** (Ctrl+Enter) queues exactly those;
+reads still going carry on. A gallery two folders list is one row and downloads once.
+
+Everything on this screen lasts until the library locks or closes, or Mezzotint quits.

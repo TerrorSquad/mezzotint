@@ -24,6 +24,11 @@ keys = 5
 clicks = 4
 keys = 1
 
+# find-decide (M45): two folders found, all unticked, three ticked, Download.
+[find-decide]
+clicks = 8
+keys = 3
+
 # empty-trash (ADR 0029): a gallery to the Trash, then Empty the Trash… and its Delete.
 [empty-trash]
 clicks = 5

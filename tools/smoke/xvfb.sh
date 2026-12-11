@@ -2,7 +2,7 @@
 # The real window under Xvfb, drawn by lavapipe (Mesa's software Vulkan): opens the smoke fixture, takes four
 # screenshots into target/smoke/ (galleries, a gallery, the viewer, a spread and a strip, its details, quick-hide, the slideshow
 # with Ken Burns), downloads a gallery
-# from the local fake site on the Downloads screen (x-downloads.png), finds an organizer's galleries (x-find.png) and
+# from the local fake site on the Downloads screen (x-downloads.png), finds an organizer's galleries on the Find screen (x-find.png) and
 # checks the window's title, then downloads an album from a second fake site answering as Piwigo
 # (x-family-done.png) and Tests the same address in the Sites section (x-sites-test.png), then shows the
 # keyboard cheat-sheet on Galleries (x-keys.png), Settings at its Security page (x-security.png) and the Import screen from the
@@ -126,7 +126,6 @@ next_arrow=(1255 400) # the viewer's arrow to the next picture: its 40 px button
 paste=(600 130)     # the Downloads address box (inside it with or without the Needs attention strip)
 download=(1205 166) # its Download button
 job_watch=(1121 300) # the first job row's Watch (bell) button, left of Show log, below the Sites row
-find_close=(1251 27) # the Find panel's close button
 sites=(246 251)     # the Sites row under the box (below the Needs attention strip by then), which opens it
 site_test_address=(600 288) # its "Try an address" box
 site_test=(1240 288) # and its Test button
@@ -306,8 +305,8 @@ done
 grep -qs '"url"' "$data/mezzotint/subscriptions.json" || { echo "xvfb: Watch wrote no subscription" >&2; exit 1; }
 xdotool mousemove 700 700
 shot x-watching.png 2
-# Find its galleries: an organizer address turns the button into "Find its galleries"; its read is over once the
-# folder file says when it went through every page
+# Find its galleries: an organizer address turns the button into "Find its galleries", which shows the Find screen;
+# its read is over once the folder file says when it went through every page
 xdotool mousemove "${paste[@]}" click 1
 xdotool type --delay 20 "$site/organizer/10/name"
 xdotool mousemove "${download[@]}" click 1
@@ -322,7 +321,8 @@ name=$(xdotool getwindowname "$wid")
 # A site family: the fake Piwigo album downloads through the built-in definition (its probe finds the family; the
 # site's real Crawl-delay: 1 is kept, so this takes a few seconds). Nine pictures are saved; the one hidden from
 # guests fails, so the job ends Done with a failed picture.
-xdotool mousemove "${find_close[@]}" click 1
+# back to Downloads (Ctrl+3): the Find screen keeps its read
+xdotool key ctrl+3
 sleep 1
 xdotool mousemove "${paste[@]}" click 1
 xdotool type --delay 20 "$family/index.php?/category/5"
