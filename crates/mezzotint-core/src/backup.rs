@@ -453,11 +453,7 @@ impl Backup {
                     serde_json::Value::Null,
                 )
                 .unwrap_or_default();
-                let title = meta
-                    .get("title")
-                    .and_then(serde_json::Value::as_str)
-                    .filter(|t| !t.is_empty())
-                    .map_or_else(|| name.clone(), String::from);
+                let title = crate::gallery::shown_title(&meta, &name, self.key.is_some());
                 BackedUpGallery { name, title, count }
             })
             .collect()

@@ -238,3 +238,87 @@ fn star_refuses_an_unreadable_starred_file_and_a_missing_picture() {
     );
     assert!(!d.path().join("images/abc/starred.json").exists());
 }
+
+#[test]
+fn generated_names_are_told_apart() {
+    // a random 10-character id (a keyed library's folders), a hash
+    for n in [
+        "eod6s3b9y2",
+        "jnt798klk1",
+        "0f3a9c2b7d1e4f56",
+        "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3",
+    ] {
+        assert!(is_generated_name(n, false), "{n}");
+    }
+    // with a key every 10-character id is one, letters only too
+    assert!(is_generated_name("ukbyrvhpfs", true));
+    // names people give: kept, even 10 letters in a plain library
+    for n in [
+        "alpha",
+        "landscapes",
+        "beta-gallery",
+        "summer-2024",
+        "2024",
+        "example-org-g-1234",
+        "deadbeef",
+    ] {
+        assert!(!is_generated_name(n, false), "{n}");
+    }
+    assert!(!is_generated_name("summer2024-trip", true));
+}
+
+#[test]
+fn a_title_from_the_address() {
+    for (url, title) in [
+        (
+            "https://www.example.org/albums/summer-holiday/",
+            Some("summer holiday (example.org)"),
+        ),
+        (
+            "https://example.org/pics/cat_photo.jpg",
+            Some("cat photo (example.org)"),
+        ),
+        ("https://example.org/g/1234", Some("1234 (example.org)")),
+        ("https://example.org/p/0f3a9c2b7d1e4f56", Some("example.org")),
+        ("https://example.org/", Some("example.org")),
+        ("https://example.org/a%20b", Some("a b (example.org)")),
+        ("not an address", None),
+    ] {
+        assert_eq!(title_from_url(url).as_deref(), title, "{url}");
+    }
+}
+
+/// A keyed library's gallery whose gallery.json has no title (a download whose title write was lost, or an older
+/// version's): what the library shows is never its folder's id.
+#[test]
+fn an_untitled_gallery_never_shows_its_id() {
+    let (_d, data) = fixture(Some(K1));
+    let key = Key::parse(K1).unwrap();
+    let lib = open(&data, Some(&key));
+    let id = "eod6s3b9y2"; // alpha
+    let meta = data.join("images").join(id).join("gallery.json");
+    let write = |v: Value| {
+        mezzotint_core::stored::write_stored(&meta, v.to_string().as_bytes(), Some(&key)).unwrap();
+    };
+    let title = || {
+        let list = list_galleries(&lib, Some(&key)).unwrap();
+        list.into_iter().find(|g| g.name == id).unwrap().title
+    };
+    write(json!({ "sources": [{ "url": "https://example.com/albums/alpha-trip" }], "files": [] }));
+    assert_eq!(title(), "alpha trip (example.com)");
+    // the one evaluator finds it by that name: search and sort by name read the same title
+    let open_lib =
+        mezzotint_core::library::OpenLibrary::open(data.clone(), &|_| None, Some(Key::parse(K1).unwrap())).unwrap();
+    open_lib.sync().unwrap();
+    let q = mezzotint_core::query::parse("trip").unwrap();
+    let found = open_lib.galleries_matching(&q, &jiff::ZonedDateTime::now()).unwrap();
+    assert!(found.contains(id), "{found:?}");
+    drop(open_lib);
+    // an id written as the title (an undone Rename, a rebuild of an untitled gallery) is no title either
+    write(json!({ "title": id, "sources": [], "files": [] }));
+    assert_eq!(title(), UNTITLED);
+    write(json!({ "sources": [], "files": [] }));
+    assert_eq!(title(), UNTITLED);
+    write(json!({ "title": "Alpha", "sources": [], "files": [] }));
+    assert_eq!(title(), "Alpha");
+}

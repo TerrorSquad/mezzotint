@@ -1205,9 +1205,12 @@ impl DownloadsView {
                         let page = job
                             .as_ref()
                             .and_then(|job| job.page_title.clone().or_else(|| job.title.clone()));
-                        // a gallery without a title of its own lists its folder name: not a title
+                        // a gallery without a title of its own lists its folder name or "Untitled gallery": the
+                        // page's title says more
                         let had = name.as_ref().and_then(|n| every.iter().find(|g| &g.name == n));
-                        let library = had.map(|g| g.title.as_str()).filter(|t| Some(*t) != name.as_deref());
+                        let library = had
+                            .map(|g| g.title.as_str())
+                            .filter(|t| Some(*t) != name.as_deref() && *t != mezzotint_core::gallery::UNTITLED);
                         titles.insert(
                             j.id.clone(),
                             RowTitle {

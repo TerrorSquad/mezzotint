@@ -21,16 +21,19 @@ use zeroize::Zeroizing;
 
 /// Bump when the tables change. From version 3 on, a change is an additive migration in `MIGRATIONS` (a 50k library
 /// keeps its picture sizes); an index older than 3 is dropped and read again from the files.
-const VERSION: i32 = 8;
+const VERSION: i32 = 9;
 /// `MIGRATIONS[i]` takes an index from version `3 + i` to `4 + i`. A step that adds what a gallery's files hold clears
 /// every stamp, so the next sync reads each gallery's files again while reusing the sizes already indexed
-/// (`KnownDims`); version 7's and 8's tables are filled from Mezzotint's own files when the library opens.
-const MIGRATIONS: [&str; 5] = [
+/// (`KnownDims`); version 7's and 8's tables are filled from Mezzotint's own files when the library opens. Version 9
+/// reads again only the galleries listed under a folder name that may be a made-up one (`shown_title` no longer
+/// shows those): a 10-character name or one of 16 or more.
+const MIGRATIONS: [&str; 6] = [
     "ALTER TABLE pictures ADD COLUMN page TEXT; UPDATE galleries SET stamp = '';",
     "ALTER TABLE galleries ADD COLUMN search TEXT NOT NULL DEFAULT ''; {SITES} UPDATE galleries SET stamp = '';",
     "ALTER TABLE galleries ADD COLUMN note_folded TEXT NOT NULL DEFAULT ''; {TAGS} UPDATE galleries SET stamp = '';",
     "{LABELS}",
     "{MARKS}",
+    "UPDATE galleries SET stamp = '' WHERE title = name AND (length(name) = 10 OR length(name) >= 16);",
 ];
 /// A cache of `labels.json` and `seen.json` (ADR 0017), so `rating:`, `label:` and `unseen` are index lookups:
 /// reloaded whole when the library opens and after each write of either file. Names no longer in the library are
@@ -1271,7 +1274,7 @@ mod tests {
         };
         assert_eq!(
             db("SELECT CAST(user_version AS TEXT) FROM pragma_user_version"),
-            vec!["8"]
+            vec![super::VERSION.to_string()]
         );
         assert_eq!(db("SELECT stamp FROM galleries ORDER BY name"), vec!["kept", "kept"]);
         assert_eq!(
@@ -1284,6 +1287,41 @@ mod tests {
         let names: Vec<String> = lib.galleries().unwrap().into_iter().map(|g| g.name).collect();
         assert_eq!(names, vec!["g".to_string()], "h hidden at once");
         assert_eq!(READ.with(std::cell::Cell::get), 0, "no picture header read");
+    }
+
+    /// Version 8 to 9: a gallery an older index listed under its made-up folder name is read again and shows a
+    /// name; the others keep their stamps.
+    #[test]
+    fn migration_v9_drops_made_up_titles() {
+        let (_d, data) = library();
+        std::fs::create_dir_all(data.join("images/ab12cd34ef")).unwrap();
+        std::fs::write(
+            data.join("images/ab12cd34ef/gallery.json"),
+            r#"{"sources": [{"url": "https://example.org/albums/old-trip"}], "files": []}"#,
+        )
+        .unwrap();
+        {
+            let lib = OpenLibrary::open(data.clone(), &|_| None, None).unwrap();
+            lib.sync().unwrap();
+            lib.index()
+                .db
+                .execute_batch("UPDATE galleries SET stamp = 'kept', title = name; PRAGMA user_version = 8;")
+                .unwrap();
+        }
+        let lib = OpenLibrary::open(data, &|_| None, None).unwrap();
+        let stamps: Vec<String> = lib
+            .index()
+            .db
+            .prepare("SELECT stamp FROM galleries ORDER BY name")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(stamps, vec![String::new(), "kept".into()]);
+        lib.sync().unwrap();
+        let titles: Vec<String> = lib.galleries().unwrap().into_iter().map(|g| g.title).collect();
+        assert!(titles.contains(&"old trip (example.org)".to_string()), "{titles:?}");
     }
 
     #[test]

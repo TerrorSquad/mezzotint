@@ -1,5 +1,6 @@
 ---
 source: crates/mezzotint-core/tests/jobs.rs
+assertion_line: 534
 expression: "serde_json::to_string_pretty(&shown).unwrap()"
 ---
 {
@@ -8,6 +9,7 @@ expression: "serde_json::to_string_pretty(&shown).unwrap()"
   "selector": "#gallery",
   "slideshowSelector": "#slideshow",
   "name": "[name]",
+  "title": "f 2 800 0 (127.0.0.1)",
   "status": "done",
   "error": null,
   "stated": null,

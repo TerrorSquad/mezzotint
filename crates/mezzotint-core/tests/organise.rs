@@ -336,6 +336,21 @@ fn title_cleaned() {
     );
 }
 
+/// A keyed library's gallery with no title: Rename's undo is the name it showed, never its folder's id, so undoing
+/// a Rename writes no id as its title.
+#[test]
+fn title_undo_never_writes_an_id() {
+    let (_d, data, lib) = fixture(Some(K1));
+    let k = key(Some(K1));
+    let (g, _) = biggest(&lib);
+    let meta = data.join("images").join(&g).join("gallery.json");
+    let untitled = json!({ "sources": [{ "url": "https://example.org/albums/old-trip" }], "files": [] });
+    write_stored(&meta, untitled.to_string().as_bytes(), k.as_ref()).unwrap();
+    lib.sync().unwrap();
+    let a = apply(&lib, &Edit::Title(g.clone(), "Named".into()));
+    assert_eq!(a.undo, Edit::Title(g.clone(), "old trip (example.org)".into()));
+}
+
 #[test]
 fn rename_tag_everywhere() {
     for k in [None, Some(K1)] {

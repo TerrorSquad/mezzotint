@@ -586,6 +586,8 @@ const NOT_NAMES: &[&str] = &[
     "backup.rs:read_library_id",
     "collections.rs:new_collection_id",
     "gallery.rs:size_label",
+    "gallery.rs:shown_title",
+    "gallery.rs:title_from_url",
     // a view mode's label
     "places.rs:label",
     // a MIME type from a picture's header
