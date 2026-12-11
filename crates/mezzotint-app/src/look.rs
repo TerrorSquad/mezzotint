@@ -121,6 +121,10 @@ pub struct Look {
     pub layout: crate::grid_layout::Layout,
     /// The whole window's zoom, on top of the text size (`app.zoom_in` and its kin).
     pub zoom: Zoom,
+    /// **Play animations in grids**: on hover or always (`moving`).
+    pub grid_animations: crate::moving::GridPlay,
+    /// **Rotate covers**: each gallery on screen shows its pictures in turn, memory only (`moving`).
+    pub rotate_covers: bool,
 }
 
 /// The window's zoom in whole percent, 50 to 200 in steps of 10. Saved as a factor (`1.1`); a value that is missing,

@@ -321,6 +321,43 @@ impl OpenLibrary {
         make_thumbnail(&self.lib, self.key(), decoders.as_deref(), gallery, file, size)
     }
 
+    /// The thumbnail's WebP bytes when it was made already; never makes one (a gallery's covers taking turns show
+    /// only what is there).
+    pub fn existing_thumbnail(&self, gallery: &str, file: &str, size: Size) -> Result<Option<Vec<u8>>, LibraryError> {
+        names(gallery, file)?;
+        match read_stored(&crate::thumbs::thumb_path(&self.lib, gallery, file, size), self.key()) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.not_found() => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Whether the thumbnail was made already (a look at the folder, nothing read).
+    #[must_use]
+    pub fn has_thumbnail(&self, gallery: &str, file: &str, size: Size) -> bool {
+        names(gallery, file).is_ok() && crate::thumbs::thumb_path(&self.lib, gallery, file, size).is_file()
+    }
+
+    /// The cover the owner chose (`cover.json`) while that picture is still there; none when the gallery shows its
+    /// first picture.
+    pub fn pinned_cover(&self, name: &str) -> Result<Option<String>, LibraryError> {
+        gallery(name)?;
+        let dir = self.lib.images_dir.join(name);
+        let pinned: serde_json::Value = read_stored_json(&dir.join("cover.json"), self.key(), serde_json::Value::Null)?;
+        Ok(pinned
+            .get("file")
+            .and_then(serde_json::Value::as_str)
+            .filter(|f| picture_name(f) && dir.join(f).is_file())
+            .map(String::from))
+    }
+
+    /// A picture's first 64 KiB, plain (its headers: whether it animates); none when it can't be read.
+    #[must_use]
+    pub fn picture_head(&self, gallery: &str, file: &str) -> Option<Vec<u8>> {
+        names(gallery, file).ok()?;
+        crate::gallery::head_bytes(&self.lib.images_dir.join(gallery).join(file), self.key())
+    }
+
     /// Sets (or with `None` drops) the decoder plugins the window offers (M25). The port must not hold this library.
     pub fn set_decoders(&self, decoders: Option<std::sync::Arc<dyn crate::decoders::Decoders>>) {
         *self.decoders.write().unwrap_or_else(std::sync::PoisonError::into_inner) = decoders;

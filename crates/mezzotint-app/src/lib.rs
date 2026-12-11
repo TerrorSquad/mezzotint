@@ -52,6 +52,7 @@ pub mod log_view;
 pub mod look;
 pub mod looks_settings;
 pub mod looks_view;
+pub mod moving;
 pub mod order;
 pub mod out_of_sight;
 pub mod palette;

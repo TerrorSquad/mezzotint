@@ -1759,6 +1759,18 @@ impl PicturesView {
                 .flat_map(|r| r.widths.iter().copied())
                 .fold(0., f32::max);
             self.thumbs.update(cx, |t, cx| t.want(wanted, widest, window, cx));
+            // the animated tiles on screen, top first, to their players
+            let on_screen: Vec<_> = if self.thumbs.read(cx).any_animated() {
+                (first.start..last.end().min(total))
+                    .map(|at| {
+                        let (g, p) = &self.items[self.shown[at]];
+                        (at, (g.clone(), p.file.clone()))
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            crate::moving::play_grid(&self.thumbs, &mut self.reveal, &on_screen, window, cx);
         }
         // own shape draws the whole picture in its cell; squares and justified rows crop to fill
         let contain = self.layout(cx) == Layout::Shape;
@@ -1838,6 +1850,11 @@ impl PicturesView {
                     .child(s)
             });
         let star = tile_star(at, i, starred, cx);
+        let animated = {
+            let (g, p) = &self.items[i];
+            let t = self.thumbs.read(cx);
+            !picked && t.any_animated() && t.animated(g, &p.file)
+        };
         let theme = cx.theme();
         let hover_ring = look::hover_ring(cx);
         let tile_id = ElementId::from(("picture-tile", at));
@@ -1876,6 +1893,7 @@ impl PicturesView {
             .child(star)
             .children(tile_foot(tag_line, stars))
             .when(picked, |d| d.child(picked_badge(cx)))
+            .when(animated, |d| d.child(crate::moving::badge()))
             .on_hover(cx.listener(move |view, over: &bool, _, cx| {
                 if view.reveal.hover(at, *over) {
                     cx.notify();

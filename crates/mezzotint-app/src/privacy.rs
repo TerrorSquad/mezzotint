@@ -41,6 +41,7 @@ pub fn cover(cx: &App) -> impl IntoElement {
 
 /// Thumbnail blur for one grid or strip: with it on, a tile shows its 20 px placeholder unless the pointer is over
 /// it, inside the window, and the window is in front. One rule for every place thumbnails are drawn.
+#[allow(clippy::struct_excessive_bools)] // four independent facts about one pointer, not a state machine
 pub struct Reveal {
     pub blur: bool,
     /// The item under the pointer, as GPUI last said.
@@ -50,6 +51,9 @@ pub struct Reveal {
     pointer_out: bool,
     /// Blur also returns while another window is in front.
     window_active: bool,
+    /// Hover plays an animated tile (Play animations in grids, On hover): a change of hover draws again. With blur's
+    /// reveal, the one per-tile hover state a grid keeps.
+    pub track: bool,
 }
 
 impl Reveal {
@@ -61,11 +65,23 @@ impl Reveal {
             hovered: None,
             pointer_out: false,
             window_active,
+            track: false,
         }
     }
 
     pub fn set_active(&mut self, active: bool) {
         self.window_active = active;
+    }
+
+    #[must_use]
+    pub fn active(&self) -> bool {
+        self.window_active
+    }
+
+    /// The item under the pointer, inside the window, in front.
+    #[must_use]
+    pub fn hovered(&self) -> Option<usize> {
+        self.hovered.filter(|_| !self.pointer_out && self.window_active)
     }
 
     /// GPUI's hover report for item `i`; true when the view must draw again.
@@ -75,7 +91,7 @@ impl Reveal {
         } else if self.hovered == Some(i) {
             self.hovered = None;
         }
-        self.blur
+        self.blur || self.track
     }
 
     /// Whether item `i` shows as it is: blur is off, or the pointer is over it, inside the window, in front.

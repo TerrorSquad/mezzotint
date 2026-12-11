@@ -9169,6 +9169,22 @@ impl MezzotintApp {
         if self.hidden || self.library.is_none() {
             self.app_menu = None;
         }
+        // grids move only on screen with nothing over them: never under the cover, locked, with the viewer or a
+        // slideshow up, or off the grids (`moving::Still`)
+        let on_grid = matches!(
+            self.screen,
+            Screen::Galleries
+                | Screen::Collection(_)
+                | Screen::SmartFolder(_)
+                | Screen::Gallery(_)
+                | Screen::Starred
+                | Screen::Play(_)
+                | Screen::Search(_)
+                | Screen::Looks(_)
+        );
+        cx.set_global(crate::moving::Still(
+            self.hidden || self.locked || self.viewer.is_some() || !on_grid,
+        ));
         if self.hidden {
             if self.restore_focus.is_none() {
                 self.restore_focus = window.focused(cx);

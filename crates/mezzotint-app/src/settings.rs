@@ -164,6 +164,13 @@ pub const ENTRIES: &[Entry] = &[
     entry("Density", Category::Browsing, "Density", Only::Always),
     entry("Thumbnail size", Category::Browsing, "Thumbnail size", Only::Always),
     entry("Layout", Category::Browsing, "Layout", Only::Always),
+    entry(
+        "Play animations in grids",
+        Category::Browsing,
+        "Play animations in grids",
+        Only::Always,
+    ),
+    entry("Rotate covers", Category::Browsing, "Rotate covers", Only::Always),
     entry("Tag groups", Category::Browsing, "tag-groups", Only::Always),
     entry("Filmstrip and bars", Category::Viewer, "viewer-bars", Only::Always),
     entry("At the last picture", Category::Viewer, "viewer-wrap", Only::Always),
@@ -1612,10 +1619,29 @@ fn browsing(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElemen
         |app, layout, cx| app.set_look(with_look(app, |l| l.layout = layout), cx),
         cx,
     );
+    let play = segmented(
+        "settings-grid-play",
+        look.grid_animations,
+        crate::moving::GridPlay::ALL
+            .into_iter()
+            .map(|p| (p, option(&format!("settings-grid-play-{}", p.name())).label(p.label())))
+            .collect(),
+        |app, play, cx| app.set_look(with_look(app, |l| l.grid_animations = play), cx),
+        cx,
+    );
+    let rotate = Switch::new("rotate-covers-toggle")
+        .checked(look.rotate_covers)
+        .accessibility_label("Rotate covers")
+        .on_click(cx.listener(|app, on: &bool, _, cx| {
+            let on = *on;
+            app.set_look(with_look(app, |l| l.rotate_covers = on), cx);
+        }));
     vec![
         row("Density", density, cx),
         row("Thumbnail size", thumb_size, cx),
         row("Layout", layout, cx),
+        row("Play animations in grids", play, cx),
+        row("Rotate covers", rotate, cx),
     ]
 }
 

@@ -218,7 +218,7 @@ pub(crate) fn read_exact_at(mut f: &std::fs::File, offset: u64, buf: &mut [u8]) 
 }
 
 /// The first 64 KiB of a picture (one sealed chunk), plain. None when it can't be read (sealed with no key, damaged).
-fn head_bytes(path: &Path, key: Option<&Key>) -> Option<Vec<u8>> {
+pub(crate) fn head_bytes(path: &Path, key: Option<&Key>) -> Option<Vec<u8>> {
     let f = std::fs::File::open(path).ok()?;
     let total = f.metadata().ok()?.len();
     let mut head = vec![0u8; usize::try_from(total.min(CHUNK as u64)).ok()?];
