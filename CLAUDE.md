@@ -352,7 +352,8 @@ opens the old shape.
 - Finding by look (ADR 0015): `crates/mezzotint-core/src/looks/` (`model.rs` the pinned CLIP files, their download
   and the tract runtime; `tokenizer.rs` the CLIP tokenizer over `regex`; `colours.rs` dominant colours in Oklab, pure;
   `mod.rs` the index's `looks` table, the indexer's batches and the searches by colour, words, picture and More like
-  this; `duplicates.rs` near-copy pairs from the dHash table, capped at `PAIRS_KEPT`, and `not-same.json`). In the
+  this; `duplicates.rs` near-copy pairs from the dHash table, capped at `PAIRS_KEPT`, the bigger picture as `a`, and
+  `not-same.json`: `pairs` not the same and `keptBoth`, each settled pair never listed again). In the
   app: `looks_view.rs` (the indexer handle, the look controls beside a search box, a look search into the ranked
   results), `looks_settings.rs` (Settings' Search by look) and `duplicates_screen.rs` (the Duplicates screen).
   Rules:
@@ -364,8 +365,9 @@ opens the old shape.
     slideshow; it holds the library weakly between rounds and lets it go on lock, close and quit. It loads the
     picture tower only for a round with pictures to look at and lets it go after; the words tower goes after 2 idle
     minutes.
-  - Keep left / right on Duplicates is an `Edit::SetAside` through `apply_edit`, never a delete; the pair list is
-    memory only.
+  - Keep left / right and Keep all the bigger ones… (one batch) on Duplicates are an `Edit::SetAside` through
+    `apply_edit`, never a delete; the pair list is memory only. Keep both and Not the same aren't edits: their toast's
+    Undo (and Ctrl+Z while it shows) clears the mark.
 - Know your pictures (M30, ADR 0024): core `meta_read.rs` (EXIF through `kamadak-exif` (crate `exif`) and PNG text
   chunks through `png` into `PictureMeta`, generation data from A1111, ComfyUI, NovelAI and InvokeAI; pure, bounded,
   never fails), `histogram.rs` (bins and the aspect ratio's name, pure), `jxl.rs` (JPEG XL through `jxl-oxide`:

@@ -1125,7 +1125,30 @@ pub(super) fn viewer_routes() -> Vec<Route> {
         route("starred", |w| w.go(Screen::Starred)),
         route("play", |w| w.go(Screen::Play(PlaySource::All))),
         route("looks", looks),
+        route("search picking", search_picking),
+        route("search viewer", search_viewer),
     ]
+}
+
+/// A picture search (pictures of many galleries) with its first picture picked: Go to gallery applies.
+pub(super) fn search_picking(w: &mut World) {
+    w.go(Screen::Search("alpha".into()));
+    trail("pick the first picture");
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
+    if !grid.read_with(w.cx, |g, _| g.selecting) {
+        w.cx.update(|window, cx| actions::run("pictures.select", window, cx));
+        frames(w.cx);
+    }
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", 0usize), cx));
+    frames(w.cx);
+}
+
+/// The viewer over a picture search: Go to gallery applies.
+pub(super) fn search_viewer(w: &mut World) {
+    w.go(Screen::Search("alpha".into()));
+    trail("open the first picture");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", 0usize), cx));
+    frames(w.cx);
 }
 
 /// Settings at one page (`settings::Category`), by its place in `Category::ALL`.
@@ -1376,6 +1399,7 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("open rebuild file", galleries_screen, "library.open_rebuild"),
         dialog_route!("empty trash", trash_screen, "trash.empty"),
         dialog_route!("delete picked", trash_picked, "trash.delete_picked"),
+        dialog_route!("keep bigger", duplicates, "duplicates.keep_bigger"),
         dialog_route!("app menu", galleries_screen, "app.menu"),
         #[cfg(feature = "plugins")]
         dialog_route!("install plugin", plugins_screen, "plugins.install"),
@@ -1540,6 +1564,7 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("open rebuild file", "library.open_rebuild"),
         ("empty trash", "trash.empty"),
         ("delete picked", "trash.delete_picked"),
+        ("keep bigger", "duplicates.keep_bigger"),
         ("app menu", "app.menu"),
         ("install plugin", "plugins.install"),
     ];

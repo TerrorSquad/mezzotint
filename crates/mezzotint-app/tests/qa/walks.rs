@@ -44,6 +44,7 @@ pub(super) const TASKS: &[&str] = &[
     "take-tour",
     "import-zed-theme",
     "fold-sidebar",
+    "keep-bigger",
     "keep-duplicate",
     "rebuild",
 ];

@@ -1,0 +1,13 @@
+# Keep the bigger picture of every near-copy pair at once, then take it back.
+open copies
+note I have many near copies and want to keep the bigger picture of each without choosing pair by pair.
+click nav-duplicates
+click duplicates-find
+wait duplicate-row-0
+click duplicates-more
+click menu:Keep all the bigger ones…
+shot asking
+click keep-bigger-confirm
+shot kept
+key ctrl+z
+shot back
