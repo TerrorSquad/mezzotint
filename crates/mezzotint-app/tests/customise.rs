@@ -1268,3 +1268,66 @@ fn sidebar_anchors_listed(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// A sub-screen draws **Back** at its toolbar's start, to the screen above, and keeps that screen's sidebar row
+/// current (review 2026-12-11 N2, C4); a top-level screen and a gallery draw none.
+#[gpui_kit::test]
+fn back_and_you_are_here(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let current =
+        |cx: &mut VisualTestContext, id: &'static str| cx.update(|window, _| window.find(id).selected()) == Some(true);
+    // the screens under Downloads draw once the engine is up, on its own threads
+    let go = |view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, s: Screen| {
+        view.update(cx, |a, cx| a.go(s, cx));
+        for _ in 0..100 {
+            frames(cx);
+            if has(cx, "toolbar-title") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    assert!(!has(cx, "toolbar-back"), "none on Galleries");
+    // History and Log sit under Downloads
+    for sub in [Screen::History, Screen::Log] {
+        go(&view, cx, Screen::Downloads);
+        assert!(!has(cx, "toolbar-back"), "none on Downloads");
+        go(&view, cx, sub.clone());
+        assert!(current(cx, "nav-downloads"), "{sub:?} keeps Downloads current");
+        click(cx, "toolbar-back");
+        assert_eq!(screen(&view, cx), Screen::Downloads, "{sub:?}'s Back");
+    }
+    // the definition editor under Sites
+    view.update(cx, |a, cx| a.open_site_editor(String::new(), None, cx));
+    go(&view, cx, Screen::SiteEditor(None));
+    assert!(current(cx, "nav-sites"));
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Sites);
+    // a picture search from Galleries, and a gallery opened from it: Galleries stays current
+    go(&view, cx, Screen::Galleries);
+    go(&view, cx, Screen::Search("alpha".into()));
+    assert!(current(cx, "nav-galleries"));
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Galleries);
+    go(&view, cx, Screen::Gallery("alpha".into()));
+    assert!(current(cx, "nav-galleries"));
+    assert!(!has(cx, "toolbar-back"), "a gallery's bar has no room for it");
+    // Statistics from the palette, away from Settings
+    go(&view, cx, Screen::Starred);
+    cx.update(|window, cx| mezzotint_app::actions::run("library.statistics", window, cx));
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Settings);
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Starred);
+    // the rule editor goes back to the rules
+    go(&view, cx, Screen::Rules);
+    assert!(!has(cx, "toolbar-back"));
+    cx.update(|window, cx| mezzotint_app::actions::run("rules.new", window, cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, cx| a.rules_view.as_ref().unwrap().0.read(cx).editing()));
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Rules);
+    assert!(!view.read_with(cx, |a, cx| a.rules_view.as_ref().unwrap().0.read(cx).editing()));
+}

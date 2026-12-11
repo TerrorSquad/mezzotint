@@ -284,6 +284,18 @@ impl RulesView {
         })
     }
 
+    /// Whether the rule editor shows (its toolbar's Back closes it).
+    #[must_use]
+    pub fn editing(&self) -> bool {
+        self.editor.is_some()
+    }
+
+    /// Back to the list, nothing saved: Cancel's and the toolbar's Back.
+    pub fn close_editor(&mut self, cx: &mut Context<Self>) {
+        self.editor = None;
+        cx.notify();
+    }
+
     /// **Save**: the list with the rule in it (`RulesChanged`), or the problem shown.
     pub fn save(&mut self, cx: &mut Context<Self>) {
         let got = self.rule(cx).and_then(|rule| {

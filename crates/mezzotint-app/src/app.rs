@@ -229,6 +229,14 @@ pub struct Toast {
 #[allow(clippy::struct_excessive_bools)]
 pub struct MezzotintApp {
     pub screen: Screen,
+    /// Where **Back** goes from a gallery, a picture search or a look search: the screen it was opened from
+    /// (`note_parent`); none when it opened from elsewhere (the start screen, a smart folder's pictures).
+    back_to: Option<Screen>,
+    /// The list (Galleries, Starred, a collection or smart folder) that `back_to`'s trail began on: its sidebar row
+    /// stays the current one under the screens opened from it (`here`).
+    from_root: Option<Screen>,
+    /// Statistics opened from the palette or a menu, away from Settings: where its **Back** goes.
+    settings_from: Option<Screen>,
     pub library: Option<Arc<OpenLibrary>>,
     pub prefs: Prefs,
     /// Quick-hide is on: the window shows only the cover.
@@ -1255,6 +1263,9 @@ impl MezzotintApp {
             settings: None,
             settings_stale: false,
             settings_category: settings::Category::default(),
+            back_to: None,
+            from_root: None,
+            settings_from: None,
             open_encrypt: Cell::new(false),
             system,
             last_input: cx.background_executor().now(),
@@ -3846,6 +3857,7 @@ impl MezzotintApp {
         if screen != Screen::Starred {
             self.pending_query = None;
         }
+        self.note_parent(&screen);
         self.screen = screen;
         // remembered only for "The last screen I used": otherwise a trail of screens on disk for nothing
         if self.library.is_some()
@@ -3857,6 +3869,101 @@ impl MezzotintApp {
             self.save_prefs(cx);
         }
         cx.notify();
+    }
+
+    /// Notes where **Back** goes from `to` and which list's row stays current (review 2026-12-11 N2): a gallery or
+    /// a search opened from a list remembers it, one opened from another of them keeps the list; anything else forgets.
+    fn note_parent(&mut self, to: &Screen) {
+        if *to == self.screen {
+            return;
+        }
+        self.settings_from = None;
+        let list = |s: &Screen| {
+            matches!(
+                s,
+                Screen::Galleries | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
+            )
+        };
+        let child = |s: &Screen| matches!(s, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_));
+        if child(to) && list(&self.screen) {
+            self.back_to = Some(self.screen.clone());
+            self.from_root = Some(self.screen.clone());
+        } else if child(to) && child(&self.screen) {
+            self.back_to = Some(self.screen.clone());
+        } else {
+            self.back_to = None;
+            self.from_root = None;
+        }
+    }
+
+    /// The screen above this one, where **Back** goes: Downloads over History, Log and Find, Sites over the
+    /// definition editor, Galleries over a collection or smart folder, the list a gallery's search came from, and
+    /// where Statistics was opened from. None on a top-level screen and in a gallery (its bar has no room; Esc and
+    /// the sidebar's highlighted row lead back).
+    #[must_use]
+    pub fn parent(&self) -> Option<Screen> {
+        match &self.screen {
+            Screen::History | Screen::Log | Screen::Find => Some(Screen::Downloads),
+            Screen::SiteEditor(_) => Some(Screen::Sites),
+            Screen::Collection(_) | Screen::SmartFolder(_) => Some(Screen::Galleries),
+            Screen::Search(_) | Screen::Looks(_) => self.back_to.clone(),
+            Screen::Settings if settings::page(self) == settings::Category::Statistics => self.settings_from.clone(),
+            _ => None,
+        }
+    }
+
+    /// The screen whose sidebar row is current: the screen itself, or the one a sub-screen sits under ("you are
+    /// here", review 2026-12-11 N2 and C4).
+    #[must_use]
+    pub fn here(&self) -> &Screen {
+        match &self.screen {
+            Screen::History | Screen::Log | Screen::Find => &Screen::Downloads,
+            Screen::SiteEditor(_) => &Screen::Sites,
+            Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_) => {
+                self.from_root.as_ref().unwrap_or(&self.screen)
+            }
+            s => s,
+        }
+    }
+
+    /// **Back** at a toolbar's start: the rule editor goes back to the rules, any other sub-screen to its parent.
+    pub fn go_up(&mut self, cx: &mut Context<Self>) {
+        if self.screen == Screen::Rules
+            && let Some((rules, _)) = &self.rules_view
+            && rules.read(cx).editing()
+        {
+            rules.update(cx, crate::rules_screen::RulesView::close_editor);
+            return;
+        }
+        if let Some(parent) = self.parent() {
+            self.go(parent, cx);
+        }
+    }
+
+    /// What a toolbar's **Back** names: the place it goes to.
+    fn back_label(&self, cx: &App) -> Option<SharedString> {
+        if self.screen == Screen::Rules {
+            let editing = self.rules_view.as_ref().is_some_and(|(r, _)| r.read(cx).editing());
+            return editing.then(|| "Back to Rules".into());
+        }
+        let name = match self.parent()? {
+            Screen::Downloads => "Downloads",
+            Screen::Sites => "Sites",
+            Screen::Galleries => "Galleries",
+            Screen::Starred => "Starred",
+            Screen::Collection(_) => "the collection",
+            Screen::SmartFolder(_) => "the smart folder",
+            Screen::Gallery(_) => "the gallery",
+            Screen::Search(_) => "the pictures",
+            Screen::Looks(_) => "the look search",
+            Screen::Settings => "Settings",
+            Screen::Trash => "the Trash",
+            Screen::Duplicates => "Duplicates",
+            Screen::Import => "Import",
+            Screen::Rules => "Rules",
+            _ => "the last screen",
+        };
+        Some(format!("Back to {name}").into())
     }
 
     /// **Go to gallery**: the picture's gallery, with the keyboard on the picture and its tile in view (the viewer
@@ -4077,17 +4184,40 @@ impl MezzotintApp {
     }
 
     /// The unfold button and, on Linux, the ☰ beside it: what the toolbars draw first while the sidebar is folded.
-    fn toolbar_lead(&self, cx: &mut Context<Self>) -> std::rc::Rc<dyn Fn() -> Vec<gpui_kit::AnyElement>> {
+    fn toolbar_lead(&self, cx: &mut Context<Self>) -> Option<std::rc::Rc<dyn Fn() -> Vec<gpui_kit::AnyElement>>> {
         let app = cx.weak_entity();
-        let menu = crate::app_menu::shown(cx).then(|| (self.app_menu.is_some(), self.menu_focus.clone()));
+        let folded = !self.sidebar_shown();
+        let menu = (folded && crate::app_menu::shown(cx)).then(|| (self.app_menu.is_some(), self.menu_focus.clone()));
         let fold = self.fold_focus.clone();
-        std::rc::Rc::new(move || {
-            let mut lead = vec![fold_button(true, false, &fold).into_any_element()];
+        let back = self.back_label(cx);
+        if !folded && back.is_none() {
+            return None;
+        }
+        Some(std::rc::Rc::new(move || {
+            let mut lead = Vec::new();
+            if folded {
+                lead.push(fold_button(true, false, &fold).into_any_element());
+            }
             if let Some((open, focus)) = &menu {
                 lead.push(menu_button(app.clone(), *open, focus, None).into_any_element());
             }
+            if let Some(label) = &back {
+                let app = app.clone();
+                lead.push(
+                    chrome::button("toolbar-back", crate::qa::Kind::Navigates)
+                        .icon(IconName::ChevronLeft)
+                        .ghost()
+                        .compact()
+                        .tooltip(label.clone())
+                        .accessibility_label("Back")
+                        .on_click(move |_, _, cx| {
+                            app.update(cx, |a, cx| a.go_up(cx)).ok();
+                        })
+                        .into_any_element(),
+                );
+            }
             lead
-        })
+        }))
     }
 
     /// Opens the palette over the screen, or closes it (`app.palette`).
@@ -7330,7 +7460,8 @@ impl MezzotintApp {
                      window: &mut Window,
                      cx: &mut Context<Self>| {
             let def = actions::find(action).expect("a registry id");
-            let current = std::mem::discriminant(&self.screen) == std::mem::discriminant(&screen);
+            // a sub-screen keeps its parent's row current (`here`)
+            let current = std::mem::discriminant(self.here()) == std::mem::discriminant(&screen);
             let focus = chrome::keyed_focus(id, window, cx);
             crate::qa::note(&gpui_kit::ElementId::from(id), crate::qa::Kind::Navigates, Some(action));
             div()
@@ -7874,7 +8005,11 @@ impl MezzotintApp {
                 app.go(Screen::Duplicates, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::ShowStatistics, _, cx| {
+                let from = app.screen.clone();
                 app.open_settings(settings::Category::Statistics, cx);
+                if from != Screen::Settings && app.screen == Screen::Settings {
+                    app.settings_from = Some(from);
+                }
             }))
             .on_action(Self::held(cx, |app, _: &actions::OpenRules, _, cx| {
                 app.go(Screen::Rules, cx);
@@ -8982,8 +9117,10 @@ impl MezzotintApp {
             .map(|p| p.bounds);
         showme::clear(cx);
         // the toolbars' unfold button, set before the screens draw: none while the sidebar shows (or nothing does)
-        let lead = (self.library.is_some() && !self.hidden && !self.viewer_shown() && !self.sidebar_shown())
-            .then(|| self.toolbar_lead(cx));
+        // and Back on a sub-screen (review 2026-12-11 N2), whatever the sidebar does
+        let lead = (self.library.is_some() && !self.hidden && !self.viewer_shown())
+            .then(|| self.toolbar_lead(cx))
+            .flatten();
         cx.set_global(chrome::ToolbarLead(lead));
         cx.set_global(chrome::WelcomeUp(self.welcome_shown()));
         // the Privacy popover lives in the sidebar: folded away, it closes with it

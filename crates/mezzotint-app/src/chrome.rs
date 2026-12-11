@@ -106,9 +106,10 @@ pub fn picking_toolbar(picked: usize, actions: impl IntoIterator<Item = AnyEleme
     bar_row([title], actions, cx)
 }
 
-/// What a folded sidebar leaves at the left end of every toolbar: its unfold button (and the ☰ on Linux). The root
-/// sets it each frame, before the screens draw, and `None` while the sidebar shows; the buttons are made fresh by
-/// each toolbar that draws them, so a screen's own code never names them.
+/// What goes at the left end of every toolbar: a folded sidebar's unfold button (and the ☰ on Linux), and on a
+/// sub-screen its **Back** to the screen above (review 2026-12-11 N2). The root sets it each frame, before the screens
+/// draw, and `None` when neither applies; the buttons are made fresh by each toolbar that draws them, so a screen's own
+/// code never names them.
 #[derive(Default)]
 pub struct ToolbarLead(pub Option<std::rc::Rc<dyn Fn() -> Vec<AnyElement>>>);
 

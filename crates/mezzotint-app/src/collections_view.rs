@@ -311,7 +311,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
             rows.push(field(id, input, cx));
             continue;
         }
-        let current = app.screen == Screen::Collection(c.id.clone());
+        let current = *app.here() == Screen::Collection(c.id.clone());
         let focus = chrome::keyed_focus(id.clone(), window, cx);
         let (open, menu_id, root) = (c.id.clone(), c.id.clone(), app.root_focus());
         rows.push(
