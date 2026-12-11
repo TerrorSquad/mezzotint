@@ -42,6 +42,8 @@ fn cask_names_release_files() {
         assert!(cask.contains(&format!(r##"binary "#{{appdir}}/Mezzotint.app/Contents/MacOS/{bin}""##)));
         assert!(extras.contains(&format!("\"$bins/{bin}\"")));
     }
+    // Release extras writes the macOS row itself when the script ran first: the same zip name
+    assert!(repo_file(".github/workflows/release-extras.yml").contains("Mezzotint-$VERSION-macos-aarch64.zip"));
     for ci in [".github/workflows/release.yml", ".github/workflows/release-extras.yml"] {
         assert!(!repo_file(ci).contains("apple-darwin"), "{ci} builds macOS");
     }

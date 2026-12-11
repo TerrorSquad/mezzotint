@@ -101,14 +101,23 @@ jobs:
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           link() { echo "[$1]($url/$1)"; }
           generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body)
+          # the Mac build (tools/macos-release.sh, on a Mac) may have run first: its zip on the release gets its row
+          # here, so the two can run in either order (the script skips its row when the notes already hold it)
+          mac="" unsigned=""
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+              | grep -qx "Mezzotint-$VERSION-macos-aarch64.zip"; then
+            mac="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or $(link "Mezzotint-$VERSION-macos-aarch64.zip") |"
+            unsigned="The macOS app isn't signed by an Apple Developer ID: the first time, click Open Anyway in System Settings › Privacy & Security, or run \`xattr -dr com.apple.quarantine /Applications/Mezzotint.app\`. "
+          fi
           cat > notes.md <<NOTES
           ## Download
 
           | System | |
-          | --- | --- |
+          | --- | --- |${mac:+
+          $mac}
           | Linux, x86_64 | $(link "Mezzotint-$VERSION-x86_64.AppImage") or $(link mezzotint-app-x86_64-unknown-linux-gnu.tar.xz) |
 
-          Every file has a \`.sha256\`, and the Linux ones a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
+          ${unsigned}Every file has a \`.sha256\`, and the Linux ones a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
 
           $generated
           NOTES
