@@ -119,9 +119,9 @@ fn shown(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> bool
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
-/// The section opened, its list read.
+/// The Sites screen, from its sidebar row, its list read.
 fn open_section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<SitesSection> {
-    click(cx, "sites-toggle");
+    click(cx, "nav-sites");
     let s = section(view, cx);
     assert!(s.read_with(cx, |s, _| s.view.is_some()), "the list was read");
     s
@@ -165,8 +165,10 @@ fn sites_lists_both_sources(cx: &mut TestAppContext) {
     let f = fixture(Family::WordPress);
     put_definition(&f, "mine.toml", MINE);
     let (view, cx) = open(cx, &f);
-    assert!(shown(cx, "sites-section"), "the section is on the screen");
-    assert!(!shown(cx, ("site-on", 0usize)), "collapsed at first");
+    assert!(
+        !shown(cx, "sites-section"),
+        "Sites has its own screen, not a section of Downloads"
+    );
     let s = open_section(&view, cx);
     let defs = s.read_with(cx, |s, _| s.view.clone().unwrap().defs);
     for tag in ["Built in", "Your file"] {
@@ -376,7 +378,7 @@ fn sites_hidden_behind_cover(cx: &mut TestAppContext) {
     view.update(cx, MezzotintApp::toggle_hidden);
     frame(cx);
     assert!(shown(cx, "cover"));
-    for id in ["sites-section", "sites-body", "sites-toggle"] {
+    for id in ["sites-screen", "sites-section", "sites-body"] {
         assert!(!shown(cx, id), "{id} drawn under the cover");
     }
     assert!(!shown(cx, ("site-on", mine)));
@@ -387,17 +389,4 @@ fn sites_hidden_behind_cover(cx: &mut TestAppContext) {
     view.update(cx, MezzotintApp::toggle_hidden);
     frame(cx);
     assert!(shown(cx, "sites-body"));
-}
-
-/// With no downloads, opening Sites puts the empty list's hint away, so the section gets the screen's room rather
-/// than a third of it; closing Sites brings the hint back.
-#[gpui_kit::test]
-fn open_sites_takes_the_empty_hints_room(cx: &mut TestAppContext) {
-    let f = fixture(Family::WordPress);
-    let (view, cx) = open(cx, &f);
-    assert!(shown(cx, "empty-downloads"));
-    open_section(&view, cx);
-    assert!(!shown(cx, "empty-downloads"));
-    click(cx, "sites-toggle");
-    assert!(shown(cx, "empty-downloads"));
 }

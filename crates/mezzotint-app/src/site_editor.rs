@@ -345,9 +345,9 @@ impl SiteEditor {
         .detach();
     }
 
-    /// **Close** (or Esc): back to Downloads, which asks first when the text isn't saved.
+    /// **Close** (or Esc): back to Sites, which asks first when the text isn't saved.
     pub fn close(&mut self, cx: &mut Context<Self>) {
-        self.go(Screen::Downloads, cx);
+        self.go(Screen::Sites, cx);
     }
 
     /// Goes to `to` through the app (after this update, so the app can read the editor).

@@ -4,10 +4,10 @@ Mezzotint knows the gallery software many sites run (WordPress, Lychee and Piwig
 galleries). Each of those is a site definition, and you can add your own. The full format is in
 [docs/sites.md](https://github.com/TerrorSquad/mezzotint/blob/main/docs/sites.md).
 
-On Downloads, open **Sites** to see every definition with a switch. Type an address in **Try an address** and press
-**Test** to see which definition reads it and what it finds; a test saves nothing. **Use for a site…** makes a
-definition read a site it didn't recognise. **Open folder** opens your definitions' folder and **Reload** reads it
-again.
+**Sites**, in the sidebar under Get (or **Sites** on the Downloads toolbar), lists every definition with a switch. Type
+an address in **Try an address** and press **Test** to see which definition reads it and what it finds; a test saves
+nothing. **Use for a site…** makes a definition read a site it didn't recognise. **Open folder** opens your definitions'
+folder and **Reload** reads it again.
 
 ## Your own definitions
 
@@ -26,7 +26,7 @@ Your own definition for a site comes before a [plugin](plugins.md)'s, and a plug
 
 ## Sites you download from
 
-Under Sites, each site you download from shows when a download last worked and how many of the last ten failed;
+On Sites, each site you download from shows when a download last worked and how many of the last ten failed;
 with three or more, the likely cause in plain words (robots.txt, a bot check, a login page, the site changed). The
 list keeps no address, picture or cookie. Each row can turn on **Save the source's tags**, which adds the tags a
 site lists for a gallery to its own tags, when its definition says where they are.

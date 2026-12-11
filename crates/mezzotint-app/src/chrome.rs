@@ -223,6 +223,13 @@ pub fn button(id: impl Into<ElementId>, kind: crate::qa::Kind) -> Button {
     Button::new(id)
 }
 
+/// An on/off switch, noted for QA like `button` (a row's own switch: Sites' definitions, a site's source tags).
+pub fn switch(id: impl Into<ElementId>) -> gpui_kit::component::switch::Switch {
+    let id = id.into();
+    crate::qa::note(&id, crate::qa::Kind::Toggle, None);
+    gpui_kit::component::switch::Switch::new(id)
+}
+
 /// A command on a list row (Retry, Open, Restore, Run now, Grant…): a small outline button with its label, the one
 /// treatment every row's actions share, so none reads as a plain label (review 2026-12-11, K1). Noted for QA like
 /// `button`. A row's commit is never primary: primary is a decision area's default, the one Enter runs.

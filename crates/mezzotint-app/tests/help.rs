@@ -741,11 +741,14 @@ fn empty_guides_offer_one_step(cx: &mut TestAppContext) {
     }
     click(cx, "open-galleries");
     assert_eq!(screen(&view, cx), Screen::Galleries);
-    // with Sites open the empty Downloads keeps one quiet line, which Show me's Watching rings
-    show_me(&view, cx, Place::Downloads, "sites");
+    // with nothing watched, Show me's Watching rings the empty list, where Watch will be
     show_me(&view, cx, Place::Downloads, "watching");
-    assert!(exists(cx, "empty-downloads-short") && !exists(cx, "empty-downloads"));
+    assert!(exists(cx, "empty-downloads"));
     assert!(placed(cx, "watching").is_some(), "Watching's Show me has a target");
+    assert!(view.read_with(cx, |app, _| app.notice.is_none()));
+    // Sites is its own screen: Show me goes there
+    show_me(&view, cx, Place::Sites, "sites");
+    assert_eq!(screen(&view, cx), Screen::Sites);
     assert!(view.read_with(cx, |app, _| app.notice.is_none()));
     // Sites with no files of the owner's says where they go
     for _ in 0..50 {
@@ -755,12 +758,6 @@ fn empty_guides_offer_one_step(cx: &mut TestAppContext) {
         frames(cx);
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    // Watching's ring scrolled the column past Sites: back to its top, where Sites sits
-    let column = view.read_with(cx, |a, cx| {
-        a.downloads_view.as_ref().unwrap().read(cx).column_scroll.clone()
-    });
-    column.set_offset(gpui_kit::point(px(0.), px(0.)));
-    frames(cx);
     click(cx, "sites-own-help");
     assert_eq!(cx.opened_url(), mezzotint_app::site::url("sites"));
 }

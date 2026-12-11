@@ -157,6 +157,9 @@ pub enum Screen {
     /// Every picture in the library a search matches (**Show pictures**), from its text.
     Search(String),
     Downloads,
+    /// The site definitions, the address Test and each site's health (review 2026-12-11 L1: once a section of
+    /// Downloads).
+    Sites,
     Settings,
     /// What was set aside, to restore.
     Trash,
@@ -2976,18 +2979,16 @@ impl MezzotintApp {
         }
     }
 
-    /// **Import…** from anywhere: Downloads, its Sites open, and the file picker.
+    /// **Import…** from anywhere: the Sites screen, and the file picker.
     fn import_site(&mut self, cx: &mut Context<Self>) {
-        self.go(Screen::Downloads, cx);
-        if !matches!(self.screen, Screen::Downloads) {
+        self.go(Screen::Sites, cx);
+        if !matches!(self.screen, Screen::Sites) {
             return;
         }
         if let Some(view) = &self.downloads_view {
             let sites = view.read(cx).sites.clone();
             sites.update(cx, |s, cx| {
-                if !s.open {
-                    s.toggle(cx);
-                }
+                s.show(cx);
                 s.import(cx);
             });
         }
@@ -4677,16 +4678,6 @@ impl MezzotintApp {
             self.set_settings_category(settings::category_of(id), cx);
         }
         self.go(place.screen(), cx);
-        if id == "sites"
-            && let Some(view) = &self.downloads_view
-        {
-            let sites = view.read(cx).sites.clone();
-            sites.update(cx, |s, cx| {
-                if !s.open {
-                    s.toggle(cx);
-                }
-            });
-        }
         // Safe mode's switch lives in the Privacy popover: Show me opens it to ring the switch
         if id == "safe-mode" {
             self.privacy_open = true;
@@ -7413,6 +7404,13 @@ impl MezzotintApp {
                     entry("nav-starred", "app.go_starred", "Starred", Screen::Starred, window, cx).into_any_element(),
                 ),
                 "nav.downloads" => downloads.take().map(IntoElement::into_any_element),
+                "nav.sites" => Some(
+                    crate::showme::anchor(
+                        "nav-sites",
+                        entry("nav-sites", "app.go_sites", "Sites", Screen::Sites, window, cx),
+                    )
+                    .into_any_element(),
+                ),
                 // Import under Get: the welcome and the empty Galleries name it, so a newcomer looks for it here
                 "nav.import" => Some(
                     crate::showme::anchor(
@@ -7847,6 +7845,9 @@ impl MezzotintApp {
                 app.go(Screen::Downloads, cx);
             }))
             .on_action(Self::held(cx, |app, _: &GoTrash, _, cx| app.go(Screen::Trash, cx)))
+            .on_action(Self::held(cx, |app, _: &actions::GoSites, _, cx| {
+                app.go(Screen::Sites, cx)
+            }))
             .on_action(Self::held(cx, |app, _: &actions::GoHistory, _, cx| {
                 app.go(Screen::History, cx);
             }))
@@ -8059,7 +8060,7 @@ impl MezzotintApp {
                 .on_action(Self::held(cx, move |_, _: &actions::ClearFinished, _, cx| {
                     clear.update(cx, DownloadsView::clear_finished);
                 }))
-                // only with something to try again: the palette leaves it out otherwise, as the button is disabled
+                // only with something to try again: the palette leaves it out otherwise, as Needs attention does
                 .when(can_retry, |r| {
                     r.on_action(Self::held(cx, |app, _: &actions::RetryAll, _, cx| app.retry_all(cx)))
                 })
@@ -8087,12 +8088,15 @@ impl MezzotintApp {
     }
 
     /// The sidebar's Pause everything switch, above its foot, only while it matters (`pause_relevant`); while paused,
-    /// "Everything paused" with **Resume** instead, so a held state is never missed.
+    /// "Everything paused" with **Resume** instead, so a held state is never missed. On Downloads, whose banner says
+    /// so with its own Resume, the switch stays, on: one Resume per screen (review 2026-12-11 R2).
     fn pause_row(&self, cx: &App) -> Option<gpui_kit::AnyElement> {
         if !self.pause_relevant(cx) {
             return None;
         }
-        let body = if self.prefs.downloads.pause_all {
+        let paused = self.prefs.downloads.pause_all;
+        let banner = paused && self.screen == Screen::Downloads && self.downloads_view.is_some();
+        let body = if paused && !banner {
             div()
                 .id("downloads-paused")
                 .test_support()
@@ -8126,7 +8130,7 @@ impl MezzotintApp {
                 .py_1()
                 .child(
                     Switch::new("pause-everything")
-                        .checked(false)
+                        .checked(paused)
                         .label(PAUSE_LABEL)
                         .small()
                         .on_click(|_, window, cx| window.dispatch_action(Box::new(actions::PauseEverything), cx)),
@@ -9155,6 +9159,11 @@ impl MezzotintApp {
                 },
                 (None, None) => screens::opening(),
             },
+            Screen::Sites => match (&downloads, &self.downloads_problem) {
+                (Some(view), _) => sites_page(view, cx),
+                (None, Some(problem)) => screens::message(problem.clone()),
+                (None, None) => screens::opening(),
+            },
             Screen::Settings => settings::render(self, window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::History => match (history, &self.downloads_problem) {
@@ -9242,11 +9251,49 @@ impl MezzotintApp {
     }
 }
 
+/// The Sites screen: its toolbar (the count once read, and the guide's page), then the section's body, read the first
+/// time it shows. The section stays the Downloads view's, so a Test or an import keeps going while the screen is left.
+fn sites_page(view: &Entity<DownloadsView>, cx: &mut App) -> gpui_kit::AnyElement {
+    let sites = view.read(cx).sites.clone();
+    sites.update(cx, crate::sites::SitesSection::show);
+    let meta = sites
+        .read(cx)
+        .count()
+        .map(|n| SharedString::from(crate::listing::plural(n, "definition", "definitions")));
+    let gutter = if look::current(cx).density == look::Density::Compact {
+        px(12.)
+    } else {
+        px(16.)
+    };
+    div()
+        .id("sites-screen")
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(chrome::toolbar(
+            "Sites",
+            meta,
+            [chrome::help_link("sites", "sites").into_any_element()],
+            cx,
+        ))
+        .child(
+            div()
+                .id("sites-column")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .p(gutter)
+                .child(sites),
+        )
+        .into_any_element()
+}
+
 /// Show me's anchors drawn in the sidebar (or its Privacy popover): a ring on one, or a tour's step, unfolds a folded
 /// sidebar for its span (`sidebar_shown`), saving nothing. `sidebar_anchors_listed` finds every anchor drawn there
 /// and holds this list to it. Not the ☰ (`app-menu`): folded, it sits in the toolbar, where the ring finds it.
 pub const SIDEBAR_ANCHORS: &[&str] = &[
     "nav-galleries",
+    "nav-sites",
     "nav-import",
     "nav-trash",
     "nav-duplicates",

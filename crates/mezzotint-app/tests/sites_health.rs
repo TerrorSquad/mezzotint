@@ -73,7 +73,7 @@ fn sites_health_rows(cx: &mut TestAppContext) {
     }
     frame(cx);
 
-    click(cx, "sites-toggle");
+    click(cx, "nav-sites");
     let s = section(&view, cx);
     let health = s.read_with(cx, |s, _| s.health.clone());
     assert_eq!(health.len(), 1, "{health:?}");

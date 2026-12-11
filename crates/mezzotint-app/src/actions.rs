@@ -73,6 +73,8 @@ pub struct ForgetFolder {
 }
 
 actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
+// Sites, its own screen since the review of 2026-12-11 (L1)
+actions!(app, [GoSites]);
 
 actions!(history, [ClearHistory]);
 
@@ -675,6 +677,8 @@ table! {
         "Find anything", "Finds an action, a gallery or a smart folder by typing.";
     "app.go_trash" => GoTrash, Everywhere, None, ["secondary-4"], Some(IconName::Trash),
         "Trash", "Shows what was moved to the Trash, to get it back within 30 days.";
+    "app.go_sites" => GoSites, Everywhere, None, [], Some(IconName::Link),
+        "Sites", "Shows the site definitions, a Test of an address, and how each site's downloads went.";
     "app.go_history" => GoHistory, Everywhere, None, [], Some(IconName::Clock),
         "History", "Shows every address you downloaded, found galleries on or watched, newest first, with how it went.";
     "history.clear" => ClearHistory, Everywhere + dialog in [History], None, [], Some(IconName::Trash),
@@ -1433,6 +1437,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
             "app.go_galleries",
             "app.go_starred",
             "app.go_downloads",
+            "app.go_sites",
             "app.go_trash",
             "app.go_duplicates",
             "rules.open",

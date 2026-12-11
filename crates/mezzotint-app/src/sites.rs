@@ -1,4 +1,4 @@
-//! The Downloads screen's "Sites" section, collapsed under the box: every site definition the engine knows (the
+//! The Sites screen's body (review 2026-12-11 L1: it was a section under the Downloads box): every site definition the engine knows (the
 //! built-in families and the owner's own files in `<own>/sites/`), each with its on/off switch; a family can be used for a named site; "Try an address" tests the definition that reads it.
 //! Every engine call (they read or write `prefs.json`, or ask the site) runs on the background executor.
 
@@ -6,13 +6,12 @@ use crate::chrome::{self, banner, boxed_list, icon_button, list_row, section_tit
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, PathPromptOptions, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, TestSupportExt as _, WeakEntity, Window, div, rems,
+    IntoElement, ParentElement as _, PathPromptOptions, Render, SharedString, Styled as _, Subscription,
+    TestSupportExt as _, WeakEntity, Window, div, rems,
 };
 use mezzotint_core::download::health::{Cause, SiteHealth};
 use mezzotint_core::download::queue::Downloads;
@@ -245,13 +244,19 @@ impl SitesSection {
         }
     }
 
-    /// Opens or closes the section; opening reads the list.
-    pub fn toggle(&mut self, cx: &mut Context<Self>) {
-        self.open = !self.open;
-        if self.open {
+    /// The Sites screen shows: the list is read the first time (and again on Reload, or after a change).
+    pub fn show(&mut self, cx: &mut Context<Self>) {
+        if !self.open {
+            self.open = true;
             self.load(cx);
+            cx.notify();
         }
-        cx.notify();
+    }
+
+    /// The count the Sites screen's toolbar shows: definitions and plugin sites, once read.
+    #[must_use]
+    pub fn count(&self) -> Option<usize> {
+        self.view.as_ref().map(|v| v.defs.len() + v.plugins.len())
     }
 
     /// Runs `work` on the engine off the UI thread, then reads the list again; its error is shown.
@@ -502,12 +507,16 @@ impl SitesSection {
     /// The preview's Cancel, Open in editor and Add (Replace once Add asked; off while the file has problems).
     fn import_buttons(confirming: bool, problems: bool, cx: &mut Context<Self>) -> AnyElement {
         let add = if confirming {
-            Button::new("import-replace").label("Replace").danger()
+            chrome::button("import-replace", crate::qa::Kind::Button)
+                .label("Replace")
+                .danger()
         } else {
-            Button::new("import-add").label("Add").primary()
+            chrome::button("import-add", crate::qa::Kind::Button)
+                .label("Add")
+                .primary()
         };
         chrome::button_row(vec![
-            Button::new("import-cancel")
+            chrome::button("import-cancel", crate::qa::Kind::Button)
                 .label("Cancel")
                 .ghost()
                 .small()
@@ -515,7 +524,7 @@ impl SitesSection {
                     v.import = None;
                     cx.notify();
                 })),
-            Button::new("import-open")
+            chrome::button("import-open", crate::qa::Kind::Button)
                 .label("Open in editor")
                 .outline()
                 .small()
@@ -607,7 +616,7 @@ impl SitesSection {
                     .child(Input::new(&self.host)),
             )
             .child(
-                Button::new("site-assign-cancel")
+                chrome::button("site-assign-cancel", crate::qa::Kind::Button)
                     .label("Cancel")
                     .ghost()
                     .small()
@@ -617,7 +626,7 @@ impl SitesSection {
                     })),
             )
             .child(
-                Button::new("site-assign-save")
+                chrome::button("site-assign-save", crate::qa::Kind::Button)
                     .label("Use")
                     .primary()
                     .small()
@@ -685,7 +694,7 @@ impl SitesSection {
                 )
             })
             .child(
-                Switch::new(("site-on", i))
+                chrome::switch(("site-on", i))
                     .checked(e.on)
                     .accessibility_label("On")
                     .on_click(cx.listener(move |v, on: &bool, _, cx| v.set_on(id.clone(), *on, cx))),
@@ -773,7 +782,7 @@ impl SitesSection {
                     .on_click(cx.listener(move |v, _, window, cx| v.start_assign(i, window, cx))),
             )
             .child(
-                Switch::new(("site-plugin-on", j))
+                chrome::switch(("site-plugin-on", j))
                     .checked(e.on)
                     .accessibility_label("On")
                     .on_click(cx.listener(move |v, on: &bool, _, cx| v.set_plugin_on(id.clone(), *on, cx))),
@@ -851,7 +860,7 @@ impl SitesSection {
                 )
                 .when(definition_cause(c), |d| {
                     d.child(
-                        Button::new(("health-fix", i))
+                        chrome::button(("health-fix", i), crate::qa::Kind::Button)
                             .label("How to fix a definition")
                             .link()
                             .on_click(chrome::open_help("sites")),
@@ -880,7 +889,7 @@ impl SitesSection {
             .child({
                 let site = h.site.clone();
                 div().flex_none().child(
-                    Switch::new(("source-tags", i))
+                    chrome::switch(("source-tags", i))
                         .checked(tags_on)
                         .label("Save the source's tags")
                         .on_click(cx.listener(move |v, on: &bool, _, cx| v.set_source_tags(site.clone(), *on, cx))),
@@ -939,7 +948,7 @@ impl SitesSection {
             .gap_2()
             .child(crate::showme::anchor(
                 "site-editor",
-                Button::new("sites-new")
+                chrome::button("sites-new", crate::qa::Kind::Button)
                     .icon(IconName::Plus)
                     .label("New definition")
                     .outline()
@@ -956,7 +965,7 @@ impl SitesSection {
                     .on_click(cx.listener(|v, _, _, cx| v.import(cx))),
             ))
             .child(
-                Button::new("sites-open-folder")
+                chrome::button("sites-open-folder", crate::qa::Kind::Button)
                     .icon(IconName::FolderOpen)
                     .label("Open folder")
                     .outline()
@@ -964,7 +973,7 @@ impl SitesSection {
                     .on_click(cx.listener(|v, _, _, cx| v.open_folder(cx))),
             )
             .child(
-                Button::new("sites-reload")
+                chrome::button("sites-reload", crate::qa::Kind::Button)
                     .icon(IconName::RefreshCw)
                     .label("Reload")
                     .outline()
@@ -987,7 +996,7 @@ impl SitesSection {
             .gap_2()
             .child(chrome::meta(if own { HELP } else { NONE_OWN }, cx))
             .child(
-                Button::new("sites-own-help")
+                chrome::button("sites-own-help", crate::qa::Kind::Button)
                     .label("How to write one")
                     .link()
                     .on_click(chrome::open_help("sites")),
@@ -1047,7 +1056,7 @@ impl SitesSection {
                     .child(Input::new(&self.address)),
             )
             .child(
-                Button::new("site-test")
+                chrome::button("site-test", crate::qa::Kind::Button)
                     .label(if self.testing { "Testing…" } else { "Test" })
                     .outline()
                     .disabled(self.testing)
@@ -1066,8 +1075,9 @@ impl SitesSection {
             .gap_3()
             .children(errors)
             .children(problem)
-            // the controls first, the long list after them, so they never scroll out of reach
-            .child(test)
+            // the controls first, the long list after them, so they never scroll out of reach; Show me's Sites rings
+            // the Test, the screen's first control
+            .child(crate::showme::anchor("sites", test))
             .children(line)
             .child(Self::folder_buttons(cx))
             .children(self.import_card(cx))
@@ -1096,45 +1106,13 @@ impl SitesSection {
 
 impl Render for SitesSection {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let count = self.view.as_ref().map(|v| v.defs.len() + v.plugins.len());
         div()
             .id("sites-section")
             .flex_none()
             .flex()
             .flex_col()
             .gap_2()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .child(crate::showme::anchor(
-                        "sites",
-                        div()
-                            .id("sites-toggle")
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .cursor_pointer()
-                            .on_click(cx.listener(|v, _, _, cx| v.toggle(cx)))
-                            .child(
-                                gpui_kit::component::Icon::new(if self.open {
-                                    IconName::ChevronDown
-                                } else {
-                                    IconName::ChevronRight
-                                })
-                                .small(),
-                            )
-                            .child(section_title("Sites"))
-                            .when_some(count.filter(|_| self.open), |d, n| {
-                                d.child(chrome::meta(plural(n, "definition", "definitions"), cx))
-                            })
-                            .test_support(),
-                    ))
-                    // beside the toggle, not in it: a click on the ? opens Help, not the section
-                    .child(chrome::help_link("sites", "sites")),
-            )
-            .when(self.open, |d| d.child(self.body(cx)))
+            .child(self.body(cx))
             .test_support()
     }
 }

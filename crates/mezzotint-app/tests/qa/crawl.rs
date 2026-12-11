@@ -1317,6 +1317,7 @@ pub(super) fn settings_routes() -> Vec<Route> {
 pub(super) fn downloads_routes() -> Vec<Route> {
     vec![
         route("downloads", |w| w.go(Screen::Downloads)),
+        route("sites", |w| w.go(Screen::Sites)),
         route("history", |w| w.go(Screen::History)),
         route("log", |w| w.go(Screen::Log)),
         route("find", |w| w.go(Screen::Find)),
@@ -1373,11 +1374,6 @@ fn download_details(w: &mut World) {
     w.go(Screen::Downloads);
     trail("open a failed download's Details");
     let v = w.view.read_with(w.cx, |a, _| a.downloads_view.clone()).unwrap();
-    // Sites as the plain route found it (closed): its controls are that route's, and opening its folder needs the desktop
-    let sites = v.read_with(w.cx, |v, _| v.sites.clone());
-    if sites.read_with(w.cx, |s, _| s.open) {
-        sites.update(w.cx, mezzotint_app::sites::SitesSection::toggle);
-    }
     v.update(w.cx, |v, cx| {
         let counts = Counts {
             saved: 1,
@@ -1598,6 +1594,7 @@ fn routes_cover_every_screen() {
             Screen::Play(_) => "play",
             Screen::Search(_) => "search",
             Screen::Downloads => "downloads",
+            Screen::Sites => "sites",
             Screen::Settings => "settings appearance",
             Screen::Trash => "trash",
             Screen::History => "history",
@@ -1630,6 +1627,7 @@ fn routes_cover_every_screen() {
         Screen::Play(PlaySource::All),
         Screen::Search(String::new()),
         Screen::Downloads,
+        Screen::Sites,
         Screen::Settings,
         Screen::Trash,
         Screen::History,

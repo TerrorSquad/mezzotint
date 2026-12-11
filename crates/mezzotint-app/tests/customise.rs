@@ -86,6 +86,7 @@ fn sections_table() {
         sections(&s),
         [
             "nav.downloads",
+            "nav.sites",
             "nav.import",
             "nav.duplicates",
             "smart",
@@ -350,7 +351,7 @@ fn toolbar_fits_full(cx: &mut TestAppContext) {
     // Downloads' bar (History, Log, Retry all, Browser button…) and the Log's (a site, Problems only, Copy)
     view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
     frames(cx);
-    let ids = ["downloads-history", "downloads-log", "downloads-retry-all", "send-help"];
+    let ids = ["downloads-history", "downloads-log", "downloads-sites", "send-help"];
     all_on_screen(cx, &ids.map(String::from));
     view.update(cx, |app, cx| app.go(Screen::Log, cx));
     frames(cx);
@@ -531,12 +532,14 @@ fn sidebar_flow(cx: &mut TestAppContext) {
     on_settings(cx);
     click(cx, "sb-up-nav.duplicates");
     click(cx, "sb-up-nav.duplicates");
+    click(cx, "sb-up-nav.duplicates");
     assert_eq!(
         view.read_with(cx, |a, _| sections(&a.prefs.sidebar)),
         [
             "nav.starred",
             "nav.duplicates",
             "nav.downloads",
+            "nav.sites",
             "nav.import",
             "nav.rules",
             "nav.plugins",
@@ -769,6 +772,7 @@ fn group_labels_follow_the_order() {
             None,
             Some("Get"),
             None,
+            None,
             Some("Tidy"),
             None,
             Some("Automate"),
@@ -811,6 +815,26 @@ fn automate_rows(cx: &mut TestAppContext) {
     on_settings(cx);
     click(cx, "sb-show-nav.rules");
     assert!(!has(cx, "nav-rules"), "hidden");
+}
+
+/// Sites is a sidebar row under Get, after Downloads (review 2026-12-11 L1): it opens the Sites screen and shows as
+/// the current row there; Customise hides it.
+#[gpui_kit::test]
+fn sites_row(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let (downloads, sites, import) = cx.update(|window, _| {
+        let top = |id: &'static str| window.find(id).bounds().top();
+        (top("nav-downloads"), top("nav-sites"), top("nav-import"))
+    });
+    assert!(downloads < sites && sites < import, "under Downloads, above Import");
+    click(cx, "nav-sites");
+    assert_eq!(screen(&view, cx), Screen::Sites);
+    assert_eq!(cx.update(|window, _| window.find("nav-sites").selected()), Some(true));
+    on_settings(cx);
+    click(cx, "sb-show-nav.sites");
+    assert!(!has(cx, "nav-sites"), "hidden");
 }
 
 /// Import is a sidebar row under Get (M31 decision 4): it opens the Import screen, as Import a folder does, and

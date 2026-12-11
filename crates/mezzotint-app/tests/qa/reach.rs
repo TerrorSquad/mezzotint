@@ -416,13 +416,6 @@ fn key_now(w: &mut World, last: Option<&str>) -> String {
         (a.privacy_open, format!("{}{compare}", page.unwrap_or_default()), menu)
     });
     let page = if menu { format!("{page} viewer-menu") } else { page };
-    // Downloads' Sites section, open or folded
-    let sites = w.view.read_with(w.cx, |a, cx| {
-        a.downloads_view
-            .as_ref()
-            .is_some_and(|d| a.screen == Screen::Downloads && d.read(cx).sites.read(cx).open)
-    });
-    let page = if sites { format!("{page} sites") } else { page };
     let privacy = if privacy { " privacy" } else { "" };
     match last {
         Some(id) if place.overlays.contains(&"menu") => format!("{place:?}{privacy}{page} via {id}"),
@@ -508,16 +501,6 @@ impl Graph<'_, '_> {
                 a.set_sidebar(back, cx);
             }
         });
-        // Downloads' Sites section opened by a step stays open in its view: folded again, or every later stand on
-        // Downloads lands on "sites" and what is reached from there (the ☰ menu's rows) is never visited
-        let sites = self.w.view.read_with(self.w.cx, |a, cx| {
-            a.downloads_view.as_ref().map(|d| d.read(cx).sites.clone())
-        });
-        if let Some(sites) = sites
-            && sites.read_with(self.w.cx, |s, _| s.open)
-        {
-            sites.update(self.w.cx, mezzotint_app::sites::SitesSection::toggle);
-        }
         let (galleries, pictures) = self
             .w
             .view

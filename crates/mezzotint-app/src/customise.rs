@@ -210,6 +210,8 @@ pub fn drawn_width(saved: f32, window_rem: f32) -> f32 {
 pub const SECTIONS: &[&str] = &[
     "nav.starred",
     "nav.downloads",
+    // its own screen since the review of 2026-12-11 (L1): a section of Downloads before
+    "nav.sites",
     "nav.import",
     "nav.duplicates",
     "nav.trash",
@@ -278,13 +280,13 @@ pub fn sections(s: &SidebarPrefs) -> Vec<&'static str> {
     all_sections(s).into_iter().filter(|id| s.shows(id)).collect()
 }
 
-/// The small label a sidebar row is grouped under: Library (Galleries, Starred), Get (Downloads, Import), Tidy
+/// The small label a sidebar row is grouped under: Library (Galleries, Starred), Get (Downloads, Sites, Import), Tidy
 /// (Duplicates, Trash), Automate (Rules, Plugins). The lists below them have headings of their own.
 #[must_use]
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
         "nav.starred" => Some("Library"),
-        "nav.downloads" | "nav.import" => Some("Get"),
+        "nav.downloads" | "nav.sites" | "nav.import" => Some("Get"),
         "nav.duplicates" | "nav.trash" => Some("Tidy"),
         "nav.rules" | "nav.plugins" => Some("Automate"),
         _ => None,
@@ -675,6 +677,7 @@ fn section_label(id: &str) -> &'static str {
     match id {
         "nav.starred" => "Starred",
         "nav.downloads" => "Downloads",
+        "nav.sites" => "Sites",
         "nav.import" => "Import",
         "nav.trash" => "Trash",
         "nav.duplicates" => "Duplicates",
