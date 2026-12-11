@@ -77,6 +77,7 @@ pub mod security_settings;
 pub mod selection;
 pub mod send;
 pub mod settings;
+pub mod settings_reset;
 pub mod sharing;
 pub mod showme;
 pub mod sign_ins_view;

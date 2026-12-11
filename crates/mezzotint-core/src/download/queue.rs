@@ -1124,6 +1124,12 @@ impl Downloads {
         self.inner.ctx.smallest()
     }
 
+    /// The speed limit `set_limits` gave: bytes per second, 0 for none.
+    #[must_use]
+    pub fn rate(&self) -> u64 {
+        self.inner.ctx.net.rate()
+    }
+
     /// What `set_request_gaps` gave: pages, then pictures (ms, 0 for none).
     #[must_use]
     pub fn request_gaps(&self) -> (u64, u64) {

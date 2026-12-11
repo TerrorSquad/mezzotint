@@ -1182,13 +1182,87 @@ pub(super) fn search_viewer(w: &mut World) {
     frames(w.cx);
 }
 
-/// Settings at one page (`settings::Category`), by its place in `Category::ALL`.
+/// Settings at one page (`settings::Category`), by its place in `Category::ALL`. A page with **Reset to defaults** has
+/// one value off its default, so the button is there to press (and no toast from a step before).
 fn settings_at(w: &mut World, i: usize) {
-    let category = mezzotint_app::settings::Category::ALL[i];
+    use mezzotint_app::settings::Category;
+    let category = Category::ALL[i];
     w.go(Screen::Settings);
     trail(format!("open the {category:?} page"));
-    w.view.update(w.cx, |a, cx| a.set_settings_category(category, cx));
+    w.view.update(w.cx, |a, cx| {
+        a.set_settings_category(category, cx);
+        a.toast = None;
+        match category {
+            Category::Appearance => {
+                let look = mezzotint_app::look::Look {
+                    accent: mezzotint_app::look::Accent::Teal,
+                    ..a.prefs.appearance.clone()
+                };
+                a.set_look(look, cx);
+            }
+            Category::Browsing => {
+                let look = mezzotint_app::look::Look {
+                    thumb_size: mezzotint_app::look::ThumbSize::Large,
+                    ..a.prefs.appearance.clone()
+                };
+                a.set_look(look, cx);
+            }
+            Category::Viewer => {
+                let p = mezzotint_app::slideshow::SlidePrefs {
+                    loop_on: false,
+                    ..a.prefs.viewer
+                };
+                a.set_slide_prefs(p, cx);
+            }
+            Category::Privacy => a.set_hide_key(mezzotint_app::prefs::HideKey::F9, cx),
+            Category::Downloads => a.change_downloads(|d| d.max_kbps = Some(512), cx),
+            Category::Looks => a.set_face_style(mezzotint_core::looks::faces::Style::Pixelate, cx),
+            Category::Desktop => a.set_start_at_login(true, cx),
+            Category::Customise => a.set_start_screen(mezzotint_app::customise::StartScreen::Starred, cx),
+            _ => {}
+        }
+    });
     frames(w.cx);
+}
+
+/// A page just reset: its toast up, with Undo.
+fn reset_at(w: &mut World, i: usize) {
+    settings_at(w, i);
+    trail("press Reset to defaults");
+    crate::common::settings_into_view(w.cx, "settings-reset");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, "settings-reset", cx));
+    frames(w.cx);
+}
+
+/// A page's reset toast, crawled over the page (whose own controls, Reset to defaults too, the page's route crawls).
+macro_rules! reset_route {
+    ($name:literal, $i:literal) => {
+        Route {
+            name: $name,
+            enter: |w| reset_at(w, $i),
+            actions: false,
+            behind: Some(|w| settings_at(w, $i)),
+        }
+    };
+}
+
+/// Every page with **Reset to defaults**: the toast's Undo after it.
+pub(super) fn settings_reset_routes() -> Vec<Route> {
+    let pages = mezzotint_app::settings::Category::ALL
+        .into_iter()
+        .filter(|c| mezzotint_app::settings_reset::resets(*c))
+        .count();
+    assert_eq!(pages, 8, "a page with Reset to defaults needs its route");
+    vec![
+        reset_route!("settings appearance reset", 0),
+        reset_route!("settings browsing reset", 1),
+        reset_route!("settings viewer reset", 2),
+        reset_route!("settings privacy reset", 3),
+        reset_route!("settings downloads reset", 6),
+        reset_route!("settings looks reset", 8),
+        reset_route!("settings desktop reset", 9),
+        reset_route!("settings customise reset", 11),
+    ]
 }
 
 macro_rules! settings_route {
@@ -1626,6 +1700,12 @@ fn crawl_settings(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn crawl_settings_more(cx: &mut TestAppContext) {
     crawl_group(cx, "settings more", None, &settings_routes()[6..]);
+}
+
+/// Each page's Reset to defaults toast, and its Undo.
+#[gpui_kit::test]
+fn crawl_settings_reset(cx: &mut TestAppContext) {
+    crawl_group(cx, "settings reset", None, &settings_reset_routes());
 }
 
 #[gpui_kit::test]

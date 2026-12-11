@@ -10,6 +10,10 @@ On the Appearance page of Settings:
 
 The viewer stays dark whatever the theme.
 
+**Reset to defaults**, at the foot of Appearance, Browsing, Viewer & Slideshow, Privacy, Downloads, Search by look,
+Desktop and Customise, puts that page back as a new library has it; its toast's **Undo** (or Ctrl+Z while it shows)
+brings your values back. Imported themes, downloaded models and your keys stay.
+
 ## Themes
 
 **Import…** under **Theme** reads a theme file (gpui-kit's, Mezzotint's own **Export…** and Zed's) and shows a

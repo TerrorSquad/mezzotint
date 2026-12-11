@@ -385,6 +385,12 @@ impl RateLimit {
         self.changed.notify_waiters();
     }
 
+    /// What `set_rate` gave: bytes per second, 0 for none.
+    #[must_use]
+    pub fn rate(&self) -> u64 {
+        self.rate.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// Waits until `n` more bytes fit under the rate (none with no limit). A reader stopped mid-wait gives its
     /// wait back when no one reserved after it.
     pub async fn take(&self, n: usize, stop: &Stop) -> Result<(), NetError> {
@@ -674,6 +680,12 @@ impl Net {
     /// The speed limit for every lane, live: bytes per second, 0 for none.
     pub fn set_rate(&self, bytes_per_sec: u64) {
         self.0.limit.set_rate(bytes_per_sec);
+    }
+
+    /// The speed limit in force: bytes per second, 0 for none.
+    #[must_use]
+    pub fn rate(&self) -> u64 {
+        self.0.limit.rate()
     }
 
     /// The owner's requests a minute as the shortest gaps (ms) between two page and two picture requests to one
