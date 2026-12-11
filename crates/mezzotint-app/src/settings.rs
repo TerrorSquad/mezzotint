@@ -983,7 +983,7 @@ pub const RETRY_EVERY: [(u32, &str); 4] = [(15, "15 min"), (30, "30 min"), (60, 
 /// **At most**, in tries.
 pub const RETRY_TRIES: [(u32, &str); 4] = [(3, "3 tries"), (5, "5 tries"), (10, "10 tries"), (20, "20 tries")];
 /// The word fields' placeholder.
-pub const WORDS_HINT: &str = "Words, separated by commas";
+pub const WORDS_HINT: &str = "Words, with commas";
 
 /// A word field as typed: each word or phrase between commas, trimmed, empty ones left out.
 #[must_use]

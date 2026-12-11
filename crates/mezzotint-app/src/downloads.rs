@@ -3,13 +3,13 @@
 //! timer while the screen is shown, and runs `add` and `act` on the background executor (they read and write files).
 //! Under the jobs, "Watching" (`watching.rs`) lists the galleries and listings checked on a schedule, and a finished
 //! or stopped job's Watch button adds one. Under the box, "Read before" lists the favourites folders and organizers read before, to check them for new
-//! galleries in the Find panel.
+//! galleries on the Find screen (`find_screen.rs`), which this view holds so its reads carry on off screen.
 
 use crate::arrivals::{ArrivalsEvent, ArrivalsView};
 use crate::bookmarklet::{DEFAULT_PATTERN, bookmarklet_code, capped};
 use crate::chrome::{self, boxed_list, icon_button, list_row, section_title};
-use crate::find::{FindEvent, FindView, noun};
-use crate::find_many::{FindsView, MAX_FOLDERS, find_label, over_cap};
+use crate::find_many::{MAX_FOLDERS, find_label, over_cap};
+use crate::find_screen::{FindEvent, FindScreen, session_over_cap};
 use crate::listing::{plural, relative_time, size_label};
 use crate::look::{self, Metrics};
 use crate::out_of_sight::{Ask, HIDDEN_GALLERY, Sight, job_key};
@@ -29,7 +29,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, UniformListScrollHandle,
     WeakEntity, Window, div, px, relative, rems, uniform_list,
 };
-use mezzotint_core::download::favourites::{FindHow, FolderSummary, Known};
+use mezzotint_core::download::favourites::{FindHow, FolderSummary};
 use mezzotint_core::download::job::{Counts, FailReason, FailedPicture, JobStatus, JobSummary, plain_error, retryable};
 use mezzotint_core::download::queue::{Action, AddOptions, Downloads, RetriedAll};
 use mezzotint_core::download::watch::Subscription as Watched;
@@ -51,10 +51,6 @@ pub const SLOW_POLL: Duration = Duration::from_secs(2);
 const BOX_LINES: usize = 8;
 /// "Read before" shows this many rows before it scrolls.
 const FOLDER_ROWS_SHOWN: usize = 4;
-const CARRY_ON: FindHow = FindHow {
-    carry_on: true,
-    retry: false,
-};
 
 /// A download ended (done, failed or stopped) since the last snapshot: the galleries grid lists again.
 pub struct JobEnded;
@@ -68,10 +64,6 @@ pub struct DownloadsView {
     pub problem: Option<String>,
     /// How the last action went, when nothing went wrong ("Queued 3 galleries").
     pub notice: Option<String>,
-    /// The last Forget or Read again, for its Undo until the next action here.
-    pub undo: Option<Undo>,
-    /// A Forget or Read again under way: a second press waits for it (it could set aside the read just begun).
-    forgetting: bool,
     /// The folders read before, newest first.
     pub folders: Vec<FolderSummary>,
     folders_scroll: UniformListScrollHandle,
@@ -97,11 +89,9 @@ pub struct DownloadsView {
     pub watching: Entity<WatchingView>,
     _watching_watch: Subscription,
     _sites_watch: Subscription,
-    /// The Find panel, beside the job list, while a folder's galleries are being looked through.
-    pub find: Option<Entity<FindView>>,
-    find_watch: Option<Subscription>,
-    /// The Find panel for several folders at once, in place of `find` (one or the other is open).
-    pub finds: Option<Entity<FindsView>>,
+    /// The Find screen: its reads, ticks and words, kept while the library is open (shown as `Screen::Find`).
+    pub find_screen: Entity<FindScreen>,
+    _find_watch: Subscription,
     /// Addresses a page sent, above the box, waiting for a click.
     pub arrivals: Entity<ArrivalsView>,
     /// The "Sites" section under the box.
@@ -207,10 +197,6 @@ pub struct ShowJobLog {
     pub title: String,
 }
 impl EventEmitter<ShowJobLog> for DownloadsView {}
-
-/// A "Read before" row's remove button forgot its folder: the app's toast says so, with Undo (`DownloadsView::undo`).
-pub struct FolderForgotten(pub String);
-impl EventEmitter<FolderForgotten> for DownloadsView {}
 
 /// Needs attention's **Open Sign-ins**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
 pub struct OpenSignIns;
@@ -460,29 +446,6 @@ pub fn shows_find(first: Option<&str>, lists: Option<&(String, bool)>) -> bool {
     match (first, lists) {
         (Some(url), Some((asked, yes))) => *yes && asked == url && !is_list_page(url),
         _ => false,
-    }
-}
-
-/// A folder forgotten (or read afresh) whose Undo brings back what was read.
-pub struct Undo {
-    pub url: String,
-    pub again: bool,
-    /// Forgotten from its "Read before" row: the toast offers the Undo (not the line under the box), and Undo only
-    /// brings the row back.
-    pub from_row: bool,
-}
-
-impl Undo {
-    #[must_use]
-    pub fn line(&self) -> String {
-        let what = noun(&self.url);
-        if self.again {
-            format!("Reading the {what} afresh")
-        } else if self.from_row {
-            format!("Removed the {what} from Read before")
-        } else {
-            format!("Forgot what was read of this {what}")
-        }
     }
 }
 
@@ -911,12 +874,21 @@ impl DownloadsView {
             ArrivalsEvent::Queued => v.refresh(cx),
             ArrivalsEvent::Watch(url) => v.watch_listing(url.clone(), cx),
         });
+        let find_screen = cx.new(|cx| FindScreen::new(downloads.clone(), window, cx));
+        let find_watch = cx.subscribe(&find_screen, |v, _, e: &FindEvent, cx| {
+            match e {
+                FindEvent::Queued => v.refresh(cx),
+                FindEvent::Ended => v.refresh_folders(cx),
+                FindEvent::Watched => v.watching.update(cx, WatchingView::refresh),
+                // the app's: Save to Settings, Esc, showing the screen and the toast
+                FindEvent::SaveWords(_) | FindEvent::Back | FindEvent::Show | FindEvent::Forgotten(_) => {}
+            }
+            cx.notify();
+        });
         let mut view = DownloadsView {
             rows: Vec::new(),
             problem: None,
             notice: None,
-            undo: None,
-            forgetting: false,
             folders: Vec::new(),
             folders_scroll: UniformListScrollHandle::new(),
             column_scroll: ScrollHandle::new(),
@@ -930,9 +902,8 @@ impl DownloadsView {
             box_lists: None,
             watching,
             _watching_watch: watching_watch,
-            find: None,
-            find_watch: None,
-            finds: None,
+            find_screen,
+            _find_watch: find_watch,
             arrivals,
             sites,
             _sites_watch: sites_watch,
@@ -980,119 +951,14 @@ impl DownloadsView {
         .detach();
     }
 
-    /// Where found galleries are, worked out again (the library changed), and the open panel shown it.
+    /// Where found galleries are, worked out again (the library changed), and the Find screen shown it.
     pub fn refresh_known(&mut self, cx: &mut Context<Self>) {
         let dl = self.downloads.clone();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             cx.background_spawn(async move { dl.refresh_known() }).await;
-            let _ = this.update(cx, |v, cx| {
-                if let Some(find) = &v.find {
-                    find.update(cx, FindView::reload);
-                }
-                if let Some(finds) = &v.finds {
-                    for f in finds.read(cx).folders.clone() {
-                        f.update(cx, FindView::reload);
-                    }
-                }
-            });
+            let _ = this.update(cx, |v, cx| v.find_screen.update(cx, FindScreen::reload));
         })
         .detach();
-    }
-
-    /// Forget this folder, or Read again (`again`: forgotten, then read from the start in the same panel), off the
-    /// UI thread (`forget_folder` waits for the read to stop); either leaves an Undo.
-    pub fn forget(&mut self, again: bool, cx: &mut Context<Self>) {
-        let Some(find) = self.find.clone() else { return };
-        let url = find.read(cx).url.clone();
-        self.forget_url(url, again, false, cx);
-    }
-
-    /// A "Read before" row's remove button (`downloads.forget_folder`): the folder forgotten as the Find panel's
-    /// Forget does it (a read of it stopped first), then the app's toast with Undo.
-    pub fn forget_read_before(&mut self, url: String, cx: &mut Context<Self>) {
-        self.forget_url(url, false, true, cx);
-    }
-
-    fn forget_url(&mut self, url: String, again: bool, from_row: bool, cx: &mut Context<Self>) {
-        if self.forgetting {
-            return;
-        }
-        // the Find panel open on this folder, if it is
-        let find = self.find.clone().filter(|f| f.read(cx).url == url);
-        if again && find.is_none() {
-            return;
-        }
-        let (dl, u) = (self.downloads.clone(), url.clone());
-        self.notice = None;
-        self.undo = None;
-        self.forgetting = true;
-        if let Some(find) = &find {
-            find.update(cx, |p, cx| {
-                p.forgetting = true;
-                cx.notify();
-            });
-        }
-        cx.notify();
-        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
-            let forgot = cx.background_spawn(async move { dl.forget_folder(&u) }).await;
-            let _ = this.update(cx, |v, cx| {
-                v.forgetting = false;
-                if let Some(find) = &find {
-                    find.update(cx, |p, cx| {
-                        p.forgetting = false;
-                        cx.notify();
-                    });
-                }
-                if forgot {
-                    let undo = Undo { url, again, from_row };
-                    if from_row {
-                        cx.emit(FolderForgotten(undo.line()));
-                    }
-                    v.undo = Some(undo);
-                    match find {
-                        Some(find) if again => find.update(cx, |p, cx| {
-                            p.read = None;
-                            p.start(CARRY_ON, cx);
-                        }),
-                        Some(_) => {
-                            v.find = None;
-                            v.find_watch = None;
-                        }
-                        None => {}
-                    }
-                } else {
-                    // its read didn't stop in time, nothing was there, or it was forgotten a moment ago
-                    v.notice = Some("Nothing was forgotten this time. Try again in a few seconds.".into());
-                }
-                v.refresh_folders(cx);
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Undo: what was read of the folder comes back, and the folder opens again, carrying on from it.
-    pub fn undo(&mut self, cx: &mut Context<Self>) {
-        let Some(undo) = self.undo.take() else { return };
-        let dl = self.downloads.clone();
-        let u = undo.url.clone();
-        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
-            let back = cx.background_spawn(async move { dl.restore_folder(&u) }).await;
-            let _ = this.update(cx, |v, cx| {
-                if back && undo.from_row {
-                    // its row comes back; the panel stays as it was
-                } else if back {
-                    v.open_find(undo.url, CARRY_ON, cx);
-                } else {
-                    // kept, so it can be pressed again once the read has stopped
-                    v.notice = Some("Nothing came back this time. Try Undo again in a moment.".into());
-                    v.undo = Some(undo);
-                }
-                v.refresh_folders(cx);
-            });
-        })
-        .detach();
-        cx.notify();
     }
 
     /// Reads the engine's snapshot (memory only). A job that ended since the last one tells the app.
@@ -1191,23 +1057,9 @@ impl DownloadsView {
         keys
     }
 
-    /// The open Find panel's galleries already in the library, by address.
+    /// The Find screen's galleries already in the library, by address.
     fn found_in_library(&self, cx: &App) -> Vec<String> {
-        let mut panels: Vec<Entity<FindView>> = self.find.iter().cloned().collect();
-        if let Some(finds) = &self.finds {
-            panels.extend(finds.read(cx).folders.iter().cloned());
-        }
-        panels
-            .iter()
-            .filter_map(|p| p.read(cx).read.clone())
-            .flat_map(|r| {
-                r.galleries
-                    .iter()
-                    .filter(|g| g.known == Some(Known::Library))
-                    .map(|g| g.url.clone())
-                    .collect::<Vec<_>>()
-            })
-            .collect()
+        self.find_screen.read(cx).session.in_library()
     }
 
     /// What the library shows changed (a reveal, safe mode, a hide): every row hides until it is looked at again.
@@ -1305,25 +1157,14 @@ impl DownloadsView {
         .detach();
     }
 
-    /// The Watching section and the Find panel read the same look.
+    /// The Watching section and the Find screen read the same look.
     fn share_sight(&self, cx: &mut Context<Self>) {
         let sight = self.sight.clone();
         self.watching.update(cx, |w, cx| {
             w.sight.clone_from(&sight);
             cx.notify();
         });
-        if let Some(find) = &self.find {
-            find.update(cx, |f, cx| {
-                f.sight.clone_from(&sight);
-                cx.notify();
-            });
-        }
-        if let Some(finds) = &self.finds {
-            finds.update(cx, |f, cx| {
-                f.sight = sight;
-                cx.notify();
-            });
-        }
+        self.find_screen.update(cx, |f, cx| f.set_sight(sight, cx));
     }
 
     /// The screen is up or not: it reads the snapshot every `POLL` while shown.
@@ -1435,7 +1276,6 @@ impl DownloadsView {
         if ids.is_empty() {
             return;
         }
-        self.undo = None;
         let dl = self.downloads.clone();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             cx.background_spawn(async move {
@@ -1519,66 +1359,35 @@ impl DownloadsView {
         )
     }
 
-    /// The Find panel for `url`, in place of any shown; a read of it already running is joined.
-    pub fn open_find(&mut self, url: String, how: FindHow, cx: &mut Context<Self>) {
-        self.undo = None;
-        self.notice = None;
-        self.finds = None;
-        let dl = self.downloads.clone();
-        let find = cx.new(|cx| FindView::open(dl, url, how, cx));
-        find.update(cx, |f, _| f.sight.clone_from(&self.sight));
-        self.find_watch = Some(cx.subscribe(&find, |v, _, e: &FindEvent, cx| {
-            match e {
-                FindEvent::Closed => {
-                    v.find = None;
-                    v.find_watch = None;
-                }
-                FindEvent::Queued { notice, problems } => {
-                    v.find = None;
-                    v.find_watch = None;
-                    v.notice = (!notice.is_empty()).then(|| notice.clone());
-                    v.problem.clone_from(problems);
-                    v.refresh(cx);
-                }
-                FindEvent::Ended => v.refresh_folders(cx),
-                FindEvent::Watched => v.watching.update(cx, WatchingView::refresh),
-                FindEvent::Forget { again } => v.forget(*again, cx),
-            }
-            cx.notify();
-        }));
-        self.find = Some(find);
-        cx.notify();
+    /// Find its galleries for one folder: its read starts on the Find screen (or the one running is joined), and the
+    /// screen shows.
+    /// A "Read before" row's remove button (`downloads.forget_folder`): the Find screen forgets it, and the app's
+    /// toast offers the Undo.
+    pub fn forget_read_before(&mut self, url: String, cx: &mut Context<Self>) {
+        self.find_screen.update(cx, |s, cx| s.forget_row(url, cx));
     }
 
-    /// The Find panel for several folders (at most `MAX_FOLDERS`), in place of any shown: a read of each, ticked
-    /// across all of them, one Download.
+    pub fn open_find(&mut self, url: String, how: FindHow, cx: &mut Context<Self>) {
+        self.open_finds_how(vec![url], how, cx);
+    }
+
+    /// Find its galleries for several folders (the caller keeps them to `MAX_FOLDERS`): as many as the session holds
+    /// are read; the line under the box says how many were left.
     pub fn open_finds(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
-        self.undo = None;
+        self.open_finds_how(urls, FindHow::default(), cx);
+    }
+
+    fn open_finds_how(&mut self, mut urls: Vec<String>, how: FindHow, cx: &mut Context<Self>) {
         self.notice = None;
-        self.find = None;
-        let dl = self.downloads.clone();
-        let finds = cx.new(|cx| FindsView::open(dl, urls, cx));
-        finds.update(cx, |f, _| f.sight.clone_from(&self.sight));
-        self.find_watch = Some(cx.subscribe(&finds, |v, _, e: &FindEvent, cx| {
-            match e {
-                FindEvent::Closed => {
-                    v.finds = None;
-                    v.find_watch = None;
-                }
-                FindEvent::Queued { notice, problems } => {
-                    v.finds = None;
-                    v.find_watch = None;
-                    v.notice = (!notice.is_empty()).then(|| notice.clone());
-                    v.problem.clone_from(problems);
-                    v.refresh(cx);
-                }
-                FindEvent::Ended => v.refresh_folders(cx),
-                // only a one-folder panel watches or forgets
-                FindEvent::Watched | FindEvent::Forget { .. } => {}
-            }
-            cx.notify();
-        }));
-        self.finds = Some(finds);
+        let fits = self.find_screen.read(cx).fits(&urls);
+        let left = urls.len() - fits;
+        urls.truncate(fits);
+        if left > 0 {
+            self.problem = Some(session_over_cap(left));
+        }
+        if !urls.is_empty() {
+            self.find_screen.update(cx, |f, cx| f.find(urls, how, cx));
+        }
         cx.notify();
     }
 
@@ -1592,16 +1401,22 @@ impl DownloadsView {
         }
         let left = lists.len().saturating_sub(MAX_FOLDERS);
         lists.truncate(MAX_FOLDERS);
+        // past the session's cap the rest stay in the box too, for when a folder is forgotten
+        let fits = self.find_screen.read(cx).fits(&lists);
+        let held = lists.split_off(fits);
         let rest = lists.iter().fold(text, |t, l| without_first(&t, l));
         self.set_box(rest, window, cx);
-        self.problem = (left > 0).then(|| over_cap(left));
-        if lists.len() == 1 {
-            let list = lists.remove(0);
-            self.open_find(list, FindHow::default(), cx);
+        self.problem = if held.is_empty() {
+            (left > 0).then(|| over_cap(left))
         } else {
+            Some(session_over_cap(held.len() + left))
+        };
+        let problem = self.problem.clone();
+        if !lists.is_empty() {
             self.open_finds(lists, cx);
         }
-        // the cap's line stays under the box: opening a panel clears only the notice
+        // the cap's line stays under the box: opening the screen clears only the notice
+        self.problem = problem;
         cx.notify();
     }
 
@@ -1694,7 +1509,6 @@ impl DownloadsView {
         self.set_box(rest, window, cx);
         self.problem = None;
         self.notice = None;
-        self.undo = None;
         if list_page_of(&url).is_some() {
             return self.open_find(url, FindHow::default(), cx);
         }
@@ -1771,7 +1585,6 @@ impl DownloadsView {
     pub fn download(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.input.read(cx).value().to_string();
         let (urls, keep) = split_addresses(&text);
-        self.undo = None;
         self.notice = None;
         self.problem = (!keep.is_empty()).then(|| {
             keep.iter()
@@ -1807,7 +1620,6 @@ impl DownloadsView {
 
     /// Stop, Resume (also "Download anyway"), Retry or Remove, off the UI thread, then a fresh snapshot.
     pub fn act(&mut self, id: String, a: Action, cx: &mut Context<Self>) {
-        self.undo = None;
         let dl = self.downloads.clone();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             cx.background_spawn(async move { dl.act(&id, a) }).await;
@@ -2220,7 +2032,7 @@ impl DownloadsView {
                     )
                     .child(
                         chrome::action_button(("folder-remove", i), "downloads.forget_folder")
-                            .disabled(self.forgetting)
+                            .disabled(self.find_screen.read(cx).forgetting())
                             .on_click(cx.listener(move |v, _, _, cx| v.forget_read_before(forget.clone(), cx))),
                     ),
             )
@@ -2621,20 +2433,23 @@ impl Render for DownloadsView {
                 .text_color(theme.muted_foreground)
                 .child(n)
         });
-        // a row's Undo is the toast's
-        let undo = self.undo.as_ref().filter(|u| !u.from_row).map(|u| {
+        // while Find reads or holds ticked galleries: how it goes, and Open
+        let finding = self.find_screen.read(cx).busy().then(|| {
+            let line = self.find_screen.read(cx).line();
             div()
                 .flex()
                 .gap_2()
                 .items_center()
                 .text_size(rems(0.875))
-                .child(div().debug_selector(|| "find-undo-line".into()).child(u.line()))
+                .child(div().debug_selector(|| "find-line".into()).child(chrome::text(line)))
                 .child(
-                    Button::new("find-undo")
-                        .label("Undo")
-                        .ghost()
+                    chrome::button("find-open", crate::qa::Kind::Navigates)
+                        .label("Open")
+                        .outline()
                         .small()
-                        .on_click(cx.listener(|v, _, _, cx| v.undo(cx))),
+                        .on_click(
+                            cx.listener(|v, _, _, cx| v.find_screen.update(cx, |_, cx| cx.emit(FindEvent::Show))),
+                        ),
                 )
         });
         let read_before = self.read_before(cx);
@@ -2660,7 +2475,7 @@ impl Render for DownloadsView {
         let paste = crate::showme::anchor("downloads-box", self.paste_box(cx));
         let send = self.send_button(cx);
         let retry = self.retry_button();
-        let (history, log) = (history_button(), log_button());
+        let (find, history, log) = (find_button(), history_button(), log_button());
         let attention = self.attention(cx);
         let jobs = div()
             .flex_1()
@@ -2668,7 +2483,12 @@ impl Render for DownloadsView {
             .h_full()
             .flex()
             .flex_col()
-            .child(chrome::toolbar("Downloads", None, [history, log, retry, send], cx))
+            .child(chrome::toolbar(
+                "Downloads",
+                None,
+                [find, history, log, retry, send],
+                cx,
+            ))
             .children(paused)
             .children(attention)
             .child(
@@ -2690,7 +2510,7 @@ impl Render for DownloadsView {
                     .child(paste)
                     .children(problem)
                     .children(notice)
-                    .children(undo)
+                    .children(finding)
                     .child(self.sites.clone())
                     // what is downloading comes straight under the box it was pasted into; the folders read before
                     // follow as their own list
@@ -2699,24 +2519,7 @@ impl Render for DownloadsView {
                     .children(watch_hint)
                     .children(read_before),
             );
-        // one folder's panel or several folders' (one or the other)
-        let panel = (self.find.clone().map(IntoElement::into_any_element))
-            .or_else(|| self.finds.clone().map(IntoElement::into_any_element));
-        let find = panel
-            // 28 rem at the default text size, held in pixels as the text grows (down to 22 rem) so Downloads beside it
-            // keeps its room
-            .map(|f| {
-                div()
-                    .id("find-panel")
-                    .test_support()
-                    .w(px(392.))
-                    .min_w(rems(22.))
-                    .max_w(rems(28.))
-                    .h_full()
-                    .flex_none()
-                    .child(f)
-            });
-        div().size_full().flex().child(jobs).children(find)
+        div().size_full().flex().child(jobs)
     }
 }
 
@@ -2795,6 +2598,15 @@ fn paste_parts<'a>(
         format!("{}{}", after.get(..start)?, after.get(new_end..)?)
     };
     Some((inserted, before))
+}
+
+/// The toolbar's **Find galleries**: the Find screen, with its folders read before and what this session found.
+fn find_button() -> AnyElement {
+    chrome::action_button("downloads-find", "downloads.find_screen")
+        .label("Find galleries")
+        .outline()
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::OpenFind), cx))
+        .into_any_element()
 }
 
 /// The toolbar's **History** (ADR 0035): every address worked with.

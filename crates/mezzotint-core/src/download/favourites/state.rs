@@ -107,6 +107,17 @@ pub fn load_folder(
     }
 }
 
+/// The folder as kept, read only: `None` when nothing is saved, or what is there doesn't read back (left as it is
+/// for the next read to set aside). A sealed file that won't open is an error.
+pub fn peek_folder(lib: &OpenLibrary, url: &str, kind: &ListPage) -> Result<Option<FolderState>, LibraryError> {
+    let file = path_of(lib, url, kind)?;
+    match read_stored(&file, lib.key()) {
+        Ok(b) => Ok(parse_state(&b).ok()),
+        Err(e) if e.not_found() => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Makes a folder, never its parents: a data folder that vanished is not recreated around it.
 fn make_dir(d: &Path) -> std::io::Result<()> {
     match std::fs::create_dir(d) {

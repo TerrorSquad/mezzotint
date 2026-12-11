@@ -36,6 +36,8 @@ pub mod faces_view;
 pub mod filter_bar;
 pub mod find;
 pub mod find_many;
+pub mod find_screen;
+pub mod find_session;
 pub mod galleries;
 pub mod gestures;
 pub mod grid_layout;

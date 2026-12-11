@@ -15,6 +15,10 @@ actions!(privacy, [QuickHide]);
 /// The cover's clock text: local time, `HH:MM`.
 #[must_use]
 pub fn clock() -> String {
+    // a fixed time in test builds, so the approved screenshots of the cover never change with the hour
+    if cfg!(feature = "test-support") {
+        return "12:00".into();
+    }
     jiff::ZonedDateTime::now().strftime("%H:%M").to_string()
 }
 

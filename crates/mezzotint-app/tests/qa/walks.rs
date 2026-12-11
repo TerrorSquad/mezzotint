@@ -19,6 +19,7 @@ pub(super) const TASKS: &[&str] = &[
     "first-start",
     "download-gallery",
     "failed-download",
+    "find-decide",
     "find-by-tag",
     "rate-picture",
     "tag-gallery",

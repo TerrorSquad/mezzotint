@@ -78,6 +78,10 @@ actions!(history, [ClearHistory]);
 
 actions!(log, [CopyLog]);
 
+// The Find screen: open it; tick the keyboard's row, every shown row, none of them; download the ticked.
+actions!(downloads, [OpenFind]);
+actions!(find, [FindTick, FindTickShown, FindUntickShown, FindDownload]);
+
 /// Deletes the chosen Trash entries for good (ADR 0029), after asking: a Trash row's **Delete now…**.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
 #[action(namespace = trash, no_json)]
@@ -390,6 +394,9 @@ pub const TRASH: &str = "Trash";
 pub const HISTORY: &str = "History";
 /// The key context the Log screen sets while it has the keyboard.
 pub const LOG: &str = "Log";
+/// The key context the Find screen's list of galleries sets while it has the keyboard: its ticking keys (never
+/// where a text field takes them).
+pub const FIND_LIST: &str = "FindList";
 
 /// The key context the cheat-sheet sets while it has the keyboard, so the screen under it doesn't.
 pub const CHEAT_SHEET: &str = "CheatSheet";
@@ -492,6 +499,8 @@ pub enum ScreenKind {
     Trash,
     History,
     Log,
+    /// The Find screen.
+    Find,
 }
 
 pub struct ActionDef {
@@ -548,6 +557,7 @@ const C: Option<&str> = Some(COMPARE);
 const E: Option<&str> = Some(crate::site_editor::SITE_EDITOR);
 const VS: Option<&str> = Some(VIEWER_STRIP);
 const T: Option<&str> = Some(TRASH);
+const FL: Option<&str> = Some(FIND_LIST);
 
 table! {
     "app.quit" => Quit, Everywhere, None, ["secondary-q"], None,
@@ -666,6 +676,16 @@ table! {
         "Log", "Shows what each download and Find read did, a step at a time, newest first.";
     "log.copy" => CopyLog, Everywhere in [Log], None, [], Some(IconName::Copy),
         "Copy for a bug report", "Copies the steps the Log shows, every address replaced by a placeholder.";
+    "downloads.find_screen" => OpenFind, Everywhere, None, [], Some(IconName::Search),
+        "Find galleries", "Shows the galleries your favourites folders and organizers point at, to tick and download.";
+    "find.tick" => FindTick, Everywhere in [Find], FL, ["space"], None,
+        "Tick or untick", "Ticks the gallery the keyboard is on in Find, or unticks it.";
+    "find.tick_shown" => FindTickShown, Everywhere in [Find], FL, ["secondary-a"], None,
+        "Tick all shown", "Ticks every gallery Find shows now; the filters hide nothing from Download.";
+    "find.untick_shown" => FindUntickShown, Everywhere in [Find], FL, ["secondary-shift-a"], None,
+        "Untick all shown", "Unticks every gallery Find shows now.";
+    "find.download" => FindDownload, Everywhere in [Find], FL, ["secondary-enter"], Some(IconName::Download),
+        "Download ticked", "Queues every ticked gallery in Find, shown or not; the reads still going carry on.";
     "edit.undo" => Undo, Everywhere, None, ["secondary-z"], Some(IconName::Undo),
         "Undo", "Takes back the last change.";
     "edit.redo" => Redo, Everywhere, None, ["secondary-shift-z"], Some(IconName::Redo),
