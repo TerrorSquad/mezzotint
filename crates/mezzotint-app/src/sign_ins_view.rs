@@ -312,7 +312,7 @@ fn expired_row(
             "There is no undo. Your browser keeps its own cookies.".to_string(),
         )
     } else if n == 0 {
-        ("Expired cookies".to_string(), "None has expired".to_string())
+        ("Expired cookies".to_string(), "No cookie has expired".to_string())
     } else {
         ("Expired cookies".to_string(), expired_text(n, sites))
     };

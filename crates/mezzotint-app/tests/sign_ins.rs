@@ -225,7 +225,7 @@ fn forget_all_expired(cx: &mut TestAppContext) {
     assert_eq!(left, [("b.example".to_string(), 2), ("c.example".to_string(), 1)]);
     let text = painted(&view, cx);
     assert!(
-        text.contains("None has expired") && !text.contains("a.example"),
+        text.contains("No cookie has expired") && !text.contains("a.example"),
         "{text}"
     );
     // nothing expired: the button is there but does nothing
