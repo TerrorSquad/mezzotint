@@ -1041,7 +1041,7 @@ impl DuplicatesView {
             .when(self.more, |d| {
                 d.child(chrome::meta(
                     format!(
-                        "Showing the closest {} pairs; choose, then Find duplicates again for more.",
+                        "Showing the closest {} pairs; choose, then Find again for more.",
                         crate::looks_view::thousands(PAIRS_KEPT)
                     ),
                     cx,
