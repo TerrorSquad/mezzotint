@@ -239,6 +239,12 @@ where
 /// tooltip shows the key bound to it now (a `Kbd`), so a button never names an action unlike the keys and menus do.
 #[must_use]
 pub fn action_button(id: impl Into<ElementId>, action: &'static str) -> Button {
+    let icon = crate::actions::find(action).and_then(|d| d.icon);
+    action_button_bare(id, action).when_some(icon, Button::icon)
+}
+
+/// `action_button` without its icon, for a caller that draws the icon itself (`foot_icon`).
+fn action_button_bare(id: impl Into<ElementId>, action: &'static str) -> Button {
     let def = crate::actions::find(action);
     debug_assert!(def.is_some(), "{action} isn't in the action table");
     let id = id.into();
@@ -246,9 +252,30 @@ pub fn action_button(id: impl Into<ElementId>, action: &'static str) -> Button {
     let button = Button::new(id).ghost().compact();
     let Some(def) = def else { return button };
     button
-        .when_some(def.icon, Button::icon)
         .tooltip_with_action(def.label, &*(def.make)(), def.context)
         .accessibility_label(def.label)
+}
+
+/// `button` drawn `side` square with `icon` at 9/16 of it: the sidebar foot's icon buttons, 32 px with 18 px icons at
+/// the comfortable density (`side` is `Metrics::nav_row`). Built as a child, since a button's own icon is sized from
+/// the button (three quarters of it).
+#[must_use]
+pub fn foot_icon(button: Button, icon: impl Into<Icon>, side: Pixels) -> Button {
+    button
+        .with_size(gpui_kit::component::Size::Size(side))
+        .w(side)
+        .h(side)
+        .child(icon.into().with_size(gpui_kit::component::Size::Size(side * 0.5625)))
+}
+
+/// `action_button` at the sidebar foot's size (`foot_icon`), the registry's icon.
+#[must_use]
+pub fn foot_action(id: impl Into<ElementId>, action: &'static str, side: Pixels) -> Button {
+    let button = action_button_bare(id, action);
+    match crate::actions::find(action).and_then(|d| d.icon) {
+        Some(icon) => foot_icon(button, icon, side),
+        None => button,
+    }
 }
 
 /// `action_button` for an on/off action, its tooltip saying which it is now ("Blur thumbnails (on)").

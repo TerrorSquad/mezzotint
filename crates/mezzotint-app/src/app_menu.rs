@@ -83,21 +83,23 @@ pub fn build(target: &FocusHandle, checked: Vec<&'static str>, window: &mut Wind
 }
 
 /// The ☰ button, its tooltip and accessible name the registry's label, its keyboard `focus` (Esc comes back to it).
+/// `side`: drawn that square at the sidebar's foot (`chrome::foot_icon`); a toolbar's small button otherwise.
 #[must_use]
-pub fn button(open: bool, focus: &FocusHandle) -> Button {
+pub fn button(open: bool, focus: &FocusHandle, side: Option<gpui_kit::Pixels>) -> Button {
     let id = ElementId::from(BUTTON);
     crate::qa::note(&id, crate::qa::Kind::Menu, Some(ACTION));
     let def = actions::find(ACTION).expect("a registry id");
-    Button::new(id)
+    let button = Button::new(id)
         .ghost()
         .compact()
-        // about as tall as Find anything beside it, so the foot keeps its height and the rows above stay put
-        .small()
-        .icon(gpui_kit::assets::IconName::Menu)
         .selected(open)
         .track_focus(focus)
         .tooltip_with_action(def.label, &*(def.make)(), def.context)
-        .accessibility_label(def.label)
+        .accessibility_label(def.label);
+    match side {
+        Some(side) => crate::chrome::foot_icon(button, gpui_kit::assets::IconName::Menu, side),
+        None => button.small().icon(gpui_kit::assets::IconName::Menu),
+    }
 }
 
 #[cfg(test)]
