@@ -399,7 +399,11 @@ pub fn select_box(rect: gpui_kit::Bounds<f32>, cx: &App) -> AnyElement {
 pub fn toast(
     words: impl Into<SharedString>,
     on_undo: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
-    on_downloads: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    action: Option<(
+        &'static str,
+        &'static str,
+        impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    )>,
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
@@ -431,14 +435,8 @@ pub fn toast(
                     .on_click(on_undo),
             )
         })
-        .when_some(on_downloads, |d, go| {
-            d.child(
-                Button::new("toast-downloads")
-                    .label("Show in Downloads")
-                    .outline()
-                    .small()
-                    .on_click(go),
-            )
+        .when_some(action, |d, (id, label, go)| {
+            d.child(Button::new(id).label(label).outline().small().on_click(go))
         })
         .child(
             icon_button("dismiss-toast", gpui_kit::assets::IconName::Close, "Dismiss")

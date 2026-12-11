@@ -208,6 +208,8 @@ pub struct Toast {
     pub settled: Option<(Settle, Picture, Picture)>,
     /// A download started from elsewhere (a Repair): its **Show in Downloads** button goes there.
     pub show_downloads: bool,
+    /// Copy picture asked in a blurred gallery: its **Copy anyway** button copies the picture whole.
+    pub copy_anyway: Option<CopyAsk>,
     _timer: Task<()>,
 }
 
@@ -6115,6 +6117,7 @@ impl MezzotintApp {
             undo: self.undo.top().filter(|_| undo),
             settled: None,
             show_downloads: false,
+            copy_anyway: None,
             _timer: timer,
         });
         cx.notify();
@@ -6143,6 +6146,23 @@ impl MezzotintApp {
     /// library it leaves after `CLEAR_AFTER` (on the executor's clock), if it is still there. One that lands under
     /// the cover, or after the library was let go, is dropped.
     pub fn copy_picture(&mut self, ask: CopyAsk, cx: &mut Context<Self>) {
+        // a blurred gallery's picture leaves whole only once the owner says so (ADR 0038)
+        if self
+            .library
+            .as_ref()
+            .is_some_and(|l| crate::face_blur::key(l, &ask.gallery, &ask.file) != 0)
+        {
+            self.show_toast(crate::face_blur::COPY_WHOLE.into(), false, cx);
+            if let Some(t) = &mut self.toast {
+                t.copy_anyway = Some(ask);
+            }
+            return;
+        }
+        self.copy_whole(ask, cx);
+    }
+
+    /// Copy picture without asking: the picture as it is on disk, faces and all.
+    pub fn copy_whole(&mut self, ask: CopyAsk, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         self.copying = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let png = cx
@@ -8674,6 +8694,7 @@ impl MezzotintApp {
 
     /// The toast, floating over the content column's foot, while one shows.
     fn toast_slot(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        type OnClick = Box<dyn Fn(&gpui_kit::ClickEvent, &mut Window, &mut App)>;
         let t = self.toast.as_ref()?;
         let id = t.undo.filter(|id| self.undo.top() == Some(*id));
         let settled = t.settled.clone();
@@ -8684,13 +8705,21 @@ impl MezzotintApp {
                 _ => {}
             })
         });
-        let on_downloads = t
-            .show_downloads
-            .then(|| cx.listener(|app, _, _, cx| app.go(Screen::Downloads, cx)));
+        let action: Option<(_, _, OnClick)> = if let Some(ask) = t.copy_anyway.clone() {
+            let go = cx.listener(move |app, _, _, cx| {
+                app.toast = None;
+                app.copy_whole(ask.clone(), cx);
+            });
+            Some(("toast-copy-anyway", "Copy anyway", Box::new(go)))
+        } else {
+            let go = cx.listener(|app, _, _, cx| app.go(Screen::Downloads, cx));
+            t.show_downloads
+                .then(|| ("toast-downloads", "Show in Downloads", Box::new(go) as OnClick))
+        };
         Some(chrome::toast(
             t.text.clone(),
             on_undo,
-            on_downloads,
+            action,
             cx.listener(|app, _, _, cx| {
                 app.toast = None;
                 cx.notify();

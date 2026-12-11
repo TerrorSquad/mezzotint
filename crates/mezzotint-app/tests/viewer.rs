@@ -353,9 +353,9 @@ fn png(w: u32, h: u32) -> Vec<u8> {
 
 #[test]
 fn huge_picture_is_downscaled() {
-    let img = decode_full(png(9000, 100)).unwrap();
+    let img = decode_full(png(9000, 100), &|_| {}).unwrap();
     assert_eq!(image_size(&img), (8192, 91));
-    let small = decode_full(png(300, 200)).unwrap();
+    let small = decode_full(png(300, 200), &|_| {}).unwrap();
     assert_eq!(image_size(&small), (300, 200), "smaller ones stay as they are");
 }
 

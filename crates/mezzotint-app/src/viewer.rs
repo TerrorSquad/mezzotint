@@ -50,8 +50,8 @@ use gpui_kit::{
     Styled as _, StyledImage as _, Subscription, Task, TestSupportExt as _, WeakEntity, Window, anchored, canvas,
     deferred, div, img, linear_color_stop, linear_gradient, px, relative, rems, size,
 };
-use image::DynamicImage;
 use image::imageops::FilterType;
+use image::{DynamicImage, RgbaImage};
 use mezzotint_core::edits::Edit;
 use mezzotint_core::gallery::{is_video, size_label};
 use mezzotint_core::key::KeyState;
@@ -287,7 +287,7 @@ pub struct Viewer {
     /// The orientation each decoded picture in the cache was made with: one that isn't the picture's now is decoded
     /// again, and shows meanwhile.
     /// How each held picture was made: its turn, and for the strip the width it was decoded for.
-    made: HashMap<(usize, Kind), (Orient, u32)>,
+    made: HashMap<(usize, Kind), (Orient, u32, u64)>,
     /// Quick-hide's cover paused the viewer: an animation that starts now starts paused, until the person acts.
     hold_anim: bool,
     /// Pictures whose animation failed: they stay stills, never read and tried again.
@@ -357,15 +357,25 @@ impl Offers for Viewer {
     }
 }
 
-/// Decodes a full-size picture upright, shrunk to fit `MAX_TEXTURE` when bigger. Runs on a background thread.
-pub fn decode_full(bytes: Vec<u8>) -> Result<Arc<RenderImage>, LibraryError> {
-    decode_turned(bytes, Orient::default())
+/// What hides a decode's faces before it is drawn (`face_blur::apply` for its picture), upright and shrunk.
+pub type Hide<'a> = &'a dyn Fn(&mut RgbaImage);
+
+/// Decodes a full-size picture upright, shrunk to fit `MAX_TEXTURE` when bigger, its faces hidden by `hide`. Runs on
+/// a background thread.
+pub fn decode_full(bytes: Vec<u8>, hide: Hide<'_>) -> Result<Arc<RenderImage>, LibraryError> {
+    decode_turned(bytes, Orient::default(), hide)
 }
 
 /// `decode_full`, then turned and mirrored by hand as `o` says (after the shrink, so there is less to turn).
-pub fn decode_turned(bytes: Vec<u8>, o: Orient) -> Result<Arc<RenderImage>, LibraryError> {
-    let img = fit_texture(decode_oriented(bytes)?);
-    Ok(render_image(oriented(img.into_rgba8(), o)))
+pub fn decode_turned(bytes: Vec<u8>, o: Orient, hide: Hide<'_>) -> Result<Arc<RenderImage>, LibraryError> {
+    Ok(turned(fit_texture(decode_oriented(bytes)?), o, hide))
+}
+
+/// An upright picture hidden by `hide`, then turned as `o` says, ready to draw.
+fn turned(img: DynamicImage, o: Orient, hide: Hide<'_>) -> Arc<RenderImage> {
+    let mut img = img.into_rgba8();
+    hide(&mut img);
+    render_image(oriented(img, o))
 }
 
 pub(crate) fn fit_texture(img: DynamicImage) -> DynamicImage {
@@ -437,8 +447,8 @@ pub fn strip_pixels(listed: Option<(u32, u32)>, width: u32) -> u64 {
 
 /// A strip picture: the full size shrunk to at most `width` wide (and `MAX_TEXTURE` tall) as the strip draws it,
 /// then turned as `o` says. Runs on a background thread.
-pub fn decode_strip(bytes: Vec<u8>, o: Orient, width: u32) -> Result<Arc<RenderImage>, LibraryError> {
-    Ok(strip_of(decode_oriented(bytes)?, o, width))
+pub fn decode_strip(bytes: Vec<u8>, o: Orient, width: u32, hide: Hide<'_>) -> Result<Arc<RenderImage>, LibraryError> {
+    Ok(strip_of(decode_oriented(bytes)?, o, width, hide))
 }
 
 /// A picture only a decoder plugin reads (ADR 0025): through the library's decoders at most `max_side` on a side
@@ -467,7 +477,7 @@ pub fn read_by_plugin(lib: &OpenLibrary, file: &str) -> Option<String> {
     lib.decoders()?.route(file, &[]).map(|r| r.plugin_name)
 }
 
-fn strip_of(img: DynamicImage, o: Orient, width: u32) -> Arc<RenderImage> {
+fn strip_of(img: DynamicImage, o: Orient, width: u32, hide: Hide<'_>) -> Arc<RenderImage> {
     // the box before the turn, so the turned picture is at most `width` wide
     let (bw, bh) = o.dims((width.max(1), MAX_TEXTURE));
     let img = if img.width() > bw || img.height() > bh {
@@ -475,11 +485,12 @@ fn strip_of(img: DynamicImage, o: Orient, width: u32) -> Arc<RenderImage> {
     } else {
         img
     };
-    render_image(oriented(img.into_rgba8(), o))
+    turned(img, o, hide)
 }
 
-/// A decode: the picture, its animation format when it is one, and how it was made (its turn, the strip width).
-type Made = (Arc<RenderImage>, Option<Format>, (Orient, u32));
+/// A decode: the picture, its animation format when it is one, and how it was made (its turn, the strip width, the
+/// face blur key it was drawn under).
+type Made = (Arc<RenderImage>, Option<Format>, (Orient, u32, u64));
 
 /// A decoded image's size in pixels.
 #[must_use]
@@ -932,14 +943,30 @@ impl Viewer {
         self.orients.get(&i).copied().unwrap_or_default()
     }
 
+    /// The face blur key picture `i` draws under now (`face_blur::key`; 0 when it isn't hidden).
+    fn face_key(&self, i: usize) -> u64 {
+        self.items
+            .get(i)
+            .map_or(0, |(g, p)| crate::face_blur::key(&self.lib, g, &p.file))
+    }
+
+    /// A decode that may be drawn now: never one made unhidden for a picture now hidden (ADR 0038).
+    fn drawable(&self, key: &(usize, Kind)) -> Option<&Arc<RenderImage>> {
+        let made = self.made.get(key).map_or(0, |m| m.2);
+        self.cache
+            .get(key)
+            .filter(|_| crate::face_blur::drawable(made, self.face_key(key.0)))
+    }
+
     /// The picture at `key` is decoded and made the way it is turned now; in the strip, for about its width now (a
     /// strip that grew wider, full screen, decodes again rather than show its pictures upscaled).
     fn fresh(&self, key: &(usize, Kind)) -> bool {
-        let Some(&(turn, width)) = self.made.get(key) else {
+        let Some(&(turn, width, face)) = self.made.get(key) else {
             return false;
         };
         self.cache.contains(key)
             && turn == self.orient(key.0)
+            && face == self.face_key(key.0)
             && (key.1 != Kind::Strip || u64::from(width) * 10 >= u64::from(self.strip_px()) * 9)
     }
 
@@ -1255,6 +1282,13 @@ impl Viewer {
 
     /// Lets go of decodes nobody wants (paused, of held pictures too) and starts the wanted ones, nearest first, at
     /// most `max_in_flight` at a time; the rest start as these end.
+    /// A gallery's face blur changed (turned on or off, a look landed, an area added or removed): what is on show
+    /// decodes again under its new hiding.
+    pub fn faces_changed(&mut self, cx: &mut Context<Self>) {
+        self.load(cx);
+        cx.notify();
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
         let want = self.wanted();
         self.loads.retain(|k, _| want.contains(k));
@@ -1285,32 +1319,43 @@ impl Viewer {
             let got = cx
                 .background_spawn(async move {
                     decodes.fetch_add(1, Ordering::SeqCst);
-                    match key.1 {
+                    // the faces of a blurred gallery hidden before the frame is uploaded (ADR 0038)
+                    let face = std::sync::atomic::AtomicU64::new(0);
+                    let hide = |img: &mut RgbaImage| {
+                        face.store(crate::face_blur::apply(&lib, &gallery, &file, img), Ordering::SeqCst);
+                    };
+                    let made = match key.1 {
                         Kind::Full => {
                             let bytes = lib.picture_bytes(&gallery, &file)?;
                             // at the texture's fit: the viewer never draws more than that
                             if let Some(img) = plugin_decoded(&lib, &file, &bytes, Some(MAX_TEXTURE)) {
-                                return Ok((render_image(oriented(fit_texture(img?).into_rgba8(), turn)), None));
+                                (turned(fit_texture(img?), turn, &hide), None)
+                            } else {
+                                // a blurred gallery's animation stays a still: its frames would be drawn unhidden
+                                let format = (crate::face_blur::key(&lib, &gallery, &file) == 0)
+                                    .then(|| animated(&bytes))
+                                    .flatten();
+                                (decode_turned(bytes, turn, &hide)?, format)
                             }
-                            let format = animated(&bytes);
-                            Ok((decode_turned(bytes, turn)?, format))
                         }
                         Kind::Thumb => {
                             let bytes = lib.thumbnail(&gallery, &file, ThumbSize::Double)?;
-                            Ok((render_image(oriented(decode_oriented(bytes)?.into_rgba8(), turn)), None))
+                            (turned(decode_oriented(bytes)?, turn, &hide), None)
                         }
                         Kind::Strip => {
                             let bytes = lib.picture_bytes(&gallery, &file)?;
                             if let Some(img) = plugin_decoded(&lib, &file, &bytes, Some(MAX_TEXTURE)) {
-                                return Ok((strip_of(img?, turn, width), None));
+                                (strip_of(img?, turn, width, &hide), None)
+                            } else {
+                                (decode_strip(bytes, turn, width, &hide)?, None)
                             }
-                            Ok((decode_strip(bytes, turn, width)?, None))
                         }
-                    }
+                    };
+                    Ok::<_, LibraryError>((made.0, made.1, face.load(Ordering::SeqCst)))
                 })
                 .await;
             let _ = this.update(cx, |v, cx| {
-                v.loaded(key, got.map(|(img, f)| (img, f, (turn, width))), cx);
+                v.loaded(key, got.map(|(img, f, face)| (img, f, (turn, width, face))), cx);
             });
         })
     }
@@ -1378,7 +1423,7 @@ impl Viewer {
             .and_then(|a| a.frames.shown())
             .map(|(image, _)| image)
             .or_else(|| self.full())
-            .or_else(|| self.cache.get(&(self.index, Kind::Thumb)).cloned())
+            .or_else(|| self.drawable(&(self.index, Kind::Thumb)).cloned())
     }
 
     /// What's painted for the current picture now, a test hook.
@@ -1388,7 +1433,7 @@ impl Viewer {
     }
 
     fn full(&self) -> Option<Arc<RenderImage>> {
-        self.cache.get(&(self.index, Kind::Full)).cloned()
+        self.drawable(&(self.index, Kind::Full)).cloned()
     }
 
     fn dims(&self) -> Option<(u32, u32)> {
@@ -1558,7 +1603,10 @@ impl Viewer {
     }
 
     fn anim_here(&self) -> Option<&Anim> {
-        self.anim.as_ref().filter(|a| a.index == self.index)
+        // a hidden picture's frames are never drawn: its still, hidden, shows instead
+        self.anim
+            .as_ref()
+            .filter(|a| a.index == self.index && self.face_key(a.index) == 0)
     }
 
     /// The animation's frame on screen (from 0), when the picture on screen animates.
@@ -2950,10 +2998,10 @@ impl Viewer {
     fn stage(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (gallery, p) = self.item().clone();
         let content = if self.mode == Mode::Strip {
-            let (seq, cache) = (&self.sequence, &self.cache);
+            let seq = &self.sequence;
             self.reading
                 .element(
-                    |pos| cache.get(&(seq.at(pos), Kind::Strip)).cloned(),
+                    |pos| self.drawable(&(seq.at(pos), Kind::Strip)).cloned(),
                     |image| self.picture(image),
                 )
                 .into_any_element()
@@ -3123,9 +3171,8 @@ impl Viewer {
                 }
             };
             let image = self
-                .cache
-                .get(&(j, Kind::Full))
-                .or_else(|| self.cache.get(&(j, Kind::Thumb)))
+                .drawable(&(j, Kind::Full))
+                .or_else(|| self.drawable(&(j, Kind::Thumb)))
                 .cloned();
             let Some((image, (w, h))) = image.zip(self.dims_of(j)) else {
                 // a video, a page that didn't open or is still decoding: a panel in its half, as the strip has

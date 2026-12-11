@@ -620,7 +620,12 @@ impl DuplicatesView {
                         let decoded = lib
                             .thumbnail(g, f, Size::Double)
                             .ok()
-                            .and_then(|b| image::load_from_memory_with_format(&b, image::ImageFormat::WebP).ok());
+                            .and_then(|b| image::load_from_memory_with_format(&b, image::ImageFormat::WebP).ok())
+                            .map(|i| {
+                                let mut i = i.into_rgba8();
+                                crate::face_blur::apply(&lib, g, f, &mut i);
+                                image::DynamicImage::ImageRgba8(i)
+                            });
                         // 20 px across, as the grids' placeholders: drawn big, it shows only a blur of colours
                         let blurred = decoded
                             .as_ref()

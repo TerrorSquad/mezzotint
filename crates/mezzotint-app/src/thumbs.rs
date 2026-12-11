@@ -7,7 +7,7 @@ use image::{Frame, ImageFormat, RgbaImage};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::paths::LibraryError;
 use mezzotint_core::thumbs::Size;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -59,6 +59,9 @@ pub struct Thumbs {
     full_bytes: usize,
     budget: usize,
     placeholders: Lru<Item, Arc<RenderImage>>,
+    /// The face blur key each cached image was drawn under (`face_blur::key`), by (item, full): a stale one loads
+    /// again, and one drawn unhidden is never shown for a picture now hidden.
+    made: HashMap<(Item, bool), u64>,
     queue: VecDeque<Item>,
     in_flight: HashSet<Item>,
     // ponytail: every error sticks until the library is reopened (a new Thumbs); retry I/O errors if that bites
@@ -73,9 +76,9 @@ pub struct Thumbs {
     pub peak_in_flight: usize,
     #[cfg(feature = "test-support")]
     jobs: Option<Arc<AtomicUsize>>,
-    /// Loaded thumbnails held back until the last job ends (only with `QaKnobs`): (item, image, full).
+    /// Loaded thumbnails held back until the last job ends (only with `QaKnobs`): (item, image, face blur key, full).
     #[cfg(feature = "test-support")]
-    held: Vec<(Item, Arc<RenderImage>, bool)>,
+    held: Vec<(Item, Arc<RenderImage>, u64, bool)>,
 }
 
 /// One thumbnail, made if needed and decoded to the BGRA GPUI wants. Runs on a background thread.
@@ -88,17 +91,17 @@ pub fn double(widest: f32, scale: f32) -> bool {
     widest * scale > normal
 }
 
-fn load(
-    lib: &OpenLibrary,
-    (gallery, file): &Item,
-    size: Size,
-    loads: &AtomicUsize,
-) -> Result<Arc<RenderImage>, LibraryError> {
+/// A loaded thumbnail and the face blur key it was drawn under.
+type Loaded = (Arc<RenderImage>, u64);
+
+fn load(lib: &OpenLibrary, (gallery, file): &Item, size: Size, loads: &AtomicUsize) -> Result<Loaded, LibraryError> {
     loads.fetch_add(1, Ordering::SeqCst);
     let bytes = lib.thumbnail(gallery, file, size)?;
-    let img = image::load_from_memory_with_format(&bytes, ImageFormat::WebP)
-        .map_err(|_| LibraryError::NoPreview(file.clone()))?;
-    Ok(render_image(img.into_rgba8()))
+    let mut img = image::load_from_memory_with_format(&bytes, ImageFormat::WebP)
+        .map_err(|_| LibraryError::NoPreview(file.clone()))?
+        .into_rgba8();
+    let key = crate::face_blur::apply(lib, gallery, file, &mut img);
+    Ok((render_image(img), key))
 }
 
 /// Bytes of an image's decoded pixels.
@@ -132,6 +135,7 @@ impl Thumbs {
             full_bytes: 0,
             budget: FULL_BUDGET,
             placeholders: Lru::new(placeholders),
+            made: HashMap::new(),
             queue: VecDeque::new(),
             in_flight: HashSet::new(),
             failed: HashSet::new(),
@@ -202,6 +206,7 @@ impl Thumbs {
     pub fn take_images(&mut self) -> Vec<Arc<RenderImage>> {
         let mut all = std::mem::take(&mut self.evicted);
         self.full_bytes = 0;
+        self.made.clear();
         all.extend(self.full.drain());
         all.extend(self.placeholders.drain());
         all
@@ -210,9 +215,14 @@ impl Thumbs {
     /// What to paint for this picture now. Marks it as just used.
     pub fn get(&mut self, gallery: &str, file: &str) -> Tile {
         let key = (gallery.to_string(), file.to_string());
-        if let Some(img) = self.full.get(&key) {
+        let now = crate::face_blur::key(&self.lib, gallery, file);
+        let ok = |made: &HashMap<(Item, bool), u64>, full| {
+            made.get(&(key.clone(), full))
+                .is_some_and(|m| crate::face_blur::drawable(*m, now))
+        };
+        if let Some(img) = self.full.get(&key).filter(|_| ok(&self.made, true)) {
             Tile::Ready(img.clone())
-        } else if let Some(img) = self.placeholders.get(&key) {
+        } else if let Some(img) = self.placeholders.get(&key).filter(|_| ok(&self.made, false)) {
             Tile::Placeholder(img.clone())
         } else if self.failed.contains(&key) {
             Tile::NoPreview
@@ -223,7 +233,12 @@ impl Thumbs {
 
     /// The 20 px placeholder alone, even when the full thumbnail is ready (thumbnail blur). Marks it as just used.
     pub fn placeholder(&mut self, gallery: &str, file: &str) -> Option<Arc<RenderImage>> {
-        self.placeholders.get(&(gallery.to_string(), file.to_string())).cloned()
+        let key = (gallery.to_string(), file.to_string());
+        let now = crate::face_blur::key(&self.lib, gallery, file);
+        let made = *self.made.get(&(key.clone(), false))?;
+        crate::face_blur::drawable(made, now)
+            .then(|| self.placeholders.get(&key).cloned())
+            .flatten()
     }
 
     /// The grid's wanted pictures this frame, nearest first (`near_to_far`). It replaces the queue, so pictures
@@ -236,10 +251,13 @@ impl Thumbs {
             let _ = window.drop_image(img);
         }
         self.double = double(widest, window.scale_factor());
-        let (full, in_flight, failed) = (&mut self.full, &self.in_flight, &self.failed);
+        let (full, in_flight, failed, made, lib) =
+            (&mut self.full, &self.in_flight, &self.failed, &self.made, &self.lib);
+        // a thumbnail drawn under another face blur key than the picture's now loads again
+        let fresh = |i: &Item| made.get(&(i.clone(), true)) == Some(&crate::face_blur::key(lib, &i.0, &i.1));
         let queue: VecDeque<Item> = wanted
             .into_iter()
-            .filter(|i| !in_flight.contains(i) && !failed.contains(i) && full.get(i).is_none())
+            .filter(|i| !in_flight.contains(i) && !failed.contains(i) && (full.get(i).is_none() || !fresh(i)))
             .collect();
         // held thumbnails (screenshot tests only) are loaded already
         self.queue = queue.into_iter().filter(|i| !self.is_held(i)).collect();
@@ -248,7 +266,7 @@ impl Thumbs {
 
     #[cfg(feature = "test-support")]
     fn is_held(&self, item: &Item) -> bool {
-        self.held.iter().any(|(i, _, full)| *full && i == item)
+        self.held.iter().any(|(i, _, _, full)| *full && i == item)
     }
 
     #[cfg(not(feature = "test-support"))]
@@ -268,7 +286,8 @@ impl Thumbs {
             if let Some(jobs) = &self.jobs {
                 jobs.fetch_add(1, Ordering::Relaxed);
             }
-            let need_placeholder = self.placeholders.get(&item).is_none();
+            let need_placeholder = self.placeholders.get(&item).is_none()
+                || self.made.get(&(item.clone(), false)) != Some(&crate::face_blur::key(&self.lib, &item.0, &item.1));
             let size = if self.double { Size::Double } else { Size::Normal };
             let (lib, loads) = (self.lib.clone(), self.loads.clone());
             cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -291,17 +310,11 @@ impl Thumbs {
 
     /// A job's result: cached (what it evicts waits for the next frame) or remembered as no preview. The job ends
     /// with its full thumbnail or its first error, and the next one starts. Returns whether it loaded.
-    fn done(
-        &mut self,
-        item: &Item,
-        got: Result<Arc<RenderImage>, LibraryError>,
-        full: bool,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    fn done(&mut self, item: &Item, got: Result<Loaded, LibraryError>, full: bool, cx: &mut Context<Self>) -> bool {
         #[cfg(feature = "test-support")]
         let got = match got {
             Ok(img) if self.jobs.is_some() => {
-                self.held.push((item.clone(), img, full));
+                self.held.push((item.clone(), img.0, img.1, full));
                 if full {
                     self.in_flight.remove(item);
                     self.start_jobs(cx);
@@ -312,8 +325,8 @@ impl Thumbs {
             got => got,
         };
         // NoPreview (videos, broken files), Locked or anything else: a tile without a picture, never a panic
-        let ok = if let Ok(img) = got {
-            self.keep(item, img, full);
+        let ok = if let Ok((img, key)) = got {
+            self.keep(item, img, key, full);
             true
         } else {
             self.failed.insert(item.clone());
@@ -336,15 +349,16 @@ impl Thumbs {
             return;
         }
         let mut held = std::mem::take(&mut self.held);
-        held.sort_by(|a, b| (&a.0, a.2).cmp(&(&b.0, b.2)));
-        for (item, img, full) in held {
-            self.keep(&item, img, full);
+        held.sort_by(|a, b| (&a.0, a.3).cmp(&(&b.0, b.3)));
+        for (item, img, key, full) in held {
+            self.keep(&item, img, key, full);
         }
         cx.notify();
     }
 
     /// A loaded thumbnail into its cache; what it evicts leaves the atlas on the next frame.
-    fn keep(&mut self, item: &Item, img: Arc<RenderImage>, full: bool) {
+    fn keep(&mut self, item: &Item, img: Arc<RenderImage>, key: u64, full: bool) {
+        self.made.insert((item.clone(), full), key);
         if full {
             self.full_bytes += bytes(&img);
             let mut out = self.full.insert(item.clone(), img);

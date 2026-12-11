@@ -22,6 +22,7 @@ mod directory;
 mod dock;
 mod downloads;
 mod duplicates;
+mod face_blur;
 mod faces;
 mod filter;
 mod find;

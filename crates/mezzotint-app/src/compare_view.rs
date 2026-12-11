@@ -140,7 +140,10 @@ impl DuplicatesView {
         let lib: Arc<OpenLibrary> = self.lib.clone();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let got = cx
-                .background_spawn(async move { decode_full(lib.picture_bytes(&gallery, &file)?) })
+                .background_spawn(async move {
+                    let hide = |img: &mut image::RgbaImage| _ = crate::face_blur::apply(&lib, &gallery, &file, img);
+                    decode_full(lib.picture_bytes(&gallery, &file)?, &hide)
+                })
                 .await;
             let _ = this.update(cx, |v, cx| {
                 let live = v.compare_generation == generation;
