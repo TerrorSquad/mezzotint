@@ -301,7 +301,11 @@ pub(crate) fn help_links(encryption: bool) -> AnyElement {
 pub const LIBRARY_IS: &str = "A library is a folder where Mezzotint keeps your galleries and pictures. Start a new one in \
                               the folder below, or open one you already have.";
 
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the screen's state, as `MezzotintApp` holds it
+#[allow(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    clippy::fn_params_excessive_bools
+)] // the screen's state, as `MezzotintApp` holds it
 pub fn key_needed(
     data_dir: &Path,
     state: KeyState,
@@ -559,7 +563,7 @@ pub const FORGOT_PASSPHRASE: &str = "Forgot your passphrase? Use the recovery ke
 /// Key needed after an auto-lock: the key field and Unlock, and nothing of the library (no names, no counts). Only a
 /// typed key, or the keychain item the OS checks the person for first, opens it again. **Lost the key?** says where
 /// it may be and how a start offers the delete, never the delete itself (review 2026-12-11 M1).
-#[allow(clippy::too_many_arguments)] // the card's state, as `MezzotintApp` holds it
+#[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)] // the card's state, as `MezzotintApp` holds it
 fn locked(
     input: &Entity<InputState>,
     label: &'static str,

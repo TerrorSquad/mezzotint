@@ -1202,25 +1202,23 @@ fn galleries_more_rows_run(cx: &mut TestAppContext) {
         frames(w.cx);
         assert_eq!(w.place().screen, screen.unwrap(), "{row}");
     }
-    for (row, screen) in [("Import a folder", Some("import"))] {
-        w.enter(&r["galleries"]);
-        let more = everything(w.cx)
-            .into_iter()
-            .find(|c| show(c) == "galleries-more")
-            .unwrap();
-        w.click(&more);
-        frames(w.cx);
-        let c = everything(w.cx)
-            .into_iter()
-            .find(|c| c.kind == Kind::MenuItem && c.label.as_deref() == Some(row))
-            .unwrap_or_else(|| panic!("{row} not in More"));
-        w.click(&c);
-        frames(w.cx);
-        w.answer_prompts();
-        let place = w.place();
-        assert!(!place.overlays.contains(&"menu"), "{row} did nothing: {place:?}");
-        if let Some(screen) = screen {
-            assert_eq!(place.screen, screen, "{row}");
-        }
-    }
+    // Import a folder stays in More
+    let row = "Import a folder";
+    w.enter(&r["galleries"]);
+    let more = everything(w.cx)
+        .into_iter()
+        .find(|c| show(c) == "galleries-more")
+        .unwrap();
+    w.click(&more);
+    frames(w.cx);
+    let c = everything(w.cx)
+        .into_iter()
+        .find(|c| c.kind == Kind::MenuItem && c.label.as_deref() == Some(row))
+        .unwrap_or_else(|| panic!("{row} not in More"));
+    w.click(&c);
+    frames(w.cx);
+    w.answer_prompts();
+    let place = w.place();
+    assert!(!place.overlays.contains(&"menu"), "{row} did nothing: {place:?}");
+    assert_eq!(place.screen, "import", "{row}");
 }

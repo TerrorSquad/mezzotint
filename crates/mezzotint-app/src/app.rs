@@ -4218,7 +4218,7 @@ impl MezzotintApp {
                         .tooltip(label.clone())
                         .accessibility_label("Back")
                         .on_click(move |_, _, cx| {
-                            app.update(cx, |a, cx| a.go_up(cx)).ok();
+                            app.update(cx, MezzotintApp::go_up).ok();
                         })
                         .into_any_element(),
                 );
@@ -7991,7 +7991,7 @@ impl MezzotintApp {
             }))
             .on_action(Self::held(cx, |app, _: &GoTrash, _, cx| app.go(Screen::Trash, cx)))
             .on_action(Self::held(cx, |app, _: &actions::GoSites, _, cx| {
-                app.go(Screen::Sites, cx)
+                app.go(Screen::Sites, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::GoHistory, _, cx| {
                 app.go(Screen::History, cx);
