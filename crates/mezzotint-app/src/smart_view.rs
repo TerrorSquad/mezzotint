@@ -15,7 +15,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, EventEmitter, FocusHandle, FontWeight, InteractiveElement as _,
@@ -600,14 +600,15 @@ impl SmartDialog {
         }
     }
 
-    /// **Match all** / **Match any** (the chosen one filled) and **Edit as text**.
+    /// **Match all** / **Match any** (the chosen one selected) and **Edit as text**.
     fn matching(&self, cx: &mut Context<Self>) -> AnyElement {
         let choice = |id: &'static str, label: &'static str, m: Match, cx: &mut Context<Self>| {
             let b = Button::new(id)
                 .label(label)
                 .small()
                 .on_click(cx.listener(move |v, _, _, cx| v.set_matches(m, cx)));
-            if self.matches == m { b.primary() } else { b.outline() }
+            // the chosen one shows selected, not primary: primary is the dialog's Save
+            b.outline().selected(self.matches == m)
         };
         let galleries = self.place == Place::Galleries;
         div()

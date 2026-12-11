@@ -423,19 +423,13 @@ fn passphrase_rows(
     let buttons: Vec<Button> = match has {
         None => vec![],
         Some(false) => vec![
-            Button::new("passphrase-set")
-                .label("Set a passphrase…")
-                .outline()
+            crate::chrome::row_action("passphrase-set", "Set a passphrase…")
                 .on_click(on(&state, |s, w, cx| s.open(Some(Dialog::Set), w, cx))),
         ],
         Some(true) => vec![
-            Button::new("passphrase-change")
-                .label("Change passphrase…")
-                .outline()
+            crate::chrome::row_action("passphrase-change", "Change passphrase…")
                 .on_click(on(&state, |s, w, cx| s.open(Some(Dialog::Change), w, cx))),
-            Button::new("passphrase-remove")
-                .label("Remove")
-                .ghost()
+            crate::chrome::row_action("passphrase-remove", "Remove…")
                 .on_click(on(&state, |s, w, cx| s.open(Some(Dialog::Remove), w, cx))),
         ],
     };
@@ -456,9 +450,7 @@ fn passphrase_rows(
         .child(div().flex_none().flex().gap_2().children(buttons))
         .into_any_element();
     let show = (has == Some(true)).then(|| {
-        crate::chrome::button("recovery-show", crate::qa::Kind::Button)
-            .label("Show the recovery key…")
-            .ghost()
+        crate::chrome::row_action("recovery-show", "Show the recovery key…")
             .on_click(on(&state, |s, w, cx| s.open(Some(Dialog::ShowKey), w, cx)))
     });
     let fields = Fields {
@@ -891,15 +883,9 @@ fn verify_rows(
         _ => "Opens every file and checks it is what its name says".into(),
     };
     let button = if running.is_some() {
-        Button::new("verify-stop")
-            .label("Stop")
-            .outline()
-            .on_click(verify_on(&state, Verify::stop))
+        crate::chrome::row_action("verify-stop", "Stop").on_click(verify_on(&state, Verify::stop))
     } else {
-        Button::new("verify-run")
-            .label("Verify the library")
-            .outline()
-            .on_click(verify_on(&state, Verify::run))
+        crate::chrome::row_action("verify-run", "Verify the library").on_click(verify_on(&state, Verify::run))
     };
     let row = list_row("row-verify", cx)
         .child(
@@ -918,16 +904,12 @@ fn verify_rows(
         if f.gallery.is_some() {
             if mezzotint_core::gallery::picture_name(&f.file) {
                 buttons.push(
-                    Button::new(("verify-set-aside", i))
-                        .label("Move to Trash")
-                        .ghost()
+                    crate::chrome::row_action(("verify-set-aside", i), "Move to Trash")
                         .on_click(verify_on(&state, move |v, cx| v.set_aside(i, cx))),
                 );
             }
             buttons.push(
-                Button::new(("verify-open", i))
-                    .label("Open gallery")
-                    .ghost()
+                crate::chrome::row_action(("verify-open", i), "Open gallery")
                     .on_click(verify_on(&state, move |v, cx| v.open_gallery(i, cx))),
             );
         }

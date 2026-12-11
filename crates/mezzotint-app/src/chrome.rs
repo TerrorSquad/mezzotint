@@ -223,6 +223,14 @@ pub fn button(id: impl Into<ElementId>, kind: crate::qa::Kind) -> Button {
     Button::new(id)
 }
 
+/// A command on a list row (Retry, Open, Restore, Run now, Grant…): a small outline button with its label, the one
+/// treatment every row's actions share, so none reads as a plain label (review 2026-12-11, K1). Noted for QA like
+/// `button`. A row's commit is never primary: primary is a decision area's default, the one Enter runs.
+#[must_use]
+pub fn row_action(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
+    button(id, crate::qa::Kind::Button).label(label).small().outline()
+}
+
 /// A select named `id` (its element id and the registry's), in place of gpui-kit's per-entity one, and `label` for a
 /// screen reader: a select's placeholder and value say what it holds, not what it is.
 #[must_use]

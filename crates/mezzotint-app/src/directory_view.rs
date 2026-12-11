@@ -180,12 +180,8 @@ impl PluginsView {
 fn entry_row(e: &Entry, offer: Offer, fetching: bool, cx: &mut Context<PluginsView>) -> AnyElement {
     let id = e.id.clone();
     let button = match offer {
-        Offer::Install => Button::new(id_key("directory-install", &e.id))
-            .label("Install…")
-            .primary(),
-        Offer::Update => Button::new(id_key("directory-install", &e.id))
-            .label("Update…")
-            .primary(),
+        Offer::Install => crate::chrome::row_action(id_key("directory-install", &e.id), "Install…"),
+        Offer::Update => crate::chrome::row_action(id_key("directory-install", &e.id), "Update…"),
         Offer::Installed => Button::new(id_key("directory-install", &e.id))
             .label("Installed")
             .ghost()

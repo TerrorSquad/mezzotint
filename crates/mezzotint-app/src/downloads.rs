@@ -1812,10 +1812,7 @@ impl DownloadsView {
         let s = &self.rows[i];
         let button = |name: &'static str, label: &'static str, a: Action, cx: &mut Context<Self>| {
             let id = s.id.clone();
-            Button::new((name, i))
-                .label(label)
-                .outline()
-                .small()
+            chrome::row_action((name, i), label)
                 .on_click(cx.listener(move |v, _, _, cx| v.act(id.clone(), a, cx)))
                 .into_any_element()
         };
@@ -1866,10 +1863,7 @@ impl DownloadsView {
             && let Some(name) = looked.and_then(|t| t.gallery.clone())
         {
             buttons.push(
-                Button::new(("job-open", i))
-                    .label("Open")
-                    .outline()
-                    .small()
+                chrome::row_action(("job-open", i), "Open")
                     .tooltip("Shows the gallery it downloaded into")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(OpenJobGallery(name.clone()))))
                     .into_any_element(),
@@ -1884,6 +1878,7 @@ impl DownloadsView {
                     .label(if watched { "Watching" } else { "Watch" })
                     .accessibility_label(if watched { "Watching" } else { "Watch" })
                     .small()
+                    .outline()
                     .disabled(watched)
                     .on_click(cx.listener(move |v, _, _, cx| v.watch(url.clone(), cx)))
                     .into_any_element(),
@@ -1893,10 +1888,7 @@ impl DownloadsView {
         if !hidden {
             let (id, title) = (s.id.clone(), title_shown_as(s, looked, false));
             buttons.push(
-                chrome::button(("job-log", i), crate::qa::Kind::Button)
-                    .label("Show log")
-                    .ghost()
-                    .small()
+                chrome::row_action(("job-log", i), "Show log")
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(ShowJobLog {
                             id: id.clone(),
@@ -2025,10 +2017,7 @@ impl DownloadsView {
                     .items_center()
                     .gap_1()
                     .child(
-                        Button::new(("folder-open", i))
-                            .label("Check for new")
-                            // the size of the screen's other buttons (Download, Browser button…)
-                            .outline()
+                        chrome::row_action(("folder-open", i), "Check for new")
                             .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
                     )
                     .child(
@@ -2082,7 +2071,8 @@ impl DownloadsView {
             let paste = crate::actions::find("downloads.paste").map_or("", |d| d.label);
             let paste = chrome::action_button("empty-paste", "downloads.paste")
                 .label(paste)
-                .primary()
+                // outline: the box's Download is the screen's one default commit (review 2026-12-11, K7)
+                .outline()
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::FocusAddresses), cx));
             div()
                 .id("empty-downloads")
@@ -2201,10 +2191,7 @@ impl DownloadsView {
         let (warning, muted, border) = (theme.warning, theme.muted, theme.border);
         let rows = lines.into_iter().map(|(text, button)| {
             let button = button.map(|(id, label)| {
-                let b = chrome::button(id, crate::qa::Kind::Button)
-                    .label(label)
-                    .outline()
-                    .small();
+                let b = chrome::row_action(id, label);
                 match id {
                     "attention-sign-ins" => b.on_click(cx.listener(|_, _, _, cx| cx.emit(OpenSignIns))),
                     "attention-show-empty" => {

@@ -3500,7 +3500,8 @@ impl Viewer {
             let path = self.lib.picture_path(gallery, file);
             let open = Button::new("open-video")
                 .label("Open in default player")
-                .primary()
+                // outline: nothing here is a default commit (review 2026-12-11, K7)
+                .outline()
                 .on_click(cx.listener(move |_, _, _, cx| {
                     if let Ok(path) = &path {
                         cx.open_with_system(path);

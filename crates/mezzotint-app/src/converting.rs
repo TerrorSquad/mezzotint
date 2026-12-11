@@ -942,10 +942,7 @@ pub fn open_button(state: &Entity<Dialog>, kind: Kind) -> Button {
         Kind::Encrypt => ("convert-encrypt", "Encrypt this library…"),
         Kind::Rotate => ("convert-rotate", "Rotate the key…"),
     };
-    Button::new(id)
-        .label(label)
-        .outline()
-        .on_click(on(state, move |d, w, cx| d.open(Some(kind), w, cx)))
+    crate::chrome::row_action(id, label).on_click(on(state, move |d, w, cx| d.open(Some(kind), w, cx)))
 }
 
 /// The dialog under its row, while open: the first step (passphrase and places) or the recovery key.

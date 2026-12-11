@@ -30,7 +30,7 @@ do older backups: when that matters, start a new encrypted library and download 
 
 ## The passphrase
 
-**Set a passphrase…**, **Change passphrase…** and **Remove** are on the Security page. A forgotten passphrase
+**Set a passphrase…**, **Change passphrase…** and **Remove…** are on the Security page. A forgotten passphrase
 can't be recovered, but the recovery key still opens the library: press **Use the recovery key** under the field, type the recovery key, then set a new passphrase. **Show the recovery key…** asks
 for the passphrase first; a copied key leaves the clipboard after a minute.
 
