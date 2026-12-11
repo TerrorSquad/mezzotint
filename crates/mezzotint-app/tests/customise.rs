@@ -345,7 +345,7 @@ fn toolbar_fits_full(cx: &mut TestAppContext) {
     view.update(cx, |app, cx| app.go(Screen::Galleries, cx));
     frames(cx);
     all_on_screen(cx, &["select".into(), "galleries-more".into()]);
-    // Downloads' bar (History, Log, Retry all, Send to Mezzotint) and the Log's (a site, Problems only, Copy)
+    // Downloads' bar (History, Log, Retry all, Browser button…) and the Log's (a site, Problems only, Copy)
     view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
     frames(cx);
     let ids = ["downloads-history", "downloads-log", "downloads-retry-all", "send-help"];
@@ -1198,7 +1198,7 @@ fn sidebar_anchors_listed(cx: &mut TestAppContext) {
             "{id} is drawn in the sidebar but not in SIDEBAR_ANCHORS"
         );
     }
-    // Pause downloads shows only with something to pause (or paused): listed, not drawn here
+    // Pause everything shows only with something to pause (or paused): listed, not drawn here
     for id in SIDEBAR_ANCHORS {
         assert!(
             inside.contains(id) || *id == "pause-everything",

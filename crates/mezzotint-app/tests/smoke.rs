@@ -2671,7 +2671,7 @@ fn make_it_yours_screenshots() {
     shot.twins("settings-theme-zed");
 }
 
-/// Downloads with Pause everything on and two downloads waiting: the banner, "Paused (everything)" on their rows
+/// Downloads with Pause everything on and two downloads waiting: the banner, "Paused" on their rows
 /// (`downloads-paused.png`), light and dark.
 #[test]
 fn downloads_paused_screenshot() {

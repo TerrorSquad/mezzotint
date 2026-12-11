@@ -101,7 +101,7 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
     ),
     (
         "app.pause_everything",
-        "the sidebar's Pause downloads shows only while downloads run; the fixture has none (pause.rs)",
+        "the sidebar's Pause everything shows only while downloads run; the fixture has none (pause.rs)",
     ),
     (
         "downloads.clear_finished",

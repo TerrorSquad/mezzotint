@@ -75,10 +75,10 @@ impl Entry {
     }
 }
 
-/// The status line: "Paused", what runs and waits, or "Nothing downloading".
+/// The status line: "Everything paused", what runs and waits, or "Nothing downloading".
 fn status(s: &TrayState) -> String {
     match (s.paused_all, s.running, s.waiting) {
-        (true, ..) => "Paused".into(),
+        (true, ..) => crate::app::PAUSED_LABEL.into(),
         (false, 0, 0) => "Nothing downloading".into(),
         (false, 0, w) => format!("{w} waiting"),
         (false, r, 0) => format!("Downloading {r}"),

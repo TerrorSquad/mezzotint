@@ -42,7 +42,7 @@ and 06:00, once an hour, up to ten times. All of this can be slowed further in
 
 ## Send to Mezzotint
 
-On Downloads, press **Send to Mezzotint**, then **Copy bookmarklet**, and paste it as a bookmark's address. On a
+On Downloads, press **Browser button…**, then **Copy bookmarklet**, and paste it as a bookmark's address. On a
 gallery the bookmark sends that gallery; on a page of galleries, every gallery link that looks like **Gallery links
 look like**; on a favourites folder, the folder. What arrives waits on Downloads with a tick beside each address:
 nothing downloads until you press **Download**.
@@ -59,6 +59,7 @@ pictures that failed or waited, and pictures lost on disk. A picture you moved t
 
 ## Pause everything
 
-**Pause downloads**, the switch at the foot of the sidebar (also in the Downloads menu, the tray and the palette),
+**Pause everything**, the switch at the foot of the sidebar (also in the Downloads menu, the tray and the palette),
 holds every download, Find read and watched check, and is remembered after a restart. Pictures under way finish;
-nothing new starts. **Resume** lets them go.
+nothing new starts. While it is on, the sidebar, the tray and Downloads say **Everything paused**, and waiting
+downloads say Paused. **Resume** lets them go.

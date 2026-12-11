@@ -498,8 +498,8 @@ sleep 2
 grep -q '"pauseAll": *true' "$data/mezzotint/prefs.json" || { echo "xvfb: the panic didn't save Pause everything" >&2; exit 1; }
 xdotool mousemove 700 700
 shot x-paused.png 2
-# (the entry is named Pause downloads; it resumes too)
-palette "pause downloads"
+# (the entry is named Pause everything; it resumes too)
+palette "pause everything"
 sleep 1
 grep -q '"pauseAll": *true' "$data/mezzotint/prefs.json" && { echo "xvfb: Resume everything wasn't saved" >&2; exit 1; }
 xdotool key ctrl+comma

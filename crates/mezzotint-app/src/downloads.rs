@@ -154,17 +154,17 @@ pub struct Details {
 impl EventEmitter<JobEnded> for DownloadsView {}
 
 /// What Find its galleries says when a page lists none.
-pub const NONE_FOUND: &str = "No galleries found on that page. Set \"Gallery links look like\" under Send to \
-    Mezzotint, or add a site definition.";
+pub const NONE_FOUND: &str = "No galleries found on that page. Set \"Gallery links look like\" under Browser \
+    button…, or add a site definition.";
 
 /// A list of addresses with none in it.
 pub const NO_ADDRESSES: &str = "No web addresses in that file.";
 /// A queued or running download's line outside the download hours.
 pub const WAITING_HOURS: &str = "Waiting for download hours";
 /// A queued or running download's line while Pause everything is on.
-pub const PAUSED_ALL: &str = "Paused (everything)";
+pub const PAUSED_ALL: &str = "Paused";
 /// The banner over Downloads while Pause everything is on.
-pub const PAUSED_BANNER: &str = "Everything is paused";
+pub const PAUSED_BANNER: &str = crate::app::PAUSED_LABEL;
 
 /// The Watching line while nothing is watched and a download has finished.
 pub const WATCH_HINT: &str = "Watch a finished download to check it for new pictures.";
@@ -1297,11 +1297,12 @@ impl DownloadsView {
         cx.notify();
     }
 
-    /// The toolbar's "Send to Mezzotint": opens and closes the bookmarklet help.
+    /// The toolbar's **Browser button…**: opens and closes the help about the Send to Mezzotint bookmarklet.
     fn send_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let button = crate::chrome::button("send-help", crate::qa::Kind::Button)
             .icon(IconName::Link)
-            .label("Send to Mezzotint")
+            .label("Browser button…")
+            .tooltip("A bookmark that sends the page you're on to Mezzotint")
             .outline()
             .selected(self.send != SendSection::Closed)
             .on_click(cx.listener(|v, _, _, cx| {
@@ -1315,7 +1316,7 @@ impl DownloadsView {
         crate::showme::anchor("send-to-mezzotint", button).into_any_element()
     }
 
-    /// The bookmarklet help and Copy, as a card under the toolbar while "Send to Mezzotint" is open.
+    /// The bookmarklet help and Copy, as a card under the toolbar while **Browser button…** is open.
     fn send_section(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.send == SendSection::Closed {
             return None;
@@ -2026,7 +2027,7 @@ impl DownloadsView {
                     .child(
                         Button::new(("folder-open", i))
                             .label("Check for new")
-                            // the size of the screen's other buttons (Download, Send to Mezzotint)
+                            // the size of the screen's other buttons (Download, Browser button…)
                             .outline()
                             .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
                     )

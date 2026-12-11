@@ -1006,7 +1006,7 @@ table! {
         "Copy picture",
         "Puts the one picked picture on the clipboard; from an encrypted library it leaves again after a minute.";
     "app.pause_everything" => PauseEverything, Everywhere, None, [], Some(IconName::Pause),
-        "Pause downloads", "Pauses every download, site read and subscription check until you resume them, or \
+        "Pause everything", "Pauses every download, site read and subscription check until you resume them, or \
         resumes them.";
     // macOS only: elsewhere the root never handles it, so the palette and the Privacy popover leave it out
     "app.hide_from_sharing" => ToggleHideSharing, Everywhere, None, [], Some(IconName::ScreenShareOff),

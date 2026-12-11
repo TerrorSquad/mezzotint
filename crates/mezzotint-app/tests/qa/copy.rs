@@ -101,6 +101,10 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Plugins", "a place"),
     ("Plugin directory", "a place: the Plugins screen's tab"),
     ("Keyboard shortcuts", "a place: the cheat-sheet"),
+    (
+        "Browser button…",
+        "opens the card about the browser bookmark that sends pages to Mezzotint",
+    ),
     ("Filter", "on/off: the filter bar"),
     ("More", "a menu button"),
     ("Menu", "a menu button: the ☰ at the sidebar's foot on Linux"),

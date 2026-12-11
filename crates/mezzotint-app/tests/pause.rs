@@ -211,8 +211,8 @@ fn pause_switch_flow(cx: &mut TestAppContext) {
     assert_eq!(paused(&view, cx), (false, false));
 }
 
-/// The sidebar shows Pause downloads only while it matters: nothing downloading, no switch; a waiting download, the
-/// switch; paused, "Downloads paused" with Resume (the same id, so it turns the pause off) even with nothing left.
+/// The sidebar shows Pause everything only while it matters: nothing downloading, no switch; a waiting download, the
+/// switch; paused, "Everything paused" with Resume (the same id, so it turns the pause off) even with nothing left.
 #[gpui_kit::test]
 fn pause_shown_only_when_relevant(cx: &mut TestAppContext) {
     let f = fixture();
@@ -230,7 +230,7 @@ fn pause_shown_only_when_relevant(cx: &mut TestAppContext) {
     assert_eq!(paused(&view, cx), (false, false), "Resume");
     assert!(!shown(cx, "pause-everything"));
 
-    // a finished download is nothing to pause; a watched site is: the switch, labelled Pause downloads
+    // a finished download is nothing to pause; a watched site is: the switch, labelled Pause everything
     let engine = dl(&view, cx);
     assert!(engine.add(&[f.site.url("/g/first-2-800-0")])[0].is_ok());
     assert!(engine.wait_idle(Duration::from_secs(10)));
@@ -246,7 +246,7 @@ fn pause_shown_only_when_relevant(cx: &mut TestAppContext) {
     frame(cx);
     assert!(shown(cx, "pause-everything"), "a site is watched");
     assert!(!shown(cx, "downloads-paused"));
-    assert_eq!(actions::find("app.pause_everything").unwrap().label, "Pause downloads");
+    assert_eq!(actions::find("app.pause_everything").unwrap().label, "Pause everything");
 }
 
 /// With no library open (Key needed) Pause everything is refused: the palette doesn't offer it, and a call changes

@@ -189,16 +189,16 @@ for theme in light dark; do
   shot security 2
   at "${nav_downloads[@]}"
   shot downloads 3
-  # Pause everything from the palette: the banner and "Paused (everything)" on the rows; the same entry resumes, so
+  # Pause everything from the palette: the banner and "Paused" on the rows; the same entry resumes, so
   # the Watch click below finds the layout it expects
   xdotool key ctrl+k
   sleep 1
-  xdotool type --delay 20 "pause downloads"
+  xdotool type --delay 20 "pause everything"
   xdotool key Return
   shot downloads-paused 2
   xdotool key ctrl+k
   sleep 1
-  xdotool type --delay 20 "pause downloads"
+  xdotool type --delay 20 "pause everything"
   xdotool key Return
   sleep 1
   # Watch a finished download from its row: it joins the Watching section
