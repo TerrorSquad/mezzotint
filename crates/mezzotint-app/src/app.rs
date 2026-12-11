@@ -8818,7 +8818,7 @@ impl MezzotintApp {
             }
             return div()
                 .size_full()
-                .child(privacy::cover(&actions::keys_for("app.quick_hide", window), cx))
+                .child(privacy::cover(cx))
                 .children(watch)
                 .into_any_element();
         }

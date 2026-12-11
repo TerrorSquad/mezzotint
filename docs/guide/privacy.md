@@ -2,8 +2,8 @@
 
 ## Quick-hide
 
-Press the backtick key (`` ` ``) and a cover hides everything at once, with nothing of the library on it but the
-time and the key that lifts it. Press it again to come back exactly where you were. **Hide now** at the foot of the
+Press the backtick key (`` ` ``) and a cover hides everything at once, with nothing on it but the time: no name and
+no hint of the key. Press the backtick again to come back exactly where you were. **Hide now** at the foot of the
 sidebar does the same. To use F9 instead, change **Quick-hide key** on the Privacy page of Settings; in a text field
 the backtick types, F9 hides from anywhere. The window's title is always Mezzotint.
 
@@ -32,8 +32,8 @@ too. While they show, **Unhide** shows one for good.
 ## Safe mode
 
 Turn on **Safe mode** in the sidebar's Privacy menu and only galleries marked safe show, everywhere, until you turn
-it off; the library remembers it. To mark galleries, turn it off, pick them and choose **Mark as safe**. A hidden
-gallery never shows in safe mode.
+it off; the library remembers it. While it is on, the sidebar says **Safe mode is on**. To mark galleries, turn it
+off, pick them and choose **Mark as safe**. A hidden gallery never shows in safe mode.
 
 ## Screen sharing
 

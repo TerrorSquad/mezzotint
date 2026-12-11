@@ -857,10 +857,10 @@ fn panic_during_refused_conversion_pauses_plain(cx: &mut TestAppContext) {
     assert_eq!(picture_hits(&f), before, "nothing fetched after the panic");
 }
 
-/// The panic's cover says, quietly, how to lift it (and nothing of the library); lifted, the Locked card says the
-/// panic key locked it, not that Mezzotint "locked itself".
+/// The panic's cover draws only the clock: no hint of the key, no name, nothing of the library; lifted, the Locked
+/// card says the panic key locked it, not that Mezzotint "locked itself".
 #[gpui_kit::test]
-fn panic_cover_hint_and_cause(cx: &mut TestAppContext) {
+fn panic_cover_bare_and_cause(cx: &mut TestAppContext) {
     use gpui_kit::base::test_support::{begin_frame, texts};
     let f = fixture(Some(K1));
     let (view, cx) = open(cx, &f, true);
@@ -873,14 +873,9 @@ fn panic_cover_hint_and_cause(cx: &mut TestAppContext) {
             texts(window).iter().map(|t| t.text().to_string()).collect::<Vec<_>>()
         })
     };
-    let hint = cx.update(|window, _| mezzotint_app::actions::keys_for("app.quick_hide", window));
-    let key = mezzotint_app::actions::key_name(hint.split_whitespace().next().unwrap());
     let shown = painted(cx);
-    // "Press", the key as a keycap, "to show Mezzotint"
-    assert!(
-        shown.contains(&key) && shown.iter().any(|t| t == "to show Mezzotint"),
-        "the cover names the way back: {shown:?}"
-    );
+    // the clock is plain text, not a labelled one: nothing labelled is drawn
+    assert!(shown.is_empty(), "nothing but the clock: {shown:?}");
     view.update(cx, MezzotintApp::toggle_hidden);
     frames(cx);
     let shown = painted(cx);

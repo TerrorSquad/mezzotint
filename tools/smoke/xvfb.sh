@@ -117,8 +117,8 @@ shot() { sleep "${2:-3}"; import -window root "$out/$1"; }
 # Where things are in the 1280x800 window: the sidebar is 14.5 rem at the 14 px rem (203 px), each screen's
 # toolbar 48 px tall, the grids below it. Galleries, Downloads and Settings are reached by their keys (Ctrl+1, Ctrl+3,
 # Ctrl+,) and Hide again, Safe mode, Start over and the tours from the palette, so the sidebar's rows can move; the
-# sidebar's rows under their Library, Get and Tidy labels, its foot two rows (the ☰ beside Find anything, then
-# Privacy, the sharing switch, ? and the gear)
+# sidebar's rows under their Library, Get and Tidy labels, its foot two rows (Find anything, then the ☰, Privacy,
+# Hide now, ? and the gear), with Safe mode's or a reveal's row above it while on
 card=(380 150)      # the first gallery card
 tile=(310 150)      # the first picture tile
 tile2=(480 150)     # the second
