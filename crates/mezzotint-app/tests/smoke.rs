@@ -944,15 +944,6 @@ fn locked_and_first_run_screens() {
     shot.frames();
     shot.twins("key-needed-recovery");
 
-    let home = d.path().join("first-run");
-    std::fs::create_dir_all(&home).unwrap();
-    let mut shot = Shot::start(env(&home, &[])).unwrap();
-    assert!(matches!(
-        shot.app.read_with(&shot.cx, |app, _| app.screen.clone()),
-        Screen::ChooseFolder { .. }
-    ));
-    shot.twins("choose-folder");
-
     let empty = library(&d.path().join("empty"), None, &[]);
     let mut shot = Shot::start(env(d.path(), &[("DATA_DIR", empty.to_str().unwrap())])).unwrap();
     shot.act(|app, _| app.prefs.welcomed = false);
@@ -988,6 +979,58 @@ fn locked_and_first_run_screens() {
 }
 
 /// Selecting galleries, a playing slideshow and the middle of a fade, drawn by the real renderer.
+/// The start screen (M42): a first start, a remembered library that isn't there, and Switch library… with recent
+/// libraries (an encrypted one's path hidden). Every path is under one fixed folder, so the pixels hold.
+#[test]
+fn start_screenshots() {
+    let root = std::env::temp_dir().join("mezzotint-smoke-start");
+    let _ = std::fs::remove_dir_all(&root);
+    let first = root.join("first");
+    std::fs::create_dir_all(&first).unwrap();
+    let Some(mut shot) = Shot::start(env(&first, &[])) else {
+        return;
+    };
+    assert!(matches!(
+        shot.app.read_with(&shot.cx, |app, _| app.screen.clone()),
+        Screen::Start(_)
+    ));
+    shot.twins("start-first");
+
+    // a library remembered and opened, then gone
+    let home = root.join("missing");
+    let gone = library(&home.join("Pictures/Holiday"), None, &[("alpha", 1)]);
+    let e = env(&home, &[]);
+    let e = |k: &str| e(k);
+    mezzotint_core::paths::remember_data_dir(&e, &gone).unwrap();
+    mezzotint_core::recents::note_opened(&e, &gone, false, 1).unwrap();
+    std::fs::remove_dir_all(gone.parent().unwrap()).unwrap();
+    let mut shot = Shot::start(env(&home, &[])).unwrap();
+    shot.twins("start-missing");
+
+    // three libraries opened before, one encrypted; Switch library… from the open one
+    let home = root.join("recents");
+    // the fixture makes `<dir>/data`: each moved to a name a person would give it
+    let named = |dir: &str, name: &str, key: Option<&str>, gallery: &str| {
+        let made = library(&home.join(dir), key, &[(gallery, 1)]);
+        let to = home.join(name);
+        std::fs::rename(&made, &to).unwrap();
+        to
+    };
+    let open = named("a", "Mezzotint", None, "alpha");
+    welcomed(&open, None);
+    let keyed = named("b", "Private", Some(K1), "beta");
+    let old = named("c", "Old drive copy", None, "gamma");
+    let e = env(&home, &[("DATA_DIR", open.to_str().unwrap())]);
+    {
+        let e = |k: &str| e(k);
+        mezzotint_core::recents::note_opened(&e, &old, false, 1).unwrap();
+        mezzotint_core::recents::note_opened(&e, &keyed, true, 2).unwrap();
+    }
+    let mut shot = Shot::start(e).unwrap();
+    shot.act(MezzotintApp::switch_library);
+    shot.twins("start-recents");
+}
+
 #[test]
 fn slideshow_screenshots() {
     let d = tempfile::tempdir().unwrap();

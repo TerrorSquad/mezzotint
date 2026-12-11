@@ -70,6 +70,7 @@ mod sites_health;
 mod slideshow;
 mod smart;
 mod start_over;
+mod start_screen;
 mod startup;
 mod stats;
 mod suggest;

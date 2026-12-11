@@ -94,8 +94,10 @@ keys = 3
 clicks = 2
 keys = 2
 
+# switch-library (M42 raised clicks 1 -> 2): Switch library… opens the start screen and its recent libraries
+# first, where Open a library… is one click (a recent library is one click too, not walked here).
 [switch-library]
-clicks = 1
+clicks = 2
 keys = 3
 
 [tag-gallery]

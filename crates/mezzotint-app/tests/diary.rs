@@ -192,7 +192,7 @@ fn diary_records_no_text(cx: &mut TestAppContext) {
         "palette",
         "click",
         // screens
-        "choose-folder",
+        "start",
         "key-needed",
         "problem",
         "galleries",

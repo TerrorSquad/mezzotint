@@ -284,7 +284,7 @@ fn tour_not_on_closed_screens(cx: &mut TestAppContext) {
     // Choose folder
     let (view, cx) = start(cx, env(d.path(), &[]));
     frames(cx);
-    assert!(matches!(screen(&view, cx), Screen::ChooseFolder { .. }));
+    assert!(matches!(screen(&view, cx), Screen::Start(_)));
     start_tour(cx, "first-look");
     view.update_in(cx, |app, window, cx| app.start_tour("first-look", window, cx));
     frames(cx);

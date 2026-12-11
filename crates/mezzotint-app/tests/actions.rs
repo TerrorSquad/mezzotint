@@ -261,13 +261,17 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
         if looks {
             view.update(cx, |a, cx| a.set_looks(false, cx));
         }
-        // Switch library… asks for a folder: a second library with the same galleries, so the rest run on
-        if id == "library.switch" {
-            let other = library(&d.path().join("other"), None, &[("alpha", 2), ("beta", 1)]);
-            cx.simulate_path_prompt_response(move |_| Some(vec![other]));
+        // Switch library… opens the start screen over the open library; back to Galleries, so the rest run on
+        let switched = id == "library.switch";
+        if switched {
             frames(cx);
+            assert!(matches!(screen(&view, cx), Screen::Start(_)), "{id} opens the start screen");
         }
         assert_ne!(seen(&view, cx), before, "{id} did something");
+        if switched {
+            view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
+            frames(cx);
+        }
     }
 }
 

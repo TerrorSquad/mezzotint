@@ -8,5 +8,5 @@ click key-lost-delete
 type delete everything
 shot delete-this-library
 click start-over-confirm
-wait choose-folder
-shot choose-folder
+wait start-open
+shot start

@@ -3,6 +3,7 @@ use mezzotint_core::key::{Key, KeyState};
 use mezzotint_core::paths::*;
 use mezzotint_core::sealed::seal;
 use std::collections::HashMap;
+use std::path::Path;
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 const K2: &str = "/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+8=";
@@ -95,4 +96,30 @@ fn locked_library_is_reported() {
     assert!(matches!(at(None), Err(LibraryError::Locked(KeyState::Missing))));
     assert!(matches!(at(Some(&k2)), Err(LibraryError::Locked(KeyState::Wrong))));
     assert!(at(Some(&k1)).is_ok());
+}
+
+#[test]
+fn why_missing_moved_unless_drive_gone() {
+    let none = |_: &Path| false;
+    let all = |_: &Path| true;
+    // not under a removable-drive mount: moved, whatever exists
+    assert_eq!(why_missing(Path::new("/home/a/Pictures/M"), &none), Missing::Moved);
+    for (path, mount) in [
+        ("/media/a/Disk/M", "/media/a/Disk"),
+        ("/run/media/a/Disk/M", "/run/media/a/Disk"),
+        ("/Volumes/Disk/M", "/Volumes/Disk"),
+        ("/mnt/disk/M", "/mnt/disk"),
+    ] {
+        let only_mount_gone = |p: &Path| p != Path::new(mount);
+        assert_eq!(
+            why_missing(Path::new(path), &only_mount_gone),
+            Missing::Unplugged,
+            "{path}"
+        );
+        assert_eq!(why_missing(Path::new(path), &all), Missing::Moved, "{path}");
+    }
+    // a library at a drive's top is the drive's; the folder above a mount point is no drive
+    assert_eq!(why_missing(Path::new("/media/a/Disk"), &none), Missing::Unplugged);
+    assert_eq!(why_missing(Path::new("/media/a"), &none), Missing::Moved);
+    assert_eq!(why_missing(Path::new("/mnt"), &none), Missing::Moved);
 }

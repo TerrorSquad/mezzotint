@@ -81,25 +81,20 @@ fn choose_folder_offers_new_and_existing(cx: &mut TestAppContext) {
     let (view, cx) = start(cx, e.clone());
     let suggestion = d.path().join("Pictures/Mezzotint");
     assert!(!suggestion.exists());
-    assert_eq!(
-        screen(&view, cx),
-        Screen::ChooseFolder {
-            suggestion: suggestion.clone()
-        }
-    );
+    assert!(matches!(screen(&view, cx), Screen::Start(s) if s.suggestion == suggestion));
     frames(cx);
     let text = painted(cx);
     for words in ["Your library", mezzotint_app::screens::LIBRARY_IS] {
         assert!(text.contains(words), "{words}: {text}");
     }
-    assert_eq!(label(cx, "new-library").as_deref(), Some("Start a new library"));
-    assert_eq!(label(cx, "choose-folder").as_deref(), Some("Open a library\u{2026}"));
+    assert_eq!(label(cx, "start-new").as_deref(), Some("Start a new library"));
+    assert_eq!(label(cx, "start-open").as_deref(), Some("Open a library\u{2026}"));
     assert!(
         !text.contains("images/") && !text.contains("Where is your library"),
         "{text}"
     );
-    assert!(exists(cx, "choose-folder") && !exists(cx, "use-folder"));
-    click(cx, "new-library");
+    assert!(exists(cx, "start-open") && !exists(cx, "start-this"));
+    click(cx, "start-new");
     assert!(suggestion.is_dir(), "the suggested folder was made");
     assert_eq!(screen(&view, cx), Screen::Galleries);
     assert!(view.read_with(cx, |a, _| a.welcome_shown()), "a new library's welcome");
@@ -109,16 +104,12 @@ fn choose_folder_offers_new_and_existing(cx: &mut TestAppContext) {
     );
     // the same folder offered again (as after Start over): it holds a library now, so it is one to open
     view.update(cx, |a, cx| {
-        a.go(
-            Screen::ChooseFolder {
-                suggestion: suggestion.clone(),
-            },
-            cx,
-        );
+        let s = a.start(None, true, suggestion.clone());
+        a.go(s, cx);
     });
     frames(cx);
-    assert!(exists(cx, "use-folder") && !exists(cx, "new-library"));
-    assert_eq!(label(cx, "use-folder").as_deref(), Some("Open this library"));
+    assert!(exists(cx, "start-this") && !exists(cx, "start-new"));
+    assert_eq!(label(cx, "start-this").as_deref(), Some("Open this library"));
     // and a folder that can't be made says so plainly, on the problem card
     let blocked = d.path().join("blocked");
     std::fs::write(&blocked, b"a file, not a folder").unwrap();

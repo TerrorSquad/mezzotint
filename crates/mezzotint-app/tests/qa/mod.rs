@@ -45,7 +45,7 @@ enum Needs {
 /// listed.
 fn needs(screen: &Screen) -> Needs {
     match screen {
-        Screen::ChooseFolder { .. } | Screen::KeyNeeded { .. } | Screen::Problem(_) => Needs::Closed,
+        Screen::Start(_) | Screen::KeyNeeded { .. } | Screen::Problem(_) => Needs::Closed,
         Screen::Converting => Needs::Conversion,
         Screen::Looks(_) => Needs::LookResults,
         Screen::Collection(_) | Screen::SmartFolder(_) => Needs::Made,

@@ -4,9 +4,9 @@
 # drafting-table/mezzotint/qa/first-five-minutes-2026-12-19.md; T8 fixed what it found here.
 open none
 note I've just installed Mezzotint and have never used it. I want somewhere to keep pictures.
-shot choose-folder
+shot start
 note It says a library is a folder, and offers to start a new one in the folder it suggests.
-click new-library
+click start-new
 wait nav-galleries
 shot new-library
 note A one-line welcome. I'll read it, then get rid of it and see what's here.

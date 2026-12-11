@@ -139,9 +139,8 @@ pub const HOLD_CHECK: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Screen {
-    ChooseFolder {
-        suggestion: PathBuf,
-    },
+    /// The start screen: the first start, a library that isn't where it was left, Switch library… (M42).
+    Start(crate::start_screen::StartState),
     KeyNeeded {
         data_dir: PathBuf,
         state: KeyState,
@@ -264,6 +263,8 @@ pub struct MezzotintApp {
     /// A typed passphrase is being tried (Argon2, about half a second): Unlock spins and takes no second press.
     pub unlocking: bool,
     data_dir: Option<PathBuf>,
+    /// The start screen's recent rows, as last drawn, for its arrow keys.
+    start_rows: Vec<FocusHandle>,
     /// Bumped by every open: an open's (or its sync's) result that isn't the latest is ignored, so overlapping opens
     /// can't leave an older library up.
     generation: u64,
@@ -1175,6 +1176,7 @@ impl MezzotintApp {
             whats_new: false,
             key_message: None,
             data_dir: None,
+            start_rows: Vec::new(),
             generation: 0,
             env,
             key_input: None,
@@ -1357,7 +1359,7 @@ impl MezzotintApp {
         };
         match found {
             DataDir::Found(dir) => app.open(dir, cx),
-            DataDir::Ask { suggestion } => app.screen = Screen::ChooseFolder { suggestion },
+            DataDir::Ask { suggestion } => app.screen = app.start(None, true, suggestion),
         }
         app
     }
@@ -1711,9 +1713,15 @@ impl MezzotintApp {
                 }
                 // only the latest open is remembered (stale ones never get here), off the UI thread
                 let env = self.env.clone();
+                let now = undo::now_ms();
                 cx.background_spawn(async move {
-                    if remember_data_dir(&|k: &str| env(k), &data_dir).is_err() {
+                    let env = |k: &str| env(k);
+                    if remember_data_dir(&env, &data_dir).is_err() {
                         eprintln!("mezzotint: couldn't remember the data folder for next time");
+                    }
+                    let encrypted = startup::wants_keychain(&data_dir);
+                    if mezzotint_core::recents::note_opened(&env, &data_dir, encrypted, now).is_err() {
+                        eprintln!("mezzotint: couldn't remember the recent libraries");
                     }
                 })
                 .detach();
@@ -1739,6 +1747,12 @@ impl MezzotintApp {
             // a journal: the Converting screen finds the keys and carries on; nothing is opened meanwhile
             Err(OpenFailed::Library(LibraryError::Converting)) => self.fail(Screen::Converting, cx),
             Err(OpenFailed::Busy) => self.fail(Screen::Problem(LIBRARY_BUSY.into()), cx),
+            // not where it was left: the start screen says so and offers Find it…
+            Err(OpenFailed::Library(LibraryError::NotFound(_))) => {
+                let suggestion = startup::suggestion(&|k: &str| (self.env)(k));
+                let screen = self.start(Some(data_dir), false, suggestion);
+                self.fail(screen, cx);
+            }
             Err(OpenFailed::Library(e)) => self.fail(Screen::Problem(screens::problem_text(&e)), cx),
         }
         cx.notify();
@@ -3387,6 +3401,209 @@ impl MezzotintApp {
             }
         })
         .detach();
+    }
+
+    /// The start screen's state: `missing` the library asked for that isn't there, the recent libraries read now
+    /// (a small file beside `data-dir`), each folder looked at once (is it still there).
+    #[must_use]
+    pub fn start(&self, missing: Option<PathBuf>, first_run: bool, suggestion: PathBuf) -> Screen {
+        // the rows as the file has them; their folders are looked at off the UI thread once drawn (`check_start`)
+        let recents = mezzotint_core::recents::read(&|k: &str| (self.env)(k))
+            .into_iter()
+            .map(|r| (r, false))
+            .collect();
+        let open_now = self.library.as_ref().and(self.data_dir.clone());
+        Screen::Start(crate::start_screen::StartState {
+            missing: missing.map(|p| (p, mezzotint_core::paths::Missing::Moved)),
+            suggestion,
+            first_run,
+            said: None,
+            other: None,
+            recents,
+            shown: Vec::new(),
+            open_now,
+            existing: false,
+            checked: false,
+        })
+    }
+
+    /// The start screen's look at the disk, once per screen and off the UI thread (a row on a dead network mount
+    /// can take as long as it likes): which rows' folders are gone, why the missing library is (an unplugged drive?),
+    /// and whether a library already sits in the suggested folder. Lands only on the same screen.
+    fn check_start(&mut self, cx: &mut Context<Self>) {
+        let Screen::Start(s) = &mut self.screen else { return };
+        if std::mem::replace(&mut s.checked, true) {
+            return;
+        }
+        let rows: Vec<PathBuf> = s.recents.iter().map(|(r, _)| r.path.clone()).collect();
+        let missing = s.missing.as_ref().map(|m| m.0.clone());
+        let suggestion = s.suggestion.clone();
+        let check = cx.background_spawn({
+            let (rows, missing, suggestion) = (rows.clone(), missing.clone(), suggestion.clone());
+            async move {
+                let gone: Vec<bool> = rows.iter().map(|p| !p.is_dir()).collect();
+                let why = missing.map(|p| mezzotint_core::paths::why_missing(&p, &|m: &Path| m.is_dir()));
+                (gone, why, crate::start_screen::is_library(&suggestion))
+            }
+        });
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let (gone, why, existing) = check.await;
+            let _ = this.update(cx, |app, cx| {
+                let Screen::Start(s) = &mut app.screen else { return };
+                if s.suggestion != suggestion || s.missing.as_ref().map(|m| &m.0) != missing.as_ref() {
+                    return;
+                }
+                for (r, g) in &mut s.recents {
+                    if let Some(i) = rows.iter().position(|p| *p == r.path) {
+                        *g = gone[i];
+                    }
+                }
+                if let (Some(m), Some(why)) = (&mut s.missing, why) {
+                    m.1 = why;
+                }
+                s.existing = existing;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Switch library…: the start screen, its recent libraries and the three ways in; the open library stays open
+    /// until another is picked.
+    pub fn switch_library(&mut self, cx: &mut Context<Self>) {
+        let suggestion = startup::suggestion(&|k: &str| (self.env)(k));
+        let screen = self.start(None, false, suggestion);
+        self.go(screen, cx);
+    }
+
+    fn start_state(&mut self) -> Option<&mut crate::start_screen::StartState> {
+        match &mut self.screen {
+            Screen::Start(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// **Try again**: the missing library opened again as it was asked for (a drive just plugged in).
+    pub fn retry_missing(&mut self, cx: &mut Context<Self>) {
+        if let Screen::Start(s) = &self.screen
+            && let Some((path, _)) = s.missing.clone()
+        {
+            self.open(path, cx);
+        }
+    }
+
+    /// A recent row (or **Open this library**): a folder that's gone becomes the missing one, with Find it…; the open
+    /// library is closed first, and picking it again just goes back to it.
+    pub fn open_recent(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if self.starting_over || self.screen == Screen::Converting {
+            return;
+        }
+        // a row the check found gone: the missing state, with no disk read here (a dead mount would hang the window)
+        let gone = matches!(&self.screen, Screen::Start(s) if s.recents.iter().any(|(r, g)| *g && r.path == path));
+        if gone {
+            let suggestion = startup::suggestion(&|k: &str| (self.env)(k));
+            let screen = self.start(Some(path), false, suggestion);
+            self.go(screen, cx);
+            return;
+        }
+        if self.data_dir.as_deref() == Some(path.as_path()) && self.library.is_some() {
+            self.go(Screen::Galleries, cx);
+            return;
+        }
+        if self.library.is_some() {
+            self.close_library(cx);
+        }
+        self.open(path, cx);
+    }
+
+    /// **Open anyway**: the other library **Find it…** turned up, opened as any picked folder is.
+    pub fn open_other(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.open_recent(path, cx);
+    }
+
+    /// **Remove from this list**: the row goes; the folder is never touched.
+    pub fn forget_recent(&mut self, path: &Path, cx: &mut Context<Self>) {
+        if mezzotint_core::recents::forget(&|k: &str| (self.env)(k), path).is_err() {
+            eprintln!("mezzotint: couldn't change the recent libraries");
+        }
+        if let Some(s) = self.start_state() {
+            s.recents.retain(|(r, _)| r.path != path);
+        }
+        cx.notify();
+    }
+
+    /// **Show path** on an encrypted library's row: shown while this screen is (memory only).
+    pub fn show_recent_path(&mut self, path: &Path, cx: &mut Context<Self>) {
+        if let Some(s) = self.start_state() {
+            s.shown.push(path.to_path_buf());
+        }
+        cx.notify();
+    }
+
+    /// **Find it…**: the folder picker, then the picked folder checked. The same library (by its id, ADR 0019) opens
+    /// and its new place is remembered; another library is said and waits for **Open anyway**; a folder that holds no
+    /// library is said and nothing changes. Only the picked folder is read.
+    pub fn find_it(&mut self, cx: &mut Context<Self>) {
+        let Screen::Start(s) = &self.screen else { return };
+        let Some((missing, _)) = s.missing.clone() else { return };
+        let id = s
+            .recents
+            .iter()
+            .find(|(r, _)| r.path == missing)
+            .and_then(|(r, _)| r.id.clone());
+        let env = self.env.clone();
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Use this folder".into()),
+        });
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let Ok(Ok(Some(mut paths))) = picked.await else { return };
+            let Some(dir) = paths.pop() else { return };
+            let (check, from) = (dir.clone(), missing.clone());
+            let found = cx
+                .background_spawn(async move {
+                    if !crate::start_screen::is_library(&check) {
+                        return None;
+                    }
+                    let same = mezzotint_core::recents::same_library(id.as_deref(), &check);
+                    // its row follows it (a true fact whatever happens next), before the open notes it
+                    if same && mezzotint_core::recents::moved(&|k: &str| env(k), &from, &check).is_err() {
+                        eprintln!("mezzotint: couldn't change the recent libraries");
+                    }
+                    Some(same)
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| app.found(&missing, dir, found, cx));
+        })
+        .detach();
+    }
+
+    /// What **Find it…** picked: `None` no library, `Some(true)` the missing one, `Some(false)` another.
+    fn found(&mut self, missing: &Path, dir: PathBuf, found: Option<bool>, cx: &mut Context<Self>) {
+        // the screen moved on (a lock, the cover, another open) since the picker opened: the pick lands nowhere
+        let still = matches!(&self.screen, Screen::Start(s) if s.missing.as_ref().is_some_and(|m| m.0 == missing));
+        if !still || self.hidden {
+            return;
+        }
+        match found {
+            // the open remembers the new place once it opens
+            Some(true) => self.open_recent(dir, cx),
+            Some(false) => {
+                if let Some(s) = self.start_state() {
+                    s.said = Some(crate::start_screen::OTHER_LIBRARY.into());
+                    s.other = Some(dir);
+                }
+            }
+            None => {
+                if let Some(s) = self.start_state() {
+                    s.said = Some(crate::start_screen::NOT_A_LIBRARY.into());
+                    s.other = None;
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// Something arrived from outside: the addresses go to the arrivals panel once the library is open, its engine
@@ -5641,9 +5858,7 @@ impl MezzotintApp {
         self.library_lock = None;
         self.locked = false;
         self.starting_over = true;
-        self.screen = Screen::ChooseFolder {
-            suggestion: data_dir.clone(),
-        };
+        self.screen = self.start(None, true, data_dir.clone());
         self.refocus = true;
         self.refresh_tray(cx);
         let (env, retiring) = (self.env.clone(), self.retiring.clone());
@@ -5698,7 +5913,7 @@ impl MezzotintApp {
                 self.start_at_login = false;
                 self.prefs = Prefs::default();
                 look::apply(self.look(), self.system, cx);
-                self.screen = Screen::ChooseFolder { suggestion: data_dir };
+                self.screen = self.start(None, true, data_dir);
             }
             Err(why) => {
                 self.open(data_dir, cx);
@@ -7286,6 +7501,25 @@ impl MezzotintApp {
                 cx.notify();
             }))
             .on_action(cx.listener(|app, _: &PaletteAction, window, cx| app.toggle_palette(window, cx)))
+            // the start screen's recent rows: Up and Down move through them, Enter opens one
+            .when(matches!(self.screen, Screen::Start(_)), |root| {
+                root.capture_key_down(cx.listener(|app, e: &gpui_kit::KeyDownEvent, window, cx| {
+                    let down = match e.keystroke.key.as_str() {
+                        "down" => true,
+                        "up" => false,
+                        _ => return,
+                    };
+                    if matches!(app.screen, Screen::Start(_))
+                        && !e.keystroke.modifiers.modified()
+                        && !app.dialog_open()
+                        && !app.sheet_shown()
+                        && app.palette.is_none()
+                    {
+                        crate::start_screen::step(&app.start_rows, down, window, cx);
+                        cx.stop_propagation();
+                    }
+                }))
+            })
             .when(self.sheet_shown() || self.tour.is_some(), |root| {
                 root.on_action(cx.listener(|app, _: &Back, _, cx| {
                     // a dialog over the sheet takes its own Esc (its key handler, after the action passes)
@@ -7300,7 +7534,7 @@ impl MezzotintApp {
         // (another folder would end the lock's hold on where a key may come from), converting or starting over
         let root = root.when(self.may_switch(), |r| {
             r.on_action(Self::held(cx, |app, _: &actions::SwitchLibrary, _, cx| {
-                app.choose_folder(cx);
+                app.switch_library(cx);
             }))
         });
         if self.library.is_none() {
@@ -8565,11 +8799,16 @@ impl MezzotintApp {
             .on_mouse_up(MouseButton::Left, cx.listener(|app, _, _, cx| app.sidebar_drag_end(cx)))
             // any button's release, seen before a control's own handler can stop it
             .capture_any_mouse_up(cx.listener(|app, _, _, cx| app.release_sidebar(cx)));
+        // the start screen's folders, looked at off the UI thread once per screen
+        self.check_start(cx);
         let body = match &self.screen {
             _ if self.starting_over => screens::message("Starting over…"),
             // first, so Opening… shows whichever screen started it
             _ if self.busy => screens::opening(),
-            Screen::ChooseFolder { suggestion } => screens::choose_folder(suggestion, cx),
+            Screen::Start(state) => {
+                self.start_rows = crate::start_screen::row_focus(state, window, cx);
+                crate::start_screen::render(state, window, cx)
+            }
             Screen::KeyNeeded {
                 data_dir,
                 state,

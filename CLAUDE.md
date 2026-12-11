@@ -648,7 +648,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   folders named after this library's galleries, in `images/` or its Trash); with **Forget the key too** (it
   needs the key text) or the galleries, this library's keychain entries (`library-key/<id>`, `…-next/<id>`, never
   another library's) and the presence-checked item; `desktop.json`, the start-at-login file only
-  when marked ours, the remembered `data-dir` only when it names this library, and the config folder only when then
+  when marked ours, the remembered `data-dir` only when it names this library, this library's row in
+  `recent-libraries.json` (the file with its last row), and the config folder only when then
   empty. It keeps the galleries folder and everything in it (`.deleted` pictures and `images/.trash` too),
   `collections.json`, `key-check`, the `.env`,
   backups and the installed program and its menu entry. **Also remove the galleries** (off by default) takes
@@ -806,6 +807,13 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   (Linux `$XDG_CONFIG_HOME/autostart/mezzotint.desktop`, macOS `~/Library/LaunchAgents/app.mezzotint.login.plist`):
   atomic, marked ours (`X-Mezzotint-Installed=true`, `MezzotintInstalled`), removed only when ours, by Settings ›
   Desktop or `--uninstall-desktop`; one without the mark is never changed or removed.
+- The start screen (M42, ADR 0037, `start_screen.rs`; core `recents.rs`, `paths::why_missing`): `Screen::Start`, the
+  first start, a library that isn't where it was left and Switch library…. `recent-libraries.json` beside `data-dir`
+  (plain, 0600, atomic, marked `"marker":"mezzotint"`, at most 10, newest first; damaged or not ours reads as empty
+  and is only replaced whole); noted on every successful open, drawn from two rows. An encrypted library's path is
+  never drawn until **Show path** on its row (memory only). **Find it…** reads only the picked folder and matches the
+  library by its id (`recents::same_library`); nothing searches the disk and the screen writes nothing inside a
+  library. "Unplugged" only under `/media`, `/run/media`, `/mnt` or `/Volumes` with the mount point gone.
 - Installing writes only under the user's home (`$XDG_DATA_HOME` or `~/.local/share`, `~/Applications`) or `--to`: never
   the library, a system folder or `sudo`. It is idempotent; uninstall removes only what install wrote (the desktop file
   only with `X-Mezzotint-Installed=true`, the icons by name, our `mimeapps.list` line). The `.app` is ad-hoc signed only. Helpers

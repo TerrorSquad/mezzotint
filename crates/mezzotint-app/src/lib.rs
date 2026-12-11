@@ -85,6 +85,7 @@ pub mod sites;
 pub mod slideshow;
 pub mod smart_view;
 pub mod start_over_view;
+pub mod start_screen;
 pub mod startup;
 pub mod stats_screen;
 pub mod strip_view;

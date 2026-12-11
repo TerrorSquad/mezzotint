@@ -1370,7 +1370,6 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("new rule", galleries_screen, "rules.new"),
         dialog_route!("import from", galleries_screen, "library.import_from"),
         dialog_route!("export to", galleries_screen, "library.export_to"),
-        dialog_route!("switch library", galleries_screen, "library.switch"),
         dialog_route!("address list", downloads_screen, "downloads.open_list"),
         dialog_route!("import site", downloads_screen, "sites.import"),
         dialog_route!("start over", settings_about, "app.start_over"),
@@ -1399,6 +1398,11 @@ fn plugins_screen(w: &mut World) {
 /// Actions whose dialog has a route of its own, by id: every `opens_dialog` registry row is one of these or says
 /// why it needs none.
 const DIALOG_NEEDS_NO_ROUTE: &[(&str, &str)] = &[
+    (
+        "library.switch",
+        "Switch library… opens the start screen (M42), crawled with no library open in crawl_closed's start routes; \
+         crawled over an open library its Start a new library would leave the crawled library for another",
+    ),
     (
         "app.tours",
         "Take a tour… opens the Tours card, whose rows each start a tour: the tour route",
@@ -1441,7 +1445,7 @@ fn crawl_group(cx: &mut TestAppContext, group: &str, key: Option<&str>, routes: 
 fn routes_cover_every_screen() {
     fn covered(screen: &Screen) -> &'static str {
         match screen {
-            Screen::ChooseFolder { .. } => "crawl_closed: choose folder",
+            Screen::Start(_) => "crawl_closed: start",
             Screen::KeyNeeded { .. } => "crawl_closed: key needed",
             Screen::Problem(_) => "crawl_closed: problem",
             Screen::Converting => "crawl_closed: converting",
@@ -1530,7 +1534,6 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("new rule", "rules.new"),
         ("import from", "library.import_from"),
         ("export to", "library.export_to"),
-        ("switch library", "library.switch"),
         ("address list", "downloads.open_list"),
         ("import site", "sites.import"),
         ("start over", "app.start_over"),
@@ -1627,7 +1630,7 @@ fn crawl_closed(cx: &mut TestAppContext) {
     let start_screen = w.view.read_with(w.cx, |a, _| a.screen.clone());
     assert!(matches!(start_screen, Screen::KeyNeeded { .. }), "{start_screen:?}");
     KEY_SCREEN.with_borrow_mut(|k| *k = Some(start_screen));
-    let states: [Route; 6] = [
+    let states: [Route; 7] = [
         route("key needed", |w| {
             let screen = KEY_SCREEN.with_borrow(Clone::clone).unwrap();
             w.go(screen);
@@ -1650,26 +1653,49 @@ fn crawl_closed(cx: &mut TestAppContext) {
             });
             frames(w.cx);
         }),
+        // the start screen with its library missing and recent libraries (an encrypted one's path hidden), and
+        // another library Find it… turned up: Find it…, Try again, Show path, Open anyway, each row and its Remove
+        // (every folder under /nowhere: a row's click lands on the missing state again)
+        route("start, missing", |w| {
+            use mezzotint_core::recents::Recent;
+            let row = |path: &str, encrypted| {
+                let recent = Recent {
+                    path: PathBuf::from(path),
+                    id: None,
+                    encrypted,
+                    last_opened_ms: 1,
+                };
+                (recent, true)
+            };
+            w.view.update(w.cx, |a, cx| {
+                let Screen::Start(mut s) = a.start(Some(PathBuf::from("/nowhere/lib")), false, "/nowhere/M".into())
+                else {
+                    unreachable!()
+                };
+                s.recents = vec![row("/nowhere/lib", true), row("/nowhere/other", false)];
+                s.said = Some(mezzotint_app::start_screen::OTHER_LIBRARY.into());
+                s.other = Some(PathBuf::from("/nowhere/other"));
+                a.go(Screen::Start(s), cx);
+            });
+            frames(w.cx);
+        }),
         // a first start: Start a new library (which can't make a folder under /nowhere, so it says so on the
         // problem card) and Open a library…
-        route("choose folder", |w| {
+        route("start", |w| {
             w.view.update(w.cx, |a, cx| {
-                a.go(
-                    Screen::ChooseFolder {
-                        suggestion: PathBuf::from("/nowhere/Mezzotint"),
-                    },
-                    cx,
-                );
+                let s = a.start(None, true, PathBuf::from("/nowhere/Mezzotint"));
+                a.go(s, cx);
             });
             frames(w.cx);
         }),
         // a library already there (the folder Start over left): Open this library and Open another library…, beside
         // the crawled library so its digest is untouched (no `images/` in it, so opening it stops on the problem card)
-        route("choose folder, a library there", |w| {
+        route("start, a library there", |w| {
             let there = w.data.with_file_name("there");
             std::fs::create_dir_all(there.join("mezzotint")).unwrap();
             w.view.update(w.cx, |a, cx| {
-                a.go(Screen::ChooseFolder { suggestion: there }, cx);
+                let s = a.start(None, true, there);
+                a.go(s, cx);
             });
             frames(w.cx);
         }),

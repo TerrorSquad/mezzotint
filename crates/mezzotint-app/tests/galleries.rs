@@ -224,7 +224,7 @@ fn a_failed_open_lets_go_of_the_grid(cx: &mut TestAppContext) {
     cx.update(TestWindowExt::render_frame);
     cx.run_until_parked();
     view.read_with(cx, |app, _| {
-        assert!(matches!(app.screen, Screen::Problem(_)));
+        assert!(matches!(app.screen, Screen::Start(_)));
         assert!(app.library.is_none() && app.galleries.is_none());
     });
     assert!(thumbs.upgrade().is_none(), "no Thumbs keeps the old library");

@@ -36,7 +36,7 @@ pub enum Kind {
 #[must_use]
 pub fn screen_name(screen: &Screen) -> &'static str {
     match screen {
-        Screen::ChooseFolder { .. } => "choose-folder",
+        Screen::Start(_) => "start",
         Screen::KeyNeeded { .. } => "key-needed",
         Screen::Problem(_) => "problem",
         Screen::Galleries => "galleries",
