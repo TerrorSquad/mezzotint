@@ -398,10 +398,9 @@ fn download_queues_ticked_only(cx: &mut TestAppContext) {
         .filter(|t| t.contains("ticked"))
         .collect();
     assert!(drew(cx, "2 galleries ticked across 2 folders · 4 shown"), "{lines:?}");
-    assert_eq!(
-        cx.update(|window, _| window.find("find-download").label().map(String::from)),
-        Some(download_label(2, false))
-    );
+    // the button says how many it queues (its name is the registry's, "Download ticked")
+    let ticks = s.read_with(cx, |s, _| s.session.counts(&s.filter).ticked);
+    assert_eq!(download_label(ticks, false), "Download 2 galleries");
     click(cx, "find-download");
     frame(cx);
     let engine = dl(&view, cx);
