@@ -1,6 +1,6 @@
 //! The duplicate finder: resized and recompressed copies pair with their original, flat and unrelated pictures
-//! don't, the same file in two galleries is an identical pair, "not the same" hides a pair (sealed with a key), a
-//! stop records nothing.
+//! don't, the same file in two galleries is an identical pair, "not the same" and "keep both" settle a pair (sealed
+//! with a key), the bigger picture is `a`, a stop records nothing.
 #![allow(clippy::unwrap_used)]
 
 use image::codecs::jpeg::JpegEncoder;
@@ -115,7 +115,12 @@ fn pairs_found(k: Option<&str>) {
     );
     let lib = open(&data, k);
     let found = pairs(&lib);
-    let mut got: Vec<(&str, &str)> = found.iter().map(names).collect();
+    // each pair either way round: the bigger picture is `a` (`bigger_is_a`)
+    let mut got: Vec<(&str, &str)> = found
+        .iter()
+        .map(names)
+        .map(|(x, y)| if x <= y { (x, y) } else { (y, x) })
+        .collect();
     got.sort_unstable();
     let mut want = vec![
         (o.as_str(), resized.as_str()),
@@ -164,6 +169,7 @@ fn identical_across_galleries() {
         b: (other.into(), file.into()),
         distance: 0,
         identical: true,
+        a_bigger: false,
     };
     assert_eq!(found, vec![want(&f, "b"), want(&g, "c")]);
 }
@@ -275,4 +281,86 @@ fn bench_duplicates_50k() {
     times.sort();
     eprintln!("duplicates over 50k hashes: median {:?}", times[1]);
     assert!(times[1].as_secs_f64() < 5.0, "{:?}", times[1]);
+}
+
+fn kept_both_settles(k: Option<&str>) {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), k);
+    let original = scene(4, 320, 240);
+    let a = put(&data, k, "g", 1, "png", &png(&original));
+    let b = put(&data, k, "h", 2, "jpg", &jpeg(&original, 50));
+    let lib = open(&data, k);
+    assert_eq!(pairs(&lib).len(), 1);
+    let pair = (("g".to_string(), a.clone()), ("h".to_string(), b.clone()));
+    lib.set_kept_both(std::slice::from_ref(&pair), true).unwrap();
+    assert_eq!(pairs(&lib), vec![], "kept both: never listed again");
+    let lib = open(&data, k);
+    assert_eq!(pairs(&lib), vec![], "after a reopen too");
+    if k.is_none() {
+        let v: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(data.join("mezzotint/not-same.json")).unwrap()).unwrap();
+        let (lo, hi) = if a < b { (&a, &b) } else { (&b, &a) };
+        assert_eq!(v, serde_json::json!({ "keptBoth": [[lo, hi]] }));
+    }
+    // not the same beside it keeps both marks apart: clearing one leaves the other
+    lib.set_not_same(std::slice::from_ref(&pair), true).unwrap();
+    lib.set_kept_both(std::slice::from_ref(&pair), false).unwrap();
+    assert_eq!(pairs(&lib), vec![], "still not the same");
+    lib.set_not_same(&[pair], false).unwrap();
+    assert_eq!(pairs(&lib).len(), 1, "both cleared: listed again");
+}
+
+#[test]
+fn kept_both_settles_plain() {
+    kept_both_settles(None);
+}
+
+#[test]
+fn kept_both_settles_keyed() {
+    kept_both_settles(Some(K1));
+}
+
+/// A `not-same.json` written before Keep both was remembered (only `pairs`) still hides its pairs.
+#[test]
+fn old_not_same_still_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), None);
+    let original = scene(5, 320, 240);
+    let a = put(&data, None, "g", 1, "png", &png(&original));
+    let b = put(&data, None, "h", 2, "jpg", &jpeg(&original, 50));
+    let (lo, hi) = if a < b { (&a, &b) } else { (&b, &a) };
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(
+        data.join("mezzotint/not-same.json"),
+        serde_json::json!({ "pairs": [[lo, hi]] }).to_string(),
+    )
+    .unwrap();
+    let lib = open(&data, None);
+    assert_eq!(pairs(&lib), vec![]);
+}
+
+/// The bigger picture (more pixels, then bytes) is `a`, whatever order the finder met them in.
+#[test]
+fn bigger_is_a() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), None);
+    let original = scene(6, 320, 240);
+    let small = DynamicImage::ImageRgb8(original.clone()).resize_exact(160, 120, image::imageops::FilterType::Triangle);
+    // the small one first by name and gallery
+    let s = put(&data, None, "a", 1, "png", &png(&small.to_rgb8()));
+    let b = put(&data, None, "b", 2, "png", &png(&original));
+    let lib = open(&data, None);
+    let found = pairs(&lib);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].a, ("b".to_string(), b));
+    assert_eq!(found[0].b, ("a".to_string(), s));
+    assert!(found[0].a_bigger);
+}
+
+#[test]
+fn bigger_reads_pixels_then_bytes() {
+    use mezzotint_core::looks::duplicates::bigger;
+    assert_eq!(bigger((100, 5), (50, 9)), Some(0), "more pixels wins over bytes");
+    assert_eq!(bigger((100, 5), (100, 9)), Some(1), "same pixels: more bytes");
+    assert_eq!(bigger((100, 5), (100, 5)), None);
 }

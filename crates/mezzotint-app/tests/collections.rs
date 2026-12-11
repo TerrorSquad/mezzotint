@@ -308,3 +308,27 @@ fn new_collection_opens_a_folded_section(cx: &mut TestAppContext) {
     keys(cx, "escape");
     assert!(view.read_with(cx, |a, _| a.collection_naming.is_none()), "Esc ended it");
 }
+
+/// New collection over the viewer brings the sidebar back beside it, so the name field is drawn and Esc ends the
+/// naming; it used to open an unseen field, and Esc closed the viewer under it (found by the crawler).
+#[gpui_kit::test]
+fn new_collection_over_the_viewer(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", data.to_str().unwrap())]));
+    view.update(cx, |a, _| a.prefs.welcomed = true);
+    view.update(cx, |a, cx| a.go(Screen::Gallery("alpha".into()), cx));
+    frames(cx);
+    click(cx, ("picture-tile", 0usize));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.viewer.is_some()), "the viewer is open");
+    cx.update(|window, cx| assert!(mezzotint_app::actions::run("collections.new", window, cx)));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.sidebar_shown()), "the sidebar came back");
+    keys(cx, "escape");
+    assert!(view.read_with(cx, |a, _| a.collection_naming.is_none()), "Esc ended it");
+    assert!(
+        view.read_with(cx, |a, _| a.viewer.is_some()),
+        "and left the viewer open"
+    );
+}

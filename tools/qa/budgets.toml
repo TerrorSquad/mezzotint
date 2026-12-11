@@ -147,6 +147,12 @@ keys = 1
 clicks = 3
 keys = 3
 
+# keep-bigger (M43): Duplicates, Find duplicates, More, Keep all the bigger ones…, Move to Trash at the 95 % it
+# starts at; Ctrl+Z takes the whole batch back.
+[keep-bigger]
+clicks = 5
+keys = 1
+
 # rebuild (M35, ADR 0031): from the palette, Choose… and the file, its passphrase (Enter opens it), Download.
 [rebuild]
 clicks = 3

@@ -418,10 +418,11 @@ fn right_click_selects_only_target(cx: &mut TestAppContext) {
     assert_eq!(picture_picks(&grid, cx).len(), 2);
     right_click(cx, ("picture-tile", 3usize));
     assert_eq!(picture_picks(&grid, cx), [files[3].clone()]);
-    // the plugins' slot is no row of its own: it lists each plugin's actions, none here
+    // the plugins' slot is no row of its own: it lists each plugin's actions, none here; a gallery's own grid has no
+    // Go to gallery
     let want: Vec<String> = PICTURE_MENU
         .iter()
-        .filter(|id| **id != "plugins.actions")
+        .filter(|id| !["plugins.actions", "pictures.go_gallery"].contains(*id))
         .filter_map(|id| find(id))
         .map(|d| d.label.to_string())
         .collect();

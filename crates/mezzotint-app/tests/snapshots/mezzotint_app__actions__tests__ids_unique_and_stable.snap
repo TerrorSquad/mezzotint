@@ -72,11 +72,14 @@ viewer.menu
 grid.filter
 pictures.like_this
 viewer.like_this
+pictures.go_gallery
+viewer.go_gallery
 viewer.show_location
 app.go_duplicates
 duplicates.keep_left
 duplicates.keep_right
 duplicates.keep_both
+duplicates.keep_bigger
 duplicates.not_same
 duplicates.compare
 duplicates.prev

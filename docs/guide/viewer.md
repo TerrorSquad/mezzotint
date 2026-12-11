@@ -47,6 +47,12 @@ through a file. From an encrypted library it leaves the clipboard after a minute
 when Mezzotint quits, unless you copied something else since. A clipboard manager may keep its own copy. On
 Wayland other programs can't paste it yet.
 
+## Go to gallery
+
+From a picture listed outside its gallery (Starred, a picture search, a smart folder of pictures, a slideshow of
+many galleries or a look search), right-click it and choose **Go to gallery**, in the grid or the viewer: its
+gallery opens with that picture in view and the keyboard on it. A gallery's own pictures don't offer it.
+
 ## The source page
 
 **Open the source page** opens the web page a picture or gallery was downloaded from in your browser: only web

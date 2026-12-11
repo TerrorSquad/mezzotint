@@ -583,7 +583,7 @@ impl World<'_> {
             let recorded = self.undo_top() != top
                 || self
                     .view
-                    .read_with(self.cx, |a, _| a.toast.as_ref().is_some_and(|t| t.not_same.is_some()));
+                    .read_with(self.cx, |a, _| a.toast.as_ref().is_some_and(|t| t.settled.is_some()));
             if !exempt && !recorded {
                 problems.push(format!(
                     "changed the library and recorded no undo: {:?}",
@@ -1128,6 +1128,60 @@ pub(super) fn viewer_routes() -> Vec<Route> {
     ]
 }
 
+/// A picture search, picking and in the viewer, where Go to gallery applies: its own group, since each is a whole grid
+/// or viewer walk and `crawl_viewer` alone was near nextest's 5 minutes with them.
+pub(super) fn search_routes() -> Vec<Route> {
+    vec![
+        route("search picking", search_picking),
+        route("search viewer", search_viewer),
+    ]
+}
+
+/// A picture search for alpha, listed: the tile of its first picture by gallery and name, the same picture from every
+/// fresh stand (the grid's order can differ between stands).
+fn searched(w: &mut World) -> usize {
+    w.go(Screen::Search("alpha".into()));
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
+    w.cx.executor().advance_clock(Duration::from_secs(1));
+    frames(w.cx);
+    grid.read_with(w.cx, |g, _| {
+        (0..g.shown.len())
+            .min_by_key(|&at| {
+                let (gallery, p) = &g.items[g.shown[at]];
+                (gallery.clone(), p.file.clone())
+            })
+            .unwrap_or(0)
+    })
+}
+
+/// A picture search (pictures of many galleries) with its first picture picked: Go to gallery applies.
+pub(super) fn search_picking(w: &mut World) {
+    let at = searched(w);
+    trail("pick the first picture");
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
+    if !grid.read_with(w.cx, |g, _| g.selecting) {
+        w.cx.update(|window, cx| actions::run("pictures.select", window, cx));
+        frames(w.cx);
+    }
+    // Select picks the picture under the keyboard cursor, left on this tile by the stand before: a click would unpick it
+    let picked = grid.read_with(w.cx, |g, _| {
+        let (gallery, p) = &g.items[g.shown[at]];
+        g.selected.contains(&(gallery.clone(), p.file.clone()))
+    });
+    if !picked {
+        w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
+        frames(w.cx);
+    }
+}
+
+/// The viewer over a picture search: Go to gallery applies.
+pub(super) fn search_viewer(w: &mut World) {
+    let at = searched(w);
+    trail("open the first picture");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
+    frames(w.cx);
+}
+
 /// Settings at one page (`settings::Category`), by its place in `Category::ALL`.
 fn settings_at(w: &mut World, i: usize) {
     let category = mezzotint_app::settings::Category::ALL[i];
@@ -1376,6 +1430,7 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("open rebuild file", galleries_screen, "library.open_rebuild"),
         dialog_route!("empty trash", trash_screen, "trash.empty"),
         dialog_route!("delete picked", trash_picked, "trash.delete_picked"),
+        dialog_route!("keep bigger", duplicates, "duplicates.keep_bigger"),
         dialog_route!("app menu", galleries_screen, "app.menu"),
         #[cfg(feature = "plugins")]
         dialog_route!("install plugin", plugins_screen, "plugins.install"),
@@ -1540,6 +1595,7 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("open rebuild file", "library.open_rebuild"),
         ("empty trash", "trash.empty"),
         ("delete picked", "trash.delete_picked"),
+        ("keep bigger", "duplicates.keep_bigger"),
         ("app menu", "app.menu"),
         ("install plugin", "plugins.install"),
     ];
@@ -1554,6 +1610,11 @@ fn crawl_galleries(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn crawl_viewer(cx: &mut TestAppContext) {
     crawl_group(cx, "viewer", None, &viewer_routes());
+}
+
+#[gpui_kit::test]
+fn crawl_search(cx: &mut TestAppContext) {
+    crawl_group(cx, "search", None, &search_routes());
 }
 
 /// Settings' first six pages (the rest in `crawl_settings_more`: two tests keep each under the slow mark).

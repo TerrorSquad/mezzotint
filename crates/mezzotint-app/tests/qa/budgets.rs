@@ -363,6 +363,7 @@ mod click_budgets_hold {
         take_tour => "take-tour",
         import_zed_theme => "import-zed-theme",
         fold_sidebar => "fold-sidebar",
+        keep_bigger => "keep-bigger",
         keep_duplicate => "keep-duplicate",
         rebuild => "rebuild",
     }

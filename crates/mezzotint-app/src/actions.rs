@@ -97,9 +97,9 @@ actions!(
 
 actions!(viewer, [SetAsideShown, OpenSourceShown, OpenMenu]);
 
-actions!(pictures, [LikeThisSelected]);
+actions!(pictures, [LikeThisSelected, GoGallerySelected]);
 
-actions!(viewer, [LikeThisShown, ShowLocation]);
+actions!(viewer, [LikeThisShown, ShowLocation, GoGalleryShown]);
 
 actions!(app, [GoDuplicates]);
 actions!(library, [ShowStatistics, SwitchLibrary, OpenRebuild]);
@@ -171,7 +171,9 @@ pub struct RevokeHost {
 
 actions!(
     duplicates,
-    [KeepLeft, KeepRight, KeepBoth, NotSame, Compare, PrevPair, NextPair]
+    [
+        KeepLeft, KeepRight, KeepBoth, NotSame, Compare, PrevPair, NextPair, KeepBigger
+    ]
 );
 // The compare view over a pair (ADR 0024 decision 5).
 actions!(
@@ -676,6 +678,10 @@ table! {
         "More like this", "Shows the pictures that look most like the picked one.";
     "viewer.like_this" => LikeThisShown, Viewer, V, ["m"], Some(IconName::Images),
         "More like this", "Shows the pictures that look most like this one.";
+    "pictures.go_gallery" => GoGallerySelected, Pictures in [Picking], None, [], Some(IconName::FolderOpen),
+        "Go to gallery", "Opens the picked picture's gallery with the picture in view, from a list of many galleries.";
+    "viewer.go_gallery" => GoGalleryShown, Viewer, V, [], Some(IconName::FolderOpen),
+        "Go to gallery", "Closes the viewer and opens the picture's gallery with the picture in view.";
     "viewer.show_location" => ShowLocation, Viewer, V, [], None,
         "Show location", "Shows where the picture was taken, as text, until the next picture.";
     "app.go_duplicates" => GoDuplicates, Everywhere, None, [], Some(IconName::Copy),
@@ -685,7 +691,10 @@ table! {
     "duplicates.keep_right" => KeepRight, Duplicates, D, ["2"], None,
         "Keep right", "Keeps the right picture and sets the left one aside.";
     "duplicates.keep_both" => KeepBoth, Duplicates, D, ["3"], None,
-        "Keep both", "Keeps both pictures and goes to the next pair.";
+        "Keep both", "Keeps both pictures and goes to the next pair; no later find lists them.";
+    "duplicates.keep_bigger" => KeepBigger, Duplicates + dialog, D, [], None,
+        "Keep all the bigger ones…",
+        "Moves the smaller picture of every pair at least so alike to the Trash, after asking how alike.";
     "duplicates.not_same" => NotSame, Duplicates, D, ["n"], None,
         "Not the same", "Marks the pair as different pictures, so it isn't shown again.";
     "duplicates.compare" => Compare, Duplicates, D, ["c"], None,
@@ -1051,6 +1060,7 @@ pub const PICTURE_MENU: &[&str] = &[
     "plugins.actions",
     "-",
     "selection.open_source",
+    "pictures.go_gallery",
     "-",
     "selection.set_aside",
 ];
@@ -1074,10 +1084,15 @@ pub const VIEWER_MENU: &[&str] = &[
     "plugins.actions",
     "-",
     "viewer.open_source",
+    "viewer.go_gallery",
     "viewer.set_aside",
     "-",
     "viewer.copy",
 ];
+
+/// The Duplicates bar's More menu (the … beside Find again): Compare, and what acts on the whole list; the bar holds
+/// the pair's four choices, the count and Find again at 1024 px with Larger text.
+pub const DUPLICATES_MORE: &[&str] = &["duplicates.compare", "-", "duplicates.keep_bigger"];
 
 /// The Galleries bar's More menu while picking (the … beside Play, Tag and Move to Trash): what acts on the picks
 /// less often. Remove from collection only on a collection's screen.

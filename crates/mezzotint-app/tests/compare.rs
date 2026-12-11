@@ -225,7 +225,7 @@ fn compare_releases_budget_on_back(cx: &mut TestAppContext) {
         assert!(window.try_find("compare-split").is_some() && window.try_find("compare-fade").is_some());
     });
     let text = painted(cx);
-    assert!(text.contains("Right is 2\u{d7} larger, scaled to match"), "{text}");
+    assert!(text.contains("Right is 2\u{d7} smaller, scaled to match"), "{text}");
     click(cx, "compare-fade");
     assert_eq!(state(&dups, cx).overlay, Overlay::Fade);
     cx.simulate_keystrokes("] ]");
