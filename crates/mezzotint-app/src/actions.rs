@@ -51,6 +51,27 @@ pub struct WatchGallery {
     pub url: String,
 }
 
+/// Opens an address a row shows in the browser (`addresses`): its right-click menu's **Open in browser**.
+#[derive(Clone, PartialEq, Default, Debug, Action)]
+#[action(namespace = address, no_json)]
+pub struct OpenAddress {
+    pub url: String,
+}
+
+/// Copies an address a row shows as text: its right-click menu's **Copy address**.
+#[derive(Clone, PartialEq, Default, Debug, Action)]
+#[action(namespace = address, no_json)]
+pub struct CopyAddress {
+    pub url: String,
+}
+
+/// Forgets one folder read before, from its "Read before" row's remove button (Undo brings it back).
+#[derive(Clone, PartialEq, Default, Debug, Action)]
+#[action(namespace = downloads, no_json)]
+pub struct ForgetFolder {
+    pub url: String,
+}
+
 actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
 
 actions!(history, [ClearHistory]);
@@ -910,6 +931,14 @@ table! {
         downloads until you press Download.";
     "downloads.watch" => WatchGallery::default(), Downloads, None, [], Some(IconName::Bell),
         "Watch", "Checks a downloaded gallery every day and downloads the pictures added to it.";
+    "downloads.forget_folder" => ForgetFolder::default(), Downloads, None, [], Some(IconName::Close),
+        "Remove from Read before", "Forgets a folder read before and what was read of it; Undo brings it back.";
+    "address.open" => OpenAddress::default(), Everywhere in [Downloads, History, Log, Viewer], None, [],
+        Some(IconName::ExternalLink),
+        "Open in browser", "Opens the web address a row shows in your browser.";
+    "address.copy" => CopyAddress::default(), Everywhere in [Downloads, History, Log, Viewer], None, [],
+        Some(IconName::Copy),
+        "Copy address", "Copies the web address a row shows, as text.";
     "downloads.clear_finished" => ClearFinished, Downloads, None, [], None,
         "Clear finished", "Takes finished downloads off the Recent list; their galleries and pictures stay.";
     "downloads.retry_all" => RetryAll, Downloads, None, [], Some(IconName::RefreshCw),
@@ -1005,6 +1034,29 @@ pub fn collection_menu(menu: PopupMenu, id: &str, target: &FocusHandle) -> Popup
             };
             m.menu(d.label, action)
         })
+}
+
+/// The right-click menu of a row that shows a web address (`addresses::menu`).
+pub const ADDRESS_MENU: &[&str] = &["address.open", "address.copy"];
+
+/// `ADDRESS_MENU` for `url`: each row's action carries it, run from the root (`target`) when there is one.
+#[must_use]
+pub fn address_menu(menu: PopupMenu, url: &str, target: Option<&FocusHandle>, _cx: &App) -> PopupMenu {
+    let defs: Vec<&'static ActionDef> = ADDRESS_MENU.iter().filter_map(|d| find(d)).collect();
+    #[cfg(feature = "test-support")]
+    crate::qa::note_menu(&defs.iter().map(|d| (d.label, Some(d.id))).collect::<Vec<_>>());
+    let menu = match target {
+        Some(t) => menu.action_context(t.clone()),
+        None => menu,
+    };
+    defs.into_iter().fold(menu, |m, d| {
+        let url = url.to_string();
+        let action: Box<dyn Action> = match d.id {
+            "address.open" => Box::new(OpenAddress { url }),
+            _ => Box::new(CopyAddress { url }),
+        };
+        m.menu(d.label, action)
+    })
 }
 
 /// A smart folder row's right-click menu in the sidebar.

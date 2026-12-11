@@ -880,8 +880,8 @@ impl DownloadsView {
                 FindEvent::Queued => v.refresh(cx),
                 FindEvent::Ended => v.refresh_folders(cx),
                 FindEvent::Watched => v.watching.update(cx, WatchingView::refresh),
-                // the app's: Save to Settings, Esc and showing the screen
-                FindEvent::SaveWords(_) | FindEvent::Back | FindEvent::Show => {}
+                // the app's: Save to Settings, Esc, showing the screen and the toast
+                FindEvent::SaveWords(_) | FindEvent::Back | FindEvent::Show | FindEvent::Forgotten(_) => {}
             }
             cx.notify();
         });
@@ -1361,6 +1361,12 @@ impl DownloadsView {
 
     /// Find its galleries for one folder: its read starts on the Find screen (or the one running is joined), and the
     /// screen shows.
+    /// A "Read before" row's remove button (`downloads.forget_folder`): the Find screen forgets it, and the app's
+    /// toast offers the Undo.
+    pub fn forget_read_before(&mut self, url: String, cx: &mut Context<Self>) {
+        self.find_screen.update(cx, |s, cx| s.forget_row(url, cx));
+    }
+
     pub fn open_find(&mut self, url: String, how: FindHow, cx: &mut Context<Self>) {
         self.open_finds_how(vec![url], how, cx);
     }
@@ -1932,7 +1938,9 @@ impl DownloadsView {
                     .bg(theme.progress_bar),
             );
         let height = row_height(&look::current(cx).metrics(), cx.theme().font_size);
-        list_row(("job", i), cx)
+        // a gallery out of sight: no address to open or copy
+        let address = (!hidden).then(|| s.url.clone());
+        let row = list_row(("job", i), cx)
             .relative()
             .w_full()
             .h(px(height))
@@ -1976,7 +1984,8 @@ impl DownloadsView {
             )
             .when(shows_progress(s), |d| d.child(bar))
             .child(div().flex().flex_none().items_center().gap_1().children(buttons))
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, address.as_deref(), cx)
     }
 }
 
@@ -1986,9 +1995,9 @@ impl DownloadsView {
             return div().into_any_element();
         };
         let theme = cx.theme();
-        let url = f.url.clone();
+        let (url, forget, address) = (f.url.clone(), f.url.clone(), f.url.clone());
         let height = folder_row_height(&look::current(cx).metrics(), theme.font_size);
-        list_row(("folder", i), cx)
+        let row = list_row(("folder", i), cx)
             .w_full()
             .h(px(height))
             .when(i > 0, |d| d.border_t_1().border_color(theme.border))
@@ -2009,13 +2018,26 @@ impl DownloadsView {
                     ),
             )
             .child(
-                Button::new(("folder-open", i))
-                    .label("Check for new")
-                    // the size of the screen's other buttons (Download, Send to Mezzotint)
-                    .outline()
-                    .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        Button::new(("folder-open", i))
+                            .label("Check for new")
+                            // the size of the screen's other buttons (Download, Send to Mezzotint)
+                            .outline()
+                            .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
+                    )
+                    .child(
+                        chrome::action_button(("folder-remove", i), "downloads.forget_folder")
+                            .disabled(self.find_screen.read(cx).forgetting())
+                            .on_click(cx.listener(move |v, _, _, cx| v.forget_read_before(forget.clone(), cx))),
+                    ),
             )
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, Some(&address), cx)
     }
 
     /// "Read before": the folders read before, under the jobs, as a titled boxed list; nothing while there are none.

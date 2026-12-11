@@ -372,3 +372,21 @@ fn gps_never_searchable() {
         assert!(!["gps", "location", "camera", "meta"].contains(&f.name), "{}", f.name);
     }
 }
+
+/// The details panel's Source: its right-click menu opens and copies the picture's address.
+#[gpui_kit::test]
+fn source_address_open_and_copy(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path());
+    let (_view, v, cx) = viewer_on(cx, &data, d.path(), &[], "alpha", 0);
+    details(&v, true, cx);
+    let src = "https://example.com/alpha/0.png".to_string();
+    assert_eq!(
+        common::menu_rows(cx, "details-source"),
+        ["Open in browser", "Copy address"]
+    );
+    assert_eq!(
+        common::open_and_copy(cx, "details-source"),
+        (Some(src.clone()), Some(src))
+    );
+}

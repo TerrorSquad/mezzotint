@@ -176,3 +176,59 @@ fn refused_file_said_plainly(cx: &mut TestAppContext) {
     assert!(text.contains("No cookies Mezzotint can use are in that file"), "{text}");
     assert!(view.read_with(cx, |a, _| a.downloads.as_ref().unwrap().sign_ins().is_empty()));
 }
+
+/// **Forget all expired**: disabled with nothing expired, asks in its row with counts only, then takes the expired
+/// cookies (a site left with none goes) and keeps live and session ones.
+#[gpui_kit::test]
+fn forget_all_expired(cx: &mut TestAppContext) {
+    use mezzotint_app::sign_ins_view::FORGET_EXPIRED;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    let data = library(home, None, &[("alpha", 1)]);
+    let now = mezzotint_app::undo::now_ms() / 1000;
+    let c = |name: &str, domain: &str, expires: i64| {
+        serde_json::json!({ "name": name, "value": SECRET, "domain": domain, "path": "/", "expires": expires,
+                            "httpOnly": false, "secure": false, "sameSite": "Lax" })
+    };
+    #[allow(clippy::cast_possible_wrap)]
+    let (past, later) = (now as i64 - 60, now as i64 + 30 * 86_400);
+    let jar = serde_json::json!({
+        "a.example": { "cookies": [c(NAME, ".a.example", past), c("x", ".a.example", past)] },
+        "b.example": { "cookies": [c(NAME, ".b.example", past), c("live", ".b.example", later), c("s", ".b.example", -1)] },
+        "c.example": { "cookies": [c(NAME, ".c.example", -1)] },
+    });
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(data.join("mezzotint/cookies.json"), jar.to_string()).unwrap();
+    let vars = [("DATA_DIR", data.to_str().unwrap())];
+    let (view, cx) = start(cx, env(home, &vars));
+    frames(cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1280.), gpui_kit::px(1600.)));
+    click(cx, "nav-settings");
+    click(cx, "settings-cat-sign-ins");
+    let text = painted(&view, cx);
+    assert!(text.contains("3 expired cookies from 2 sites"), "{text}");
+    let label = cx.update(|window, _| window.find("sign-ins-forget-expired").label().map(String::from));
+    assert_eq!(label.as_deref(), Some(FORGET_EXPIRED));
+
+    // asks in the row; Cancel keeps everything
+    click(cx, "sign-ins-forget-expired");
+    let text = painted(&view, cx);
+    assert!(text.contains("Forget 3 expired cookies from 2 sites?"), "{text}");
+    assert!(!text.contains(SECRET) && !text.contains(NAME), "counts only");
+    click(cx, "sign-ins-expired-cancel");
+    let dl = view.read_with(cx, |a, _| a.downloads.clone()).unwrap();
+    assert_eq!(dl.sign_ins().len(), 3);
+
+    click(cx, "sign-ins-forget-expired");
+    click(cx, "sign-ins-expired-confirm");
+    let left: Vec<(String, usize)> = dl.sign_ins().into_iter().map(|s| (s.site, s.cookies)).collect();
+    assert_eq!(left, [("b.example".to_string(), 2), ("c.example".to_string(), 1)]);
+    let text = painted(&view, cx);
+    assert!(
+        text.contains("No cookie has expired") && !text.contains("a.example"),
+        "{text}"
+    );
+    // nothing expired: the button is there but does nothing
+    click(cx, "sign-ins-forget-expired");
+    assert!(!painted(&view, cx).contains("Forget 0"), "disabled");
+}

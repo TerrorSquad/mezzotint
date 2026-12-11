@@ -7,6 +7,7 @@ pub use mezzotint_plugins as plugins;
 
 pub mod about;
 pub mod actions;
+pub mod addresses;
 pub mod animation;
 pub mod app;
 pub mod app_menu;

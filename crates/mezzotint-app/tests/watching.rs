@@ -287,3 +287,17 @@ fn watch_hint_after_a_finished_download(cx: &mut TestAppContext) {
     click(cx, "help-watching");
     assert_eq!(cx.opened_url(), page);
 }
+
+/// A Watching row's right-click menu opens and copies the watched address.
+#[gpui_kit::test]
+fn watching_address_open_and_copy(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    watched_gallery(&view, cx, &f);
+    let url = f.site.url(GALLERY);
+    assert_eq!(
+        common::open_and_copy(cx, ("watch", 0usize)),
+        (Some(url.clone()), Some(url))
+    );
+    dl(&view, cx).shutdown();
+}

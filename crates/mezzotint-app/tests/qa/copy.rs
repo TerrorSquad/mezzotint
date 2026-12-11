@@ -67,6 +67,8 @@ const PROPER: &[&str] = &[
     "Smart folders",
     // Settings' page, which Needs attention's Open Sign-ins goes to
     "Sign-ins",
+    // the Downloads screen's list of folders read before, which a row's Remove from Read before names
+    "Read before",
     "Sites and site definitions",
     "Viewer & Slideshow",
 ];

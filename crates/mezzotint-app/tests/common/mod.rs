@@ -196,3 +196,72 @@ pub fn open_headless<V: gpui_kit::Render>(
     cx.run_until_parked();
     cx.foreground_executor().block_on(opening).unwrap()
 }
+
+/// Right-clicks `id` and returns the rows of the menu it opens (none when it offers no menu), then closes it.
+pub fn menu_rows(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> Vec<String> {
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.right_click(id, cx);
+    });
+    cx.run_until_parked();
+    let rows: Vec<String> = cx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(gpui_kit::Role::MenuItem)
+            .into_iter()
+            .filter_map(|e| e.label().map(String::from))
+            .collect()
+    });
+    if !rows.is_empty() {
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+    rows
+}
+
+/// Right-clicks `id` and clicks its menu's row `label`; false when there is no such row (the menu is closed then).
+pub fn menu_pick(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>, label: &str) -> bool {
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.right_click(id, cx);
+    });
+    cx.run_until_parked();
+    let row = cx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(gpui_kit::Role::MenuItem)
+            .into_iter()
+            .find(|e| e.label() == Some(label))
+            .map(|e| e.bounds().center())
+    });
+    match row {
+        Some(at) => cx.simulate_click(at, gpui_kit::Modifiers::none()),
+        None => cx.simulate_keystrokes("escape"),
+    }
+    for _ in 0..2 {
+        cx.run_until_parked();
+        cx.update(gpui_kit::test::TestWindowExt::render_frame);
+    }
+    row.is_some()
+}
+
+/// The address row `id`'s menu run both ways: what **Open in browser** opened and what **Copy address** copied.
+pub fn open_and_copy(
+    cx: &mut VisualTestContext,
+    id: impl Into<gpui_kit::ElementId>,
+) -> (Option<String>, Option<String>) {
+    let id = id.into();
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(String::new()));
+    let opened = menu_pick(cx, id.clone(), "Open in browser")
+        .then(|| cx.opened_url())
+        .flatten();
+    let copied = menu_pick(cx, id, "Copy address")
+        .then(|| cx.read_from_clipboard().and_then(|c| c.text()))
+        .flatten()
+        .filter(|t| !t.is_empty());
+    (opened, copied)
+}

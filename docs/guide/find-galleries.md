@@ -17,11 +17,14 @@ skipped, and how its read is going. When a site's check or **Stop** stopped a re
 what was read before stays listed.
 
 The … button beside a folder, **Folder actions**, holds **Read again** (from the start), **Stop**, **Try failed
-again** (the photos that didn't load), **Watch this folder** (see [Watching](watching.md)), **Copy address** and
-**Forget**, which leaves an **Undo**.
+again** (the photos that didn't load), **Watch this folder** (see [Watching](watching.md)), **Open in browser**,
+**Copy address** and **Forget**, which leaves an **Undo**. Right-click a folder or a gallery for **Open in browser**
+and **Copy address**; a hidden gallery offers neither.
 
 Under **Read before** are folders read in an earlier session: opening one shows what was found then, without asking
-the site anything and with nothing ticked. On Downloads, a **Read before** row's **Check for new** reads it again.
+the site anything and with nothing ticked. The × on a **Read before** row, **Remove from Read before**, forgets it
+there and then (a read of it stops first); the note that follows has **Undo**. On Downloads, a **Read before** row's
+**Check for new** reads it again, and its × removes it the same way.
 The screen holds up to 60 folders at a time; forget one to read more.
 
 ## Choosing

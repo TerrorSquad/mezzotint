@@ -157,7 +157,9 @@ opens the old shape.
   None`; only a read started this session ticks, and a tick by hand never changes for a filter or a word; 20
   folders a press (`find_many::MAX_FOLDERS`), 60 a session (`find_session::MAX_SESSION`); a gallery in a hidden
   gallery reads "Hidden gallery" (no title, address or Copy) and counts as had; Download queues the ticked
-  galleries, shown or not, and leaves running reads running; the folder menu has no Open in browser.
+  galleries, shown or not, and leaves running reads running; folder, gallery and Read before rows (and the folder's
+  … menu) carry the address menu (`addresses::menu`, none on a hidden row); a Read before row's × (here or on
+  Downloads) is `FindScreen::forget_row`, its Undo the app's toast (`FindEvent::Forgotten`).
 - `crates/mezzotint-core/src/download/sites/`: site definitions (ADR 0011, docs/sites.md). `def.rs` (the TOML format,
   `deny_unknown_fields`, `validate`, the credential and same-site rules, `redact`), `jpath.rs` (the JSON path subset),
   `mod.rs` (the registry: built-ins, the owner's `<data>/mezzotint/sites/*.toml`;
@@ -319,7 +321,9 @@ opens the old shape.
   - Right-click menus list registry ids (`GALLERY_MENU`, `PICTURE_MENU`, `VIEWER_MENU` in `actions.rs`); the palette
     lists `actions::available`. A new action is a registry row first.
   - The window opens a browser in three places only, one open per click: Open the source page (`listing::web_page`,
-    `http`/`https` only), About's **Release notes** (the update check's `html_url`, on
+    `http`/`https` only; it also serves **Open in browser** on any address a row shows, `addresses.rs`, from the
+    row's right-click menu `ADDRESS_MENU`, never a plain click, never under the cover or locked, never for a hidden
+    gallery's row; `browser_opens_only_in_three_places`), About's **Release notes** (the update check's `html_url`, on
     `github.com/TerrorSquad/mezzotint/releases/` only; ADR 0026) and the guide and What's new (`site::open`, under
     `site::PREFIX` only; ADR 0036).
   - The 30-day purge runs `PURGE_AFTER` an open's first sync, off the UI thread, and a lock or quit stops it.

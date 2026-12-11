@@ -100,6 +100,11 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
          edit writes, and an undo would keep the cookies' values on the undo stack",
     ),
     (
+        "sign-ins-expired-confirm",
+        "Forget all expired takes expired cookies out of the engine's jar after asking in its row, as Forget does: \
+         not a library file an edit writes, and nothing a person would want back",
+    ),
+    (
         "find-download",
         "the Find screen's Download queues the ticked galleries: a download is the engine's record, not an edit \
          (ADR 0009), and the jobs list has its own Remove",

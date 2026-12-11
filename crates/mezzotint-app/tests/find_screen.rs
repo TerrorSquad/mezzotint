@@ -1,5 +1,6 @@
 //! The Find screen against a real engine on a temp library and the local fake site: Find its galleries opening it,
-//! a folder read before opened with no request, the keyboard's ticks, Download queueing only the ticked galleries,
+//! a folder read before opened with no request, a Read before row removed with the toast's Undo, every address a row
+//! shows opened and copied from its menu, the keyboard's ticks, Download queueing only the ticked galleries,
 //! this session's words skipping again and saved to Settings, reads carrying on while another screen shows, the
 //! session gone at a lock, the session's cap, a hidden gallery's row and the Downloads screen's line. Then what the
 //! panel's tests held, moved over: a check and Carry on, failed photos tried again, Forget and Read again with their
@@ -620,6 +621,7 @@ fn hidden_gallery_row_reads_hidden(cx: &mut TestAppContext) {
         .map(|(_, t)| t)
         .collect();
     assert!(texts.contains(&"Hidden gallery".to_string()), "{texts:?}");
+    assert!(common::menu_rows(cx, row.clone()).is_empty(), "no address menu");
     assert!(
         texts.iter().all(|t| !t.contains("/gallery/") && !t.contains("First")),
         "no address, no title: {texts:?}"
@@ -737,7 +739,11 @@ fn undo_that_brings_nothing_back_stays(cx: &mut TestAppContext) {
     let s = fs(&view, cx);
     let url = f.site.url(ORGANIZER);
     s.update(cx, |s, cx| {
-        s.undo = Some(Undo { url, again: false });
+        s.undo = Some(Undo {
+            url,
+            again: false,
+            from_row: false,
+        });
         cx.notify();
     });
     frame(cx);
@@ -862,4 +868,140 @@ fn find_empty_says_so(cx: &mut TestAppContext) {
     finished(&view, cx, &s, &url);
     assert_eq!(all_rows(&s, cx).len(), 0);
     assert!(cx.update(|window, _| window.try_find("find-empty").is_some()));
+}
+
+fn toast(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<String> {
+    view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()))
+}
+
+fn folders(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Vec<String> {
+    screen(view, cx).read_with(cx, |v, _| v.folders.iter().map(|f| f.url.clone()).collect())
+}
+
+fn saved(s: &Entity<FindScreen>, cx: &mut VisualTestContext) -> Vec<String> {
+    s.read_with(cx, |s, _| s.saved.iter().map(|f| f.url.clone()).collect())
+}
+
+/// `url` read to its end by the engine, then the library opened again: a new session with `url` under Read before.
+fn read_earlier(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, f: &Fixture, url: &str) {
+    let engine = dl(view, cx);
+    let id = engine.find(url, FindHow::default()).unwrap().id.clone();
+    until("the read", || engine.find_view(&id).unwrap().finished);
+    let data = f.data.clone();
+    view.update(cx, |app, cx| app.open(data, cx));
+    frame(cx);
+}
+
+/// A Read before row's remove button on the Find screen forgets the folder as Forget does, with a toast whose Undo
+/// brings the row back and reads nothing.
+#[gpui_kit::test]
+fn read_before_row_removed_with_undo(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let url = f.site.url(FOLDER);
+    read_earlier(&view, cx, &f, &url);
+    view.update_in(cx, MezzotintApp::show_find);
+    frame(cx);
+    let s = fs(&view, cx);
+    assert_eq!(saved(&s, cx), std::slice::from_ref(&url));
+    assert_eq!(
+        cx.update(|window, _| window.find(("find-saved-remove", 0usize)).label().map(String::from)),
+        Some("Remove from Read before".into()),
+        "named by its registry row"
+    );
+    let hits = f.site.hits().len();
+    click(cx, ("find-saved-remove", 0usize));
+    frame(cx);
+    assert_eq!(saved(&s, cx), Vec::<String>::new(), "forgotten");
+    assert_eq!(toast(&view, cx).as_deref(), Some("Removed the folder from Read before"));
+    assert!(
+        cx.update(|window, _| window.try_find("find-undo-line").is_none()),
+        "the toast holds the Undo, not the foot"
+    );
+    click(cx, "toast-undo");
+    frame(cx);
+    assert_eq!(saved(&s, cx), std::slice::from_ref(&url), "the row came back");
+    assert!(s.read_with(cx, |s, _| s.session.is_empty()), "nothing opened");
+    assert_eq!(f.site.hits().len(), hits, "nothing read again");
+    assert_eq!(toast(&view, cx), None);
+}
+
+/// Removing the Downloads screen's Read before row of a folder being read stops the read first, as Forget does, and
+/// the folder leaves the Find screen.
+#[gpui_kit::test]
+fn read_before_row_stops_its_read(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let url = f.site.url(SLOW);
+    let s = find(&view, cx, &f, &[SLOW]);
+    wait(&view, cx, &s, &url, |r| r.done >= 1 && !r.finished);
+    let (engine, id) = (dl(&view, cx), read_of(&s, cx, &url).id.clone());
+    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
+    screen(&view, cx).update(cx, DownloadsView::refresh_folders);
+    frame(cx);
+    assert_eq!(folders(&view, cx), std::slice::from_ref(&url));
+    click(cx, ("folder-remove", 0usize));
+    until("the forget", || {
+        engine.find_view(&id).is_none_or(|r| r.cancelled || r.finished)
+    });
+    frame(cx);
+    frame(cx);
+    assert!(!s.read_with(cx, |s, _| s.session.has(&url)), "it left the Find screen");
+    assert_eq!(folders(&view, cx), Vec::<String>::new());
+    assert_eq!(toast(&view, cx).as_deref(), Some("Removed the folder from Read before"));
+}
+
+/// A folder's row, a gallery's row and a Read before row: each right-click menu opens and copies its own address, and
+/// the folder's … menu offers Open in browser too; a left click on a folder opens nothing.
+#[gpui_kit::test]
+fn find_addresses_open_and_copy(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let folder = f.site.url(FOLDER);
+    let s = find(&view, cx, &f, &[FOLDER]);
+    finished(&view, cx, &s, &folder);
+    assert_eq!(
+        common::menu_rows(cx, ("find-folder", 0usize)),
+        ["Open in browser", "Copy address"]
+    );
+    assert_eq!(
+        common::open_and_copy(cx, ("find-folder", 0usize)),
+        (Some(folder.clone()), Some(folder.clone()))
+    );
+    let gallery = s.read_with(cx, |s, _| s.rows[0].url.clone());
+    assert_eq!(
+        common::open_and_copy(cx, ("find-row", 0usize)),
+        (Some(gallery.clone()), Some(gallery))
+    );
+    view.update(cx, |a, cx| {
+        a.toast = None;
+        cx.notify();
+    });
+    let before = cx.opened_url();
+    click(cx, ("find-folder", 0usize));
+    assert_eq!(cx.opened_url(), before, "a left click opens nothing");
+    // the … menu: its rows, Open in browser among them
+    click(cx, ("find-folder-more", 0usize));
+    let rows: Vec<String> = cx.update(|window, cx| {
+        use gpui_kit::test::TestQueryExt as _;
+        window.render_frame(cx);
+        window
+            .find_all_by_role(gpui_kit::Role::MenuItem)
+            .into_iter()
+            .filter_map(|e| e.label().map(String::from))
+            .collect()
+    });
+    assert!(rows.iter().any(|r| r == "Open in browser"), "{rows:?}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // a Read before row, in the next session
+    let data = f.data.clone();
+    view.update(cx, |app, cx| app.open(data, cx));
+    frame(cx);
+    view.update_in(cx, MezzotintApp::show_find);
+    frame(cx);
+    assert_eq!(
+        common::open_and_copy(cx, ("find-saved", 0usize)),
+        (Some(folder.clone()), Some(folder))
+    );
 }

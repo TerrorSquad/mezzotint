@@ -27,10 +27,10 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, AppContext as _, AsyncApp, ClickEvent, ClipboardItem, Context, Entity, EventEmitter, FocusHandle,
-    FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, Role, ScrollStrategy,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _,
-    UniformListScrollHandle, WeakEntity, Window, div, px, rems, uniform_list,
+    AnyElement, AppContext as _, AsyncApp, ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, Role, ScrollStrategy, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, UniformListScrollHandle,
+    WeakEntity, Window, div, px, rems, uniform_list,
 };
 use mezzotint_core::download::favourites::state::TitleWords;
 use mezzotint_core::download::favourites::{FavouritesRead, FindHow, FolderSummary};
@@ -78,6 +78,8 @@ pub enum FindEvent {
     Back,
     /// The screen was asked for (Find its galleries, Check for new): the app shows it.
     Show,
+    /// A Read before row's remove button forgot a folder: the app's toast says this line and offers the Undo.
+    Forgotten(String),
 }
 
 /// A folder forgotten (or read afresh) whose Undo brings back what was read.
@@ -85,6 +87,8 @@ pub enum FindEvent {
 pub struct Undo {
     pub url: String,
     pub again: bool,
+    /// Forgotten from its Read before row: the toast offers the Undo (not the foot), and Undo only brings the row back.
+    pub from_row: bool,
 }
 
 impl Undo {
@@ -93,6 +97,8 @@ impl Undo {
         let what = noun(&self.url);
         if self.again {
             format!("Reading the {what} afresh")
+        } else if self.from_row {
+            format!("Removed the {what} from Read before")
         } else {
             format!("Forgot what was read of this {what}")
         }
@@ -587,6 +593,22 @@ impl FindScreen {
     /// **Forget** (or **Read again**, `again`: forgotten, then read from the start), off the UI thread
     /// (`forget_folder` waits for the read to stop); either leaves an Undo.
     pub fn forget(&mut self, url: String, again: bool, cx: &mut Context<Self>) {
+        self.forget_url(url, again, false, cx);
+    }
+
+    /// A Read before row's remove button (`downloads.forget_folder`, here or on Downloads): forgotten as Forget does
+    /// it (a read of it stopped first), then the app's toast with Undo.
+    pub fn forget_row(&mut self, url: String, cx: &mut Context<Self>) {
+        self.forget_url(url, false, true, cx);
+    }
+
+    /// A forget is running: the buttons that start another wait.
+    #[must_use]
+    pub fn forgetting(&self) -> bool {
+        self.forgetting
+    }
+
+    fn forget_url(&mut self, url: String, again: bool, from_row: bool, cx: &mut Context<Self>) {
         if self.forgetting {
             return;
         }
@@ -600,10 +622,15 @@ impl FindScreen {
             let _ = this.update(cx, |v, cx| {
                 v.forgetting = false;
                 if forgot {
-                    v.undo = Some(Undo {
+                    let undo = Undo {
                         url: url.clone(),
                         again,
-                    });
+                        from_row,
+                    };
+                    if from_row {
+                        cx.emit(FindEvent::Forgotten(undo.line()));
+                    }
+                    v.undo = Some(undo);
                     v.polls.remove(&url);
                     v.session.forget(&url);
                     v.filter.folders.retain(|f| *f != url);
@@ -615,6 +642,8 @@ impl FindScreen {
                     v.notice = Some("Nothing was forgotten this time. Try again in a few seconds.".into());
                 }
                 v.refresh_saved(cx);
+                // Downloads' Read before list too
+                cx.emit(FindEvent::Ended);
                 v.refilter(cx);
             });
         })
@@ -630,7 +659,9 @@ impl FindScreen {
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let back = cx.background_spawn(async move { dl.restore_folder(&u) }).await;
             let _ = this.update(cx, |v, cx| {
-                if back {
+                if back && undo.from_row {
+                    // its row comes back; nothing reads
+                } else if back {
                     v.polls.remove(&undo.url);
                     v.session.forget(&undo.url);
                     v.start(undo.url, CARRY_ON, cx);
@@ -640,6 +671,8 @@ impl FindScreen {
                     v.undo = Some(undo);
                 }
                 v.refresh_saved(cx);
+                // Downloads' Read before list too
+                cx.emit(FindEvent::Ended);
                 v.refilter(cx);
             });
         })
@@ -846,6 +879,7 @@ impl FindScreen {
                             .child(state),
                     ),
             );
+        let row = crate::addresses::menu(row, Some(&url), cx);
         let menu = self.folder_menu(i, f, cx);
         // the menu and Carry on sit beside and under the row, never inside the pressable part
         div()
@@ -856,8 +890,8 @@ impl FindScreen {
             .into_any_element()
     }
 
-    /// A folder's ⋯: Read again, Stop, Try failed again, Watch this folder, Copy address, Forget. No Open in browser:
-    /// the window opens a browser in three places only.
+    /// A folder's ⋯: Read again, Stop, Try failed again, Watch this folder, the address menu (Open in browser, Copy
+    /// address), Forget.
     fn folder_menu(&self, i: usize, f: &FolderRow, cx: &mut Context<Self>) -> AnyElement {
         let view = cx.entity().downgrade();
         let url = f.url.clone();
@@ -865,13 +899,14 @@ impl FindScreen {
         let failed = self.session.read(&f.url).is_some_and(|r| !r.failed.is_empty());
         let watched = self.watched.contains(&f.url);
         let busy = self.forgetting;
+        let root = cx.try_global::<crate::addresses::Root>().map(|r| r.0.clone());
         chrome::button(("find-folder-more", i), Kind::Menu)
             .icon(IconName::Ellipsis)
             .ghost()
             .xsmall()
             .tooltip("Folder actions")
             .accessibility_label("Folder actions")
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu(move |menu, _, cx| {
                 let item = |label: &'static str,
                             disabled: bool,
                             act: fn(&mut FindScreen, String, &mut Context<FindScreen>)| {
@@ -881,7 +916,8 @@ impl FindScreen {
                         let _ = v.update(cx, |s, cx| act(s, u, cx));
                     })
                 };
-                menu.item(item("Read again", busy, |s, u, cx| s.forget(u, true, cx)))
+                let menu = menu
+                    .item(item("Read again", busy, |s, u, cx| s.forget(u, true, cx)))
                     .item(item("Stop", !running, |s, u, cx| s.stop(&u, cx)))
                     .item(item("Try failed again", running || !failed, FindScreen::retry))
                     .item(item(
@@ -889,9 +925,8 @@ impl FindScreen {
                         watched,
                         FindScreen::watch,
                     ))
-                    .item(item("Copy address", false, |_, u, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(u));
-                    }))
+                    .separator();
+                actions::address_menu(menu, &url, root.as_ref(), cx)
                     .separator()
                     .item(item("Forget", busy, |s, u, cx| s.forget(u, false, cx)))
             })
@@ -926,13 +961,16 @@ impl FindScreen {
             .filter(|s| !self.session.has(&s.url))
             .cloned()
             .collect();
+        let busy = self.forgetting;
         let saved: Vec<AnyElement> = unopened
             .into_iter()
             .enumerate()
             .map(|(i, s)| {
-                let url = s.url.clone();
+                let (url, forget, address) = (s.url.clone(), s.url.clone(), s.url.clone());
                 let line = format!("{} \u{b7} {}", s.site, plural(s.galleries, "gallery", "galleries"));
-                chrome::pressable_row(("find-saved", i), SharedString::from(s.folder.clone()), window, cx)
+                let row = chrome::pressable_row(("find-saved", i), SharedString::from(s.folder.clone()), window, cx)
+                    .flex_1()
+                    .min_w_0()
                     .flex_col()
                     .items_start()
                     .gap_0()
@@ -948,6 +986,18 @@ impl FindScreen {
                             .text_size(rems(0.8125))
                             .text_color(faint)
                             .child(line),
+                    );
+                // the remove button beside the row, never inside its pressable part
+                div()
+                    .flex()
+                    .items_start()
+                    .gap_1()
+                    .child(crate::addresses::menu(row, Some(&address), cx))
+                    .child(
+                        chrome::action_button(("find-saved-remove", i), "downloads.forget_folder")
+                            .xsmall()
+                            .disabled(busy)
+                            .on_click(cx.listener(move |v, _, _, cx| v.forget_row(forget.clone(), cx))),
                     )
                     .into_any_element()
             })
@@ -1104,7 +1154,9 @@ impl FindScreen {
         let id = gpui_kit::ElementId::from(("find-row", i));
         crate::qa::note(&id, Kind::Row, None);
         let (hover, ring, active) = (theme.sidebar_accent, theme.ring, theme.muted);
-        div()
+        // a hidden gallery's row passes no address, so it offers no menu
+        let address = (!hidden).then(|| r.url.clone());
+        let row = div()
             .id(id)
             .role(Role::CheckBox)
             .aria_label(SharedString::from(title.clone()))
@@ -1158,8 +1210,8 @@ impl FindScreen {
                     .flex_none()
                     .child(Tag::secondary().small().child(chip_label(&r.chip))),
             )
-            .test_support()
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, address.as_deref(), cx)
     }
 
     /// The foot: what was said (a notice, a problem, Forget's Undo), the counts, Tick or Untick all shown, Download.
@@ -1179,7 +1231,8 @@ impl FindScreen {
             .clone()
             .map(|p| (p, theme.danger, "find-problem"))
             .or_else(|| self.notice.clone().map(|n| (n, theme.muted_foreground, "find-notice")));
-        let undo = self.undo.as_ref().map(|u| {
+        // a row's Undo is the toast's
+        let undo = self.undo.as_ref().filter(|u| !u.from_row).map(|u| {
             div()
                 .flex()
                 .items_center()
@@ -1393,7 +1446,10 @@ mod tests {
         let u = Undo {
             url: "https://example.org/organizer/1/a".into(),
             again: false,
+            from_row: false,
         };
         assert_eq!(u.line(), "Forgot what was read of this organizer");
+        let row = Undo { from_row: true, ..u };
+        assert_eq!(row.line(), "Removed the organizer from Read before");
     }
 }

@@ -251,6 +251,8 @@ impl LogView {
         } else {
             r.url().map(String::from)
         };
+        // a hidden gallery's line: no address to open or copy
+        let web = (!r.hidden).then(|| r.url()).flatten().map(String::from);
         let meta = match address {
             Some(a) => format!("{} · {a}", time(r.at, self.now_ms, &tz)),
             None => time(r.at, self.now_ms, &tz),
@@ -258,7 +260,7 @@ impl LogView {
         let sort = r.step.sort();
         let icon = Icon::new(sort_icon(sort)).when(sort == Sort::Problem, |i| i.text_color(theme.warning));
         let radius = theme.radius_lg;
-        div()
+        let row = div()
             .id(("log-row", i))
             .debug_selector(move || format!("log-row-{i}"))
             .size_full()
@@ -290,8 +292,8 @@ impl LogView {
                     .child(div().truncate().child(chrome::text(words)))
                     .child(div().truncate().child(chrome::meta(meta, cx))),
             )
-            .test_support()
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, web.as_deref(), cx)
     }
 
     fn toolbar(&self, any: bool, cx: &mut Context<Self>) -> gpui_kit::Div {

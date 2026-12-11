@@ -1070,6 +1070,22 @@ impl Downloads {
             .map_err(|e| format!("Couldn't save the sign-ins: {e}"))
     }
 
+    /// How many cookies in the jar have expired, and across how many sites. In memory: no disk read.
+    #[must_use]
+    pub fn expired_sign_ins(&self, now_ms: u64) -> (usize, usize) {
+        self.inner.jar.expired(now_ms)
+    }
+
+    /// **Forget all expired**: every expired cookie out of the jar, then the jar written. Off the UI thread.
+    pub fn forget_expired_sign_ins(&self, now_ms: u64) -> Result<(usize, usize), String> {
+        let gone = self.inner.jar.forget_expired(now_ms);
+        self.inner
+            .jar
+            .save(&self.inner.ctx.lib)
+            .map_err(|e| format!("Couldn't save the sign-ins: {e}"))?;
+        Ok(gone)
+    }
+
     /// What the screen shows, newest first. An in-memory copy: no file, index or network is read.
     #[must_use]
     pub fn snapshot(&self) -> Vec<JobSummary> {

@@ -481,3 +481,18 @@ fn list_pages_find_together(cx: &mut TestAppContext) {
         "the gallery waits for Download"
     );
 }
+
+/// An arrived address's row: its right-click menu opens and copies that address and queues nothing.
+#[gpui_kit::test]
+fn arrived_address_open_and_copy(cx: &mut TestAppContext) {
+    let f = fixture(None);
+    let (view, cx) = open(cx, &f);
+    let urls = galleries(&f, &["a", "b"]);
+    receive(&view, cx, &urls);
+    assert_eq!(
+        common::open_and_copy(cx, ("arrived", 1usize)),
+        (Some(urls[1].clone()), Some(urls[1].clone()))
+    );
+    assert!(dl(&view, cx).snapshot().is_empty(), "nothing queued");
+    assert_eq!(rows(&view, cx).len(), 2, "both still wait for a click");
+}

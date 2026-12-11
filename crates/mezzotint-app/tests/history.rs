@@ -215,6 +215,14 @@ fn hidden_row_until_revealed(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, &f);
     let urls = shown(&view, cx);
     assert_eq!(urls[3], "", "alpha's row: Hidden gallery");
+    assert!(
+        common::menu_rows(cx, ("history-row", 3usize)).is_empty(),
+        "no address to open or copy"
+    );
+    assert_eq!(
+        common::menu_rows(cx, ("history-row", 0usize)),
+        ["Open in browser", "Copy address"]
+    );
     let gallery = history(&view, cx).read_with(cx, |v, _| v.rows.as_ref().unwrap()[3].gallery.clone());
     assert_eq!(gallery, None, "nothing to open, nothing to download again");
     search(&view, cx, "alpha");
@@ -223,6 +231,11 @@ fn hidden_row_until_revealed(cx: &mut TestAppContext) {
     view.update(cx, |a, cx| a.set_reveal(true, cx));
     frame(cx);
     assert_eq!(shown(&view, cx)[3], "https://example.com/alpha");
+    let alpha = "https://example.com/alpha".to_string();
+    assert_eq!(
+        common::open_and_copy(cx, ("history-row", 3usize)),
+        (Some(alpha.clone()), Some(alpha))
+    );
     // and a narrowing drops what was drawn at once, before the rows are read again
     view.update(cx, |a, cx| a.set_reveal(false, cx));
     assert!(history(&view, cx).read_with(cx, |v, _| v.rows.is_none()));
