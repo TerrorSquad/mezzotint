@@ -644,6 +644,16 @@ impl SettingsState {
             _watch: watch,
         }
     }
+
+    /// After the controls are made again (a reset): the page stays where it was scrolled, with what Search settings
+    /// holds.
+    pub fn keep_place(&mut self, old: SettingsState, window: &mut Window, cx: &mut Context<MezzotintApp>) {
+        self.scroll = old.scroll;
+        let query = old.search.read(cx).value();
+        if !query.is_empty() {
+            self.search.update(cx, |s, cx| s.set_value(query, window, cx));
+        }
+    }
 }
 
 /// Settings › Downloads' controls: the speed limit's field and the hours' two selects, each saving as it changes.
@@ -2402,7 +2412,8 @@ pub fn render(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzotin
     };
     let now = page(app);
     let nav = nav(app, state, now, window, cx);
-    let content = sections(app, state, now, window, cx);
+    let mut content = sections(app, state, now, window, cx);
+    content.extend(crate::settings_reset::button(app, now, cx));
     let list = div()
         .id("settings")
         // tests scroll it to reach a row below the fold
