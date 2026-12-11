@@ -26,12 +26,36 @@ pub const INTRO: &str = "Some sites show their full galleries only to people sig
 pub const EMPTY: &str = "No sign-ins yet. In your browser, export a site's cookies as a cookies.txt file, then \
                          import it here.";
 pub const IMPORT: &str = "Import cookies.txt…";
+pub const FORGET_EXPIRED: &str = "Forget all expired";
+
+/// The expired row's question: "Forget 3 expired cookies from 2 sites?". Counts only.
+#[must_use]
+pub fn forget_expired_text(cookies_n: usize, sites: usize) -> String {
+    format!("Forget {}?", expired_text(cookies_n, sites))
+}
+
+/// "3 expired cookies from 2 sites"
+fn expired_text(cookies_n: usize, sites: usize) -> String {
+    let sites = if sites == 1 {
+        "1 site".to_string()
+    } else {
+        format!("{sites} sites")
+    };
+    let what = if cookies_n == 1 {
+        "1 expired cookie".to_string()
+    } else {
+        format!("{cookies_n} expired cookies")
+    };
+    format!("{what} from {sites}")
+}
 
 /// The page's own state while it shows: the site Forget asks about, a failed import's words, and a read or write
 /// running.
 #[derive(Default)]
 pub struct SignInsState {
     asking: Option<String>,
+    /// **Forget all expired** asking in its row.
+    asking_expired: bool,
     message: Option<SharedString>,
     busy: bool,
 }
@@ -142,6 +166,32 @@ impl MezzotintApp {
         .detach();
     }
 
+    /// The confirmed **Forget all expired**: every expired cookie out of the jar (a site left with none goes too),
+    /// written off the UI thread. No undo, like Forget.
+    fn forget_expired(&mut self, state: &Entity<SignInsState>, cx: &mut Context<Self>) {
+        let Some(dl) = self.downloads.clone() else { return };
+        let state = state.clone();
+        state.update(cx, |s, _| {
+            s.asking_expired = false;
+            s.busy = true;
+        });
+        let now = crate::undo::now_ms();
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let done = cx
+                .background_spawn(async move { dl.forget_expired_sign_ins(now) })
+                .await;
+            let _ = this.update(cx, |_, cx| {
+                state.update(cx, |s, cx| {
+                    s.busy = false;
+                    s.message = done.err().map(Into::into);
+                    cx.notify();
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// The confirmed **Forget**: every cookie of `site` out of the jar, written off the UI thread.
     fn forget_sign_in(&mut self, site: String, state: &Entity<SignInsState>, cx: &mut Context<Self>) {
         let Some(dl) = self.downloads.clone() else { return };
@@ -237,6 +287,7 @@ fn site_row(
             .on_click(move |_, _, cx| {
                 ask.update(cx, |s, cx| {
                     s.asking = Some(site.clone());
+                    s.asking_expired = false;
                     s.message = None;
                     cx.notify();
                 });
@@ -246,13 +297,87 @@ fn site_row(
     list_row(id, cx).child(text).child(actions).into_any_element()
 }
 
+/// The row under the sites: how many cookies have expired, and **Forget all expired**, which asks in the row first
+/// and is disabled while none has.
+fn expired_row(
+    (n, sites): (usize, usize),
+    asking: bool,
+    busy: bool,
+    state: &Entity<SignInsState>,
+    cx: &mut Context<MezzotintApp>,
+) -> AnyElement {
+    let (title, line) = if asking {
+        (
+            forget_expired_text(n, sites),
+            "There is no undo. Your browser keeps its own cookies.".to_string(),
+        )
+    } else if n == 0 {
+        ("Expired cookies".to_string(), "None has expired".to_string())
+    } else {
+        ("Expired cookies".to_string(), expired_text(n, sites))
+    };
+    let text = div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .child(div().truncate().child(title.clone().test_text(title)))
+        .child(meta(line, cx));
+    let actions = if asking {
+        let (yes, no) = (state.clone(), state.clone());
+        div()
+            .flex()
+            .gap_2()
+            .child(
+                chrome::button("sign-ins-expired-cancel", crate::qa::Kind::Button)
+                    .label("Cancel")
+                    .outline()
+                    .small()
+                    .on_click(move |_, _, cx| {
+                        no.update(cx, |s, cx| {
+                            s.asking_expired = false;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                chrome::button("sign-ins-expired-confirm", crate::qa::Kind::Button)
+                    .label("Forget")
+                    .danger()
+                    .small()
+                    .on_click(cx.listener(move |app, _, _, cx| app.forget_expired(&yes, cx))),
+            )
+    } else {
+        let ask = state.clone();
+        div().child(
+            chrome::button("sign-ins-forget-expired", crate::qa::Kind::Button)
+                .label(FORGET_EXPIRED)
+                .outline()
+                .small()
+                .disabled(busy || n == 0)
+                .on_click(move |_, _, cx| {
+                    ask.update(cx, |s, cx| {
+                        s.asking_expired = true;
+                        s.asking = None;
+                        s.message = None;
+                        cx.notify();
+                    });
+                }),
+        )
+    };
+    list_row("row-sign-ins-expired", cx)
+        .child(text)
+        .child(actions)
+        .into_any_element()
+}
+
 /// The Sign-ins page; none without the engine (the page isn't listed then).
 pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
     let dl = app.downloads.clone()?;
     let state = window.use_keyed_state("sign-ins-state", cx, |_, _| SignInsState::default());
-    let (asking, busy, message) = {
+    let (asking, asking_expired, busy, message) = {
         let s = state.read(cx);
-        (s.asking.clone(), s.busy, s.message.clone())
+        (s.asking.clone(), s.asking_expired, s.busy, s.message.clone())
     };
     // the jar in memory: a few sites, no disk read
     let signed = dl.sign_ins();
@@ -268,10 +393,14 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
                 .into_any_element(),
         ]
     } else {
-        signed
+        let mut rows: Vec<AnyElement> = signed
             .iter()
             .map(|s| site_row(s, asking.as_deref() == Some(s.site.as_str()), busy, &state, now, cx))
-            .collect()
+            .collect();
+        let expired = dl.expired_sign_ins(now);
+        // a question about nothing closes itself (the cookies went some other way)
+        rows.push(expired_row(expired, asking_expired && expired.0 > 0, busy, &state, cx));
+        rows
     };
     let import_state = state.clone();
     rows.push(
@@ -320,7 +449,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
 
 #[cfg(test)]
 mod tests {
-    use super::{expiry_text, imported_text};
+    use super::{expiry_text, forget_expired_text, imported_text};
     use mezzotint_core::download::cookies::Imported;
 
     #[test]
@@ -334,6 +463,12 @@ mod tests {
         assert_eq!(expiry_text(Some(now + 3 * 3_600_000), now), "expires in 3 hours");
         assert_eq!(expiry_text(Some(now + day + 5), now), "expires in 1 day");
         assert_eq!(expiry_text(Some(now + 12 * day + 5), now), "expires in 12 days");
+    }
+
+    #[test]
+    fn forget_expired_question_counts_only() {
+        assert_eq!(forget_expired_text(3, 2), "Forget 3 expired cookies from 2 sites?");
+        assert_eq!(forget_expired_text(1, 1), "Forget 1 expired cookie from 1 site?");
     }
 
     #[test]

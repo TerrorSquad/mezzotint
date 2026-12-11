@@ -411,3 +411,44 @@ fn forget_takes_one_site_only() {
     assert_eq!(jar.header_for("https://b.example/", NOW).as_deref(), Some("sid=2"));
     assert_eq!(jar.sign_ins().len(), 1);
 }
+
+#[test]
+fn forget_expired_keeps_live_and_session_cookies() {
+    let f = Fixture::new(true);
+    let at = |name: &str, domain: &str, secs: f64| {
+        let mut c = cookie(name, "v", domain);
+        c["expires"] = json!(secs);
+        c
+    };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let now_ms = NOW as u64;
+    let past = NOW / 1000.0 - 60.0;
+    let future = NOW / 1000.0 + 86_400.0;
+    f.jar_file(&[
+        // only expired: the whole site goes
+        ("a.example", &[at("x", ".a.example", past), at("y", ".a.example", past)]),
+        // one expired, one live, one for the session
+        (
+            "b.example",
+            &[
+                at("old", ".b.example", past),
+                at("live", ".b.example", future),
+                cookie("sess", "1", ".b.example"),
+            ],
+        ),
+        // only a session cookie: never expired
+        ("c.example", &[cookie("sess", "2", ".c.example")]),
+    ]);
+    let lib = f.open();
+    let jar = load(&lib).unwrap();
+    assert_eq!(jar.expired(now_ms), (3, 2));
+    assert_eq!(jar.forget_expired(now_ms), (3, 2));
+    assert_eq!(jar.expired(now_ms), (0, 0), "nothing left to forget");
+    assert_eq!(jar.forget_expired(now_ms), (0, 0));
+    jar.save(&lib).unwrap();
+    let jar = load(&lib).unwrap();
+    let left: Vec<(String, usize)> = jar.sign_ins().into_iter().map(|s| (s.site, s.cookies)).collect();
+    assert_eq!(left, [("b.example".to_string(), 2), ("c.example".to_string(), 1)]);
+    assert!(format!("{jar:?}").contains("b.example"));
+    assert!(!format!("{jar:?}").contains("live"), "no cookie names in Debug");
+}
