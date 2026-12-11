@@ -265,7 +265,10 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
         let switched = id == "library.switch";
         if switched {
             frames(cx);
-            assert!(matches!(screen(&view, cx), Screen::Start(_)), "{id} opens the start screen");
+            assert!(
+                matches!(screen(&view, cx), Screen::Start(_)),
+                "{id} opens the start screen"
+            );
         }
         assert_ne!(seen(&view, cx), before, "{id} did something");
         if switched {
