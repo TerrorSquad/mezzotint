@@ -114,6 +114,8 @@ pub fn copy(page: Category, from: &Values, to: &mut Values) {
             t.density = f.density;
             t.thumb_size = f.thumb_size;
             t.layout = f.layout;
+            t.grid_animations = f.grid_animations;
+            t.rotate_covers = f.rotate_covers;
         }
         Category::Viewer => {
             to.viewer = from.viewer;
@@ -286,6 +288,16 @@ mod tests {
         let d = defaults(Category::Appearance, &v);
         assert_eq!(d.appearance.accent, crate::look::Accent::default());
         assert_eq!(d.appearance.density, crate::look::Density::Compact, "Browsing's");
+        let mut moving = fresh();
+        moving.appearance.rotate_covers = true;
+        moving.appearance.grid_animations = crate::moving::GridPlay::Always;
+        assert!(!at_defaults(Category::Browsing, &moving) && at_defaults(Category::Appearance, &moving));
+        let d = defaults(Category::Browsing, &moving);
+        assert_eq!(
+            (d.appearance.rotate_covers, d.appearance.grid_animations),
+            (false, crate::moving::GridPlay::Hover),
+            "Browsing's Reset puts both back"
+        );
         let d = defaults(Category::Downloads, &v);
         assert_eq!(
             (d.downloads.max_kbps, d.downloads.pause_all),

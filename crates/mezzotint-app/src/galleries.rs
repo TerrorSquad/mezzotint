@@ -155,6 +155,14 @@ pub struct GalleriesView {
     /// **Add sample pictures** while it runs: its stop, set when the view goes (a lock or close lets it go), as an
     /// import's is.
     adding: Option<Arc<mezzotint_core::verify::Progress>>,
+    /// Rotate covers: the covers shown in turn, memory only.
+    pub covers: crate::moving::Covers,
+    /// Rotate covers' clock, while it is on.
+    rotating: Option<gpui_kit::Task<()>>,
+    /// A crossfade's frames, while one runs.
+    fading: Option<gpui_kit::Task<()>>,
+    /// The shown galleries (indexes into `shown`) on screen at the last frame, top first.
+    on_screen: Range<usize>,
     lib: Arc<OpenLibrary>,
     _subscriptions: Vec<Subscription>,
 }
@@ -212,8 +220,11 @@ impl GalleriesView {
                     }
                 },
             ),
-            // thumbnail size and density change the card size: rows and columns follow
-            cx.observe_global::<Look>(|_, cx| cx.notify()),
+            // thumbnail size and density change the card size: rows and columns follow; Rotate covers starts or stops
+            cx.observe_global::<Look>(|this, cx| {
+                this.sync_rotation(cx);
+                cx.notify();
+            }),
             // coming back to the window picks up what changed meanwhile
             cx.observe_window_activation(window, |this, window, cx| {
                 this.reveal.set_active(window.is_window_active());
@@ -253,10 +264,15 @@ impl GalleriesView {
             smart: None,
             gap: 0.,
             adding: None,
+            covers: crate::moving::Covers::default(),
+            rotating: None,
+            fading: None,
+            on_screen: 0..0,
             lib,
             _subscriptions: subscriptions,
         };
         view.refresh(false, cx);
+        view.sync_rotation(cx);
         view
     }
 
@@ -994,16 +1010,26 @@ impl GalleriesView {
         let row_height = look::card_row_height(&m, window.rem_size());
         (self.row_h, self.gap) = (row_height, gap);
         let (cols, total) = (self.cols, self.shown.len());
-        let wanted = grid_wanted(range.clone(), cols, total, OVERSCAN_ROWS)
+        let mut wanted: Vec<_> = grid_wanted(range.clone(), cols, total, OVERSCAN_ROWS)
             .into_iter()
-            .filter_map(|i| {
-                let g = &self.list[self.shown[i]];
-                g.cover.clone().map(|c| (g.name.clone(), c))
-            })
+            .filter_map(|i| self.cover_item(i))
             .collect();
+        // a cover's next turn loads with them, and shows once it has
+        wanted.extend(self.covers.next.clone());
         // a card's picture is its whole width
         let widest = m.card_thumb / 0.69;
         self.thumbs.update(cx, |t, cx| t.want(wanted, widest, window, cx));
+        self.on_screen = (range.start * cols).min(total)..(range.end * cols).min(total);
+        self.next_cover_landed(cx);
+        let on_screen: Vec<_> = if self.thumbs.read(cx).any_animated() {
+            self.on_screen
+                .clone()
+                .filter_map(|i| self.cover_item(i).map(|item| (i, item)))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        crate::moving::play_grid(&self.thumbs, &mut self.reveal, &on_screen, window, cx);
         range
             .map(|row| {
                 let start = (row * cols).min(total);
@@ -1025,9 +1051,156 @@ impl GalleriesView {
 
     /// What shown gallery `i`'s cover paints now (none: no pictures). Under blur, the placeholder until hovered.
     pub fn painted(&self, i: usize, cx: &mut App) -> Option<Tile> {
+        let (gallery, cover) = self.cover_item(i)?;
+        Some(
+            self.thumbs
+                .update(cx, |t, _| self.reveal.painted(i, t, &gallery, &cover)),
+        )
+    }
+
+    /// Shown gallery `i`'s (folder, cover) as it shows now: its listed cover, or the one taking its turn.
+    fn cover_item(&self, i: usize) -> Option<(String, String)> {
         let g = &self.list[self.shown[i]];
-        let cover = g.cover.as_ref()?;
-        Some(self.thumbs.update(cx, |t, _| self.reveal.painted(i, t, &g.name, cover)))
+        let listed = g.cover.as_deref()?;
+        Some((g.name.clone(), self.covers.cover(&g.name, listed).to_string()))
+    }
+
+    /// Starts Rotate covers' clock when it is on, stops it when it is off (the covers shown go back: memory only).
+    fn sync_rotation(&mut self, cx: &mut Context<Self>) {
+        let on = look::current(cx).rotate_covers;
+        if !on {
+            self.rotating = None;
+            self.fading = None;
+            self.covers = crate::moving::Covers::default();
+        } else if self.rotating.is_none() {
+            self.rotating = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+                loop {
+                    cx.background_executor().timer(crate::moving::ROTATE_EVERY).await;
+                    if this.update(cx, Self::rotate_step).is_err() {
+                        break;
+                    }
+                }
+            }));
+        }
+    }
+
+    /// One turn: the next gallery on screen moves its cover to its next picture whose thumbnails are made (a look
+    /// off the UI thread, nothing made or decoded in full), unless the owner chose its cover. Nothing moves while
+    /// paused (`moving::paused`).
+    pub fn rotate_step(&mut self, cx: &mut Context<Self>) {
+        if crate::moving::paused(cx, self.reveal.active()) || self.covers.next.is_some() {
+            return;
+        }
+        let on_screen: Vec<usize> = self
+            .on_screen
+            .clone()
+            .filter(|&i| i < self.shown.len() && self.list[self.shown[i]].count > 1)
+            .collect();
+        let Some(k) = crate::moving::turn(self.covers.step, on_screen.len()) else {
+            return;
+        };
+        self.covers.step += 1;
+        let Some((gallery, now)) = self.cover_item(on_screen[k]) else {
+            return;
+        };
+        let (lib, size) = (self.lib.clone(), self.thumbs.read(cx).size());
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let g = gallery.clone();
+            let next = cx
+                .background_spawn(async move {
+                    if lib.pinned_cover(&g).ok()?.is_some() {
+                        return Some(None);
+                    }
+                    let files: Vec<String> = lib.pictures(&g).ok()?.into_iter().map(|p| p.file).collect();
+                    let ready = |f: &str| {
+                        lib.has_thumbnail(&g, f, mezzotint_core::thumbs::Size::Lqip) && lib.has_thumbnail(&g, f, size)
+                    };
+                    Some(crate::moving::next_cover(&files, &now, ready).map(String::from))
+                })
+                .await;
+            let _ = this.update(cx, |v, cx| match next {
+                // the owner chose its cover: it never moves
+                Some(None) => {
+                    v.covers.shown.remove(&gallery);
+                    cx.notify();
+                }
+                Some(Some(file)) => {
+                    v.thumbs.update(cx, |t, _| t.existing_only(&gallery, &file));
+                    v.covers.next = Some((gallery, file));
+                    cx.notify();
+                }
+                None => {}
+            });
+        })
+        .detach();
+    }
+
+    /// The next cover's thumbnail has loaded: it shows, the old one fading out over it (a cut under Reduce motion).
+    fn next_cover_landed(&mut self, cx: &mut Context<Self>) {
+        let Some((gallery, file)) = self.covers.next.clone() else {
+            return;
+        };
+        let tile = self.thumbs.update(cx, |t, _| t.get(&gallery, &file));
+        match tile {
+            Tile::Ready(_) => {}
+            Tile::NoPreview => {
+                self.covers.next = None;
+                return;
+            }
+            Tile::Pending | Tile::Placeholder(_) => return,
+        }
+        self.covers.next = None;
+        let Some(listed) = self
+            .list
+            .iter()
+            .find(|g| g.name == gallery)
+            .and_then(|g| g.cover.clone())
+        else {
+            return;
+        };
+        let old = self.covers.cover(&gallery, &listed).to_string();
+        self.covers.shown.insert(gallery.clone(), (listed, file));
+        if cx.reduce_motion() {
+            return;
+        }
+        self.covers.fade = Some((gallery, old, cx.background_executor().now()));
+        self.fading = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            loop {
+                cx.background_executor().timer(crate::moving::FADE_STEP).await;
+                let on = this
+                    .update(cx, |v, cx| {
+                        cx.notify();
+                        let left = v.covers.fade.as_ref().and_then(|(_, _, at)| {
+                            crate::moving::fade_left(cx.background_executor().now() - *at, cx.reduce_motion())
+                        });
+                        if left.is_none() {
+                            v.covers.fade = None;
+                        }
+                        left.is_some()
+                    })
+                    .unwrap_or(false);
+                if !on {
+                    break;
+                }
+            }
+        }));
+    }
+
+    /// The cover gallery `name` leaves, over the new one while the crossfade runs.
+    fn fading_cover(&self, name: &str, cx: &mut App) -> Option<AnyElement> {
+        let (g, old, at) = self.covers.fade.as_ref().filter(|(g, _, _)| g == name)?;
+        let opacity = crate::moving::fade_left(cx.background_executor().now() - *at, cx.reduce_motion())?;
+        let Tile::Ready(image) = self.thumbs.update(cx, |t, _| t.get(g, old)) else {
+            return None;
+        };
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .opacity(opacity)
+                .child(img(image).size_full().object_fit(ObjectFit::Cover))
+                .into_any_element(),
+        )
     }
 
     /// What sits over a card's picture: the hover ring or the pick ring, and in selection mode the pick badge.
@@ -1090,6 +1263,12 @@ impl GalleriesView {
             None => screens::centred("No pictures"),
         };
         let (ring, badge) = self.overlays(i, picked, cx);
+        let fading = self.fading_cover(&g.name, cx);
+        // an animated cover's ▶, where the pick badge isn't
+        let animated = !self.selecting
+            && self
+                .cover_item(i)
+                .is_some_and(|(g, c)| self.thumbs.read(cx).any_animated() && self.thumbs.read(cx).animated(&g, &c));
         // a hidden gallery shows only while revealed, and says so
         let marks = self.marks.get(&g.name).copied().unwrap_or_default();
         let hidden = marks.hide.then(|| {
@@ -1185,6 +1364,8 @@ impl GalleriesView {
                     .bg(theme.muted)
                     .text_color(theme.muted_foreground)
                     .child(cover)
+                    .children(fading)
+                    .when(animated, |d| d.child(crate::moving::badge()))
                     .child(ring)
                     .children(hidden)
                     .child(star)

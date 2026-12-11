@@ -46,6 +46,20 @@ pub fn animated(bytes: &[u8]) -> Option<Format> {
     (n > 1 && canvas(bytes, format).is_some_and(playable)).then_some(format)
 }
 
+/// Whether a picture's first bytes (`OpenLibrary::picture_head`) say it animates, for a grid's ▶ badge: a GIF's
+/// or APNG's frames counted in them, a WebP's animation flag, and a canvas that plays. A GIF whose first frame
+/// outruns the head counts as a still.
+// ponytail: the head only; read the whole GIF if big first frames hide badges people miss
+#[must_use]
+pub fn animated_head(head: &[u8]) -> bool {
+    let Some((format, n)) = frame_count(head) else {
+        return false;
+    };
+    let flagged =
+        format == Format::WebP && head.get(12..16) == Some(b"VP8X") && head.get(20).is_some_and(|f| f & 0x02 != 0);
+    (n > 1 || flagged) && canvas(head, format).is_some_and(playable)
+}
+
 /// The longest side of an animation's canvas that plays. Every frame the decoders hand back is a whole canvas, and
 /// the WebP decoder takes no allocation limit, so a bigger one is refused here, before any decode.
 pub const MAX_CANVAS_SIDE: u32 = 4096;
@@ -220,13 +234,28 @@ impl Frames {
     /// Starts the decoder thread on `bytes`. Cheap: it reads the headers only, the thread does the decoding.
     #[must_use]
     pub fn start(bytes: Arc<[u8]>, format: Format, turn: Orient) -> Frames {
+        Frames::start_fitted(bytes, format, turn, None)
+    }
+
+    /// A grid tile's animation: each frame shrunk to fit `side` and the ring held to `ring` frames, so a grid's
+    /// playing tiles take a small, fixed budget.
+    #[must_use]
+    pub fn start_small(bytes: Arc<[u8]>, format: Format, side: u32, ring: usize) -> Frames {
+        let mut frames = Frames::start_fitted(bytes, format, Orient::default(), Some(side));
+        frames.ring_len = frames.ring_len.min(ring).max(2);
+        let (w, h) = (frames.frame_pixels, u64::from(side) * u64::from(side));
+        frames.frame_pixels = w.min(h);
+        frames
+    }
+
+    fn start_fitted(bytes: Arc<[u8]>, format: Format, turn: Orient, fit: Option<u32>) -> Frames {
         // the declared total is the file's word; the frames are the canvas's size (`playable` keeps it under
         // `fit_texture`'s cap, so the frames are never shrunk). A canvas that doesn't play starts no thread at all.
         let total = frame_count(&bytes).map_or(0, |(_, n)| n.min(MAX_COUNT));
         let canvas = canvas(&bytes, format).filter(|&c| playable(c));
         let frame_pixels = canvas.map_or(0, |(w, h)| u64::from(w) * u64::from(h));
         let (rx, stop, seek) = if canvas.is_some() {
-            spawn(bytes, format, turn)
+            spawn(bytes, format, turn, fit)
         } else {
             // a sender that is already gone: the first poll finds nothing and the animation has failed
             (sync_channel(0).1, Arc::default(), Arc::default())
@@ -479,18 +508,31 @@ impl Seek {
 /// (a channel with no room of its own, so the thread holds one frame at most and never sleeps: it waits on the
 /// hand-over). It is the animation's only thread: a seek (a step back past the ring) is told to it, never answered
 /// with another thread. It ends when stopped, when nobody takes its frames, or when no frame decodes.
-fn spawn(bytes: Arc<[u8]>, format: Format, turn: Orient) -> (Receiver<Shown>, Arc<AtomicBool>, Arc<Seek>) {
+fn spawn(
+    bytes: Arc<[u8]>,
+    format: Format,
+    turn: Orient,
+    fit: Option<u32>,
+) -> (Receiver<Shown>, Arc<AtomicBool>, Arc<Seek>) {
     let (tx, rx) = sync_channel(0);
     let stop = Arc::new(AtomicBool::new(false));
     let seek = Arc::new(Seek::default());
     let (flag, told) = (stop.clone(), seek.clone());
-    let run = move || decode_loop(&bytes, format, turn, &tx, &flag, &told);
+    let run = move || decode_loop(&bytes, format, turn, fit, &tx, &flag, &told);
     // a thread that won't start leaves the animation failed (its sender is dropped), showing the still
     let _ = std::thread::Builder::new().name(THREAD.into()).spawn(run);
     (rx, stop, seek)
 }
 
-fn decode_loop(bytes: &[u8], format: Format, turn: Orient, tx: &SyncSender<Shown>, stop: &AtomicBool, seek: &Seek) {
+fn decode_loop(
+    bytes: &[u8],
+    format: Format,
+    turn: Orient,
+    fit: Option<u32>,
+    tx: &SyncSender<Shown>,
+    stop: &AtomicBool,
+    seek: &Seek,
+) {
     let (mut skip, mut epoch) = (0, 0);
     // the frame count, once a whole pass has run without a seek breaking it
     let mut count = None;
@@ -509,7 +551,12 @@ fn decode_loop(bytes: &[u8], format: Format, turn: Orient, tx: &SyncSender<Shown
             let Ok(frame) = frame else { break };
             if n >= skip {
                 let delay = delay(frame.delay());
-                let fitted = fit_texture(DynamicImage::ImageRgba8(frame.into_buffer())).into_rgba8();
+                let mut fitted = fit_texture(DynamicImage::ImageRgba8(frame.into_buffer()));
+                // a grid tile's frames: no bigger than the tile's thumbnail
+                if let Some(side) = fit.filter(|&s| fitted.width().max(fitted.height()) > s) {
+                    fitted = fitted.thumbnail(side, side);
+                }
+                let fitted = fitted.into_rgba8();
                 let image = render_image(oriented(fitted, turn));
                 if tx
                     .send(Shown {

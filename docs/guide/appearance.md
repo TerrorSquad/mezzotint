@@ -26,6 +26,16 @@ to a file you name, outside the library. Mezzotint keeps up to 20 imported theme
 On the Browsing page, **Density** makes toolbars, lists and grids tighter or roomier, **Thumbnail size** changes the
 grids, and **Layout** sets how pictures sit (see [Organising](organising.md#grid-layouts)).
 
+**Play animations in grids** plays animated GIF, WebP and PNG pictures in the grids: **On hover** (the default) plays
+the one under the pointer, **Always** plays the ones on screen, twelve at most, nearest the top first. A ▶ marks an
+animated picture. Nothing plays while your system asks for reduced motion, while Mezzotint isn't the window in front,
+or in a gallery whose faces are blurred (it shows its blurred still).
+
+**Rotate covers** (off by default) shows more of each gallery: every 8 seconds one gallery on screen moves its cover to
+its next picture, each in turn. It only uses thumbnails already made, never a hidden picture, and never moves a cover
+you chose. It pauses while Mezzotint isn't in front, under quick-hide's cover, while locked and during a slideshow, and
+nothing is saved: the gallery's cover stays as it was.
+
 ## Customise
 
 On the Customise page:

@@ -1,8 +1,10 @@
 //! Thumbnails for the grids: made (when missing) and decoded on background threads, nearest the viewport first,
 //! kept in a bounded cache whose evictions leave the GPU atlas too.
 
+use crate::animation::{Frames, animated, animated_head};
+use crate::moving;
 use crate::schedule::Lru;
-use gpui_kit::{AppContext as _, AsyncApp, Context, RenderImage, WeakEntity, Window};
+use gpui_kit::{AppContext as _, AsyncApp, Context, RenderImage, Task, WeakEntity, Window};
 use image::{Frame, ImageFormat, RgbaImage};
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::paths::LibraryError;
@@ -10,9 +12,10 @@ use mezzotint_core::thumbs::Size;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
 
 /// (gallery folder, picture file)
-type Item = (String, String);
+pub type Item = (String, String);
 
 const FULL_CAP: usize = 1500;
 /// Decoded full thumbnails take at most this many bytes. A 960 px one (on high-density screens) is about 2.5 MB, so the count
@@ -37,6 +40,8 @@ pub struct QaKnobs {
     /// The ☰ menu's button drawn (and `app.menu` handled) or not, whatever the system: tests run Linux's menu on a
     /// Mac with it (`app_menu::shown`). None is the system's own answer.
     pub menu_button: Option<bool>,
+    /// Grids may move (animations play, covers take turns, `moving::frozen`): off, every test build stands still.
+    pub moving: bool,
 }
 
 #[cfg(feature = "test-support")]
@@ -79,6 +84,26 @@ pub struct Thumbs {
     /// Loaded thumbnails held back until the last job ends (only with `QaKnobs`): (item, image, face blur key, full).
     #[cfg(feature = "test-support")]
     held: Vec<(Item, Arc<RenderImage>, u64, bool)>,
+    /// Pictures whose headers say they animate (the ▶ badge), learnt as their thumbnails load.
+    animated: HashSet<Item>,
+    /// Pictures loaded only from thumbnails already made: a cover taking its turn never makes one.
+    existing_only: HashSet<Item>,
+    /// The tiles playing now (`play`), each its own decoder thread with a small ring.
+    players: HashMap<Item, Player>,
+    /// Players being started: their bytes are read off the UI thread.
+    starting: HashSet<Item>,
+    /// Animations that wouldn't play: their still stays.
+    stills: HashSet<Item>,
+    /// Ticks since a frame was asked for and not drawn: past `moving::UNDRAWN_TICKS` the grid is off screen.
+    owed: Option<u32>,
+    /// The players' clock, while any plays.
+    ticking: Option<Task<()>>,
+}
+
+/// One tile's animation: its frames and when the one shown is due to move on (none till the first shows).
+struct Player {
+    frames: Frames,
+    due: Option<Instant>,
 }
 
 /// One thumbnail, made if needed and decoded to the BGRA GPUI wants. Runs on a background thread.
@@ -94,14 +119,32 @@ pub fn double(widest: f32, scale: f32) -> bool {
 /// A loaded thumbnail and the face blur key it was drawn under.
 type Loaded = (Arc<RenderImage>, u64);
 
-fn load(lib: &OpenLibrary, (gallery, file): &Item, size: Size, loads: &AtomicUsize) -> Result<Loaded, LibraryError> {
+fn load(
+    lib: &OpenLibrary,
+    (gallery, file): &Item,
+    size: Size,
+    existing_only: bool,
+    loads: &AtomicUsize,
+) -> Result<Loaded, LibraryError> {
     loads.fetch_add(1, Ordering::SeqCst);
-    let bytes = lib.thumbnail(gallery, file, size)?;
+    let bytes = if existing_only {
+        lib.existing_thumbnail(gallery, file, size)?
+            .ok_or_else(|| LibraryError::NoPreview(file.clone()))?
+    } else {
+        lib.thumbnail(gallery, file, size)?
+    };
     let mut img = image::load_from_memory_with_format(&bytes, ImageFormat::WebP)
         .map_err(|_| LibraryError::NoPreview(file.clone()))?
         .into_rgba8();
     let key = crate::face_blur::apply(lib, gallery, file, &mut img);
     Ok((render_image(img), key))
+}
+
+/// Whether a picture animates, from its headers: only the formats that can (`picture_head` reads 64 KiB).
+fn animates(lib: &OpenLibrary, (gallery, file): &Item) -> bool {
+    let ext = file.rsplit_once('.').map_or("", |(_, e)| e).to_ascii_lowercase();
+    matches!(ext.as_str(), "gif" | "webp" | "png" | "apng")
+        && lib.picture_head(gallery, file).is_some_and(|h| animated_head(&h))
 }
 
 /// Bytes of an image's decoded pixels.
@@ -148,6 +191,13 @@ impl Thumbs {
             jobs: None,
             #[cfg(feature = "test-support")]
             held: Vec::new(),
+            animated: HashSet::new(),
+            existing_only: HashSet::new(),
+            players: HashMap::new(),
+            starting: HashSet::new(),
+            stills: HashSet::new(),
+            owed: None,
+            ticking: None,
         }
     }
 
@@ -205,6 +255,7 @@ impl Thumbs {
     /// it drops the images from the atlas on its next frame.
     pub fn take_images(&mut self) -> Vec<Arc<RenderImage>> {
         let mut all = std::mem::take(&mut self.evicted);
+        all.extend(self.stop_players());
         self.full_bytes = 0;
         self.made.clear();
         all.extend(self.full.drain());
@@ -220,6 +271,15 @@ impl Thumbs {
             made.get(&(key.clone(), full))
                 .is_some_and(|m| crate::face_blur::drawable(*m, now))
         };
+        // a playing tile's frame, while its picture isn't hidden (a blurred gallery shows its hidden still)
+        if let Some(frame) = self
+            .players
+            .get(&key)
+            .and_then(|p| p.frames.shown())
+            .filter(|_| now == 0)
+        {
+            return Tile::Ready(frame.0);
+        }
         if let Some(img) = self.full.get(&key).filter(|_| ok(&self.made, true)) {
             Tile::Ready(img.clone())
         } else if let Some(img) = self.placeholders.get(&key).filter(|_| ok(&self.made, false)) {
@@ -241,6 +301,162 @@ impl Thumbs {
             .flatten()
     }
 
+    /// The size the grid loads now: the double one on a dense screen with big tiles.
+    #[must_use]
+    pub fn size(&self) -> Size {
+        if self.double { Size::Double } else { Size::Normal }
+    }
+
+    /// Loads `gallery`'s `file` only from thumbnails already made, never making one (a cover taking its turn).
+    pub fn existing_only(&mut self, gallery: &str, file: &str) {
+        self.existing_only.insert((gallery.to_string(), file.to_string()));
+    }
+
+    /// Whether the picture animates (its ▶ badge): learnt as its thumbnail loaded, and never while it is hidden
+    /// (a blurred gallery's animation is its hidden still).
+    #[must_use]
+    pub fn animated(&self, gallery: &str, file: &str) -> bool {
+        self.animated.contains(&(gallery.to_string(), file.to_string()))
+            && crate::face_blur::key(&self.lib, gallery, file) == 0
+    }
+
+    /// The tiles that play now (`moving::playing`): each new one starts (its bytes read off the UI thread, its own
+    /// decoder thread with a small ring), and one no longer listed lets go, its frames leaving the atlas.
+    pub fn play(&mut self, play: &[Item], cx: &mut Context<Self>) {
+        let gone: Vec<Item> = self.players.keys().filter(|i| !play.contains(i)).cloned().collect();
+        for item in gone {
+            if let Some(mut p) = self.players.remove(&item) {
+                self.evicted.extend(p.frames.take_all());
+            }
+        }
+        self.starting.retain(|i| play.contains(i));
+        for item in play {
+            if self.players.contains_key(item) || self.starting.contains(item) || self.stills.contains(item) {
+                continue;
+            }
+            self.starting.insert(item.clone());
+            let (lib, item) = (self.lib.clone(), item.clone());
+            cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+                let got = cx
+                    .background_spawn({
+                        let item = item.clone();
+                        async move {
+                            let bytes = lib.picture_bytes(&item.0, &item.1).ok()?;
+                            let format = animated(&bytes)?;
+                            Some(Frames::start_small(
+                                bytes.into(),
+                                format,
+                                moving::GRID_SIDE,
+                                moving::GRID_RING,
+                            ))
+                        }
+                    })
+                    .await;
+                let _ = this.update(cx, |t, cx| {
+                    // scrolled away meanwhile: dropping the frames ends their thread
+                    if !t.starting.remove(&item) {
+                        return;
+                    }
+                    match got {
+                        Some(frames) => {
+                            t.players.insert(item, Player { frames, due: None });
+                            t.run_clock(cx);
+                        }
+                        None => {
+                            t.stills.insert(item);
+                        }
+                    }
+                });
+            })
+            .detach();
+        }
+    }
+
+    /// Whether any picture loaded so far animates, or plays: a grid with none skips its players' work each frame.
+    #[must_use]
+    pub fn any_animated(&self) -> bool {
+        !self.animated.is_empty() || !self.players.is_empty()
+    }
+
+    /// Tiles playing now, a test hook.
+    #[must_use]
+    pub fn playing(&self) -> Vec<Item> {
+        self.players.keys().cloned().collect()
+    }
+
+    /// Every player stops; their frames, returned, leave the atlas.
+    fn stop_players(&mut self) -> Vec<Arc<RenderImage>> {
+        self.ticking = None;
+        self.starting.clear();
+        self.owed = None;
+        self.players
+            .drain()
+            .flat_map(|(_, mut p)| p.frames.take_all())
+            .collect()
+    }
+
+    /// The players' one clock, on the executor's timer, while any plays.
+    fn run_clock(&mut self, cx: &mut Context<Self>) {
+        if self.ticking.is_some() {
+            return;
+        }
+        self.ticking = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            loop {
+                cx.background_executor().timer(moving::TICK).await;
+                let on = this.update(cx, Thumbs::tick).unwrap_or(false);
+                if !on {
+                    break;
+                }
+            }
+        }));
+    }
+
+    /// Each player whose frame is due moves on once the next is decoded. A grid that asked for a frame and drew
+    /// none for `UNDRAWN_TICKS` is off screen (under the cover, the viewer, another screen): its players let go.
+    fn tick(&mut self, cx: &mut Context<Self>) -> bool {
+        if let Some(n) = self.owed.as_mut() {
+            *n += 1;
+        }
+        if self.players.is_empty() || self.owed.is_some_and(|n| n > moving::UNDRAWN_TICKS) {
+            let gone = self.stop_players();
+            self.evicted.extend(gone);
+            return false;
+        }
+        let now = cx.background_executor().now();
+        let mut moved = false;
+        let mut failed = Vec::new();
+        for (item, p) in &mut self.players {
+            p.frames.poll();
+            match (p.due, p.frames.shown()) {
+                (None, Some((_, d))) => {
+                    p.due = Some(now + d);
+                    moved = true;
+                }
+                (Some(due), Some(_)) if now >= due && p.frames.next() => {
+                    p.due = p.frames.shown().map(|(_, d)| now + d);
+                    moved = true;
+                }
+                _ => {}
+            }
+            self.evicted.extend(p.frames.take_gone());
+            if p.frames.failed() {
+                failed.push(item.clone());
+            }
+        }
+        for item in failed {
+            if let Some(mut p) = self.players.remove(&item) {
+                self.evicted.extend(p.frames.take_all());
+            }
+            self.stills.insert(item);
+            moved = true;
+        }
+        if moved {
+            self.owed.get_or_insert(0);
+            cx.notify();
+        }
+        true
+    }
+
     /// The grid's wanted pictures this frame, nearest first (`near_to_far`). It replaces the queue, so pictures
     /// scrolled past and not yet started are never loaded; jobs already running finish. `widest` is the widest
     /// tile the grid draws now, in logical pixels: the double size only when the normal one would be stretched on
@@ -250,6 +466,8 @@ impl Thumbs {
             // the atlas only forgets the image; there is nothing to recover from
             let _ = window.drop_image(img);
         }
+        // the grid drew: what the players asked for is on screen
+        self.owed = None;
         self.double = double(widest, window.scale_factor());
         let (full, in_flight, failed, made, lib) =
             (&mut self.full, &self.in_flight, &self.failed, &self.made, &self.lib);
@@ -288,21 +506,32 @@ impl Thumbs {
             }
             let need_placeholder = self.placeholders.get(&item).is_none()
                 || self.made.get(&(item.clone(), false)) != Some(&crate::face_blur::key(&self.lib, &item.0, &item.1));
-            let size = if self.double { Size::Double } else { Size::Normal };
+            let size = self.size();
             let (lib, loads) = (self.lib.clone(), self.loads.clone());
+            let existing_only = self.existing_only.contains(&item);
             cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
                 let run = |size, cx: &mut AsyncApp| {
                     let (lib, loads, item) = (lib.clone(), loads.clone(), item.clone());
-                    cx.background_spawn(async move { load(&lib, &item, size, &loads) })
+                    cx.background_spawn(async move {
+                        let got = load(&lib, &item, size, existing_only, &loads);
+                        // the ▶ badge: learnt with the full thumbnail, never for a hidden picture
+                        let moves = size != Size::Lqip && matches!(got, Ok((_, 0))) && animates(&lib, &item);
+                        got.map(|g| (g, moves))
+                    })
                 };
                 if need_placeholder {
-                    let got = run(Size::Lqip, cx).await;
+                    let got = run(Size::Lqip, cx).await.map(|(g, _)| g);
                     if !this.update(cx, |t, cx| t.done(&item, got, false, cx)).unwrap_or(false) {
                         return;
                     }
                 }
                 let got = run(size, cx).await;
-                let _ = this.update(cx, |t, cx| t.done(&item, got, true, cx));
+                let _ = this.update(cx, |t, cx| {
+                    if matches!(got, Ok((_, true))) {
+                        t.animated.insert(item.clone());
+                    }
+                    t.done(&item, got.map(|(g, _)| g), true, cx)
+                });
             })
             .detach();
         }
