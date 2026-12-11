@@ -18,6 +18,15 @@ robots.txt", "too small"). **Details** lists each with its reason, and **Retry**
 the list says what needs you (a site asking for a check, downloads that found nothing, a full disk, a big download
 waiting for your yes), and the sidebar's Downloads row counts them. **Retry all** tries every failed one again.
 
+## Addresses
+
+Right-click a row that shows a web address to open it or copy it: **Open in browser** opens the page in your
+browser, **Copy address** puts the address on the clipboard as text. It works on your downloads, the addresses
+waiting above the box, **Watching**, **Read before**, the panel finding a folder's galleries, **History**, the
+log's lines and a picture's **Source** in the viewer's details. A plain click opens nothing. Only web addresses
+(http and https) open, one per click, and nothing opens or copies under the cover or while Mezzotint is locked. A
+row that reads Hidden gallery offers neither.
+
 ## Full size only
 
 Mezzotint downloads every picture at full size, never a thumbnail in its place: a picture whose full size isn't

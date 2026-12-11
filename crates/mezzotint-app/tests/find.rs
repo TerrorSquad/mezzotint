@@ -791,7 +791,11 @@ fn undo_that_brings_nothing_back_stays(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, &f);
     let url = f.site.url(ORGANIZER);
     screen(&view, cx).update(cx, |v, cx| {
-        v.undo = Some(mezzotint_app::downloads::Undo { url, again: false });
+        v.undo = Some(mezzotint_app::downloads::Undo {
+            url,
+            again: false,
+            from_row: false,
+        });
         cx.notify();
     });
     frame(cx);
@@ -995,4 +999,102 @@ fn find_reads_at_most_twenty_folders(cx: &mut TestAppContext) {
     assert_eq!(problem, Some(over_cap(2)));
     click(cx, "find-stop");
     wait_all(&view, cx, &p, |r| r.finished);
+}
+
+fn toast(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<String> {
+    view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()))
+}
+
+/// A "Read before" row's remove button forgets the folder as Forget does, with a toast whose Undo brings the row
+/// back (and opens no panel).
+#[gpui_kit::test]
+fn read_before_row_removed_with_undo(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let p = find(&view, cx, &f, FOLDER);
+    finished(&view, cx, &p);
+    click(cx, "find-close");
+    frame(cx);
+    assert_eq!(folders(&view, cx), [f.site.url(FOLDER)]);
+    assert_eq!(
+        cx.update(|window, _| window.find(("folder-remove", 0usize)).label().map(String::from)),
+        Some("Remove from Read before".into()),
+        "named by its registry row"
+    );
+    click(cx, ("folder-remove", 0usize));
+    frame(cx);
+    assert_eq!(folders(&view, cx), Vec::<String>::new(), "forgotten");
+    assert_eq!(toast(&view, cx).as_deref(), Some("Removed the folder from Read before"));
+    assert!(
+        cx.update(|window, _| window.try_find("find-undo-line").is_none()),
+        "the toast holds the Undo, not the line under the box"
+    );
+    let photos = photo_hits(&f);
+    click(cx, "toast-undo");
+    frame(cx);
+    assert_eq!(folders(&view, cx), [f.site.url(FOLDER)], "the row came back");
+    assert!(panel(&view, cx).is_none(), "no panel opened");
+    assert_eq!(photo_hits(&f), photos, "nothing read again");
+    assert_eq!(toast(&view, cx), None);
+}
+
+/// Removing the row of a folder being read stops the read first, as Forget does, and closes its panel.
+#[gpui_kit::test]
+fn read_before_row_stops_its_read(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let p = find(&view, cx, &f, SLOW);
+    wait(&view, cx, &p, |r| r.done >= 1 && !r.finished);
+    let engine = dl(&view, cx);
+    screen(&view, cx).update(cx, DownloadsView::refresh_folders);
+    frame(cx);
+    assert_eq!(folders(&view, cx), [f.site.url(SLOW)]);
+    let id = read_id(&p, cx);
+    click(cx, ("folder-remove", 0usize));
+    until("the forget", || {
+        engine.find_view(&id).is_none_or(|r| r.cancelled || r.finished)
+    });
+    frame(cx);
+    frame(cx);
+    assert!(panel(&view, cx).is_none(), "its panel closed");
+    assert_eq!(folders(&view, cx), Vec::<String>::new());
+    assert_eq!(toast(&view, cx).as_deref(), Some("Removed the folder from Read before"));
+}
+
+/// The Find panel's address, its gallery rows and a "Read before" row: each right-click menu opens and copies its own
+/// address; a left click on a row opens nothing.
+#[gpui_kit::test]
+fn find_addresses_open_and_copy(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let p = find(&view, cx, &f, FOLDER);
+    finished(&view, cx, &p);
+    let folder = f.site.url(FOLDER);
+    assert_eq!(
+        common::open_and_copy(cx, "find-address"),
+        (Some(folder.clone()), Some(folder.clone()))
+    );
+    let gallery = shown(&p, cx).galleries[0].url.clone();
+    assert_eq!(
+        common::open_and_copy(cx, ("find-row", 0usize)),
+        (Some(gallery.clone()), Some(gallery))
+    );
+    click(cx, "find-close");
+    // Copied's toast floats over the screen's foot, where Read before is
+    view.update(cx, |a, cx| {
+        a.toast = None;
+        cx.notify();
+    });
+    frame(cx);
+    let before = cx.opened_url();
+    click(cx, ("folder", 0usize));
+    assert_eq!(cx.opened_url(), before, "a left click opens nothing");
+    assert_eq!(
+        common::menu_rows(cx, ("folder", 0usize)),
+        ["Open in browser", "Copy address"]
+    );
+    assert_eq!(
+        common::open_and_copy(cx, ("folder", 0usize)),
+        (Some(folder.clone()), Some(folder))
+    );
 }

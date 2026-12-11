@@ -487,7 +487,7 @@ pub fn gallery_row<V: 'static>(
     });
     let count = plural(g.favourites as usize, "favourite", "favourites");
     let height = row_height(&look::current(cx).metrics(), theme.font_size);
-    list_row(("find-row", i), cx)
+    let row = list_row(("find-row", i), cx)
         .w_full()
         .h(px(height))
         // anywhere on the row ticks it, not only the small box
@@ -506,8 +506,9 @@ pub fn gallery_row<V: 'static>(
                 .text_color(theme.muted_foreground)
                 .child(count),
         )
-        .test_support()
-        .into_any_element()
+        .test_support();
+    // a gallery out of sight: no address to open or copy
+    crate::addresses::menu(row, (!hidden).then_some(g.url.as_str()), cx)
 }
 
 impl FindView {
@@ -522,7 +523,15 @@ impl FindView {
                     .flex_1()
                     .min_w_0()
                     .child(section_title(format!("Galleries in this {what}")))
-                    .child(div().truncate().child(chrome::meta(self.url.clone(), cx))),
+                    .child(crate::addresses::menu(
+                        div()
+                            .id("find-address")
+                            .truncate()
+                            .child(chrome::meta(self.url.clone(), cx))
+                            .test_support(),
+                        Some(&self.url),
+                        cx,
+                    )),
             )
             .child(icon_button("find-close", IconName::Close, "Close").on_click(cx.listener(|v, _, _, cx| v.close(cx))))
             .into_any_element()
@@ -714,12 +723,13 @@ impl FindView {
             let list = uniform_list(
                 "find-failed-list",
                 n,
-                cx.processor(move |this, range: Range<usize>, _, _| {
+                cx.processor(move |this, range: Range<usize>, _, cx| {
                     // only the rows on screen are copied, however many failed
                     range
                         .filter_map(|i| Some((i, this.read.as_ref()?.failed.get(i)?.clone())))
                         .map(|(i, f)| {
-                            div()
+                            let address = f.url.clone();
+                            let row = div()
                                 .id(("find-failed-row", i))
                                 .h(px(FAILED_ROW))
                                 .flex()
@@ -728,7 +738,8 @@ impl FindView {
                                 .text_xs()
                                 .child(div().flex_1().min_w_0().truncate().child(f.url))
                                 .child(div().max_w(px(180.)).truncate().text_color(muted).child(f.reason))
-                                .into_any_element()
+                                .test_support();
+                            crate::addresses::menu(row, Some(&address), cx)
                         })
                         .collect::<Vec<_>>()
                 }),

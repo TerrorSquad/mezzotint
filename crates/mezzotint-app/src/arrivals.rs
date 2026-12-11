@@ -13,8 +13,8 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, EventEmitter, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Render, Styled as _, UniformListScrollHandle, WeakEntity, Window, div, px, rems,
-    uniform_list,
+    ParentElement as _, Pixels, Render, Styled as _, TestSupportExt as _, UniformListScrollHandle, WeakEntity, Window,
+    div, px, rems, uniform_list,
 };
 use mezzotint_core::download::queue::Downloads;
 use mezzotint_core::text::plural;
@@ -312,7 +312,7 @@ impl ArrivalsView {
                 .on_click(cx.listener(move |v, _, _, cx| v.find(i, cx)))
         });
         let height = row_height(&look::current(cx).metrics(), cx.theme().font_size);
-        list_row(("arrived", i), cx)
+        let row = list_row(("arrived", i), cx)
             .w_full()
             .h(px(height))
             .justify_start()
@@ -322,7 +322,8 @@ impl ArrivalsView {
             .child(control)
             .child(div().flex_1().min_w_0().truncate().child(r.url.clone()))
             .children(find)
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, Some(&r.url), cx)
     }
 }
 

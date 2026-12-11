@@ -201,6 +201,12 @@ fn hidden_download_reads_hidden_gallery(cx: &mut TestAppContext) {
     let steps = shown(&view, cx);
     assert_eq!(steps.len(), 4);
     assert!(steps.iter().all(|(_, hidden)| *hidden));
+    for i in 0..4usize {
+        assert!(
+            common::menu_rows(cx, ("log-row", i)).is_empty(),
+            "a hidden line offers no address"
+        );
+    }
     let text = log(&view, cx).read_with(cx, |v, _| v.report()).unwrap();
     assert!(text.contains("Hidden gallery"));
     assert!(!text.contains("example") && !text.contains("alpha"), "{text}");
@@ -255,4 +261,28 @@ fn copy_for_a_bug_report_keeps_no_address(cx: &mut TestAppContext) {
     assert!(text.contains("Picture answered 403 · site-1/p1/p2"), "{text}");
     assert!(text.contains("Sent on to site-1/p1/p2 · site-2/p3/p4"), "{text}");
     assert!(text.contains("Started · site-2/p3/p4"), "{text}");
+}
+
+/// A line that shows an address: its right-click menu opens and copies that address; a line with none offers nothing.
+#[gpui_kit::test]
+fn line_address_open_and_copy(cx: &mut TestAppContext) {
+    let f = fixture(false);
+    let (view, cx) = open(cx, &f);
+    view.update(cx, |a, cx| a.show_log(Some((JOB.into(), String::new())), cx));
+    frame(cx);
+    // newest first: ended (no address), asked, redirected, began
+    assert!(
+        common::menu_rows(cx, ("log-row", 0usize)).is_empty(),
+        "the end names no address"
+    );
+    let page = "https://www.private-host.example/galleries/alpha-trip".to_string();
+    assert_eq!(
+        common::open_and_copy(cx, ("log-row", 3usize)),
+        (Some(page.clone()), Some(page))
+    );
+    let to = "https://cdn.elsewhere.example/hidden-path/photo-one".to_string();
+    assert_eq!(
+        common::open_and_copy(cx, ("log-row", 1usize)),
+        (Some(to.clone()), Some(to))
+    );
 }

@@ -208,6 +208,10 @@ pub struct ShowJobLog {
 }
 impl EventEmitter<ShowJobLog> for DownloadsView {}
 
+/// A "Read before" row's remove button forgot its folder: the app's toast says so, with Undo (`DownloadsView::undo`).
+pub struct FolderForgotten(pub String);
+impl EventEmitter<FolderForgotten> for DownloadsView {}
+
 /// Needs attention's **Open Sign-ins**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
 pub struct OpenSignIns;
 impl EventEmitter<OpenSignIns> for DownloadsView {}
@@ -463,6 +467,9 @@ pub fn shows_find(first: Option<&str>, lists: Option<&(String, bool)>) -> bool {
 pub struct Undo {
     pub url: String,
     pub again: bool,
+    /// Forgotten from its "Read before" row: the toast offers the Undo (not the line under the box), and Undo only
+    /// brings the row back.
+    pub from_row: bool,
 }
 
 impl Undo {
@@ -471,6 +478,8 @@ impl Undo {
         let what = noun(&self.url);
         if self.again {
             format!("Reading the {what} afresh")
+        } else if self.from_row {
+            format!("Removed the {what} from Read before")
         } else {
             format!("Forgot what was read of this {what}")
         }
@@ -993,40 +1002,67 @@ impl DownloadsView {
     /// Forget this folder, or Read again (`again`: forgotten, then read from the start in the same panel), off the
     /// UI thread (`forget_folder` waits for the read to stop); either leaves an Undo.
     pub fn forget(&mut self, again: bool, cx: &mut Context<Self>) {
+        let Some(find) = self.find.clone() else { return };
+        let url = find.read(cx).url.clone();
+        self.forget_url(url, again, false, cx);
+    }
+
+    /// A "Read before" row's remove button (`downloads.forget_folder`): the folder forgotten as the Find panel's
+    /// Forget does it (a read of it stopped first), then the app's toast with Undo.
+    pub fn forget_read_before(&mut self, url: String, cx: &mut Context<Self>) {
+        self.forget_url(url, false, true, cx);
+    }
+
+    fn forget_url(&mut self, url: String, again: bool, from_row: bool, cx: &mut Context<Self>) {
         if self.forgetting {
             return;
         }
-        let Some(find) = self.find.clone() else { return };
-        let url = find.read(cx).url.clone();
+        // the Find panel open on this folder, if it is
+        let find = self.find.clone().filter(|f| f.read(cx).url == url);
+        if again && find.is_none() {
+            return;
+        }
         let (dl, u) = (self.downloads.clone(), url.clone());
         self.notice = None;
         self.undo = None;
         self.forgetting = true;
-        find.update(cx, |p, cx| {
-            p.forgetting = true;
-            cx.notify();
-        });
+        if let Some(find) = &find {
+            find.update(cx, |p, cx| {
+                p.forgetting = true;
+                cx.notify();
+            });
+        }
+        cx.notify();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let forgot = cx.background_spawn(async move { dl.forget_folder(&u) }).await;
             let _ = this.update(cx, |v, cx| {
                 v.forgetting = false;
-                find.update(cx, |p, cx| {
-                    p.forgetting = false;
-                    cx.notify();
-                });
-                if !forgot {
+                if let Some(find) = &find {
+                    find.update(cx, |p, cx| {
+                        p.forgetting = false;
+                        cx.notify();
+                    });
+                }
+                if forgot {
+                    let undo = Undo { url, again, from_row };
+                    if from_row {
+                        cx.emit(FolderForgotten(undo.line()));
+                    }
+                    v.undo = Some(undo);
+                    match find {
+                        Some(find) if again => find.update(cx, |p, cx| {
+                            p.read = None;
+                            p.start(CARRY_ON, cx);
+                        }),
+                        Some(_) => {
+                            v.find = None;
+                            v.find_watch = None;
+                        }
+                        None => {}
+                    }
+                } else {
                     // its read didn't stop in time, nothing was there, or it was forgotten a moment ago
                     v.notice = Some("Nothing was forgotten this time. Try again in a few seconds.".into());
-                } else if again {
-                    v.undo = Some(Undo { url, again });
-                    find.update(cx, |p, cx| {
-                        p.read = None;
-                        p.start(CARRY_ON, cx);
-                    });
-                } else {
-                    v.undo = Some(Undo { url, again });
-                    v.find = None;
-                    v.find_watch = None;
                 }
                 v.refresh_folders(cx);
                 cx.notify();
@@ -1043,7 +1079,9 @@ impl DownloadsView {
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let back = cx.background_spawn(async move { dl.restore_folder(&u) }).await;
             let _ = this.update(cx, |v, cx| {
-                if back {
+                if back && undo.from_row {
+                    // its row comes back; the panel stays as it was
+                } else if back {
                     v.open_find(undo.url, CARRY_ON, cx);
                 } else {
                     // kept, so it can be pressed again once the read has stopped
@@ -2088,7 +2126,9 @@ impl DownloadsView {
                     .bg(theme.progress_bar),
             );
         let height = row_height(&look::current(cx).metrics(), cx.theme().font_size);
-        list_row(("job", i), cx)
+        // a gallery out of sight: no address to open or copy
+        let address = (!hidden).then(|| s.url.clone());
+        let row = list_row(("job", i), cx)
             .relative()
             .w_full()
             .h(px(height))
@@ -2132,7 +2172,8 @@ impl DownloadsView {
             )
             .when(shows_progress(s), |d| d.child(bar))
             .child(div().flex().flex_none().items_center().gap_1().children(buttons))
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, address.as_deref(), cx)
     }
 }
 
@@ -2142,9 +2183,9 @@ impl DownloadsView {
             return div().into_any_element();
         };
         let theme = cx.theme();
-        let url = f.url.clone();
+        let (url, forget, address) = (f.url.clone(), f.url.clone(), f.url.clone());
         let height = folder_row_height(&look::current(cx).metrics(), theme.font_size);
-        list_row(("folder", i), cx)
+        let row = list_row(("folder", i), cx)
             .w_full()
             .h(px(height))
             .when(i > 0, |d| d.border_t_1().border_color(theme.border))
@@ -2165,13 +2206,26 @@ impl DownloadsView {
                     ),
             )
             .child(
-                Button::new(("folder-open", i))
-                    .label("Check for new")
-                    // the size of the screen's other buttons (Download, Send to Mezzotint)
-                    .outline()
-                    .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        Button::new(("folder-open", i))
+                            .label("Check for new")
+                            // the size of the screen's other buttons (Download, Send to Mezzotint)
+                            .outline()
+                            .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
+                    )
+                    .child(
+                        chrome::action_button(("folder-remove", i), "downloads.forget_folder")
+                            .disabled(self.forgetting)
+                            .on_click(cx.listener(move |v, _, _, cx| v.forget_read_before(forget.clone(), cx))),
+                    ),
             )
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, Some(&address), cx)
     }
 
     /// "Read before": the folders read before, under the jobs, as a titled boxed list; nothing while there are none.
@@ -2567,7 +2621,8 @@ impl Render for DownloadsView {
                 .text_color(theme.muted_foreground)
                 .child(n)
         });
-        let undo = self.undo.as_ref().map(|u| {
+        // a row's Undo is the toast's
+        let undo = self.undo.as_ref().filter(|u| !u.from_row).map(|u| {
             div()
                 .flex()
                 .gap_2()

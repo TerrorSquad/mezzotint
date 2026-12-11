@@ -151,6 +151,13 @@ impl JarState {
     }
 }
 
+/// A cookie whose expiry date is at or before `now_ms`; a session cookie (`expires` 0 or below) never is.
+fn has_expired(c: &Cookie, now_ms: u64) -> bool {
+    #[allow(clippy::cast_precision_loss)] // ms since 1970 fit f64 exactly
+    let now = now_ms as f64;
+    c.expires > 0.0 && c.expires * 1000.0 <= now
+}
+
 /// `Jar::load`, as a plain function.
 pub fn load(lib: &OpenLibrary) -> Result<Jar, LibraryError> {
     Jar::load(lib)
@@ -264,6 +271,34 @@ impl Jar {
         let gone = st.sites.remove(site).is_some();
         st.dirty |= gone;
         gone
+    }
+
+    /// How many cookies have expired by `now_ms`, and across how many sites: `(cookies, sites)`. A session cookie (no
+    /// expiry date) has never expired.
+    #[must_use]
+    pub fn expired(&self, now_ms: u64) -> (usize, usize) {
+        let st = self.lock();
+        st.sites.values().fold((0, 0), |(n, sites), c| {
+            let gone = c.iter().filter(|c| has_expired(c, now_ms)).count();
+            (n + gone, sites + usize::from(gone > 0))
+        })
+    }
+
+    /// **Forget all expired**: every expired cookie out of the jar, a site with nothing left out with them; returns
+    /// `(cookies, sites)` as `expired` counted them. Written by the next `save`.
+    pub fn forget_expired(&self, now_ms: u64) -> (usize, usize) {
+        let mut guard = self.lock();
+        let st = &mut *guard;
+        let mut out = (0, 0);
+        for c in st.sites.values_mut() {
+            let before = c.len();
+            c.retain(|c| !has_expired(c, now_ms));
+            let gone = before - c.len();
+            out = (out.0 + gone, out.1 + usize::from(gone > 0));
+        }
+        st.sites.retain(|_, c| !c.is_empty());
+        st.dirty |= out.0 > 0;
+        out
     }
 
     /// Writes `cookies.json` (0600, sealed with a key) when something was stored since the last save.

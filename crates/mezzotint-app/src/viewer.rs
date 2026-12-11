@@ -636,6 +636,8 @@ impl Viewer {
             title,
             sources,
         } = open;
+        // ponytail: an unseeded shuffle, so a seeded QA walk that plays a shuffled show may not replay the same order;
+        // pass the app's `chance` in `Opening` when one does
         let seed = rand::random();
         // the executor's count: the machine's in the app, a fixed one in tests
         let cores = cx.background_executor().num_cpus();
@@ -4064,9 +4066,8 @@ impl Viewer {
             || text("unknown".into()),
             // a code span: selectable, and never turned into a link
             |src| {
-                TextView::markdown("details-src", format!("`` {src} ``"))
-                    .selectable(true)
-                    .into_any_element()
+                let text = TextView::markdown("details-src", format!("`` {src} ``")).selectable(true);
+                crate::addresses::menu(div().id("details-source").child(text).test_support(), Some(src), cx)
             },
         );
         div()

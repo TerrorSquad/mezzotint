@@ -56,4 +56,5 @@ gallery opens with that picture in view and the keyboard on it. A gallery's own 
 ## The source page
 
 **Open the source page** opens the web page a picture or gallery was downloaded from in your browser: only web
-pages, one per click, never under the cover.
+pages, one per click, never under the cover. In the details panel, right-click the **Source** address for
+**Open in browser** and **Copy address**.

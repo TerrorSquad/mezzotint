@@ -1425,3 +1425,67 @@ fn wheel_over_the_box_scrolls_only_the_box(cx: &mut TestAppContext) {
     frame(cx);
     assert_ne!(column.offset(), column_before, "the screen scrolls under the box");
 }
+
+/// A job row's right-click menu opens and copies its address; a left click opens nothing; under the cover nothing
+/// is drawn to right-click and nothing opens or copies, and an address that isn't http or https is refused.
+#[gpui_kit::test]
+fn job_address_open_and_copy(cx: &mut TestAppContext) {
+    use mezzotint_app::actions::{CopyAddress, OpenAddress};
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let url = f.site.url("/g/a-3-800-0");
+    paste(&view, cx, &url);
+    click(cx, "download-add");
+    idle(&view, cx);
+    click(cx, ("job", 0usize));
+    assert_eq!(cx.opened_url(), None, "a left click opens nothing");
+    assert_eq!(
+        common::menu_rows(cx, ("job", 0usize)),
+        ["Open in browser", "Copy address"]
+    );
+    assert_eq!(
+        common::open_and_copy(cx, ("job", 0usize)),
+        (Some(url.clone()), Some(url.clone()))
+    );
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some(mezzotint_app::addresses::COPIED));
+
+    // not http or https: refused, by the menu's builder and by the handler alike
+    let before = cx.opened_url();
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("kept".into()));
+    for bad in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "data:text/html,hi",
+        "ftp://example.org/a",
+    ] {
+        let (opened, copied) = view.update(cx, |a, cx| {
+            let o = a.open_address(&OpenAddress { url: bad.into() }, cx);
+            let c = a.copy_address(&CopyAddress { url: bad.into() }, cx);
+            (o, c)
+        });
+        assert!(!opened && !copied, "{bad}");
+    }
+    assert_eq!(cx.opened_url(), before);
+    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("kept"));
+
+    // under the cover: no row to right-click, and a dispatched action does nothing
+    view.update(cx, MezzotintApp::toggle_hidden);
+    frame(cx);
+    assert!(view.read_with(cx, |a, _| a.hidden));
+    assert!(cx.update(|window, _| window.try_find(("job", 0usize)).is_none()));
+    let other = f.site.url("/g/b-2-800-0");
+    cx.update(|window, cx| {
+        window.dispatch_action(Box::new(OpenAddress { url: other.clone() }), cx);
+        window.dispatch_action(Box::new(CopyAddress { url: other.clone() }), cx);
+    });
+    frame(cx);
+    let (opened, copied) = view.update(cx, |a, cx| {
+        let o = a.open_address(&OpenAddress { url: other.clone() }, cx);
+        let c = a.copy_address(&CopyAddress { url: other.clone() }, cx);
+        (o, c)
+    });
+    assert!(!opened && !copied, "nothing under the cover");
+    assert_eq!(cx.opened_url(), before);
+    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("kept"));
+}

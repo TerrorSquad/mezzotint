@@ -907,6 +907,15 @@ fn hidden_nowhere_on_screen(cx: &mut TestAppContext) {
         all.iter().any(|t| t == &job.title),
         "drawn before it is hidden: {all:?} {job:?}"
     );
+    // shown, its rows offer the address; hidden (below), neither
+    assert_eq!(
+        common::menu_rows(cx, ("job", 0usize)),
+        ["Open in browser", "Copy address"]
+    );
+    assert_eq!(
+        common::menu_rows(cx, ("watch", 0usize)),
+        ["Open in browser", "Copy address"]
+    );
 
     // hidden: secret, hush and the downloaded one; hush to the Trash, a picture of secret set aside, one damaged
     let l = lib(&view, cx);
@@ -952,6 +961,14 @@ fn hidden_nowhere_on_screen(cx: &mut TestAppContext) {
     none(cx, "Downloads and Watching");
     let hidden = painted(cx).iter().filter(|t| *t == HIDDEN_GALLERY).count();
     assert_eq!(hidden, 2, "the job row and the Watching row say Hidden gallery");
+    assert!(
+        common::menu_rows(cx, ("job", 0usize)).is_empty(),
+        "no address to open or copy"
+    );
+    assert!(
+        common::menu_rows(cx, ("watch", 0usize)).is_empty(),
+        "no address to open or copy"
+    );
     view.update(cx, |a, cx| a.go(Screen::Trash, cx));
     frames(cx);
     none(cx, "Trash");

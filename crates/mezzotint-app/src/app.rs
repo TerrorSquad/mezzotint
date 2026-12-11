@@ -11,7 +11,9 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog};
+use crate::downloads::{
+    DownloadsView, FolderForgotten, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog,
+};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
@@ -210,6 +212,9 @@ pub struct Toast {
     pub show_downloads: bool,
     /// Copy picture asked in a blurred gallery: its **Copy anyway** button copies the picture whole.
     pub copy_anyway: Option<CopyAsk>,
+    /// A "Read before" row just removed: its Undo brings the folder back (`DownloadsView::undo`; not an edit, so not
+    /// on the undo stack).
+    pub folder_undo: bool,
     /// A Settings page just reset (`settings_reset`): its Undo puts the page's values back (not an edit, so not on
     /// the undo stack).
     pub reset: Option<Box<crate::settings_reset::Replaced>>,
@@ -274,6 +279,9 @@ pub struct MezzotintApp {
     /// Bumped by every open: an open's (or its sync's) result that isn't the latest is ignored, so overlapping opens
     /// can't leave an older library up.
     generation: u64,
+    /// Surprise me's draws: random when shipped; a fixed sequence per window with `test-support`, so a seeded QA walk
+    /// replays the same picks.
+    chance: u64,
     pub(crate) env: Env,
     /// The key field: made with the window (on the frame that needs it) and let go with it, and made anew whenever
     /// a key was taken from it or the library closed.
@@ -345,6 +353,7 @@ pub struct MezzotintApp {
     open_gallery_watch: Option<Subscription>,
     /// Needs attention's Open Sign-ins.
     sign_ins_watch: Option<Subscription>,
+    folder_watch: Option<Subscription>,
     pattern_watch: Option<Subscription>,
     /// Why the engine didn't start (a sealed job or settings file that won't open), shown on the Downloads screen.
     downloads_problem: Option<String>,
@@ -1193,6 +1202,11 @@ impl MezzotintApp {
             data_dir: None,
             start_rows: Vec::new(),
             generation: 0,
+            chance: if cfg!(feature = "test-support") {
+                0x9e37_79b9_7f4a_7c15
+            } else {
+                rand::random()
+            },
             env,
             key_input: None,
             window: None,
@@ -1218,6 +1232,7 @@ impl MezzotintApp {
             downloads_watch: None,
             open_gallery_watch: None,
             sign_ins_watch: None,
+            folder_watch: None,
             pattern_watch: None,
             downloads_problem: None,
             retiring: Arc::default(),
@@ -1376,6 +1391,8 @@ impl MezzotintApp {
                 }
             }),
         };
+        // where a row's address menu runs its actions (`addresses`)
+        cx.set_global(crate::addresses::Root(app.focus.clone()));
         match found {
             DataDir::Found(dir) => app.open(dir, cx),
             DataDir::Ask { suggestion } => app.screen = app.start(None, true, suggestion),
@@ -1467,6 +1484,7 @@ impl MezzotintApp {
         self.show_log_watch = None;
         self.log = None;
         self.sign_ins_watch = None;
+        self.folder_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
         self.site_editor = None;
@@ -1974,6 +1992,15 @@ impl MezzotintApp {
             self.duplicates = Some(view);
         }
         self.duplicates.clone()
+    }
+
+    /// A removed "Read before" row's toast Undo: the folder comes back through the Downloads screen's Undo.
+    fn undo_folder(&mut self, cx: &mut Context<Self>) {
+        self.toast = None;
+        if let Some(view) = &self.downloads_view {
+            view.update(cx, DownloadsView::undo);
+        }
+        cx.notify();
     }
 
     /// A settled pair's toast Undo: the mark is cleared off the UI thread, and the pair is undecided again.
@@ -2720,6 +2747,7 @@ impl MezzotintApp {
         self.downloads_watch = None;
         self.open_gallery_watch = None;
         self.sign_ins_watch = None;
+        self.folder_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
         self.site_editor = None;
@@ -2794,6 +2822,12 @@ impl MezzotintApp {
             }));
             self.sign_ins_watch = Some(cx.subscribe(&view, |app, _, OpenSignIns, cx| {
                 app.open_settings(settings::Category::SignIns, cx);
+            }));
+            self.folder_watch = Some(cx.subscribe(&view, |app, _, FolderForgotten(line), cx| {
+                app.show_toast(line.clone(), false, cx);
+                if let Some(t) = &mut app.toast {
+                    t.folder_undo = true;
+                }
             }));
             let sites = view.read(cx).sites.clone();
             self.sites_watch = Some(cx.subscribe(&sites, |app, _, e: &EditSite, cx| {
@@ -4866,6 +4900,9 @@ impl MezzotintApp {
         if let Some(settled) = self.toast.as_ref().and_then(|t| t.settled.clone()) {
             return self.clear_settled(settled, cx);
         }
+        if self.toast.as_ref().is_some_and(|t| t.folder_undo) {
+            return self.undo_folder(cx);
+        }
         if self.undo.busy {
             self.queued.push((Step::Undo, None));
         } else if let Some(e) = self.undo.take_undo() {
@@ -5335,10 +5372,19 @@ impl MezzotintApp {
 
     /// **Surprise me**: a gallery's grid, picked at random off the UI thread, unseen galleries four times as likely,
     /// this session's picks last.
+    /// The next of `chance`'s draws (splitmix64).
+    fn next_chance(&mut self) -> u64 {
+        self.chance = self.chance.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.chance;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
     fn surprise(&mut self, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         let recent = self.surprised.clone();
-        let (generation, rand) = (self.generation, rand::random::<u64>());
+        let (generation, rand) = (self.generation, self.next_chance());
         // picks made under one view never open under another (Hide again, safe mode on: ADR 0019)
         let sight = lib.sight_generation();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -6154,6 +6200,7 @@ impl MezzotintApp {
             settled: None,
             show_downloads: false,
             copy_anyway: None,
+            folder_undo: false,
             reset: None,
             _timer: timer,
         });
@@ -7528,6 +7575,21 @@ impl MezzotintApp {
         }
     }
 
+    /// Open in browser and Copy address, from the right-click menu of a row showing a web address (`addresses`), while
+    /// a library is open.
+    fn address_actions(&self, root: Stateful<gpui_kit::Div>, cx: &mut Context<Self>) -> Stateful<gpui_kit::Div> {
+        root.when(self.library.is_some(), |r| {
+            r.on_action(Self::held(cx, |app, a: &actions::OpenAddress, _, cx| {
+                app.open_address(a, cx);
+            }))
+            .on_action(Self::held(cx, |app, a: &actions::CopyAddress, _, cx| {
+                if app.copy_address(a, cx) {
+                    app.show_toast(crate::addresses::COPIED.into(), false, cx);
+                }
+            }))
+        })
+    }
+
     /// The collections' sidebar actions (open, rename, delete, and New collection once they are read).
     fn collection_actions(&self, root: Stateful<gpui_kit::Div>, cx: &mut Context<Self>) -> Stateful<gpui_kit::Div> {
         root.on_action(Self::held(cx, |app, a: &actions::OpenCollection, _, cx| {
@@ -7844,13 +7906,14 @@ impl MezzotintApp {
                     || self
                         .toast
                         .as_ref()
-                        .is_some_and(|t| t.settled.is_some() || t.reset.is_some()),
+                        .is_some_and(|t| t.settled.is_some() || t.folder_undo || t.reset.is_some()),
                 |r| r.on_action(Self::held(cx, |app, _: &actions::Undo, _, cx| app.undo_last(cx))),
             )
             .when(self.undo.can_redo(), |r| {
                 r.on_action(Self::held(cx, |app, _: &Redo, _, cx| app.redo_last(cx)))
             });
         let root = self.collection_actions(root, cx);
+        let root = self.address_actions(root, cx);
         // the screen's own actions wait while the cheat-sheet is over it
         if self.sheet_shown() {
             return root;
@@ -7931,7 +7994,7 @@ impl MezzotintApp {
         .when_some(
             self.downloads_view.clone().filter(|_| self.screen == Screen::Downloads),
             |r, view| {
-                let (watch, clear) = (view.clone(), view.clone());
+                let (watch, clear, forget) = (view.clone(), view.clone(), view.clone());
                 let can_retry = view.read(cx).can_retry();
                 r.on_action(Self::held(cx, move |_, _: &actions::OpenAddressList, _, cx| {
                     view.update(cx, DownloadsView::open_list);
@@ -7939,6 +8002,10 @@ impl MezzotintApp {
                 .on_action(Self::held(cx, move |_, a: &actions::WatchGallery, _, cx| {
                     let url = a.url.clone();
                     watch.update(cx, |v, cx| v.watch(url, cx));
+                }))
+                .on_action(Self::held(cx, move |_, a: &actions::ForgetFolder, _, cx| {
+                    let url = a.url.clone();
+                    forget.update(cx, |v, cx| v.forget_read_before(url, cx));
                 }))
                 .on_action(Self::held(cx, move |_, _: &actions::ClearFinished, _, cx| {
                     clear.update(cx, DownloadsView::clear_finished);
@@ -8741,10 +8808,11 @@ impl MezzotintApp {
         type OnClick = Box<dyn Fn(&gpui_kit::ClickEvent, &mut Window, &mut App)>;
         let t = self.toast.as_ref()?;
         let id = t.undo.filter(|id| self.undo.top() == Some(*id));
-        let settled = t.settled.clone();
+        let (settled, folder) = (t.settled.clone(), t.folder_undo);
         let reset = t.reset.is_some();
-        let on_undo = (id.is_some() || settled.is_some() || reset).then(|| {
+        let on_undo = (id.is_some() || settled.is_some() || folder || reset).then(|| {
             cx.listener(move |app, _, _, cx| match (&settled, id) {
+                _ if folder => app.undo_folder(cx),
                 _ if reset => {
                     if let Some(r) = app.toast.as_mut().and_then(|t| t.reset.take()) {
                         app.undo_reset(&r, cx);

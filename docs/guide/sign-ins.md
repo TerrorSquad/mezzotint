@@ -12,6 +12,10 @@ Mezzotint says how many sites and cookies came in. Each site's row shows how man
 soonest expires; when one expires, sign in again and import a new file. **Forget**, asked twice, forgets a site's
 cookies (your browser keeps its own).
 
+The **Expired cookies** row counts the cookies whose time has passed, across every site. **Forget all expired**
+asks in the row, then forgets them all, and a site left with none leaves the list. There is no undo. A cookie
+that lasts until the browser closes never counts as expired.
+
 Mezzotint keeps only the cookies, in the library (sealed when it is encrypted). Each goes only to its own site. A
 cookie is never shown, logged or given to a plugin. The file you picked is read once and never kept.
 

@@ -167,6 +167,9 @@ editor.save
 editor.close
 downloads.open_list
 downloads.watch
+downloads.forget_folder
+address.open
+address.copy
 downloads.clear_finished
 downloads.retry_all
 viewer.anim_toggle
