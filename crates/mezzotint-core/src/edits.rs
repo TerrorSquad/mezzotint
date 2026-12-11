@@ -90,6 +90,8 @@ pub enum Edit {
     Hide(Vec<(String, bool)>),
     /// (gallery, marked safe): `labels.json` `safe`.
     Safe(Vec<(String, bool)>),
+    /// (gallery, starred): `labels.json` `star`, a gallery's own star (not its pictures' `starred.json`).
+    GalleryStars(Vec<(String, bool)>),
     // A plugin's new pictures (ADR 0023): stored as an import stores a file, never a delete either way.
     /// New pictures in an existing gallery, appended to its `gallery.json` `files` with no `sources` entry (Repair
     /// never fetches them). Bytes that aren't a picture are left out. Its undo sets the pictures written aside.
@@ -161,7 +163,7 @@ impl Edit {
             Edit::Link { files, .. } | Edit::Unlink { files, .. } => files.len(),
             Edit::Ratings(v) => v.len(),
             Edit::ColourLabels(v) => v.len(),
-            Edit::Hide(v) | Edit::Safe(v) => v.len(),
+            Edit::Hide(v) | Edit::Safe(v) | Edit::GalleryStars(v) => v.len(),
             Edit::AddPictures { pictures, .. } => pictures.len(),
             // one list replaced, however long
             Edit::Note(..)
@@ -274,9 +276,12 @@ impl Edit {
                     bad("gallery")
                 }
             }
-            Edit::Ratings(_) | Edit::ColourLabels(_) | Edit::TagGroups(_) | Edit::Hide(_) | Edit::Safe(_) => {
-                crate::labels::check(self)
-            }
+            Edit::Ratings(_)
+            | Edit::ColourLabels(_)
+            | Edit::TagGroups(_)
+            | Edit::Hide(_)
+            | Edit::Safe(_)
+            | Edit::GalleryStars(_) => crate::labels::check(self),
             Edit::SmartFolders(list) => crate::smart::check(list),
             Edit::Rules(list) => crate::rules::check(list),
             Edit::AddPictures { gallery, .. } => {
@@ -438,7 +443,12 @@ impl OpenLibrary {
             | Edit::Cover(..)
             | Edit::Order(..)
             | Edit::Title(..) => return self.apply_organise(edit),
-            Edit::Ratings(_) | Edit::ColourLabels(_) | Edit::TagGroups(_) | Edit::Hide(_) | Edit::Safe(_) => {
+            Edit::Ratings(_)
+            | Edit::ColourLabels(_)
+            | Edit::TagGroups(_)
+            | Edit::Hide(_)
+            | Edit::Safe(_)
+            | Edit::GalleryStars(_) => {
                 return self.apply_labels(edit);
             }
             Edit::SmartFolders(list) => return self.apply_smart(list),

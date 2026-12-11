@@ -88,9 +88,12 @@ fn gallery(data: &Path, k: Option<&str>, name: &str, i: usize) {
     write_stored(&dir.join("picture-tags.json"), ptags.as_bytes(), k.as_ref()).unwrap();
 }
 
-/// Each name's marks: `hid` hidden, `both` hidden and safe, `safe` and `safe2` safe, `plain` neither.
+/// Each name's marks: `hid` hidden, `both` hidden and safe, `safe` and `safe2` safe, `plain` neither; every one
+/// starred, so Starred's galleries list what the view does.
 fn marks(lib: &OpenLibrary, suffix: &str) {
     let n = |g: &str| format!("{g}{suffix}");
+    lib.apply(&Edit::GalleryStars(LIVE.iter().map(|g| (n(g), true)).collect()), NOW)
+        .unwrap();
     lib.apply(&Edit::Hide(vec![(n("hid"), true), (n("both"), true)]), NOW)
         .unwrap();
     lib.apply(
@@ -252,6 +255,9 @@ fn rows() -> Vec<Row> {
         }),
         row("starred", |l| {
             l.starred().unwrap().iter().map(|(g, _)| g.clone()).collect()
+        }),
+        row("starred_galleries", |l| {
+            l.starred_galleries().unwrap().iter().map(|g| g.name.clone()).collect()
         }),
         row("play", |l| {
             l.play(None).unwrap().iter().map(|(g, _)| g.clone()).collect()
@@ -465,6 +471,7 @@ const FILTERED: &[(&str, &str)] = &[
     ("library.rs:galleries", "galleries"),
     ("library.rs:pictures", "pictures"),
     ("library.rs:starred", "starred"),
+    ("library.rs:starred_galleries", "starred_galleries"),
     ("library.rs:play", "play"),
     ("library.rs:galleries_matching", "galleries_matching"),
     ("library.rs:pictures_matching", "pictures_matching"),
@@ -731,14 +738,16 @@ fn marks_format() {
         m["alpha"],
         Marks {
             hide: true,
-            safe: false
+            safe: false,
+            star: false,
         }
     );
     assert_eq!(
         m["beta"],
         Marks {
             hide: false,
-            safe: true
+            safe: true,
+            star: false,
         }
     );
 }
@@ -761,11 +770,13 @@ fn marks_keyed_roundtrip() {
         (
             Marks {
                 hide: true,
-                safe: false
+                safe: false,
+                star: false,
             },
             Marks {
                 hide: false,
-                safe: true
+                safe: true,
+                star: false,
             }
         )
     );
@@ -778,6 +789,52 @@ fn marks_keyed_roundtrip() {
     lib.set_shown(SHOWN[2]);
     let listed: Vec<String> = lib.galleries().unwrap().into_iter().map(|g| g.name).collect();
     assert_eq!(listed, vec![b]);
+}
+
+/// A gallery's star: `labels.json` `star` (sealed with a key), `starred:yes` and Starred's galleries list it, a new
+/// open keeps it, and its undo takes it off.
+#[test]
+fn gallery_star_roundtrip() {
+    for k in [None, Some(K1)] {
+        let (_d, lib) = fixture(k);
+        let names: Vec<String> = lib.galleries().unwrap().into_iter().map(|g| g.name).collect();
+        let a = names[0].clone();
+        let undo = lib
+            .apply(&Edit::GalleryStars(vec![(a.clone(), true)]), NOW)
+            .unwrap()
+            .undo;
+        assert_eq!(undo, Edit::GalleryStars(vec![(a.clone(), false)]));
+        let raw = own(&lib, "labels.json");
+        if k.is_some() {
+            assert!(is_sealed(&raw), "sealed");
+            assert!(!raw.windows(4).any(|w| w == b"star"), "nothing plain");
+        } else {
+            let v: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+            assert_eq!(v["galleries"][&a]["star"], json!(true));
+        }
+        assert!(lib.gallery_marks().unwrap()[&a].star);
+        let starred = |lib: &OpenLibrary| -> Vec<String> {
+            lib.starred_galleries().unwrap().into_iter().map(|g| g.name).collect()
+        };
+        assert_eq!(starred(&lib), vec![a.clone()]);
+        let matched = lib.galleries_matching(&parse("starred:yes").unwrap(), &now()).unwrap();
+        assert_eq!(matched, [a.clone()].into_iter().collect());
+        let others = lib.galleries_matching(&parse("-starred:yes").unwrap(), &now()).unwrap();
+        assert_eq!(others.len(), names.len() - 1);
+        assert!(!others.contains(&a));
+        // a new open fills the cache from the file
+        let data = lib.paths().data_dir.clone();
+        drop(lib);
+        let lib = OpenLibrary::open(data, &|_| None, key(k)).unwrap();
+        assert_eq!(starred(&lib), vec![a.clone()]);
+        lib.apply(&undo, NOW).unwrap();
+        assert_eq!(starred(&lib), Vec::<String>::new());
+        assert!(!lib.gallery_marks().unwrap().get(&a).is_some_and(|m| m.star));
+        if k.is_none() {
+            let v: serde_json::Value = serde_json::from_slice(&own(&lib, "labels.json")).unwrap();
+            assert!(v["galleries"].get(&a).is_none(), "an entry left empty drops itself");
+        }
+    }
 }
 
 #[test]
@@ -838,7 +895,11 @@ fn restored_under_new_name_keeps_marks() {
     let marks = lib.gallery_marks().unwrap();
     assert_eq!(
         marks[&names[0]],
-        Marks { hide: true, safe: true },
+        Marks {
+            hide: true,
+            safe: true,
+            star: false
+        },
         "still hidden, still safe"
     );
     // the gallery that took the name keeps `hide` (fails closed) but never the safe mark it may not own
@@ -846,7 +907,8 @@ fn restored_under_new_name_keeps_marks() {
         marks["alpha"],
         Marks {
             hide: true,
-            safe: false
+            safe: false,
+            star: false,
         }
     );
     lib.sync().unwrap();

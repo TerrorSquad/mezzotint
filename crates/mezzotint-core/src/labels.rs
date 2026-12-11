@@ -1,7 +1,7 @@
-//! Ratings, colour labels and the hide and safe marks (`<data>/mezzotint/labels.json`) and tag groups
+//! Ratings, colour labels, gallery stars and the hide and safe marks (`<data>/mezzotint/labels.json`) and tag groups
 //! (`<data>/mezzotint/tag-groups.json`), Mezzotint's own files, sealed with a key (ADR 0017, 0019). Changed only
-//! through `Edit::Ratings`, `ColourLabels`, `Hide`, `Safe` and `TagGroups`, so each undoes. A gallery's labels are
-//! keyed by its folder name, a picture's rating by its file name (its content id), so a picture carries its rating
+//! through `Edit::Ratings`, `ColourLabels`, `GalleryStars`, `Hide`, `Safe` and `TagGroups`, so each undoes. A
+//! gallery's labels are keyed by its folder name, a picture's rating by its file name (its content id), so a picture carries its rating
 //! into whichever gallery holds it. Entries for names no longer in the library stay on disk.
 
 use crate::collections::collection_id;
@@ -23,7 +23,7 @@ pub const MAX_GROUPS: usize = 50;
 pub const MAX_GROUP_NAME: usize = 40;
 pub const MAX_RATING: u8 = 5;
 
-/// A gallery's entry in `labels.json`: rating (0: none), colour label, hide and safe marks.
+/// A gallery's entry in `labels.json`: rating (0: none), colour label, hide, safe and star marks.
 pub(crate) type GalleryEntry = (u8, Option<Colour>, Marks);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -168,7 +168,7 @@ pub(crate) fn hidden_in(path: &std::path::Path, key: Option<&crate::key::Key>) -
     )
 }
 
-/// A gallery's `hide` or `safe`: true only when it is `true`.
+/// A gallery's `hide`, `safe` or `star`: true only when it is `true`.
 fn mark_of(entry: Option<&Value>, field: &str) -> bool {
     entry.and_then(|e| e.get(field)).and_then(Value::as_bool) == Some(true)
 }
@@ -231,7 +231,9 @@ pub(crate) fn check(edit: &Edit) -> Result<(), LibraryError> {
             }
         }
         Edit::ColourLabels(v) if v.iter().any(|(g, _)| !gallery_name(g)) => bad("gallery"),
-        Edit::Hide(v) | Edit::Safe(v) if v.iter().any(|(g, _)| !gallery_name(g)) => bad("gallery"),
+        Edit::Hide(v) | Edit::Safe(v) | Edit::GalleryStars(v) if v.iter().any(|(g, _)| !gallery_name(g)) => {
+            bad("gallery")
+        }
         Edit::TagGroups(v) if !v.iter().all(|g| collection_id(&g.id)) => bad("tag group"),
         _ => Ok(()),
     }
@@ -272,6 +274,7 @@ impl OpenLibrary {
                 let marks = Marks {
                     hide: mark_of(Some(e), "hide"),
                     safe: mark_of(Some(e), "safe"),
+                    star: mark_of(Some(e), "star"),
                 };
                 (name.clone(), (rating_of(Some(e)), colour_of(Some(e)), marks))
             })
@@ -355,7 +358,10 @@ impl OpenLibrary {
     /// gallery stays in the Trash rather than come back unhidden). Returns the marks carried.
     pub(crate) fn carry_marks(&self, from: &str, to: &str) -> Result<Marks, LibraryError> {
         let marks = match self.gallery_entries() {
-            Ok(mut e) => e.remove(from).map_or_else(Marks::default, |(_, _, m)| m),
+            // a star isn't carried: like a rating, it stays with the name
+            Ok(mut e) => e
+                .remove(from)
+                .map_or_else(Marks::default, |(_, _, m)| Marks { star: false, ..m }),
             Err(e) => {
                 // and the listings learn the marks are unknown too
                 let _ = self.mirror_labels();
@@ -387,7 +393,7 @@ impl OpenLibrary {
         }
     }
 
-    /// `Edit::Ratings`, `ColourLabels` and `TagGroups`: one write of the file, under the own files' lock (a file that
+    /// `Edit::Ratings`, `ColourLabels`, the marks and `TagGroups`: one write of the file, under the own files' lock (a file that
     /// won't read or isn't in shape is an error and stays as it is; nothing changed writes nothing), then the index's
     /// label tables, so a search sees it at once. The undo holds the old value of each item that changed, last first
     /// (so an item named twice undoes to its first value).
@@ -438,8 +444,12 @@ impl OpenLibrary {
                 let done = undo.len();
                 Ok(applied(Edit::ColourLabels(undo), items.len(), done))
             }
-            Edit::Hide(items) | Edit::Safe(items) => {
-                let field = if matches!(edit, Edit::Hide(_)) { "hide" } else { "safe" };
+            Edit::Hide(items) | Edit::Safe(items) | Edit::GalleryStars(items) => {
+                let field = match edit {
+                    Edit::Hide(_) => "hide",
+                    Edit::Safe(_) => "safe",
+                    _ => "star",
+                };
                 let mut undo = Vec::new();
                 self.update_own_json_strict(LABELS, labels_shaped, |v| {
                     for (name, on) in items {
@@ -452,10 +462,10 @@ impl OpenLibrary {
                 })?;
                 undo.reverse();
                 let done = undo.len();
-                let undo = if field == "hide" {
-                    Edit::Hide(undo)
-                } else {
-                    Edit::Safe(undo)
+                let undo = match field {
+                    "hide" => Edit::Hide(undo),
+                    "safe" => Edit::Safe(undo),
+                    _ => Edit::GalleryStars(undo),
                 };
                 Ok(applied(undo, items.len(), done))
             }

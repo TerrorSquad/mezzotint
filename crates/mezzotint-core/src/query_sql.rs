@@ -10,7 +10,7 @@
 //! - `added` compares the file's time with local midnight of the date in `now`'s time zone; `added:7d` is "since
 //!   `now` minus 7 × 24 hours".
 //! - `rating` is the gallery's own rating on Galleries, the picture's own (by file name) on a picture grid; unrated is
-//!   0. `label:` and `has:note` are gallery facts. `unseen` is the gallery on Galleries, the picture on a picture grid.
+//!   0. `label:`, `has:note` and `starred:yes` are gallery facts. `unseen` is the gallery on Galleries, the picture on a picture grid.
 //!   They read the index's cache of Mezzotint's own files: the label and seen tables, and each picture row's rating
 //!   and seen mark.
 
@@ -76,6 +76,7 @@ const IN_GALLERY: &str = "p.gallery = ?";
 const SHOWN: &str = "NOT p.hidden";
 const HAS_NOTE: &str = "g.note_folded <> ''";
 const LABEL: &str = "g.name IN (SELECT gallery FROM gallery_labels WHERE colour = ?)";
+const G_STARRED: &str = "g.name IN (SELECT gallery FROM gallery_labels WHERE star = ?)";
 const G_UNSEEN: &str = "g.name NOT IN (SELECT name FROM seen WHERE kind = 0)";
 /// A picture's own rating (0: unrated) and seen mark, kept on its row (`index::PICTURE_LABELS`).
 const P_RATING: &str = "p.rating";
@@ -99,7 +100,8 @@ const PORTRAIT: &str = "coalesce(p.width > 0 AND p.height > 0 AND p.width < 2 * 
 const FRAGMENTS: &[&str] = &[
     AND, OR, NOT, OPEN, CLOSE, TRUE, FALSE, WORD, SITE, NOTE, G_TAG, P_TAG, HAS, KNOWN, KNOWN_END, G_COUNT, G_BYTES,
     P_BYTES, P_WIDTH, P_HEIGHT, LT, LE, EQ, GE, GT, STARRED, TYPE, TYPE_VIDEO, TYPE_JPG, SINCE, BEFORE, IN_GALLERY,
-    SHOWN, PANORAMA, SQUARE, LANDSCAPE, PORTRAIT, HAS_NOTE, LABEL, G_UNSEEN, P_UNSEEN, G_RATED, G_UNRATED, P_RATING,
+    SHOWN, PANORAMA, SQUARE, LANDSCAPE, PORTRAIT, HAS_NOTE, LABEL, G_STARRED, G_UNSEEN, P_UNSEEN, G_RATED, G_UNRATED,
+    P_RATING,
 ];
 
 const DAY_NS: i128 = 86_400 * 1_000_000_000;
@@ -191,6 +193,10 @@ impl Sql {
                 self.bind(colour_word(*c).to_string());
             }
             Term::HasNote => self.push(HAS_NOTE),
+            Term::GalleryStarred => {
+                self.push(G_STARRED);
+                self.bind(true);
+            }
             _ => unreachable!("not a gallery fact"),
         }
     }
@@ -271,7 +277,13 @@ fn midnight(d: jiff::civil::Date, tz: &jiff::tz::TimeZone) -> i64 {
 fn gallery_fact(t: &Term) -> bool {
     matches!(
         t,
-        Term::Word(_) | Term::Site(_) | Term::Count(..) | Term::Note(_) | Term::Label(_) | Term::HasNote
+        Term::Word(_)
+            | Term::Site(_)
+            | Term::Count(..)
+            | Term::Note(_)
+            | Term::Label(_)
+            | Term::HasNote
+            | Term::GalleryStarred
     )
 }
 
@@ -463,6 +475,7 @@ mod tests {
             prop_oneof![Just(Colour::Red), Just(Colour::Grey), Just(Colour::Purple)].prop_map(Term::Label),
             Just(Term::Unseen),
             Just(Term::HasNote),
+            Just(Term::GalleryStarred),
             prop_oneof![
                 Just(Shape::Portrait),
                 Just(Shape::Landscape),

@@ -116,6 +116,7 @@ pub fn choices(field: Field, grid: GridKind, sites: &[(String, usize)], year: i1
         | Field::Height
         | Field::Count
         | Field::Starred
+        | Field::GalleryStarred
         | Field::Tag
         | Field::Note
         | Field::Rating

@@ -21,19 +21,20 @@ use zeroize::Zeroizing;
 
 /// Bump when the tables change. From version 3 on, a change is an additive migration in `MIGRATIONS` (a 50k library
 /// keeps its picture sizes); an index older than 3 is dropped and read again from the files.
-const VERSION: i32 = 9;
+const VERSION: i32 = 10;
 /// `MIGRATIONS[i]` takes an index from version `3 + i` to `4 + i`. A step that adds what a gallery's files hold clears
 /// every stamp, so the next sync reads each gallery's files again while reusing the sizes already indexed
 /// (`KnownDims`); version 7's and 8's tables are filled from Mezzotint's own files when the library opens. Version 9
 /// reads again only the galleries listed under a folder name that may be a made-up one (`shown_title` no longer
 /// shows those): a 10-character name or one of 16 or more.
-const MIGRATIONS: [&str; 6] = [
+const MIGRATIONS: [&str; 7] = [
     "ALTER TABLE pictures ADD COLUMN page TEXT; UPDATE galleries SET stamp = '';",
     "ALTER TABLE galleries ADD COLUMN search TEXT NOT NULL DEFAULT ''; {SITES} UPDATE galleries SET stamp = '';",
     "ALTER TABLE galleries ADD COLUMN note_folded TEXT NOT NULL DEFAULT ''; {TAGS} UPDATE galleries SET stamp = '';",
     "{LABELS}",
     "{MARKS}",
     "UPDATE galleries SET stamp = '' WHERE title = name AND (length(name) = 10 OR length(name) >= 16);",
+    "{STARS}",
 ];
 /// A cache of `labels.json` and `seen.json` (ADR 0017), so `rating:`, `label:` and `unseen` are index lookups:
 /// reloaded whole when the library opens and after each write of either file. Names no longer in the library are
@@ -52,6 +53,8 @@ CREATE TABLE seen (kind INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY (kind,
 /// (`sight`) is an index lookup.
 const MARKS: &str = "ALTER TABLE gallery_labels ADD COLUMN hide INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE gallery_labels ADD COLUMN safe INTEGER NOT NULL DEFAULT 0;";
+/// A gallery's own star in `labels.json`, so `starred:yes` is an index lookup; filled with the other marks.
+const STARS: &str = "ALTER TABLE gallery_labels ADD COLUMN star INTEGER NOT NULL DEFAULT 0;";
 /// The one filter (ADR 0019): the galleries the window may list now, a condition on `g.name` (a gallery's folder
 /// name). Fixed text with no value in it; each list is read once per query, then every row is a lookup in it.
 const SIGHT_USUAL: &str = "g.name NOT IN (SELECT gallery FROM gallery_labels WHERE hide)";
@@ -120,7 +123,8 @@ CREATE INDEX pictures_src ON pictures (src);
 {SITES}
 {TAGS}
 {LABELS}
-{MARKS}";
+{MARKS}
+{STARS}";
 /// Each picture's dHash for the near-copy index (`download::similar`), with the file's mtime (ns) and size it holds
 /// for. Not dropped when VERSION changes: hashing a big library again takes minutes.
 const HASHES: &str = "CREATE TABLE IF NOT EXISTS hashes (
@@ -293,7 +297,8 @@ impl Index {
                 .replace("{SITES}", SITES)
                 .replace("{TAGS}", TAGS)
                 .replace("{LABELS}", LABELS)
-                .replace("{MARKS}", MARKS);
+                .replace("{MARKS}", MARKS)
+                .replace("{STARS}", STARS);
             db.execute_batch(&format!("BEGIN; {steps} PRAGMA user_version = {VERSION}; COMMIT;"))?;
         } else if version != VERSION {
             db.execute_batch(&format!(
@@ -306,6 +311,7 @@ impl Index {
                     .replace("{TAGS}", TAGS)
                     .replace("{LABELS}", LABELS)
                     .replace("{MARKS}", MARKS)
+                    .replace("{STARS}", STARS)
             ))?;
         }
         db.execute_batch(HASHES)?;
@@ -590,10 +596,18 @@ impl Index {
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch("DELETE FROM gallery_labels; DELETE FROM picture_labels;")?;
         {
-            let mut put =
-                tx.prepare("INSERT INTO gallery_labels (gallery, rating, colour, hide, safe) VALUES (?, ?, ?, ?, ?)")?;
+            let mut put = tx.prepare(
+                "INSERT INTO gallery_labels (gallery, rating, colour, hide, safe, star) VALUES (?, ?, ?, ?, ?, ?)",
+            )?;
             for (name, (rating, colour, marks)) in galleries {
-                put.execute(params![name, rating, colour.map(colour_word), marks.hide, marks.safe])?;
+                put.execute(params![
+                    name,
+                    rating,
+                    colour.map(colour_word),
+                    marks.hide,
+                    marks.safe,
+                    marks.star
+                ])?;
             }
             let mut put = tx.prepare("INSERT INTO picture_labels (file, rating) VALUES (?, ?)")?;
             for (file, rating) in pictures {
@@ -606,12 +620,12 @@ impl Index {
     }
 
     /// The label tables emptied (and every picture row's rating), for a `labels.json` that won't fill them: no stale
-    /// label ever shows. A `hide` mark stays (a hidden gallery never shows because its file broke) and every `safe`
+    /// label or star ever shows. A `hide` mark stays (a hidden gallery never shows because its file broke) and every `safe`
     /// goes (a safe mark only lets a gallery show). The seen cache is left as it is.
     pub(crate) fn clear_labels(&mut self) -> Result<(), LibraryError> {
         self.db.execute_batch(
             "BEGIN IMMEDIATE; DELETE FROM gallery_labels WHERE NOT hide;
-             UPDATE gallery_labels SET rating = 0, colour = NULL, safe = 0; DELETE FROM picture_labels;
+             UPDATE gallery_labels SET rating = 0, colour = NULL, safe = 0, star = 0; DELETE FROM picture_labels;
              UPDATE pictures SET rating = 0 WHERE rating != 0; COMMIT;",
         )?;
         Ok(())
@@ -1235,8 +1249,8 @@ mod tests {
         assert_eq!(READ.with(std::cell::Cell::get), 0, "no picture header read");
     }
 
-    /// Version 7 to 8: the hide and safe columns are added and filled from `labels.json` when the library opens; the
-    /// ratings and colour labels stay, no gallery is read again.
+    /// Version 7 to 8 (and 9 to 10): the hide, safe and star columns are added and filled from `labels.json` when the
+    /// library opens; the ratings and colour labels stay, no gallery is read again.
     #[test]
     fn migration_step_keeps_labels() {
         use crate::edits::Edit;
@@ -1252,11 +1266,12 @@ mod tests {
                 .unwrap();
             lib.apply(&Edit::Hide(vec![("h".into(), true)]), 0).unwrap();
             lib.apply(&Edit::Safe(vec![("g".into(), true)]), 0).unwrap();
+            lib.apply(&Edit::GalleryStars(vec![("g".into(), true)]), 0).unwrap();
             lib.index()
                 .db
                 .execute_batch(
                     "ALTER TABLE gallery_labels DROP COLUMN hide; ALTER TABLE gallery_labels DROP COLUMN safe;
-                     UPDATE galleries SET stamp = 'kept'; PRAGMA user_version = 7;",
+                     ALTER TABLE gallery_labels DROP COLUMN star; UPDATE galleries SET stamp = 'kept'; PRAGMA user_version = 7;",
                 )
                 .unwrap();
         }
@@ -1279,10 +1294,10 @@ mod tests {
         assert_eq!(db("SELECT stamp FROM galleries ORDER BY name"), vec!["kept", "kept"]);
         assert_eq!(
             db(
-                "SELECT gallery || ' ' || rating || ' ' || coalesce(colour, '-') || ' ' || hide || safe
+                "SELECT gallery || ' ' || rating || ' ' || coalesce(colour, '-') || ' ' || hide || safe || star
                 FROM gallery_labels ORDER BY gallery"
             ),
-            vec!["g 4 red 01", "h 0 - 10"]
+            vec!["g 4 red 011", "h 0 - 100"]
         );
         let names: Vec<String> = lib.galleries().unwrap().into_iter().map(|g| g.name).collect();
         assert_eq!(names, vec!["g".to_string()], "h hidden at once");
@@ -1305,7 +1320,10 @@ mod tests {
             lib.sync().unwrap();
             lib.index()
                 .db
-                .execute_batch("UPDATE galleries SET stamp = 'kept', title = name; PRAGMA user_version = 8;")
+                .execute_batch(
+                    "ALTER TABLE gallery_labels DROP COLUMN star; UPDATE galleries SET stamp = 'kept', title = name;
+                     PRAGMA user_version = 8;",
+                )
                 .unwrap();
         }
         let lib = OpenLibrary::open(data, &|_| None, None).unwrap();

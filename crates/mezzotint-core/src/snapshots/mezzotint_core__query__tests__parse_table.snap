@@ -67,3 +67,5 @@ expression: out
 "has:note" => Ok(Query { clauses: [Clause { not: false, term: HasNote }] })
 "-has:NOTE" => Ok(Query { clauses: [Clause { not: true, term: HasNote }] })
 "has" => Ok(Query { clauses: [Clause { not: false, term: Word("has") }] })
+"starred:yes" => Ok(Query { clauses: [Clause { not: false, term: GalleryStarred }] })
+"-Starred:YES" => Ok(Query { clauses: [Clause { not: true, term: GalleryStarred }] })
