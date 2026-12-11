@@ -210,6 +210,9 @@ pub struct Toast {
     pub show_downloads: bool,
     /// Copy picture asked in a blurred gallery: its **Copy anyway** button copies the picture whole.
     pub copy_anyway: Option<CopyAsk>,
+    /// A Settings page just reset (`settings_reset`): its Undo puts the page's values back (not an edit, so not on
+    /// the undo stack).
+    pub reset: Option<Box<crate::settings_reset::Replaced>>,
     _timer: Task<()>,
 }
 
@@ -355,6 +358,8 @@ pub struct MezzotintApp {
     library_lock: Option<std::fs::File>,
     /// The Settings screen's sliders and selects, made when it opens and let go when it closes.
     pub settings: Option<SettingsState>,
+    /// Settings' values changed under its controls (a reset or its undo): they are made again on the next frame.
+    pub(crate) settings_stale: bool,
     /// The Settings page last opened, kept for the session (memory only) so Settings comes back where it was left.
     pub settings_category: settings::Category,
     /// Settings' Security opens Encrypt's dialog on its next paint (the empty Galleries' **Encrypt this library…**).
@@ -1228,6 +1233,7 @@ impl MezzotintApp {
             menu_at: None,
             zoom_said: None,
             settings: None,
+            settings_stale: false,
             settings_category: settings::Category::default(),
             open_encrypt: Cell::new(false),
             system,
@@ -4852,8 +4858,11 @@ impl MezzotintApp {
         }
         let (undo, redo) = self.undo.depths();
         crate::diary::edit("undo", undo, redo);
-        // Not the same and Keep both aren't edits on the stack: while the toast shows it is the newest change, and
-        // Undo takes it back as the toast's own Undo does, never the edit before it
+        // Not the same, Keep both and a Settings page's reset aren't edits on the stack: while the toast shows it is
+        // the newest change, and Undo takes it back as the toast's own Undo does, never the edit before it
+        if let Some(r) = self.toast.as_mut().and_then(|t| t.reset.take()) {
+            return self.undo_reset(&r, cx);
+        }
         if let Some(settled) = self.toast.as_ref().and_then(|t| t.settled.clone()) {
             return self.clear_settled(settled, cx);
         }
@@ -6145,6 +6154,7 @@ impl MezzotintApp {
             settled: None,
             show_downloads: false,
             copy_anyway: None,
+            reset: None,
             _timer: timer,
         });
         cx.notify();
@@ -7828,9 +7838,13 @@ impl MezzotintApp {
                     app.set_reveal(false, cx);
                 }))
             })
-            // a settled pair's toast is an undo too, with nothing on the stack
+            // a settled pair's toast and a Settings page's reset are an undo too, with nothing on the stack
             .when(
-                self.undo.can_undo() || self.toast.as_ref().is_some_and(|t| t.settled.is_some()),
+                self.undo.can_undo()
+                    || self
+                        .toast
+                        .as_ref()
+                        .is_some_and(|t| t.settled.is_some() || t.reset.is_some()),
                 |r| r.on_action(Self::held(cx, |app, _: &actions::Undo, _, cx| app.undo_last(cx))),
             )
             .when(self.undo.can_redo(), |r| {
@@ -8728,8 +8742,14 @@ impl MezzotintApp {
         let t = self.toast.as_ref()?;
         let id = t.undo.filter(|id| self.undo.top() == Some(*id));
         let settled = t.settled.clone();
-        let on_undo = (id.is_some() || settled.is_some()).then(|| {
+        let reset = t.reset.is_some();
+        let on_undo = (id.is_some() || settled.is_some() || reset).then(|| {
             cx.listener(move |app, _, _, cx| match (&settled, id) {
+                _ if reset => {
+                    if let Some(r) = app.toast.as_mut().and_then(|t| t.reset.take()) {
+                        app.undo_reset(&r, cx);
+                    }
+                }
                 (Some(settled), _) => app.clear_settled(settled.clone(), cx),
                 (None, Some(id)) if app.undo.top() == Some(id) => app.undo_last(cx),
                 _ => {}
@@ -8916,9 +8936,16 @@ impl MezzotintApp {
         // Settings' controls read the prefs when it opens; nothing else changes them while it is up
         if self.screen != Screen::Settings {
             self.settings = None;
-        } else if self.settings.is_none() {
-            self.settings = Some(SettingsState::new(self, window, cx));
+        } else if self.settings.is_none() || self.settings_stale {
+            // made again after a reset: the page keeps its scroll and what Search settings holds
+            let old = self.settings.take();
+            let mut state = SettingsState::new(self, window, cx);
+            if let Some(old) = old {
+                state.keep_place(old, window, cx);
+            }
+            self.settings = Some(state);
         }
+        self.settings_stale = false;
         self.converting_state(window, cx);
         self.verify_state(cx);
         if let Some(view) = &downloads {
