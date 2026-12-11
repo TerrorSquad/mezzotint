@@ -117,7 +117,13 @@ actions!(pictures, [SelectPictures, SelectAllPictures, LeavePictureSelect]);
 
 actions!(
     selection,
-    [StarSelected, UnstarSelected, SetAsideSelected, OpenSourceSelected]
+    [
+        StarSelected,
+        UnstarSelected,
+        ToggleStarSelected,
+        SetAsideSelected,
+        OpenSourceSelected
+    ]
 );
 
 actions!(viewer, [SetAsideShown, OpenSourceShown, OpenMenu]);
@@ -338,6 +344,7 @@ actions!(viewer, [CopyShown, UpscaleShown, AddBlur, RemoveBlur]);
 actions!(selection, [CopySelected]);
 actions!(pictures, [UpscaleSelected]);
 actions!(gallery, [BlurGalleryFaces, UnblurGalleryFaces]);
+actions!(gallery, [StarGallery, UnstarGallery]);
 
 /// Opens a smart folder's screen (by its id).
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -701,9 +708,11 @@ table! {
     "pictures.leave_select" => LeavePictureSelect, Pictures, P, ["escape"], None,
         "Stop selecting", "Stops picking pictures.";
     "selection.star" => StarSelected, Selection, None, [], Some(IconName::Star),
-        "Star", "Stars the picked pictures.";
+        "Star", "Stars the picked pictures or galleries.";
     "selection.unstar" => UnstarSelected, Selection, None, [], None,
-        "Unstar", "Unstars the picked pictures.";
+        "Unstar", "Unstars the picked pictures or galleries.";
+    "selection.toggle_star" => ToggleStarSelected, Selection, G, ["s"], None,
+        "Star or unstar", "Stars the picked pictures or galleries, or unstars them when every one is starred.";
     "selection.set_aside" => SetAsideSelected, Selection, G, ["delete", "backspace"], Some(IconName::Trash),
         "Move to Trash", "Moves the picked items to the Trash, where they wait 30 days.";
     "selection.open_source" => OpenSourceSelected, Selection, None, [], Some(IconName::ExternalLink),
@@ -1007,6 +1016,10 @@ table! {
         "Hides every face in the gallery's pictures, in thumbnails and the viewer, until you stop it; the pictures never change.";
     "gallery.unblur_faces" => UnblurGalleryFaces, Pictures in [Gallery, Picking], None, [], Some(IconName::Eye),
         "Stop blurring faces", "Shows the gallery's faces again and forgets where they are.";
+    "gallery.star" => StarGallery, Pictures in [Gallery, Picking], None, [], Some(IconName::Star),
+        "Star gallery", "Stars the gallery on screen, so it shows first on Starred.";
+    "gallery.unstar" => UnstarGallery, Pictures in [Gallery, Picking], None, [], Some(IconName::StarFill),
+        "Unstar gallery", "Takes the star off the gallery on screen.";
     "viewer.add_blur" => AddBlur, Viewer, V, [], None,
         "Add a blur", "Hides a face Mezzotint missed: drag a box round it.";
     "viewer.remove_blur" => RemoveBlur, Viewer, V, [], None,
@@ -1095,12 +1108,15 @@ pub const GALLERIES_MORE: &[&str] = &[
 ];
 
 /// The galleries grid's right-click menu, as registry ids (labels and keys from the table), `"-"` a separator: view,
-/// organise, privacy, source, then the Trash. Each on/off pair (Hide and Unhide, Mark and Unmark as safe) shows only
-/// the half that applies (`GalleriesView::menu_ids`). Repair stays last: why it is greyed out is written under it.
+/// organise, privacy, source, then the Trash. Each on/off pair (Star and Unstar, Hide and Unhide, Mark and Unmark as
+/// safe) shows only the half that applies (`GalleriesView::menu_ids`). Repair stays last: why it is greyed out is
+/// written under it.
 pub const GALLERY_MENU: &[&str] = &[
     "galleries.play_selected",
     "gallery.continue",
     "-",
+    "selection.star",
+    "selection.unstar",
     "selection.tag",
     "selection.colour_label",
     "collections.add",
@@ -1177,6 +1193,9 @@ pub const DUPLICATES_MORE: &[&str] = &["duplicates.compare", "-", "duplicates.ke
 /// The Galleries bar's More menu while picking (the … beside Play, Tag and Move to Trash): what acts on the picks
 /// less often. Remove from collection only on a collection's screen.
 pub const GALLERY_BULK_MORE: &[&str] = &[
+    "selection.star",
+    "selection.unstar",
+    "-",
     "selection.open_source",
     "galleries.export",
     "-",
@@ -1515,6 +1534,7 @@ pub fn bindings(cx: &App) -> Vec<KeyBinding> {
 const TYPED: &[&str] = &[
     "app.keys",
     "selection.tag",
+    "selection.toggle_star",
     "gallery.edit_note",
     "galleries.rename",
     "selection.rate_0",

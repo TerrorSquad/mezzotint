@@ -123,10 +123,10 @@ fn cmp<T: Ord + Copy>(a: T, c: Cmp, b: T) -> bool {
     }
 }
 
-/// Generated labels: per gallery (rating, colour, seen) and, cycled over the library's file names, (rating, seen).
+/// Generated labels: per gallery (rating, colour, seen, starred) and, cycled over the library's file names, (rating, seen).
 #[derive(Debug, Clone)]
 struct Labels {
-    galleries: Vec<(u8, Option<Colour>, bool)>,
+    galleries: Vec<(u8, Option<Colour>, bool, bool)>,
     pictures: Vec<(u8, bool)>,
 }
 
@@ -140,9 +140,11 @@ fn label(lib: &OpenLibrary, labels: &Labels) {
     let seen = SeenWriter::default();
     let mut ratings = vec![(Rated::Picture("ffffffffffff.png".into()), 5)];
     let mut colours = Vec::new();
-    for (name, (rating, colour, was_seen)) in names.iter().zip(labels.galleries.iter().cycle()) {
+    let mut stars = Vec::new();
+    for (name, (rating, colour, was_seen, star)) in names.iter().zip(labels.galleries.iter().cycle()) {
         ratings.push((Rated::Gallery(name.clone()), *rating));
         colours.push((name.clone(), *colour));
+        stars.push((name.clone(), *star));
         if *was_seen {
             seen.gallery(name);
         }
@@ -155,13 +157,14 @@ fn label(lib: &OpenLibrary, labels: &Labels) {
     }
     lib.apply(&Edit::Ratings(ratings), 0).unwrap();
     lib.apply(&Edit::ColourLabels(colours), 0).unwrap();
+    lib.apply(&Edit::GalleryStars(stars), 0).unwrap();
     seen.flush(lib).unwrap();
 }
 
 fn labels() -> impl Strategy<Value = Labels> {
     let colour = prop::option::of(prop_oneof![Just(Colour::Red), Just(Colour::Blue), Just(Colour::Grey)]);
     (
-        prop::collection::vec((0u8..=5, colour, any::<bool>()), 1..5),
+        prop::collection::vec((0u8..=5, colour, any::<bool>(), any::<bool>()), 1..5),
         prop::collection::vec((0u8..=5, any::<bool>()), 1..7),
     )
         .prop_map(|(galleries, pictures)| Labels { galleries, pictures })
@@ -172,6 +175,7 @@ fn labels() -> impl Strategy<Value = Labels> {
 /// What Mezzotint's own files say, read back through the core's readers (not the index).
 struct Own {
     galleries: HashMap<String, (u8, Option<Colour>)>,
+    marks: HashMap<String, mezzotint_core::shown::Marks>,
     pictures: HashMap<String, u8>,
     seen: (BTreeSet<String>, BTreeSet<String>),
 }
@@ -179,6 +183,7 @@ struct Own {
 fn own(lib: &OpenLibrary) -> Own {
     Own {
         galleries: lib.gallery_labels().unwrap(),
+        marks: lib.gallery_marks().unwrap(),
         pictures: lib.picture_ratings().unwrap(),
         seen: lib.seen().unwrap(),
     }
@@ -190,6 +195,7 @@ fn gallery_fact(g: &GallerySummary, t: &Term, own: &Own) -> Option<bool> {
     Some(match t {
         Term::Label(c) => labels.1 == Some(*c),
         Term::HasNote => g.note.as_deref().is_some_and(|n| !n.trim().is_empty()),
+        Term::GalleryStarred => own.marks.get(&g.name).is_some_and(|m| m.star),
         Term::Word(w) => {
             let mut parts = vec![g.title.clone()];
             parts.extend(g.tags.iter().cloned());
@@ -473,6 +479,7 @@ fn term() -> impl Strategy<Value = Term> {
         prop_oneof![Just(Colour::Red), Just(Colour::Blue), Just(Colour::Green)].prop_map(Term::Label),
         Just(Term::Unseen),
         Just(Term::HasNote),
+        Just(Term::GalleryStarred),
     ]
 }
 

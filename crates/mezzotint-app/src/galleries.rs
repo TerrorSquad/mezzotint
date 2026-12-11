@@ -4,8 +4,8 @@
 use crate::actions::{
     self, AddToCollection, ColourLabelSelected, ExportSelected, GALLERY_MENU, HideSelected, LeaveSelect,
     MarkSafeSelected, MergeGalleries, OpenSourceSelected, PlaySelected, RateSelected, RemoveFromCollection,
-    RenameGallery, RepairGallery, SelectAllGalleries, SetAsideSelected, StartSelect, TagSelected, UnhideSelected,
-    UnmarkSafeSelected,
+    RenameGallery, RepairGallery, SelectAllGalleries, SetAsideSelected, StarSelected, StartSelect, TagSelected,
+    ToggleStarSelected, UnhideSelected, UnmarkSafeSelected, UnstarSelected,
 };
 use crate::chrome;
 use crate::collections_view::{CollectionsAsk, Shown};
@@ -114,8 +114,8 @@ pub struct GalleriesView {
     pub list: Vec<GallerySummary>,
     /// Each labelled gallery's (rating, colour label) by folder name, read with the list.
     pub labels: Arc<HashMap<String, (u8, Option<Colour>)>>,
-    /// Each marked gallery's hide and safe marks by folder name, read with the list: the eye-off mark on a hidden
-    /// card while revealed, and which of Hide, Unhide, Mark as safe and Unmark as safe can act.
+    /// Each marked gallery's marks by folder name, read with the list: the star and, on a hidden card while revealed,
+    /// the eye-off mark, and which of Star, Unstar, Hide, Unhide, Mark as safe and Unmark as safe can act.
     pub marks: Arc<HashMap<String, Marks>>,
     /// A sync or listing is running on a background thread.
     pub loading: bool,
@@ -669,6 +669,7 @@ impl GalleriesView {
             | "selection.rate"
             | "selection.hide"
             | "selection.mark_safe"
+            | "selection.toggle_star"
             // a gallery a download is writing to doesn't grey Move to Trash: `apply_edit` leaves it out and the
             // toast says how many stayed, so the rest of a big pick still goes
             | "selection.set_aside" => !self.selected.is_empty(),
@@ -694,6 +695,9 @@ impl GalleriesView {
             "galleries.merge" => self.can_merge() && !self.picks_in_use(),
             "collections.remove" => self.collection.is_some() && !self.selected.is_empty(),
             "selection.open_source" => self.source_page().is_some(),
+            // of the pair, the half that changes a pick (both when the picks are mixed)
+            "selection.star" => !self.selected.is_empty() && !self.picked_all(|m| m.star),
+            "selection.unstar" => self.picked_marked(|m| m.star),
             // only a revealed gallery can be picked to unhide
             "selection.unhide" => self.lib.shown().reveal && self.picked_marked(|m| m.hide),
             "selection.unmark_safe" => self.picked_marked(|m| m.safe),
@@ -718,6 +722,43 @@ impl GalleriesView {
             cx.emit(ContinueAsk(name));
             self.set_selecting(false, cx);
         }
+    }
+
+    /// Every picked gallery has the mark `has` looks for.
+    fn picked_all(&self, has: impl Fn(&Marks) -> bool) -> bool {
+        self.selected.keys().all(|n| self.marks.get(n).is_some_and(&has))
+    }
+
+    /// **Star** (`on`) or **Unstar** the picked galleries, one edit for them all (it undoes); `S` (`on` None) stars
+    /// them, or unstars them when every one is starred. The cards show it at once.
+    pub fn star_selected(&mut self, on: Option<bool>, cx: &mut Context<Self>) {
+        if self.selected.is_empty() {
+            return;
+        }
+        let on = on.unwrap_or_else(|| !self.picked_all(|m| m.star));
+        let names: Vec<(String, bool)> = self.selected.keys().map(|n| (n.clone(), on)).collect();
+        self.show_stars(&names, cx);
+        cx.emit(EditRequest(Edit::GalleryStars(names)));
+    }
+
+    /// The star on shown gallery `i`'s card, clicked: it turns over, one edit (it undoes).
+    pub fn toggle_star(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some(name) = self.shown.get(i).map(|&at| self.list[at].name.clone()) else {
+            return;
+        };
+        let on = !self.marks.get(&name).is_some_and(|m| m.star);
+        let names = vec![(name, on)];
+        self.show_stars(&names, cx);
+        cx.emit(EditRequest(Edit::GalleryStars(names)));
+    }
+
+    /// The stars as asked, before the edit lands: the listing after it reads them from the file again.
+    fn show_stars(&mut self, names: &[(String, bool)], cx: &mut Context<Self>) {
+        let marks = Arc::make_mut(&mut self.marks);
+        for (name, on) in names {
+            marks.entry(name.clone()).or_default().star = *on;
+        }
+        cx.notify();
     }
 
     /// Some picked gallery has the mark `has` looks for.
@@ -1050,13 +1091,15 @@ impl GalleriesView {
         };
         let (ring, badge) = self.overlays(i, picked, cx);
         // a hidden gallery shows only while revealed, and says so
-        let hidden = self.marks.get(&g.name).is_some_and(|m| m.hide).then(|| {
+        let marks = self.marks.get(&g.name).copied().unwrap_or_default();
+        let hidden = marks.hide.then(|| {
             let theme = cx.theme();
             div()
                 .debug_selector(move || format!("gallery-hidden-{i}"))
                 .absolute()
-                .top_2()
-                .right_2()
+                .top_1p5()
+                // beside the star's corner (24 px and its 6 px inset), never under it
+                .right(px(34.))
                 .size(rems(1.5))
                 .flex()
                 .items_center()
@@ -1106,6 +1149,15 @@ impl GalleriesView {
                 .into_any_element()
             })
             .collect();
+        let star_id = ElementId::from(("gallery-star", i));
+        crate::qa::note(&star_id, crate::qa::Kind::Toggle, None);
+        let star = crate::pictures::star_chip(star_id, "card", marks.star)
+            .on_click(cx.listener(move |v, _, _, cx| {
+                // the card under it would open the gallery
+                cx.stop_propagation();
+                v.toggle_star(i, cx);
+            }))
+            .test_support();
         let theme = cx.theme();
         let card_id = ElementId::from(("gallery-card", i));
         crate::qa::note(&card_id, crate::qa::Kind::Navigates, None);
@@ -1135,6 +1187,7 @@ impl GalleriesView {
                     .child(cover)
                     .child(ring)
                     .children(hidden)
+                    .child(star)
                     .children(badge),
             )
             .child(
@@ -1284,9 +1337,12 @@ impl GalleriesView {
                 "selection.hide" => !all(|m| m.hide),
                 "selection.mark_safe" => !all(|m| m.safe),
                 // the half of each pair that applies (face blur's only for one gallery)
-                "selection.unhide" | "selection.unmark_safe" | "gallery.blur_faces" | "gallery.unblur_faces" => {
-                    self.available(id)
-                }
+                "selection.star"
+                | "selection.unstar"
+                | "selection.unhide"
+                | "selection.unmark_safe"
+                | "gallery.blur_faces"
+                | "gallery.unblur_faces" => self.available(id),
                 _ => true,
             })
             .collect()
@@ -1706,6 +1762,15 @@ impl Render for GalleriesView {
                 d.on_action(cx.listener(|v, _: &TagSelected, _, cx| v.tag_selected(cx)))
                     .on_action(cx.listener(|v, a: &RateSelected, _, cx| v.rate_selected(a.stars, cx)))
                     .on_action(cx.listener(|v, _: &ColourLabelSelected, _, cx| v.colour_label_selected(cx)))
+            })
+            .when(self.available("selection.star"), |d| {
+                d.on_action(cx.listener(|v, _: &StarSelected, _, cx| v.star_selected(Some(true), cx)))
+            })
+            .when(self.available("selection.unstar"), |d| {
+                d.on_action(cx.listener(|v, _: &UnstarSelected, _, cx| v.star_selected(Some(false), cx)))
+            })
+            .when(self.available("selection.toggle_star"), |d| {
+                d.on_action(cx.listener(|v, _: &ToggleStarSelected, _, cx| v.star_selected(None, cx)))
             })
             .when(self.available("selection.hide"), |d| {
                 d.on_action(cx.listener(|v, _: &HideSelected, _, cx| v.hide_selected(true, cx)))

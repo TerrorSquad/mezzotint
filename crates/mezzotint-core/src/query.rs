@@ -43,6 +43,8 @@ pub enum Term {
     /// `added:7d` / `added:2w`: in the last N days.
     AddedWithin(u32),
     Starred,
+    /// `starred:yes`: the gallery's own star (`labels.json`), on every grid.
+    GalleryStarred,
     Shape(Shape),
     /// A tag as `organise::clean_tag` leaves it: the picture's own tags or its gallery's.
     Tag(String),
@@ -81,6 +83,7 @@ pub enum Field {
     Type,
     Added,
     Starred,
+    GalleryStarred,
     Shape,
     Tag,
     Note,
@@ -175,6 +178,13 @@ pub static FIELDS: &[FieldDoc] = &[
         forms: "added>=2026-11-01, added:7d, added:2w",
         example: "added:2w",
         meaning: "Saved in the library on or around that date, or in the last days or weeks.",
+    },
+    // first of the two `starred` rows: a value `starred:` can't take names its valued form
+    FieldDoc {
+        name: "starred",
+        forms: "starred:yes",
+        example: "starred:yes",
+        meaning: "Starred galleries; in a gallery or on Starred, the pictures of starred galleries.",
     },
     FieldDoc {
         name: "starred",
@@ -513,11 +523,12 @@ fn bare(tok: &str, at: usize) -> Result<Term, ParseError> {
         _ if op.is_some() => return Err(bad()),
         Field::Label => Term::Label(colour(value).ok_or_else(bad)?),
         Field::HasNote if value.eq_ignore_ascii_case("note") => Term::HasNote,
+        Field::Starred if value.eq_ignore_ascii_case("yes") => Term::GalleryStarred,
         Field::Site => Term::Site(site(value).ok_or_else(bad)?),
         Field::Type => Term::Type(file_type(value).ok_or_else(bad)?),
         Field::Shape => Term::Shape(shape(value).ok_or_else(bad)?),
         Field::Tag | Field::Note => text_term(field, value).ok_or_else(bad)?,
-        Field::Starred | Field::Word | Field::Unseen | Field::HasNote => return Err(bad()),
+        Field::Starred | Field::GalleryStarred | Field::Word | Field::Unseen | Field::HasNote => return Err(bad()),
     };
     Ok(term)
 }
@@ -672,6 +683,7 @@ impl Term {
             Term::Type(_) => Field::Type,
             Term::Added(..) | Term::AddedWithin(_) => Field::Added,
             Term::Starred => Field::Starred,
+            Term::GalleryStarred => Field::GalleryStarred,
             Term::Shape(_) => Field::Shape,
             Term::Tag(_) => Field::Tag,
             Term::Note(_) => Field::Note,
@@ -781,6 +793,7 @@ impl fmt::Display for Clause {
             Term::Added(c, d) => write!(f, "added{}{:04}-{:02}-{:02}", op(*c), d.year(), d.month(), d.day()),
             Term::AddedWithin(n) => write!(f, "added:{n}d"),
             Term::Starred => f.write_str("starred"),
+            Term::GalleryStarred => f.write_str("starred:yes"),
             Term::Shape(s) => write!(f, "shape:{}", shape_word(*s)),
             Term::Tag(t) => write_field(f, "tag", Field::Tag, t, &self.term),
             Term::Note(n) => write_field(f, "note", Field::Note, n, &self.term),
@@ -884,6 +897,8 @@ mod tests {
             "has:note",
             "-has:NOTE",
             "has",
+            "starred:yes",
+            "-Starred:YES",
         ];
         let mut out = String::new();
         for i in inputs {
@@ -903,6 +918,7 @@ mod tests {
             ("rating>=9", bad("rating", 8)),
             ("rating:>=x", bad("rating", 7)),
             ("rating:", bad("rating", 7)),
+            ("starred:no", bad("starred", 8)),
             ("label:pink", bad("label", 6)),
             ("label>red", bad("label", 6)),
             ("unseen:yes", bad("unseen", 7)),
@@ -936,7 +952,6 @@ mod tests {
             ("shape>square", bad("shape", 6)),
             ("w>+5", bad("w", 2)),
             ("w>99999999999", bad("w", 2)),
-            ("starred:yes", bad("starred", 8)),
             ("type:.png", bad("type", 5)),
             ("site:", bad("site", 5)),
             ("tag:", bad("tag", 4)),
@@ -1139,7 +1154,8 @@ mod tests {
             let q = parse(row.example).unwrap_or_else(|e| panic!("{}: {e}", row.example));
             let field = q.clauses[0].term.field();
             documented.push(field);
-            if !row.name.is_empty() {
+            // `starred:yes` is the `starred` name's valued form
+            if !row.name.is_empty() && field != Field::GalleryStarred {
                 assert_eq!(
                     NAMES.iter().find(|(n, _)| *n == row.name).map(|p| p.1),
                     Some(field),
@@ -1198,6 +1214,7 @@ mod tests {
             (cmp, date).prop_map(|(c, d)| Term::Added(c, d)),
             any::<u32>().prop_map(Term::AddedWithin),
             Just(Term::Starred),
+            Just(Term::GalleryStarred),
             shape.prop_map(Term::Shape),
             any::<String>().prop_filter_map("a tag", |s| crate::organise::clean_tag(&s).map(Term::Tag)),
             "[-\"\\\\ :,a-zA-Z]{0,10}".prop_filter_map("a tag", |s| crate::organise::clean_tag(&s).map(Term::Tag)),

@@ -72,6 +72,7 @@ mod sites;
 mod sites_health;
 mod slideshow;
 mod smart;
+mod star_gallery;
 mod start_over;
 mod start_screen;
 mod startup;

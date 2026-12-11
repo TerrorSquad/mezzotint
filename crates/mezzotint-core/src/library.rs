@@ -199,6 +199,18 @@ impl OpenLibrary {
         Ok(rows)
     }
 
+    /// The starred galleries shown now (`starred:yes` through the one evaluator), newest first: Starred's first row.
+    pub fn starred_galleries(&self) -> Result<Vec<GallerySummary>, LibraryError> {
+        let q = crate::query::parse("starred:yes").expect("a fixed query parses");
+        // one lock for both reads, so a sync can't land between them
+        let index = self.index();
+        let view = self.view();
+        let keep = index.galleries_where(view, &galleries_sql(&q, &jiff::ZonedDateTime::now()))?;
+        let mut all = index.galleries(view)?;
+        all.retain(|g| keep.contains(&g.name));
+        Ok(all)
+    }
+
     /// The pictures of a slideshow across galleries, with their galleries, hidden ones left out. `None` is every
     /// gallery newest first; `Some(names)` is those galleries in the order given, a name given twice played once.
     /// Each gallery plays in its own order. A name that isn't a gallery name is `BadName`; one that isn't indexed is

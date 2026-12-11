@@ -23,6 +23,7 @@ quotes keep words together. For example `site:example.org -starred w>2000 shape:
 | count | `count>=100` | Galleries with that many pictures. |
 | type | `type:png`, `type:jxl`, `type:video` | Pictures of that file type. |
 | added | `added>=2026-11-01`, `added:7d`, `added:2w` | Saved on or around that date, or in the last days or weeks. |
+| starred | `starred:yes` | Starred galleries; in a gallery or on Starred, the pictures of starred galleries. |
 | starred | `starred` | Starred pictures. |
 | shape | `shape:portrait`, `landscape`, `square`, `panorama` | Taller, wider, square within 10 %, or at least twice as long one way. |
 | tag | `tag:cats`, `tag:"red car"` | Tagged so: a picture or its gallery. |

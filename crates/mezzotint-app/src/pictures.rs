@@ -5,7 +5,8 @@
 use crate::actions::{
     self, CopySelected, EditNote, ExportGallery, GoGalleries, LeavePictureSelect, LikeThisSelected, OpenPicture,
     OpenSourceSelected, PICTURE_MENU, RateSelected, SearchPictures, SelectAllPictures, SetAsideSelected,
-    SetCoverSelected, SplitPictures, StarSelected, TagSelected, UnstarSelected,
+    SetCoverSelected, SplitPictures, StarGallery, StarSelected, TagSelected, ToggleStarSelected, UnstarGallery,
+    UnstarSelected,
 };
 use crate::chrome;
 use crate::clipboard::CopyAsk;
@@ -214,6 +215,12 @@ pub struct PicturesView {
     pub ratings: Arc<HashMap<String, u8>>,
     /// A gallery's own row (its tags and note) for the header; none for other grids.
     pub gallery: Option<GallerySummary>,
+    /// The gallery on screen is starred (its own star, `labels.json`): which of Star and Unstar gallery More offers.
+    pub gallery_starred: bool,
+    /// On Starred, the starred galleries shown now, newest first: the row of cards above the pictures.
+    pub starred_galleries: Vec<GallerySummary>,
+    /// Those cards' covers: their own loader, so the grid's thumbnails don't take their place in the queue.
+    cover_thumbs: Entity<Thumbs>,
     /// The note being written in place, and its watch (leaving the field applies it).
     pub note_input: Option<(Entity<TextareaState>, Subscription)>,
     lib: Arc<OpenLibrary>,
@@ -233,6 +240,7 @@ impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
 impl EventEmitter<crate::faces_view::FaceBlurAsk> for PicturesView {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for PicturesView {}
+impl EventEmitter<crate::galleries::Open> for PicturesView {}
 
 /// **Go to gallery**: the app opens this picture's gallery with the picture in view.
 pub struct GoToGallery(pub PictureId);
@@ -363,6 +371,7 @@ impl PicturesView {
             problem: None,
             star_problem: None,
             thumbs: cx.new(|cx| Thumbs::new(lib.clone()).knobs(cx)),
+            cover_thumbs: cx.new(|cx| Thumbs::new(lib.clone()).knobs(cx)),
             star_writes: HashMap::new(),
             sort_select,
             scroll: UniformListScrollHandle::new(),
@@ -392,6 +401,8 @@ impl PicturesView {
             tags: Arc::default(),
             ratings: Arc::default(),
             gallery: None,
+            gallery_starred: false,
+            starred_galleries: Vec::new(),
             note_input: None,
             lib,
             _subscriptions: subscriptions,
@@ -418,6 +429,7 @@ impl PicturesView {
         };
         // a gallery's own view, with its first listing (so it never draws in the defaults first)
         let read_view = own.clone().filter(|_| !self.own_read);
+        let starred = source == Source::Starred;
         // the matches are read with the list, so the two agree
         let search = match source.scope() {
             Some(scope) if !self.filter.query.is_empty() => {
@@ -472,7 +484,20 @@ impl PicturesView {
                             .and_then(|mut all| all.remove(&name))
                             .unwrap_or_default()
                     });
-                    Ok::<_, mezzotint_core::paths::LibraryError>((items, matched, tags, ratings, gallery, own_view))
+                    // a labels file that won't open shows no gallery star; the grid still lists
+                    let own_star = own
+                        .as_ref()
+                        .is_some_and(|n| lib.gallery_marks().is_ok_and(|m| m.get(n).is_some_and(|m| m.star)));
+                    let galleries = if starred { lib.starred_galleries()? } else { Vec::new() };
+                    Ok::<_, mezzotint_core::paths::LibraryError>((
+                        items,
+                        matched,
+                        tags,
+                        ratings,
+                        gallery,
+                        own_view,
+                        (own_star, galleries),
+                    ))
                 })
                 .await;
             let _ = this.update(cx, |view, cx| {
@@ -482,8 +507,10 @@ impl PicturesView {
                     return;
                 }
                 match got {
-                    Ok((mut items, matched, tags, ratings, gallery, own_view)) => {
+                    Ok((mut items, matched, tags, ratings, gallery, own_view, (own_star, galleries))) => {
                         view.own_view_read(own_view);
+                        view.gallery_starred = own_star;
+                        view.starred_galleries = galleries;
                         view.tags = Arc::new(tags);
                         view.ratings = Arc::new(ratings);
                         view.gallery = gallery;
@@ -699,9 +726,14 @@ impl PicturesView {
     #[must_use]
     pub fn available(&self, id: &str) -> bool {
         match id {
-            "selection.star" | "selection.unstar" | "selection.set_aside" | "selection.tag" | "selection.rate" => {
-                !self.selected.is_empty()
-            }
+            "selection.star"
+            | "selection.unstar"
+            | "selection.toggle_star"
+            | "selection.set_aside"
+            | "selection.tag"
+            | "selection.rate" => !self.selected.is_empty(),
+            "gallery.star" => matches!(self.source, Source::Gallery(_)) && !self.gallery_starred,
+            "gallery.unstar" => matches!(self.source, Source::Gallery(_)) && self.gallery_starred,
             "selection.open_source" => self.source_page().is_some(),
             "pictures.like_this" | "pictures.set_cover" | "selection.copy" => self.selected.len() == 1,
             // a list of many galleries' pictures: on a gallery's own grid it would go nowhere
@@ -747,6 +779,30 @@ impl PicturesView {
         }
         let stars = self.selected.keys().map(|(g, f)| (g.clone(), f.clone(), on)).collect();
         cx.emit(EditRequest(Edit::Stars(stars)));
+    }
+
+    /// `S` on the picks: stars them all, or unstars them when every one is starred already.
+    pub fn toggle_star_selected(&mut self, cx: &mut Context<Self>) {
+        let starred: HashSet<(&str, &str)> = self
+            .items
+            .iter()
+            .filter(|(_, p)| p.starred)
+            .map(|(g, p)| (g.as_str(), p.file.as_str()))
+            .collect();
+        let all = self
+            .selected
+            .keys()
+            .all(|(g, f)| starred.contains(&(g.as_str(), f.as_str())));
+        self.star_selected(!all, cx);
+    }
+
+    /// More's **Star gallery** (`on`) or **Unstar gallery**: the gallery on screen's own star, one edit (it undoes).
+    pub fn star_gallery(&mut self, on: bool, cx: &mut Context<Self>) {
+        if let Source::Gallery(name) = &self.source {
+            self.gallery_starred = on;
+            cx.emit(EditRequest(Edit::GalleryStars(vec![(name.clone(), on)])));
+            cx.notify();
+        }
     }
 
     /// Rates the picks (`selection.rate_<n>`), one edit for them all: a picture's rating is by its file name, so the
@@ -2023,8 +2079,15 @@ impl PicturesView {
     }
 
     /// The empty Starred screen and the empty "Starred only" filter; none while there is something to show.
+    #[allow(clippy::too_many_lines)] // one state per case, top to bottom
     fn empty(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (id, state) = if self.items.is_empty() && self.source == Source::Starred {
+        let (id, state) = if self.items.is_empty()
+            && self.source == Source::Starred
+            && !self.starred_galleries.is_empty()
+        {
+            // the starred galleries' row shows above: only the pictures are missing
+            ("empty-starred-pictures", screens::message("No starred pictures yet"))
+        } else if self.items.is_empty() && self.source == Source::Starred {
             let open = crate::chrome::button("open-galleries", crate::qa::Kind::Navigates)
                 .icon(IconName::Images)
                 .label("Open Galleries")
@@ -2036,8 +2099,8 @@ impl PicturesView {
                     IconName::Star,
                     "Nothing starred yet",
                     &format!(
-                        "Your starred pictures from every gallery gather here. Press {} in the viewer, or the star on \
-                         a picture.",
+                        "Your starred galleries and pictures gather here. Press {} in the viewer, or the star on a \
+                         gallery or a picture.",
                         crate::actions::keys_for("viewer.star", window)
                     ),
                     vec![open, chrome::learn_more("organising")],
@@ -2242,6 +2305,144 @@ impl PicturesView {
         )
     }
 
+    /// Starred's first row: the starred galleries as cards (cover, title, count and the star that unstars), scrolled
+    /// sideways, then the Pictures heading over the grid. None elsewhere, with none starred, or while a search is
+    /// typed (the search finds pictures).
+    fn starred_row(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.source != Source::Starred || self.starred_galleries.is_empty() || !self.filter.query.is_empty() {
+            return None;
+        }
+        let m = look::current(cx).metrics();
+        let (width, thumb) = (m.card_width, (m.card_width * 0.69).round());
+        let wanted = self
+            .starred_galleries
+            .iter()
+            .filter_map(|g| g.cover.clone().map(|c| (g.name.clone(), c)))
+            .collect();
+        self.cover_thumbs.update(cx, |t, cx| t.want(wanted, width, window, cx));
+        let cards: Vec<AnyElement> = (0..self.starred_galleries.len())
+            .map(|j| self.starred_card(j, width, thumb, cx))
+            .collect();
+        let muted = cx.theme().muted_foreground;
+        let heading = |title: &'static str, meta: String| {
+            div()
+                .flex()
+                .items_baseline()
+                .gap_2()
+                .child(chrome::section_title(title))
+                .child(div().text_size(rems(0.875)).text_color(muted).child(meta))
+        };
+        let pictures =
+            (!self.items.is_empty()).then(|| heading("Pictures", plural(self.shown.len(), "picture", "pictures")));
+        Some(
+            div()
+                .id("starred-galleries")
+                .flex()
+                .flex_col()
+                .flex_shrink_0()
+                .gap_2()
+                .pt_3()
+                .child(
+                    div()
+                        .px(m.card_gap)
+                        .child(heading("Galleries", plural(cards.len(), "gallery", "galleries"))),
+                )
+                .child(
+                    div()
+                        .id("starred-galleries-row")
+                        .flex()
+                        .gap(m.card_gap)
+                        .px(m.card_gap)
+                        .pb_2()
+                        .overflow_x_scroll()
+                        .children(cards),
+                )
+                .children(pictures.map(|p| div().px(m.card_gap).pt_2().child(p)))
+                .test_support()
+                .into_any_element(),
+        )
+    }
+
+    /// Starred gallery `j`'s card: a click opens the gallery, its star takes the star off (it undoes).
+    fn starred_card(&self, j: usize, width: f32, thumb: f32, cx: &mut Context<Self>) -> AnyElement {
+        let g = &self.starred_galleries[j];
+        // blur's hover reveal counts these apart from the grid's tiles
+        let at = usize::MAX - j;
+        let cover = match &g.cover {
+            Some(file) => match self
+                .cover_thumbs
+                .update(cx, |t, _| self.reveal.painted(at, t, &g.name, file))
+            {
+                Tile::Ready(image) | Tile::Placeholder(image) => {
+                    img(image).size_full().object_fit(ObjectFit::Cover).into_any_element()
+                }
+                Tile::Pending => div().into_any_element(),
+                Tile::NoPreview => screens::centred("No preview"),
+            },
+            None => screens::centred("No pictures"),
+        };
+        let (name, unstar) = (g.name.clone(), g.name.clone());
+        let theme = cx.theme();
+        let card_id = ElementId::from(("starred-gallery", j));
+        let star_id = ElementId::from(("starred-gallery-star", j));
+        crate::qa::note(&card_id, crate::qa::Kind::Navigates, None);
+        crate::qa::note(&star_id, crate::qa::Kind::Toggle, None);
+        let star = star_chip(star_id, "starred-card", true).on_click(cx.listener(move |v, _, _, cx| {
+            // the card under it would open the gallery
+            cx.stop_propagation();
+            v.starred_galleries.retain(|g| g.name != unstar);
+            cx.emit(EditRequest(Edit::GalleryStars(vec![(unstar.clone(), false)])));
+            cx.notify();
+        }));
+        div()
+            .id(card_id)
+            .role(Role::Button)
+            .aria_label(g.title.clone())
+            .group("starred-card")
+            .w(px(width))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .cursor_pointer()
+            .child(
+                div()
+                    .h(px(thumb))
+                    .w_full()
+                    .relative()
+                    .overflow_hidden()
+                    .rounded(px(8.))
+                    .bg(theme.muted)
+                    .text_color(theme.muted_foreground)
+                    .border_1()
+                    .border_color(gpui_kit::transparent_black())
+                    .group_hover("starred-card", |s| s.border_color(look::hover_ring(cx)))
+                    .child(cover)
+                    .child(star.test_support()),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                    .child(chrome::text(g.title.clone())),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_size(rems(0.875))
+                    .text_color(theme.muted_foreground)
+                    .child(plural(g.count, "picture", "pictures")),
+            )
+            .on_hover(cx.listener(move |v, over: &bool, _, cx| {
+                if v.reveal.hover(at, *over) {
+                    cx.notify();
+                }
+            }))
+            .on_click(cx.listener(move |_, _, _, cx| cx.emit(crate::galleries::Open(name.clone()))))
+            .test_support()
+            .into_any_element()
+    }
+
     /// More's **Export gallery…**: the Export dialog for this gallery.
     pub fn export_gallery(&mut self, cx: &mut Context<Self>) {
         if let Source::Gallery(name) = &self.source {
@@ -2357,7 +2558,9 @@ impl PicturesView {
     fn more_button(&self, bar: &[&str], cx: &mut Context<Self>) -> Option<AnyElement> {
         // of the on/off pair only the half that applies
         let mut ids = customise::more(customise::Place::Pictures, bar);
-        ids.retain(|id| !id.ends_with("blur_faces") || self.available(id));
+        ids.retain(|id| {
+            !(id.ends_with("blur_faces") || id.starts_with("gallery.") && id.ends_with("star")) || self.available(id)
+        });
         if ids.is_empty() {
             return None;
         }
@@ -2449,6 +2652,7 @@ impl Render for PicturesView {
         };
         let any = !self.shown.is_empty();
         let header = self.header(cx);
+        let starred_row = self.starred_row(window, cx);
         div()
             .size_full()
             .flex()
@@ -2475,6 +2679,7 @@ impl Render for PicturesView {
             .when(self.available("selection.star"), |d| {
                 d.on_action(cx.listener(|v, _: &StarSelected, _, cx| v.star_selected(true, cx)))
                     .on_action(cx.listener(|v, _: &UnstarSelected, _, cx| v.star_selected(false, cx)))
+                    .on_action(cx.listener(|v, _: &ToggleStarSelected, _, cx| v.toggle_star_selected(cx)))
                     .on_action(cx.listener(|v, _: &SetAsideSelected, _, cx| v.set_aside_selected(cx)))
             })
             .when(self.available("selection.open_source"), |d| {
@@ -2492,6 +2697,12 @@ impl Render for PicturesView {
             .when(self.available("selection.tag"), |d| {
                 d.on_action(cx.listener(|v, _: &TagSelected, _, cx| v.tag_selected(cx)))
                     .on_action(cx.listener(|v, a: &RateSelected, _, cx| v.rate_selected(a.stars, cx)))
+            })
+            .when(self.available("gallery.star"), |d| {
+                d.on_action(cx.listener(|v, _: &StarGallery, _, cx| v.star_gallery(true, cx)))
+            })
+            .when(self.available("gallery.unstar"), |d| {
+                d.on_action(cx.listener(|v, _: &UnstarGallery, _, cx| v.star_gallery(false, cx)))
             })
             .when(self.available("gallery.export"), |d| {
                 d.on_action(cx.listener(|v, _: &ExportGallery, _, cx| v.export_gallery(cx)))
@@ -2513,6 +2724,7 @@ impl Render for PicturesView {
             .children(error)
             .children(naming)
             .children(bar)
+            .children(starred_row)
             .child(body)
             .child(pointer_watch(cx.entity().downgrade(), |v: &mut PicturesView| {
                 &mut v.reveal
@@ -2522,9 +2734,23 @@ impl Render for PicturesView {
 
 /// The star on a tile: an on/off checkbox to a screen reader.
 fn tile_star(at: usize, i: usize, starred: bool, cx: &mut Context<PicturesView>) -> AnyElement {
+    star_chip(ElementId::from(("picture-star", at)), "tile", starred)
+        .on_click(cx.listener(move |view, _, _, cx| {
+            // the tile under it would open the viewer
+            cx.stop_propagation();
+            view.toggle_star(i, cx);
+        }))
+        .test_support()
+        .into_any_element()
+}
+
+/// A star on a picture or a gallery's cover, in its top corner: filled when starred, else shown only under the
+/// pointer over `group` (the tile or card). The caller adds the click, which must stop there.
+#[must_use]
+pub fn star_chip(id: ElementId, group: &'static str, starred: bool) -> gpui_kit::Stateful<gpui_kit::Div> {
     // the star is white on a dark chip in both themes: it sits on a picture, not on the theme
     div()
-        .id(("picture-star", at))
+        .id(id)
         .absolute()
         .top_1p5()
         .right_1p5()
@@ -2539,12 +2765,7 @@ fn tile_star(at: usize, i: usize, starred: bool, cx: &mut Context<PicturesView>)
         .child(Icon::new(if starred { IconName::StarFill } else { IconName::Star }).size(px(14.)))
         // on a 50k grid a star on every tile is noise: an unstarred one shows only under the pointer, as a style,
         // so it costs no state; it keeps its hitbox, so it is clickable whenever it shows
-        .when(!starred, |d| d.opacity(0.).group_hover("tile", |s| s.opacity(1.)))
-        .on_click(cx.listener(move |view, _, _, cx| {
-            // the tile under it would open the viewer
-            cx.stop_propagation();
-            view.toggle_star(i, cx);
-        }))
+        .when(!starred, |d| d.opacity(0.).group_hover(group, |s| s.opacity(1.)))
         // a screen reader hears it as the on/off star it is
         .role(Role::CheckBox)
         .aria_label("Starred")
@@ -2553,8 +2774,6 @@ fn tile_star(at: usize, i: usize, starred: bool, cx: &mut Context<PicturesView>)
         } else {
             gpui_kit::accesskit::Toggled::False
         })
-        .test_support()
-        .into_any_element()
 }
 
 #[cfg(test)]

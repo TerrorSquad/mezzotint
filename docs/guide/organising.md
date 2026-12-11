@@ -9,8 +9,13 @@ right-click gives the same as a menu. Esc stops picking. A new search or sort ke
 
 ## Stars
 
-Star a picture with P in the viewer, or the star on its tile. **Starred** in the sidebar shows every starred
-picture; **Starred only** on a gallery's filter bar shows that gallery's.
+Star a picture with P in the viewer, or the star on its tile. Star a gallery with the star on its card, or
+**Star** in its right-click menu; in a gallery, **Star gallery** is in the More menu (the … button). S stars what
+is picked, galleries or pictures, and unstars it when all of it is starred already. Each undoes with Ctrl+Z.
+
+**Starred** in the sidebar shows the starred galleries first, then every starred picture; **Starred only** on a
+gallery's filter bar shows that gallery's. While a search is typed there, Starred shows only the pictures it
+finds. Find starred galleries anywhere with `starred:yes`.
 
 ## Tags, notes and covers
 

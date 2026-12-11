@@ -17,11 +17,12 @@ pub struct Shown {
     pub safe_only: bool,
 }
 
-/// A gallery's marks in `labels.json`.
+/// A gallery's marks in `labels.json`. `star` is no sight mark: it never hides or shows a gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Marks {
     pub hide: bool,
     pub safe: bool,
+    pub star: bool,
 }
 
 impl OpenLibrary {
@@ -123,7 +124,8 @@ impl OpenLibrary {
         self.index().in_sight(self.view(), name)
     }
 
-    /// Each marked gallery's marks, by folder name (the window's eye-off mark and its menus' Hide or Unhide).
+    /// Each marked gallery's marks, by folder name (the window's eye-off mark and star, and which half of Hide or Unhide
+    /// and Star or Unstar its menus show).
     pub fn gallery_marks(&self) -> Result<HashMap<String, Marks>, LibraryError> {
         Ok(self
             .gallery_entries()?

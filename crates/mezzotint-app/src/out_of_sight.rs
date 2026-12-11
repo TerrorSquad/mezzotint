@@ -512,6 +512,7 @@ mod tests {
             Marks {
                 hide: true,
                 safe: false,
+                star: false,
             },
         )]);
         let usual = Shown::default();
@@ -526,6 +527,7 @@ mod tests {
         let g = Marks {
             hide: false,
             safe: false,
+            star: false,
         };
         let marks = marks
             .into_iter()

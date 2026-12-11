@@ -149,7 +149,7 @@ lock_5=(850 372)    # Settings > Security > Lock after > 5 min, under the Securi
 unlock=(813 492)    # the Locked screen's Unlock button, its card centred in the window
 key_field=(640 404) # its passphrase field once a message line shows (the card stays centred, so it rises)
 key_field_first=(640 379) # Key needed's field on the first start (read off x-passphrase.png)
-menu_hide=(420 369) # Hide in the first card's right-click menu (opened at the card), after Play, Continue and the Tag... group
+menu_hide=(420 405) # Hide in the first card's right-click menu (opened at the card), after Play, Continue and the Star, Tag... group
 # Settings is a list of pages on its left: Security, Desktop and Customise there
 settings_security=(250 250)
 settings_desktop=(250 390)

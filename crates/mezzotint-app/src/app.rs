@@ -3311,6 +3311,10 @@ impl MezzotintApp {
                 }),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
+                // a starred gallery's card on Starred
+                cx.subscribe(&grid, |app, _, crate::galleries::Open(name), cx| {
+                    app.go(Screen::Gallery(name.clone()), cx);
+                }),
                 cx.subscribe(&grid, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &FaceBlurAsk, cx| {
                     app.set_face_blur(ask.clone(), cx);

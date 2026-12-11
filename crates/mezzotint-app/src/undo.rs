@@ -175,6 +175,8 @@ pub fn describe(edit: &Edit) -> String {
         Edit::Hide(_) => ("Hid", "gallery"),
         Edit::Safe(v) if v.iter().all(|(_, on)| !*on) => ("Unmarked as safe", "gallery"),
         Edit::Safe(_) => ("Marked as safe", "gallery"),
+        Edit::GalleryStars(v) if v.iter().all(|(_, on)| !*on) => ("Unstarred", "gallery"),
+        Edit::GalleryStars(_) => ("Starred", "gallery"),
         Edit::AddPictures { .. } => ("Added", "picture"),
         Edit::Imported { .. } => ("Imported", "gallery"),
         // Restore all and its undo: the parts share a verb
