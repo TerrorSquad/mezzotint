@@ -104,6 +104,11 @@ fn on_looks_through_and_off_forgets(cx: &mut TestAppContext) {
     assert_eq!(lib.face_todo("alpha").unwrap(), Vec::<String>::new());
     assert!(view.read_with(cx, |app, _| app.face_pass.as_ref().is_none_or(|p| p.gallery.is_none())));
     focus_grid(&view, cx);
+    let offered = cx.update(|window, cx| mezzotint_app::actions::available(window, cx));
+    assert!(
+        offered.iter().any(|d| d.id == "gallery.unblur_faces") && !offered.iter().any(|d| d.id == "gallery.blur_faces"),
+        "the palette offers the half that applies"
+    );
     cx.update(|window, cx| window.dispatch_action(Box::new(UnblurGalleryFaces), cx));
     frames(cx);
     assert_eq!(lib.face_blurred(), Vec::<String>::new());
