@@ -96,6 +96,10 @@ const ENABLED_BY: &[(&str, &str)] = &[
 /// handlers may be registered (so the palette lists them), but the control that runs them is drawn only in that state.
 const NOT_ENABLED_HERE: &[(&str, &str)] = &[
     (
+        "gallery.unstar",
+        "Unstar gallery shows only on a starred gallery; the fixture's galleries have no star (tests/star_gallery.rs)",
+    ),
+    (
         "app.pause_everything",
         "the sidebar's Pause downloads shows only while downloads run; the fixture has none (pause.rs)",
     ),
@@ -217,6 +221,14 @@ fn right_click_named(w: &mut World, id: &str) -> bool {
     let Some(c) = everything(w.cx).into_iter().find(|c| show(c) == id) else {
         return false;
     };
+    // a card's star is drawn hidden unless hovered or set: shown on one visit (the pointer over the card), not on
+    // the next
+    if !w
+        .cx
+        .update(|window, _| window.try_find(c.id.clone()).is_some_and(|e| e.visible()))
+    {
+        return false;
+    }
     right_click(w, &c);
     true
 }

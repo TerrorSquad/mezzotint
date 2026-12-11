@@ -69,6 +69,7 @@ pictures.select_all
 pictures.leave_select
 selection.star
 selection.unstar
+selection.toggle_star
 selection.set_aside
 selection.open_source
 viewer.set_aside
@@ -204,6 +205,8 @@ app.pause_everything
 app.hide_from_sharing
 gallery.blur_faces
 gallery.unblur_faces
+gallery.star
+gallery.unstar
 viewer.add_blur
 viewer.remove_blur
 viewer.upscale

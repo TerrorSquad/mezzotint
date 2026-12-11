@@ -32,6 +32,18 @@ const NOT_TAB_STOPS: &[(&str, &str)] = &[
         "the star on a tile shows on hover; the keyboard stars with viewer.star from the viewer",
     ),
     (
+        "gallery-star-",
+        "as picture-star: the keyboard stars picked galleries with S (selection.toggle_star)",
+    ),
+    (
+        "starred-gallery-",
+        "as gallery-card: Starred's cards are the starred galleries Galleries lists, each a named button",
+    ),
+    (
+        "starred-gallery-star-",
+        "as gallery-star: S on the gallery's picked card on Galleries does the same",
+    ),
+    (
         "duplicate-row-",
         "the Duplicates strip is one Tab stop (duplicates-strip): ↑ ↓ move from pair to pair, as a list box does",
     ),
