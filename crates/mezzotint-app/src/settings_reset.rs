@@ -121,6 +121,8 @@ pub fn copy(page: Category, from: &Values, to: &mut Values) {
         }
         Category::Privacy => {
             to.blur = from.blur;
+            // Blur faces' Style sits on this page
+            to.face_style = from.face_style;
             to.hide_key = from.hide_key;
             // the row is drawn only where the system lets an app ask (macOS)
             if crate::sharing::AVAILABLE {
@@ -136,7 +138,6 @@ pub fn copy(page: Category, from: &Values, to: &mut Values) {
         }
         Category::Looks => {
             to.looks = from.looks;
-            to.face_style = from.face_style;
         }
         Category::Desktop => {
             if to.tray {

@@ -101,7 +101,10 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Plugins", "a place"),
     ("Plugin directory", "a place: the Plugins screen's tab"),
     ("Keyboard shortcuts", "a place: the cheat-sheet"),
-    ("Slideshow", "a popover: the slideshow's settings"),
+    (
+        "Browser button…",
+        "opens the card about the browser bookmark that sends pages to Mezzotint",
+    ),
     ("Filter", "on/off: the filter bar"),
     ("More", "a menu button"),
     ("Menu", "a menu button: the ☰ at the sidebar's foot on Linux"),
@@ -204,6 +207,9 @@ const SYNONYMS: &[(&str, &str)] = &[
     ("data folder", "library"),
     // M34 (ADR 0016, amended 2026-12-22): the key a person keeps is the recovery key; the passphrase opens the library
     ("library key", "recovery key"),
+    // review 2026-12-11 C1: a smart folder's parts are conditions; Rules is only the automation on arrivals
+    ("rule", "condition"),
+    ("rules", "conditions"),
 ];
 
 /// Names that hold a banned word or a synonym, taken out before the check: they are what the thing is called.
@@ -233,6 +239,16 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "action:plugins.install",
         "wasm",
         "the plugin file's extension, which the picker shows",
+    ),
+    // Rules (the automation on arrivals) is the one place a rule is a rule: a smart folder has conditions
+    ("action:rules.", "rule", "the Rules screen's own actions"),
+    ("action:rules.", "rules", "the Rules screen's own actions"),
+    ("control:rules:", "rule", "the Rules screen"),
+    ("control:rules:", "rules", "the Rules screen"),
+    (
+        "control:galleries-more:MenuItem:Name(\"menu:Rules\")",
+        "rules",
+        "the row that opens the Rules screen",
     ),
     // the plugin directory is a list of plugins online, not a folder
     ("action:plugins.", "directory", "the plugin directory"),

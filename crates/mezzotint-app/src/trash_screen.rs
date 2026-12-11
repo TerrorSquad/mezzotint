@@ -357,10 +357,7 @@ impl TrashView {
             return div().into_any_element();
         };
         let restore = |i: usize, edit: Edit| {
-            Button::new(("trash-restore", i))
-                .label("Restore")
-                .outline()
-                .small()
+            chrome::row_action(("trash-restore", i), "Restore")
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(EditRequest(edit.clone()))))
         };
         let thumb_size = rems(2.5);
@@ -689,10 +686,11 @@ fn delete_button(i: usize, galleries: Vec<String>, pictures: Vec<Item>) -> Butto
     let id = ("trash-delete", i).into();
     crate::qa::note(&id, crate::qa::Kind::Button, Some("trash.delete_now"));
     let pick = TrashPick { galleries, pictures };
+    // noted above with its registry row, so the row-action treatment by hand (`chrome::row_action` notes no action)
     Button::new(id)
         .label("Delete now…")
-        .ghost()
         .small()
+        .outline()
         .on_click(move |_, window, cx| {
             window.dispatch_action(Box::new(crate::actions::DeleteNow { pick: pick.clone() }), cx);
         })

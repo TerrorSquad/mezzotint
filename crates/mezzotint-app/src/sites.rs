@@ -631,11 +631,7 @@ impl SitesSection {
             Source::User(_) => ("site-edit", "Edit"),
             Source::Builtin => ("site-copy", "Edit a copy"),
         };
-        Button::new((button, i))
-            .label(label)
-            .ghost()
-            .small()
-            .on_click(cx.listener(move |v, _, _, cx| v.edit(id.clone(), cx)))
+        chrome::row_action((button, i), label).on_click(cx.listener(move |v, _, _, cx| v.edit(id.clone(), cx)))
     }
 
     fn row(&self, i: usize, e: &SiteEntry, cx: &mut Context<Self>) -> AnyElement {
@@ -684,10 +680,7 @@ impl SitesSection {
             // the generic listing reads only pages the owner names as listings: the engine refuses it too
             .when(e.family && e.id != GENERIC_LISTING, |d| {
                 d.child(
-                    Button::new(("site-assign", i))
-                        .label("Use for a site…")
-                        .outline()
-                        .small()
+                    chrome::row_action(("site-assign", i), "Use for a site…")
                         .on_click(cx.listener(move |v, _, window, cx| v.start_assign(i, window, cx))),
                 )
             })
@@ -776,10 +769,7 @@ impl SitesSection {
             .items_center()
             .gap_2()
             .child(
-                Button::new(("site-plugin-assign", j))
-                    .label("Use for a site…")
-                    .outline()
-                    .small()
+                chrome::row_action(("site-plugin-assign", j), "Use for a site…")
                     .on_click(cx.listener(move |v, _, window, cx| v.start_assign(i, window, cx))),
             )
             .child(

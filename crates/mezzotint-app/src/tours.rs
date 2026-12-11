@@ -147,8 +147,8 @@ watch is listed here.",
             step(
                 Place::Downloads,
                 "pause-everything",
-                "Pause downloads",
-                "Pause downloads holds every download and every check at once, until you turn it off.",
+                "Pause everything",
+                "Pause everything holds every download and every check at once, until you turn it off.",
             ),
         ],
     },
@@ -234,7 +234,7 @@ all at once.",
                 Place::Galleries,
                 "smart-new",
                 "Smart folders",
-                "The + beside Smart folders makes a folder that keeps every gallery matching its rules, as they \
+                "The + beside Smart folders makes a folder that keeps every gallery matching its conditions, as they \
 change.",
             ),
             step(

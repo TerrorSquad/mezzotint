@@ -77,7 +77,7 @@ impl Fail {
     fn message(&self) -> String {
         match self {
             Fail::Usage(m) | Fail::Failed(m) => m.clone(),
-            Fail::Paused => "Everything is paused in Mezzotint: resume it there to download".into(),
+            Fail::Paused => "Everything paused in Mezzotint: resume it there to download".into(),
             // the holder may be the window or another mezzotint-cli run: this end can't tell which
             Fail::Busy => "Another Mezzotint has this library open (the app, or mezzotint-cli downloading)".into(),
         }

@@ -99,9 +99,9 @@ pub const WRONG_KEY: &str = "This recovery key doesn't open this library";
 pub const CLOCK_TICK: Duration = Duration::from_secs(30);
 pub const NOT_A_KEY: &str = "That isn't a recovery key: a recovery key is 44 characters of base64.";
 /// The sidebar's switch while downloads run: `app.pause_everything`'s label.
-pub const PAUSE_LABEL: &str = "Pause downloads";
-/// The sidebar's line while downloads are paused, beside its **Resume**.
-pub const PAUSED_LABEL: &str = "Downloads paused";
+pub const PAUSE_LABEL: &str = "Pause everything";
+/// The sidebar's line while Pause everything is on, beside its **Resume**: the paused state's one name.
+pub const PAUSED_LABEL: &str = "Everything paused";
 /// The foot's hint at the command palette, its key beside it.
 pub const PALETTE_HINT: &str = "Find anything";
 /// The title of **Show pictures**' screen (every picture a search matches), whatever was searched.
@@ -479,7 +479,7 @@ pub struct MezzotintApp {
     pub smart_folders: Option<Vec<SmartFolder>>,
     /// Counts reads of the smart folders: only the newest may land.
     pub smart_read: u64,
-    /// New smart folder, Edit rules or Rename, while open, and its close watch.
+    /// New smart folder, Edit conditions or Rename, while open, and its close watch.
     pub smart_dialog: Option<(Entity<SmartDialog>, Subscription)>,
     /// The open library's rules machinery (`rules_run.rs`): its bus, plans and plugin actions waiting.
     pub rules: Option<crate::rules_run::RulesRun>,
@@ -4356,7 +4356,7 @@ impl MezzotintApp {
         }
     }
 
-    /// New smart folder (`id` none), Edit rules, or Rename (`rename_only`): the rule dialog, its name field focused.
+    /// New smart folder (`id` none), Edit conditions, or Rename (`rename_only`): the rule dialog, its name field focused.
     pub fn open_smart_dialog(
         &mut self,
         id: Option<String>,
@@ -8060,7 +8060,7 @@ impl MezzotintApp {
         )
     }
 
-    /// Whether the sidebar shows Pause downloads: while downloads are paused (a held state stays in sight), while a
+    /// Whether the sidebar shows Pause everything: while downloads are paused (a held state stays in sight), while a
     /// download waits, runs or is stopped, a Find read runs or a site is watched, and while Show me rings it.
     #[must_use]
     pub fn pause_relevant(&self, cx: &App) -> bool {
@@ -8079,8 +8079,8 @@ impl MezzotintApp {
         self.prefs.downloads.pause_all || ringed || busy
     }
 
-    /// The sidebar's Pause downloads switch, above its foot, only while it matters (`pause_relevant`); while paused,
-    /// "Downloads paused" with **Resume** instead, so a held state is never missed.
+    /// The sidebar's Pause everything switch, above its foot, only while it matters (`pause_relevant`); while paused,
+    /// "Everything paused" with **Resume** instead, so a held state is never missed.
     fn pause_row(&self, cx: &App) -> Option<gpui_kit::AnyElement> {
         if !self.pause_relevant(cx) {
             return None;
@@ -8652,6 +8652,11 @@ impl MezzotintApp {
         }
         // and the ☰ menu: its rows run where the keyboard was, which it gives back as it closes
         if self.app_menu.is_some() {
+            return;
+        }
+        // and Start over's dialog, so its Esc still closes it after the screen under it is drawn again (Key
+        // needed's, for Delete this library…); Cancel gives the keyboard back as it closes
+        if self.start_over.is_some() {
             return;
         }
         // so does Import from… or Export to…'s chooser, for its Esc (it may open as the menu it came from closes)

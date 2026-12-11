@@ -15,7 +15,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, EventEmitter, FocusHandle, FontWeight, InteractiveElement as _,
@@ -312,7 +312,7 @@ pub struct RuleRow {
     _subscriptions: Vec<Subscription>,
 }
 
-/// New smart folder, Edit rules and Rename: a name, then (not for Rename) Match all or any and the rule rows, or
+/// New smart folder, Edit conditions and Rename: a name, then (not for Rename) Match all or any and the rule rows, or
 /// the text itself.
 pub struct SmartDialog {
     /// The list as it was when it opened (the folder's fields, a free id); Save merges into the list as it is then.
@@ -534,7 +534,7 @@ impl SmartDialog {
             let Some(rules) = rules_of(&text) else {
                 self.problem = Some(match parse(&text) {
                     Err(e) => sentence(&e.to_string()),
-                    Ok(_) => "Some of this can't be shown as rules: keep editing it as text".into(),
+                    Ok(_) => "Some of this can't be shown as conditions: keep editing it as text".into(),
                 });
                 cx.notify();
                 return;
@@ -580,7 +580,7 @@ impl SmartDialog {
         let words = match (&old, self.rename_only) {
             (None, _) => "Made a smart folder",
             (Some(_), true) => "Renamed the smart folder",
-            (Some(_), false) => "Changed the smart folder's rules",
+            (Some(_), false) => "Changed the smart folder's conditions",
         };
         // the place stays where Save made it (a new folder is the galleries')
         let folder = SmartFolder {
@@ -600,14 +600,15 @@ impl SmartDialog {
         }
     }
 
-    /// **Match all** / **Match any** (the chosen one filled) and **Edit as text**.
+    /// **Match all** / **Match any** (the chosen one selected) and **Edit as text**.
     fn matching(&self, cx: &mut Context<Self>) -> AnyElement {
         let choice = |id: &'static str, label: &'static str, m: Match, cx: &mut Context<Self>| {
             let b = Button::new(id)
                 .label(label)
                 .small()
                 .on_click(cx.listener(move |v, _, _, cx| v.set_matches(m, cx)));
-            if self.matches == m { b.primary() } else { b.outline() }
+            // the chosen one shows selected, not primary: primary is the dialog's Save
+            b.outline().selected(self.matches == m)
         };
         let galleries = self.place == Place::Galleries;
         div()
@@ -621,7 +622,11 @@ impl SmartDialog {
             .child(div().flex_1())
             .child(
                 Button::new("smart-as-text")
-                    .label(if self.as_text { "Edit as rules" } else { "Edit as text" })
+                    .label(if self.as_text {
+                        "Edit as conditions"
+                    } else {
+                        "Edit as text"
+                    })
                     .small()
                     .ghost()
                     .on_click(cx.listener(|v, _, window, cx| v.set_as_text(!v.as_text, window, cx))),
@@ -662,8 +667,8 @@ impl SmartDialog {
                     .child(
                         Button::new(SharedString::from(format!("smart-rule-remove-{i}")))
                             .icon(IconName::Close)
-                            .accessibility_label("Remove this rule")
-                            .tooltip("Remove this rule")
+                            .accessibility_label("Remove this condition")
+                            .tooltip("Remove this condition")
                             .ghost()
                             .xsmall()
                             .on_click(cx.listener(move |v, _, _, cx| v.remove_rule(key, cx))),
@@ -681,7 +686,7 @@ impl Render for SmartDialog {
         let heading = match (&self.id, self.rename_only) {
             (None, _) => "New smart folder",
             (Some(_), true) => "Rename smart folder",
-            (Some(_), false) => "Edit rules",
+            (Some(_), false) => "Edit conditions",
         };
         let matching = self.matching(cx);
         let rules = if self.as_text {
@@ -700,7 +705,7 @@ impl Render for SmartDialog {
                     div().flex().child(
                         Button::new("smart-rule-add")
                             .icon(IconName::Plus)
-                            .label("Add a rule")
+                            .label("Add a condition")
                             .ghost()
                             .small()
                             .on_click(cx.listener(|v, _, window, cx| {
@@ -840,7 +845,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     if list.is_empty() {
         rows.push(chrome::sidebar_hint(
             "smart-empty",
-            "Galleries that fill themselves from a rule",
+            "Galleries that match a search, kept up to date",
             || Box::new(NewSmartFolder),
             cx,
         ));

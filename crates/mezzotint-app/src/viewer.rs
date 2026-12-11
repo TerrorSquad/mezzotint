@@ -3500,7 +3500,8 @@ impl Viewer {
             let path = self.lib.picture_path(gallery, file);
             let open = Button::new("open-video")
                 .label("Open in default player")
-                .primary()
+                // outline: nothing here is a default commit (review 2026-12-11, K7)
+                .outline()
                 .on_click(cx.listener(move |_, _, _, cx| {
                     if let Ok(path) = &path {
                         cx.open_with_system(path);
@@ -3654,7 +3655,7 @@ impl Viewer {
         let slideshow = chrome_button("viewer-slideshow", cx)
             .icon(if self.playing { IconName::Pause } else { IconName::Play })
             .label(speed_label(p.interval))
-            .tooltip("Slideshow")
+            .tooltip("Play")
             .accessibility_label(self.status())
             .on_click(cx.listener(|v, _, window, cx| v.toggle_slide_menu(window, cx)));
         // M21's View menu stays beside the speed button, wherever that lands: neither is the owner's to move

@@ -359,7 +359,7 @@ fn smart_bad_query_says_why(cx: &mut TestAppContext) {
     assert!(drawn(cx, "empty-smart"));
     let why = grid(&view, cx).read_with(cx, |g, _| g.smart.as_ref().and_then(|s| s.why.clone()));
     assert_eq!(why.as_deref(), Some("There's no sitee: field, did you mean site:?"));
-    // Edit rules opens on the text, saying why
+    // Edit conditions opens on the text, saying why
     dispatch(cx, Box::new(EditSmartFolder { id: "abcdefgh".into() }));
     let dlg = dialog(&view, cx);
     assert!(dlg.read_with(cx, |d, _| d.as_text && d.problem.is_some()));

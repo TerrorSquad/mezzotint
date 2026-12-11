@@ -115,7 +115,7 @@ fn menu_table() {
             vec![
                 Open,
                 Separator,
-                status("Paused"),
+                status("Everything paused"),
                 PauseAll(true),
                 Separator,
                 QuickHide,
@@ -241,7 +241,7 @@ fn tray_menu_has_no_names() {
     let _: [usize; 2] = [running, waiting];
 
     let fixed = regex::Regex::new(
-        r"^(Open Mezzotint|Pause everything|Quick-hide|Lock|Quit|Nothing downloading|Paused|Downloading \d+( · \d+ waiting)?|\d+ waiting)$",
+        r"^(Open Mezzotint|Pause everything|Quick-hide|Lock|Quit|Nothing downloading|Everything paused|Downloading \d+( · \d+ waiting)?|\d+ waiting)$",
     )
     .unwrap();
     let flags = |bits: u32, i: u32| bits & (1 << i) != 0;
@@ -774,7 +774,7 @@ mod sni {
         tray.update(&paused);
         let layout = until("the paused menu", || {
             let (_, l) = rows(&watcher, &item);
-            l.iter().any(|r| r.label == "Paused").then_some(l)
+            l.iter().any(|r| r.label == "Everything paused").then_some(l)
         });
         assert_matches(&layout, &paused);
         // under the cover: Open and Quit only (plain library), no count

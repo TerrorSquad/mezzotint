@@ -2506,8 +2506,9 @@ impl PicturesView {
             actions.push(
                 crate::chrome::button("slideshow", crate::qa::Kind::Button)
                     .icon(IconName::Play)
-                    .label("Slideshow")
-                    .primary()
+                    // review 2026-12-11 K2: Play, as everywhere else; outline, since it isn't a default commit
+                    .label("Play")
+                    .outline()
                     .disabled(self.shown.is_empty())
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenViewer { index: 0, play: true })))
                     .into_any_element(),

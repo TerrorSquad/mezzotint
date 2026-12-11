@@ -687,22 +687,17 @@ impl PluginsView {
                 let granted = row.plugin.net_hosts.contains(h);
                 let (id, host) = (row.plugin.id.clone(), h.clone());
                 let button = if granted {
-                    Button::new(("plugin-host-revoke", n * 16 + k))
-                        .label("Revoke")
-                        .outline()
-                        .on_click(move |_, window, cx| {
-                            window.dispatch_action(
-                                Box::new(crate::actions::RevokeHost {
-                                    id: id.clone(),
-                                    host: host.clone(),
-                                }),
-                                cx,
-                            );
-                        })
+                    chrome::row_action(("plugin-host-revoke", n * 16 + k), "Revoke").on_click(move |_, window, cx| {
+                        window.dispatch_action(
+                            Box::new(crate::actions::RevokeHost {
+                                id: id.clone(),
+                                host: host.clone(),
+                            }),
+                            cx,
+                        );
+                    })
                 } else {
-                    Button::new(("plugin-host-grant", n * 16 + k))
-                        .label("Grant")
-                        .primary()
+                    chrome::row_action(("plugin-host-grant", n * 16 + k), "Grant")
                         .on_click(cx.listener(move |v, _, _, cx| v.grant_host(&id, &host, true, cx)))
                 };
                 let state = match (granted, row.plugin.granted.contains(&Permission::Net)) {
@@ -719,7 +714,7 @@ impl PluginsView {
                             .child(chrome::text(h.clone()))
                             .child(chrome::meta(state, cx)),
                     )
-                    .child(div().flex_shrink_0().child(button.small().disabled(damaged)))
+                    .child(div().flex_shrink_0().child(button.disabled(damaged)))
                     .test_support()
                     .into_any_element()
             })
@@ -803,12 +798,11 @@ impl PluginsView {
             let granted = row.plugin.granted.contains(&p);
             let grant_id = id.clone();
             let button = if granted {
-                Button::new(("plugin-revoke", n * 16 + k)).label("Revoke").outline()
+                chrome::row_action(("plugin-revoke", n * 16 + k), "Revoke")
             } else {
-                Button::new(("plugin-grant", n * 16 + k)).label("Grant").primary()
+                chrome::row_action(("plugin-grant", n * 16 + k), "Grant")
             };
             let button = button
-                .small()
                 .disabled(damaged)
                 .on_click(cx.listener(move |v, _, _, cx| v.grant(&grant_id, p, !granted, cx)));
             out.push(
@@ -864,10 +858,7 @@ impl PluginsView {
                 )
         } else {
             chrome::list_row(("plugin-foot", n), cx).child(div()).child(
-                Button::new(("plugin-remove", n))
-                    .label("Remove")
-                    .outline()
-                    .small()
+                chrome::row_action(("plugin-remove", n), "Remove")
                     .on_click(cx.listener(move |v, _, _, cx| v.ask_remove(&remove_id, cx))),
             )
         };

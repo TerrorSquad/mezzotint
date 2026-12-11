@@ -34,10 +34,11 @@ jobs:
       # changelog it just wrote is dated today (UTC): the same date goes beside the version on the release PR's branch.
       - uses: actions/checkout@v4
         if: ${{ steps.release.outputs.pr }}
+      # (env is read even for a skipped step, so a run that makes the release, with no PR, needs the '{}')
       - name: Date the metainfo's release
         if: ${{ steps.release.outputs.pr }}
         env:
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
         run: |
           git fetch --depth 1 origin "$BRANCH"
           git checkout -B "$BRANCH" FETCH_HEAD

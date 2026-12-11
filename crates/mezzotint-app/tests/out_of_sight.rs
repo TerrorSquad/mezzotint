@@ -1279,7 +1279,7 @@ fn menu_shows_the_half_that_applies(cx: &mut TestAppContext) {
     assert_eq!(r.last(), Some(&"gallery.repair"));
 }
 
-/// The sidebar's foot at its narrowest with Larger text, with Downloads paused, Safe mode on and a reveal: every row
+/// The sidebar's foot at its narrowest with Larger text, with everything paused, Safe mode on and a reveal: every row
 /// and button inside the sidebar's edges. Then the reveal's row alone (Safe mode wins over a reveal, so the two rows
 /// never show together).
 #[gpui_kit::test]

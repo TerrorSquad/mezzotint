@@ -40,3 +40,8 @@ off, pick them and choose **Mark as safe**. A hidden gallery never shows in safe
 On a Mac, **Hide from screen sharing** (Privacy in Settings) shows the window black in screen shares, recordings and
 screenshots. Some programs on newer macOS may still show it, so cover the window when it matters. Linux has no way
 to ask this: cover or close the window before you share.
+
+## Blur faces
+
+**Blur faces**, the last section of the Privacy page, downloads the face models and chooses how faces are hidden;
+[Blur faces](search-by-look.md#blur-faces) says how a gallery's faces are found and hidden while you browse.

@@ -32,7 +32,7 @@ pub struct FaceBlurAsk {
     pub on: bool,
 }
 
-pub const NO_MODEL: &str = "Blur faces needs the face models: download them in Settings › Search by look";
+pub const NO_MODEL: &str = "Blur faces needs the face models: download them in Settings › Privacy";
 const POLL: Duration = Duration::from_secs(1);
 /// How often a blurred gallery is checked for pictures that arrived (a download, an import) while nothing runs.
 const RECHECK: Duration = Duration::from_secs(60);
@@ -450,9 +450,8 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
                 )
             })
             .child(meta(
-                "Finds faces on this computer only, for Blur faces in this gallery in a gallery's menu, and draws \
-                 them hidden; the pictures never change. YOLOv11l-face (AGPL-3.0) finds them, MediaPipe's selfie \
-                 segmenter and face landmarker (Apache-2.0) trace their outlines.",
+                "Finds faces on this computer and hides them while you browse, in each gallery you choose Blur faces \
+                 in this gallery for. The pictures never change. The models and their licences are listed in About.",
                 cx,
             )),
     )

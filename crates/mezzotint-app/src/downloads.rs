@@ -154,17 +154,17 @@ pub struct Details {
 impl EventEmitter<JobEnded> for DownloadsView {}
 
 /// What Find its galleries says when a page lists none.
-pub const NONE_FOUND: &str = "No galleries found on that page. Set \"Gallery links look like\" under Send to \
-    Mezzotint, or add a site definition.";
+pub const NONE_FOUND: &str = "No galleries found on that page. Set \"Gallery links look like\" under Browser \
+    button…, or add a site definition.";
 
 /// A list of addresses with none in it.
 pub const NO_ADDRESSES: &str = "No web addresses in that file.";
 /// A queued or running download's line outside the download hours.
 pub const WAITING_HOURS: &str = "Waiting for download hours";
 /// A queued or running download's line while Pause everything is on.
-pub const PAUSED_ALL: &str = "Paused (everything)";
+pub const PAUSED_ALL: &str = "Paused";
 /// The banner over Downloads while Pause everything is on.
-pub const PAUSED_BANNER: &str = "Everything is paused";
+pub const PAUSED_BANNER: &str = crate::app::PAUSED_LABEL;
 
 /// The Watching line while nothing is watched and a download has finished.
 pub const WATCH_HINT: &str = "Watch a finished download to check it for new pictures.";
@@ -1297,11 +1297,12 @@ impl DownloadsView {
         cx.notify();
     }
 
-    /// The toolbar's "Send to Mezzotint": opens and closes the bookmarklet help.
+    /// The toolbar's **Browser button…**: opens and closes the help about the Send to Mezzotint bookmarklet.
     fn send_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let button = crate::chrome::button("send-help", crate::qa::Kind::Button)
             .icon(IconName::Link)
-            .label("Send to Mezzotint")
+            .label("Browser button…")
+            .tooltip("A bookmark that sends the page you're on to Mezzotint")
             .outline()
             .selected(self.send != SendSection::Closed)
             .on_click(cx.listener(|v, _, _, cx| {
@@ -1315,7 +1316,7 @@ impl DownloadsView {
         crate::showme::anchor("send-to-mezzotint", button).into_any_element()
     }
 
-    /// The bookmarklet help and Copy, as a card under the toolbar while "Send to Mezzotint" is open.
+    /// The bookmarklet help and Copy, as a card under the toolbar while **Browser button…** is open.
     fn send_section(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.send == SendSection::Closed {
             return None;
@@ -1811,10 +1812,7 @@ impl DownloadsView {
         let s = &self.rows[i];
         let button = |name: &'static str, label: &'static str, a: Action, cx: &mut Context<Self>| {
             let id = s.id.clone();
-            Button::new((name, i))
-                .label(label)
-                .outline()
-                .small()
+            chrome::row_action((name, i), label)
                 .on_click(cx.listener(move |v, _, _, cx| v.act(id.clone(), a, cx)))
                 .into_any_element()
         };
@@ -1865,10 +1863,7 @@ impl DownloadsView {
             && let Some(name) = looked.and_then(|t| t.gallery.clone())
         {
             buttons.push(
-                Button::new(("job-open", i))
-                    .label("Open")
-                    .outline()
-                    .small()
+                chrome::row_action(("job-open", i), "Open")
                     .tooltip("Shows the gallery it downloaded into")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(OpenJobGallery(name.clone()))))
                     .into_any_element(),
@@ -1883,6 +1878,7 @@ impl DownloadsView {
                     .label(if watched { "Watching" } else { "Watch" })
                     .accessibility_label(if watched { "Watching" } else { "Watch" })
                     .small()
+                    .outline()
                     .disabled(watched)
                     .on_click(cx.listener(move |v, _, _, cx| v.watch(url.clone(), cx)))
                     .into_any_element(),
@@ -1892,10 +1888,7 @@ impl DownloadsView {
         if !hidden {
             let (id, title) = (s.id.clone(), title_shown_as(s, looked, false));
             buttons.push(
-                chrome::button(("job-log", i), crate::qa::Kind::Button)
-                    .label("Show log")
-                    .ghost()
-                    .small()
+                chrome::row_action(("job-log", i), "Show log")
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(ShowJobLog {
                             id: id.clone(),
@@ -2024,10 +2017,7 @@ impl DownloadsView {
                     .items_center()
                     .gap_1()
                     .child(
-                        Button::new(("folder-open", i))
-                            .label("Check for new")
-                            // the size of the screen's other buttons (Download, Send to Mezzotint)
-                            .outline()
+                        chrome::row_action(("folder-open", i), "Check for new")
                             .on_click(cx.listener(move |v, _, _, cx| v.open_find(url.clone(), FindHow::default(), cx))),
                     )
                     .child(
@@ -2081,7 +2071,8 @@ impl DownloadsView {
             let paste = crate::actions::find("downloads.paste").map_or("", |d| d.label);
             let paste = chrome::action_button("empty-paste", "downloads.paste")
                 .label(paste)
-                .primary()
+                // outline: the box's Download is the screen's one default commit (review 2026-12-11, K7)
+                .outline()
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::FocusAddresses), cx));
             div()
                 .id("empty-downloads")
@@ -2200,10 +2191,7 @@ impl DownloadsView {
         let (warning, muted, border) = (theme.warning, theme.muted, theme.border);
         let rows = lines.into_iter().map(|(text, button)| {
             let button = button.map(|(id, label)| {
-                let b = chrome::button(id, crate::qa::Kind::Button)
-                    .label(label)
-                    .outline()
-                    .small();
+                let b = chrome::row_action(id, label);
                 match id {
                     "attention-sign-ins" => b.on_click(cx.listener(|_, _, _, cx| cx.emit(OpenSignIns))),
                     "attention-show-empty" => {

@@ -13,7 +13,7 @@ use gpui_kit::component::IndexPath;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _,
@@ -289,10 +289,7 @@ impl HistoryView {
                 if let Some(g) = &r.gallery {
                     let g = g.clone();
                     buttons.push(
-                        chrome::button(("history-open", i), crate::qa::Kind::Button)
-                            .label("Open")
-                            .ghost()
-                            .small()
+                        chrome::row_action(("history-open", i), "Open")
                             .on_click(cx.listener(move |_, _, _, cx| cx.emit(HistoryAsk::Open(g.clone()))))
                             .into_any_element(),
                     );
@@ -300,10 +297,7 @@ impl HistoryView {
                 let find = r.kind.finds();
                 let (u, label) = (url.clone(), if find { "Find again" } else { "Download again" });
                 buttons.push(
-                    chrome::button(("history-again", i), crate::qa::Kind::Button)
-                        .label(label)
-                        .outline()
-                        .small()
+                    chrome::row_action(("history-again", i), label)
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(HistoryAsk::Again { url: u.clone(), find });
                         }))

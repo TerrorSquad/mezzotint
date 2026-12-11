@@ -110,7 +110,7 @@ const TEST_BUDGET: usize = 3;
 const CLOSING: &str = "Downloads are closing; add it again in a moment";
 const CLOSING_TRY: &str = "Downloads are closing; try again in a moment";
 /// Why a Find read (or a listing's read) won't start while Pause everything is on.
-pub const PAUSED: &str = "Everything is paused: resume to read sites again";
+pub const PAUSED: &str = "Everything paused: resume to read sites again";
 /// Why Repair can't start (the gallery menu greys its row out with the same words).
 pub const REPAIR_IN_USE: &str = "Wait for its download to finish";
 pub const REPAIR_IN_TRASH: &str = "Restore it from the Trash first";

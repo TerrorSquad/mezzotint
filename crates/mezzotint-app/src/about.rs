@@ -32,13 +32,17 @@ pub const LICENCE_TEXT: &str = include_str!("../../../LICENSE");
 pub const THIRD_PARTY: &str = include_str!("../assets/third-party.txt");
 /// The built-in themes' sources and MIT notices, shown after the crates (`builtin_theme_notices`).
 pub const THEME_NOTICE: &str = include_str!("../assets/themes/NOTICE");
-/// The face models Blur faces downloads (ADR 0038), shown after the themes: fetched on Settings' button, never
-/// shipped, but run here, so their licences are listed.
-pub const MODEL_NOTICE: &str = "Face models (downloaded by Settings \u{203a} Search by look \u{203a} Blur faces)
+/// The models Blur faces (ADR 0038) and Upscale download, shown after the themes: fetched on Settings' buttons, never
+/// shipped, but run here, so their names and licences are listed here rather than beside the switches.
+pub const MODEL_NOTICE: &str = "Face models (downloaded by Settings \u{203a} Privacy \u{203a} Blur faces)
 
 YOLOv11l-face, from akanametov/yolo-face, trained with Ultralytics: AGPL-3.0
 MediaPipe selfie multiclass segmenter, from Google (ONNX conversion by senty-au): Apache-2.0
 MediaPipe face landmarker, from Google (ONNX conversion by yakhyo): Apache-2.0
+
+Upscale model (downloaded by Settings \u{203a} Viewer & Slideshow \u{203a} Upscale)
+
+Real-ESRGAN General x4v3, as Qualcomm AI Hub publishes it: BSD-3-Clause
 ";
 /// What About says in place of the update section while the check is off in this build.
 pub const NOT_OPEN: &str = "Update checks arrive when Mezzotint is published.";

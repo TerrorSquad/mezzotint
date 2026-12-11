@@ -675,8 +675,8 @@ mod tests {
         r.seq = 2;
         s.take(Arc::new(r), true);
         assert_eq!(s.folders()[0].state, ReadState::Checked);
-        s.fail(B, "Everything is paused".into());
-        assert_eq!(s.folders()[1].state, ReadState::Failed("Everything is paused".into()));
+        s.fail(B, "Everything paused".into());
+        assert_eq!(s.folders()[1].state, ReadState::Failed("Everything paused".into()));
         // a running read the engine let go shows as stopped
         let mut running = (*read(B, "r3", vec![g(4, "Four", None)])).clone();
         running.finished = false;

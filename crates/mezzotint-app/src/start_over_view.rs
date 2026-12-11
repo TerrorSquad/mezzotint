@@ -18,7 +18,7 @@ use crate::startup::{self, KEYCHAIN_NEXT_URL, KEYCHAIN_URL, Typed};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight,
@@ -98,6 +98,8 @@ pub struct StartOverDialog {
     pub secret_hint: &'static str,
     /// The phrase field's placeholder now: it follows **Also remove the galleries** (`phrase_wanted`).
     pub phrase_hint: &'static str,
+    /// **Show the files** is open: what goes listed file by file under its groups.
+    pub show_files: bool,
 }
 
 impl EventEmitter<StartOverEvent> for StartOverDialog {}
@@ -174,6 +176,7 @@ impl StartOverDialog {
             secret_watch,
             secret_hint: SECRET_HINT,
             phrase_hint: if lost { PHRASE_ALL } else { PHRASE },
+            show_files: false,
         };
         dialog.read_plan(cx);
         dialog
@@ -370,6 +373,47 @@ pub fn why_words(why: Why) -> &'static str {
     }
 }
 
+/// The groups what goes is listed in, in this order (review 2026-12-11, C6): the files behind **Show the files**.
+pub const GROUPS: [&str; 4] = [
+    "The index, settings and caches",
+    "Thumbnails",
+    "Galleries",
+    "Other files",
+];
+
+/// The group (an index into `GROUPS`) of a path that goes, by its first part inside the data folder: Mezzotint's own
+/// folder, the thumbnails, the galleries and what belongs to them; anything else (a custom folder outside) is other.
+#[must_use]
+pub fn group_of(path: &Path, data_dir: &Path) -> usize {
+    let first = path
+        .strip_prefix(data_dir)
+        .ok()
+        .and_then(|p| p.components().next())
+        .and_then(|c| c.as_os_str().to_str());
+    match first {
+        Some("mezzotint") => 0,
+        Some("thumbs") => 1,
+        Some("images" | "collections.json" | "key-check") => 2,
+        _ => 3,
+    }
+}
+
+/// Each group that has something in it: its name, the files it holds and their bytes.
+#[must_use]
+pub fn groups(remove: &[mezzotint_core::start_over::Entry], data_dir: &Path) -> Vec<(&'static str, u64, u64)> {
+    let mut sums = [(0u64, 0u64, false); GROUPS.len()];
+    for e in remove {
+        let g = &mut sums[group_of(&e.path, data_dir)];
+        *g = (g.0 + e.files, g.1 + e.bytes, true);
+    }
+    GROUPS
+        .iter()
+        .zip(sums)
+        .filter(|(_, (.., any))| *any)
+        .map(|(name, (files, bytes, _))| (*name, files, bytes))
+        .collect()
+}
+
 /// A path as the dialog names it: inside the data folder by its place there, else in full.
 fn named(path: &Path, data_dir: &Path) -> String {
     path.strip_prefix(data_dir)
@@ -395,19 +439,29 @@ impl StartOverDialog {
                 .child(chrome::meta(right, cx))
                 .into_any_element()
         };
-        let goes = plan
-            .remove
-            .iter()
+        // groups with their sizes; the files themselves only behind Show the files
+        let mut goes: Vec<AnyElement> = groups(&plan.remove, &self.data_dir)
+            .into_iter()
             .enumerate()
-            .map(|(i, e)| {
+            .map(|(i, (name, files, bytes))| {
+                let size = format!(
+                    "{}, {}",
+                    mezzotint_core::text::plural(usize::try_from(files).unwrap_or(usize::MAX), "file", "files"),
+                    size_label(bytes)
+                );
+                row(("start-over-group", i).into(), name.to_string(), size, cx)
+            })
+            .collect();
+        if self.show_files {
+            goes.extend(plan.remove.iter().enumerate().map(|(i, e)| {
                 row(
                     ("start-over-goes", i).into(),
                     named(&e.path, &self.data_dir),
                     size_label(e.bytes),
                     cx,
                 )
-            })
-            .collect();
+            }));
+        }
         let stays = plan
             .keep
             .iter()
@@ -612,7 +666,27 @@ impl Render for StartOverDialog {
                         d.child(div().text_color(theme.danger).child(chrome::text(p)))
                     })
                     .when_some(total, |d, t| {
+                        let open = self.show_files;
+                        // the disclosure above the list, so opening it never moves it
                         d.child(chrome::section_title(t))
+                            .child(
+                                div().child(
+                                    chrome::button("start-over-show-files", crate::qa::Kind::Toggle)
+                                        .label(if open { "Hide the files" } else { "Show the files" })
+                                        .small()
+                                        .ghost()
+                                        .selected(open)
+                                        .on_click(cx.listener(|v, _, window, cx| {
+                                            v.show_files = !v.show_files;
+                                            // the keyboard stays where the owner types, so Esc still closes
+                                            v.secret
+                                                .as_ref()
+                                                .unwrap_or(&v.phrase)
+                                                .update(cx, |s, cx| s.focus(window, cx));
+                                            cx.notify();
+                                        })),
+                                ),
+                            )
                             .child(list("start-over-goes", goes, cx))
                     })
                     .when(!stays.is_empty(), |d| {
@@ -711,7 +785,34 @@ pub fn forget_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{keychain_urls, sentence};
+    use super::{GROUPS, group_of, groups, keychain_urls, sentence};
+    use mezzotint_core::start_over::Entry;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn what_goes_is_grouped() {
+        let data = Path::new("/lib");
+        let e = |p: &str, files, bytes| Entry {
+            path: PathBuf::from(p),
+            bytes,
+            files,
+        };
+        assert_eq!(group_of(Path::new("/lib/mezzotint/index.db-wal"), data), 0);
+        assert_eq!(group_of(Path::new("/lib/thumbs"), data), 1);
+        assert_eq!(group_of(Path::new("/lib/images/86fdf4d984"), data), 2);
+        assert_eq!(group_of(Path::new("/lib/key-check"), data), 2);
+        assert_eq!(group_of(Path::new("/elsewhere/thumbs"), data), 3);
+        let list = [
+            e("/lib/mezzotint/index.db", 1, 100),
+            e("/lib/mezzotint/prefs.json", 1, 45),
+            e("/lib/images/a", 3, 1000),
+        ];
+        assert_eq!(
+            groups(&list, data),
+            [(GROUPS[0], 2, 145), (GROUPS[2], 3, 1000)],
+            "empty groups left out"
+        );
+    }
 
     #[test]
     fn keychain_only_this_id() {

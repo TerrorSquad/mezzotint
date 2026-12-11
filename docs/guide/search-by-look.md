@@ -32,15 +32,16 @@ a blur** shows a face hidden by mistake: click its blur. Esc cancels either. A f
 removed stays shown, when the gallery is looked through again. **Copy picture** in a blurred gallery asks first: it
 copies the picture without its blur.
 
-It needs the face models (about 124 MB, **Face models** under **Blur faces** in Settings, one button). **Style**
+It needs the face models (about 124 MB, **Face models** under **Blur faces** on Settings' Privacy page, one
+button). **Style**
 there hides faces with a **Blur** or a **Pixelate**, for the whole library. Faces are found on this computer only;
 where they are is kept in the library (sealed in an encrypted one), never searchable and never sent anywhere. A
 face turned right away or very small may still be missed: look a gallery over before you show it to someone. The
-models are YOLOv11l-face (AGPL-3.0) and MediaPipe's selfie segmenter and face landmarker (Apache-2.0).
+models' names and licences are under **Third-party licences** in Settings' About page.
 
 ## Upscale
 
 **Upscale…**, in a picture's menu, adds a copy two or four times as big, its detail filled in by a model. The dialog
 says how big and about how long; Stop ends it and adds nothing. It needs the upscale model (about 5 MB, **Upscale
-model** under **Upscale** in Settings). The model guesses at detail the picture never had: the copy isn't a truer
+model** under **Upscale** on Settings' Viewer & Slideshow page; its name and licence are in About). The model guesses at detail the picture never had: the copy isn't a truer
 record than the original.

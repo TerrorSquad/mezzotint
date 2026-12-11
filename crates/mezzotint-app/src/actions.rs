@@ -851,13 +851,13 @@ table! {
     "app.menu" => AppMenu, Everywhere, None, ["f10"], Some(IconName::Menu),
         "Menu", "Opens every command by menu, as a Mac's menu bar has them (a Mac has its menu bar instead).";
     "smart.new" => NewSmartFolder, Everywhere + dialog, None, [], Some(IconName::Plus),
-        "New smart folder…", "Makes a smart folder in the sidebar, which fills itself from rules.";
+        "New smart folder…", "Makes a smart folder in the sidebar, which fills itself from conditions.";
     "smart.open" => OpenSmartFolder::default(), Everywhere, None, [], Some(IconName::Funnel),
-        "Open smart folder", "Shows what a smart folder's rules match now, where it was made.";
+        "Open smart folder", "Shows what a smart folder's conditions match now, where it was made.";
     "smart.rename" => RenameSmartFolder::default(), Everywhere + dialog, S, ["f2"], None,
         "Rename…", "Renames a smart folder (the one the keyboard is on in the sidebar).";
     "smart.edit" => EditSmartFolder::default(), Everywhere + dialog, None, [], None,
-        "Edit rules…", "Changes the rules a smart folder fills itself from.";
+        "Edit conditions…", "Changes the conditions a smart folder fills itself from.";
     "smart.delete" => DeleteSmartFolder::default(), Everywhere, S, ["delete"], Some(IconName::Trash),
         "Delete", "Deletes a smart folder (the one the keyboard is on in the sidebar), not its galleries (it undoes).";
     "library.statistics" => ShowStatistics, Everywhere, None, [], Some(IconName::ChartPie),
@@ -1006,7 +1006,7 @@ table! {
         "Copy picture",
         "Puts the one picked picture on the clipboard; from an encrypted library it leaves again after a minute.";
     "app.pause_everything" => PauseEverything, Everywhere, None, [], Some(IconName::Pause),
-        "Pause downloads", "Pauses every download, site read and subscription check until you resume them, or \
+        "Pause everything", "Pauses every download, site read and subscription check until you resume them, or \
         resumes them.";
     // macOS only: elsewhere the root never handles it, so the palette and the Privacy popover leave it out
     "app.hide_from_sharing" => ToggleHideSharing, Everywhere, None, [], Some(IconName::ScreenShareOff),

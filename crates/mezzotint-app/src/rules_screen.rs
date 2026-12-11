@@ -10,7 +10,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _};
 use gpui_kit::{
     AnyElement, App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
@@ -383,20 +383,13 @@ impl RulesView {
                                     }),
                             )
                             .child(
-                                Button::new(("rule-run", n))
-                                    .label("Run now")
-                                    .small()
-                                    .outline()
-                                    .on_click(move |_, window, cx| {
-                                        let id = run.clone();
-                                        window.dispatch_action(Box::new(RunRuleNow { id }), cx);
-                                    }),
+                                chrome::row_action(("rule-run", n), "Run now").on_click(move |_, window, cx| {
+                                    let id = run.clone();
+                                    window.dispatch_action(Box::new(RunRuleNow { id }), cx);
+                                }),
                             )
                             .child(
-                                Button::new(("rule-edit", n))
-                                    .label("Edit")
-                                    .small()
-                                    .ghost()
+                                chrome::row_action(("rule-edit", n), "Edit…")
                                     .on_click(cx.listener(move |v, _, window, cx| v.edit(Some(&edit), window, cx))),
                             )
                             .child(chrome::action_button(("rule-delete", n), "rules.delete").on_click(
@@ -438,7 +431,7 @@ impl RulesView {
                  brings one in that matches its search.",
                 [crate::chrome::button("rules-empty-new", crate::qa::Kind::Button)
                     .label("New rule…")
-                    .primary()
+                    .outline()
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(actions::NewRule), cx))],
             )
         } else {
@@ -455,8 +448,8 @@ impl RulesView {
     }
 
     fn choice(id: impl Into<gpui_kit::ElementId>, label: impl Into<SharedString>, on: bool) -> Button {
-        let b = Button::new(id).label(label).small();
-        if on { b.primary() } else { b.outline() }
+        // the chosen one shows selected, not primary: primary is the editor's Save
+        Button::new(id).label(label).small().outline().selected(on)
     }
 
     fn field(label: &'static str, control: impl IntoElement) -> AnyElement {
