@@ -61,6 +61,11 @@ pub(super) const NEVER_RUN: &[(&str, &str)] = &[
 /// 1's `UNDO_EXEMPT`). Matched against the action id, or the control's id.
 pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
     (
+        "Watch this folder",
+        "the Find screen's Watch this folder makes a subscription, the engine's record (ADR 0009): the Watching \
+         section removes it with its own Undo",
+    ),
+    (
         "library.reveal_hidden",
         "a reveal is memory only; any write is the marks file read back",
     ),
@@ -96,7 +101,7 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
     ),
     (
         "find-download",
-        "the Find panel's Download queues the ticked galleries: a download is the engine's record, not an edit \
+        "the Find screen's Download queues the ticked galleries: a download is the engine's record, not an edit \
          (ADR 0009), and the jobs list has its own Remove",
     ),
     (
@@ -1306,36 +1311,37 @@ pub(super) fn downloads_routes() -> Vec<Route> {
         route("downloads", |w| w.go(Screen::Downloads)),
         route("history", |w| w.go(Screen::History)),
         route("log", |w| w.go(Screen::Log)),
+        route("find", |w| w.go(Screen::Find)),
         route("download details", download_details),
         route("find several folders", find_folders),
         route("site editor", |w| w.go(Screen::SiteEditor(None))),
     ]
 }
 
-/// Downloads with the Find panel on two folders, each with a gallery and stopped as the engine shows a read the site
-/// stopped (its reason and Carry on): the crawl library has no fake site, so the panel is on addresses the engine
-/// refuses to read at once (no request made, Carry on refused again), and the views are put in as it would list them.
+/// The Find screen on two folders, each with a gallery and stopped as the engine shows a read stopped part way (Carry
+/// on): the crawl library has no fake site, so the screen is on addresses the engine refuses to read at once (no
+/// request made, Carry on refused again), and the views are put in as it would list them.
 fn find_folders(w: &mut World) {
     use mezzotint_core::download::favourites::{FavouritesRead, FoundGallery};
     w.go(Screen::Downloads);
     trail("find the galleries of two folders");
     let v = w.view.read_with(w.cx, |a, _| a.downloads_view.clone()).unwrap();
-    let urls = (1..=2).map(|n| format!("https://127.0.0.1:9/folder/{n}")).collect();
-    v.update(w.cx, |v, cx| v.open_finds(urls, cx));
+    let urls: Vec<String> = (1..=2).map(|n| format!("https://127.0.0.1:9/folder/{n}")).collect();
+    v.update(w.cx, |v, cx| v.open_finds(urls.clone(), cx));
     frames(w.cx);
-    let folders = v.read_with(w.cx, |v, cx| v.finds.as_ref().unwrap().read(cx).folders.clone());
-    for (i, f) in folders.into_iter().enumerate() {
-        f.update(w.cx, |f, cx| {
+    let find = v.read_with(w.cx, |v, _| v.find_screen.clone());
+    for (i, url) in urls.into_iter().enumerate() {
+        find.update(w.cx, |f, cx| {
             let r = FavouritesRead {
                 id: format!("crawl-read-{i}"),
-                url: f.url.clone(),
+                url,
                 what: "favourites folder",
                 seq: 1,
                 pages: 1,
                 photos: 1,
                 done: 1,
                 finished: true,
-                error: Some("The page didn't load".into()),
+                cancelled: true,
                 galleries: vec![FoundGallery {
                     url: format!("https://127.0.0.1:9/gallery/{i}"),
                     title: Some(format!("Gallery {i}")),
@@ -1588,6 +1594,7 @@ fn routes_cover_every_screen() {
             Screen::Trash => "trash",
             Screen::History => "history",
             Screen::Log => "log",
+            Screen::Find => "find",
             Screen::Looks(_) => "looks",
             Screen::Duplicates => "duplicates",
             Screen::Import => "import",
@@ -1619,6 +1626,7 @@ fn routes_cover_every_screen() {
         Screen::Trash,
         Screen::History,
         Screen::Log,
+        Screen::Find,
         Screen::Duplicates,
         Screen::Import,
         Screen::Collection(String::new()),

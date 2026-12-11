@@ -16,6 +16,7 @@ use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, 
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
 use crate::filter_bar::SaveSearch;
+use crate::find_screen::FindEvent;
 use crate::galleries::{
     ColourAsk, ContinueAsk, EncryptLibrary, GalleriesView, Open, Play, RepairAsk, SamplesAdded, ShowDownloads,
     ShowPictures as ShowPicturesEvent,
@@ -163,6 +164,8 @@ pub enum Screen {
     History,
     /// What each download and Find read did, a step at a time.
     Log,
+    /// The galleries favourites folders and organizers point at, to tick and download (`find_screen.rs`).
+    Find,
     /// A look search's ranked hits.
     Looks(Arc<LookResults>),
     /// Near copies, a pair at a time.
@@ -345,6 +348,8 @@ pub struct MezzotintApp {
     open_gallery_watch: Option<Subscription>,
     /// Needs attention's Open Sign-ins.
     sign_ins_watch: Option<Subscription>,
+    /// The Find screen's asks: show it, Esc back to Downloads, Save to Settings.
+    find_watch: Option<Subscription>,
     pattern_watch: Option<Subscription>,
     /// Why the engine didn't start (a sealed job or settings file that won't open), shown on the Downloads screen.
     downloads_problem: Option<String>,
@@ -1218,6 +1223,7 @@ impl MezzotintApp {
             downloads_watch: None,
             open_gallery_watch: None,
             sign_ins_watch: None,
+            find_watch: None,
             pattern_watch: None,
             downloads_problem: None,
             retiring: Arc::default(),
@@ -1467,6 +1473,7 @@ impl MezzotintApp {
         self.show_log_watch = None;
         self.log = None;
         self.sign_ins_watch = None;
+        self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
         self.site_editor = None;
@@ -2783,7 +2790,7 @@ impl MezzotintApp {
                 if let Some(grid) = &app.galleries {
                     grid.update(cx, |g, cx| g.refresh(false, cx));
                 }
-                // and a Find panel left open says the gallery is in the library now
+                // and the Find screen says the gallery is in the library now
                 view.update(cx, DownloadsView::refresh_known);
             }));
             self.open_gallery_watch = Some(cx.subscribe(&view, |app, _, OpenJobGallery(name), cx| {
@@ -2795,6 +2802,24 @@ impl MezzotintApp {
             self.sign_ins_watch = Some(cx.subscribe(&view, |app, _, OpenSignIns, cx| {
                 app.open_settings(settings::Category::SignIns, cx);
             }));
+            let find = view.read(cx).find_screen.clone();
+            self.find_watch = Some(
+                cx.subscribe_in(&find, window, |app, _, e: &FindEvent, window, cx| match e {
+                    FindEvent::Show => app.show_find(window, cx),
+                    FindEvent::Back => app.go(Screen::Downloads, cx),
+                    FindEvent::SaveWords(w) => {
+                        let w = w.clone();
+                        app.change_downloads(
+                            |d| {
+                                d.skip_words = w.skip;
+                                d.only_words = w.only;
+                            },
+                            cx,
+                        );
+                    }
+                    FindEvent::Queued | FindEvent::Ended | FindEvent::Watched => {}
+                }),
+            );
             let sites = view.read(cx).sites.clone();
             self.sites_watch = Some(cx.subscribe(&sites, |app, _, e: &EditSite, cx| {
                 app.open_site_editor(e.text.clone(), e.path.clone(), cx);
@@ -2859,6 +2884,18 @@ impl MezzotintApp {
             self.log = Some((view, watch));
         }
         self.log.as_ref().map(|(v, _)| v.clone())
+    }
+
+    /// Shows the Find screen (Find its galleries, Check for new, the palette, the Downloads line's Open), its folders
+    /// read before and Settings' words looked at again. Nothing is read from a site.
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = self.downloads_screen(window, cx) else {
+            self.go(Screen::Downloads, cx);
+            return;
+        };
+        let find = view.read(cx).find_screen.clone();
+        find.update(cx, |f, cx| f.opened(window, cx));
+        self.go(Screen::Find, cx);
     }
 
     /// Opens the Log: one download's steps (a job row's **Show log**: its id and name), or every download's.
@@ -3856,7 +3893,7 @@ impl MezzotintApp {
             Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_) => {
                 Some(Group::Pictures)
             }
-            Screen::Downloads => Some(Group::Downloads),
+            Screen::Downloads | Screen::Find => Some(Group::Downloads),
             Screen::Duplicates => Some(Group::Duplicates),
             _ => None,
         }
@@ -5338,7 +5375,13 @@ impl MezzotintApp {
     fn surprise(&mut self, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         let recent = self.surprised.clone();
-        let (generation, rand) = (self.generation, rand::random::<u64>());
+        // the QA walks replay a seed step for step: there a pick follows from what was picked before, not the dice
+        let rand = if cfg!(feature = "test-support") {
+            0x9e37_79b9_7f4a_7c15
+        } else {
+            rand::random::<u64>()
+        };
+        let generation = self.generation;
         // picks made under one view never open under another (Hide again, safe mode on: ADR 0019)
         let sight = lib.sight_generation();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -6995,12 +7038,13 @@ impl MezzotintApp {
         cx.notify();
     }
 
-    /// Stops every job that runs or waits (stopped, so an unlock doesn't start them again) and the Find panel's
-    /// read. When the lock follows, the engine is let go here, to be stopped and then shut down in one background
+    /// Stops every job that runs or waits (stopped, so an unlock doesn't start them again) and the Find screen's
+    /// reads. When the lock follows, the engine is let go here, to be stopped and then shut down in one background
     /// run: a shutdown first would save its running jobs as queued.
     fn pause_downloads(&mut self, lock_follows: bool, cx: &mut Context<Self>) {
-        if let Some(find) = self.downloads_view.as_ref().and_then(|v| v.read(cx).find.clone()) {
-            find.update(cx, crate::find::FindView::stop);
+        if let Some(view) = &self.downloads_view {
+            let find = view.read(cx).find_screen.clone();
+            find.update(cx, crate::find_screen::FindScreen::stop_all);
         }
         let Some(dl) = self.downloads.clone() else { return };
         if lock_follows {
@@ -7743,6 +7787,9 @@ impl MezzotintApp {
                 app.go(Screen::History, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::GoLog, _, cx| app.show_log(None, cx)))
+            .on_action(Self::held(cx, |app, _: &actions::OpenFind, window, cx| {
+                app.show_find(window, cx);
+            }))
             // only on the Trash screen, and Empty the Trash only while it lists something, so the palette offers it
             // only there
             .when(self.screen == Screen::Trash && self.library.is_some(), |r| {
@@ -8577,6 +8624,10 @@ impl MezzotintApp {
             Screen::Trash => self.trash.as_ref().map(|t| t.read(cx).focus.clone()),
             Screen::History => self.history.as_ref().map(|(h, _)| h.read(cx).focus.clone()),
             Screen::Log => self.log.as_ref().map(|(l, _)| l.read(cx).focus.clone()),
+            Screen::Find => self
+                .downloads_view
+                .as_ref()
+                .map(|v| v.read(cx).find_screen.read(cx).focus.clone()),
             Screen::SiteEditor(_) => self.site_editor.as_ref().map(|e| e.read(cx).text_focus(cx)),
             _ => None,
         };
@@ -9038,6 +9089,11 @@ impl MezzotintApp {
             },
             Screen::Log => match (log, &self.downloads_problem) {
                 (Some(view), _) => view.into_any_element(),
+                (None, Some(problem)) => screens::message(problem.clone()),
+                (None, None) => screens::opening(),
+            },
+            Screen::Find => match (&downloads, &self.downloads_problem) {
+                (Some(view), _) => view.read(cx).find_screen.clone().into_any_element(),
                 (None, Some(problem)) => screens::message(problem.clone()),
                 (None, None) => screens::opening(),
             },

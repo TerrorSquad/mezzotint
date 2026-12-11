@@ -35,6 +35,11 @@ const NOT_TAB_STOPS: &[(&str, &str)] = &[
         "duplicate-row-",
         "the Duplicates strip is one Tab stop (duplicates-strip): ↑ ↓ move from pair to pair, as a list box does",
     ),
+    (
+        "find-row-",
+        "the Find screen's list of galleries is one Tab stop (find-list): ↑ ↓ move from row to row and Space ticks, as \
+         a list box does",
+    ),
     ("viewer-prev", "← → do the same; an invisible stop confuses"),
     ("viewer-next", "← → do the same; an invisible stop confuses"),
     (

@@ -55,6 +55,11 @@ app.go_history
 history.clear
 app.go_log
 log.copy
+downloads.find_screen
+find.tick
+find.tick_shown
+find.untick_shown
+find.download
 edit.undo
 edit.redo
 galleries.select_all

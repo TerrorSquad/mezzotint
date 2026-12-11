@@ -25,7 +25,7 @@ mod duplicates;
 mod face_blur;
 mod faces;
 mod filter;
-mod find;
+mod find_screen;
 mod fuzz_corpus;
 mod galleries;
 mod gestures;

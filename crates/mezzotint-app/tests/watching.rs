@@ -1,6 +1,6 @@
 //! The Watching section on the Downloads screen, against a real engine on a temp library and the local fake site:
-//! its rows and controls (interval, night, Pause / Resume, Check now, Remove with Undo), "Watch this folder" in the
-//! Find panel, and the section behind quick-hide's cover and off screen.
+//! its rows and controls (interval, night, Pause / Resume, Check now, Remove with Undo), "Watch this folder" on the
+//! Find screen, and the section behind quick-hide's cover and off screen.
 #![allow(clippy::unwrap_used)]
 
 use crate::common;
@@ -12,7 +12,6 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use jiff::ZonedDateTime;
 use mezzotint_app::app::{MezzotintApp, Screen};
 use mezzotint_app::downloads::{DownloadsView, POLL};
-use mezzotint_app::find::FindView;
 use mezzotint_app::watching::{WatchingView, checked_line};
 use mezzotint_core::download::favourites::FindHow;
 use mezzotint_core::download::fetch::RETRY_DELAY_MS;
@@ -193,17 +192,21 @@ fn find_watch_button(cx: &mut TestAppContext) {
     let u = url.clone();
     screen(&view, cx).update(cx, |v, cx| v.open_find(u, FindHow::default(), cx));
     frame(cx);
-    let panel: Entity<FindView> = screen(&view, cx).read_with(cx, |v, _| v.find.clone()).unwrap();
+    let find = screen(&view, cx).read_with(cx, |v, _| v.find_screen.clone());
     let engine = dl(&view, cx);
-    let id = panel.read_with(cx, |p, _| p.read.as_ref().unwrap().id.clone());
+    let id = find.read_with(cx, |f, _| f.session.read(&url).unwrap().id.clone());
     until("the read", || engine.find_view(&id).unwrap().finished);
     cx.executor().advance_clock(mezzotint_app::find::POLL);
     frame(cx);
     assert!(engine.watches().is_empty(), "a read alone watches nothing");
-    click(cx, "find-watch");
+    // the folder's menu: Watch this folder
+    let u = url.clone();
+    find.update(cx, |f, cx| f.watch(u, cx));
+    frame(cx);
     let s = only(&view, cx);
     assert_eq!((s.url, s.kind, s.every_hours), (url, WatchKind::Listing, 24));
-    assert_eq!(label(cx, "find-watch").as_deref(), Some("Watching"));
+    view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
+    frame(cx);
     assert!(shown(cx, "watching"), "the section lists it");
     assert!(engine.snapshot().is_empty(), "watching queues nothing by itself");
 }

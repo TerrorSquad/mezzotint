@@ -1622,66 +1622,12 @@ fn watching_screenshot() {
     assert!(distinct_colours(&light) > 2);
 }
 
-/// The Find panel beside the job list after an organizer was read: one gallery in the library, one skipped by a word
-/// in Settings, one ticked.
+/// The Find screen on two folders: one read to the end with one gallery in the library and the rest ticked, one
+/// stopped at the site's check with Carry on (`find-screen`); then a skip word typed for this session, a gallery
+/// skipped by it and Save to Settings offered (`find-screen-words`). Then two list pages arrived from outside, the
+/// arrivals panel offering to find the galleries of both.
 #[test]
-fn find_screenshot() {
-    let d = tempfile::tempdir().unwrap();
-    let (data, _) = fixture(d.path());
-    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "skipWords": ["Second"] }"#;
-    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(1)
-        .enable_all()
-        .build()
-        .unwrap();
-    let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21105));
-    let vars = [
-        ("DATA_DIR", data.to_str().unwrap()),
-        ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),
-    ];
-    let Some(mut shot) = Shot::start(env(d.path(), &vars)) else {
-        return;
-    };
-    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
-    assert!(dl.add(&[site.url("/gallery/5")])[0].is_ok());
-    assert!(dl.wait_idle(std::time::Duration::from_secs(10)));
-    shot.act(|app, cx| app.go(Screen::Downloads, cx));
-    let screen = shot
-        .app
-        .read_with(&shot.cx, |app, _| app.downloads_view.clone())
-        .unwrap();
-    let url = site.url("/organizer/5/trip");
-    screen.update(&mut shot.cx, |v, cx| {
-        v.open_find(url, mezzotint_core::download::favourites::FindHow::default(), cx);
-    });
-    let panel = screen.read_with(&shot.cx, |v, _| v.find.clone()).unwrap();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !panel.read_with(&shot.cx, |p, _| p.read.as_ref().is_some_and(|r| r.finished)) {
-        assert!(std::time::Instant::now() < deadline, "the read finished");
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        // the headless executor's clock moves only when told: the panel's 500 ms refresh
-        shot.cx.advance_clock(mezzotint_app::find::POLL);
-        shot.frames();
-    }
-    shot.frames();
-    shot.twins("find");
-    let ticks: Vec<bool> = panel.read_with(&shot.cx, |p, _| {
-        p.read
-            .as_ref()
-            .unwrap()
-            .galleries
-            .iter()
-            .map(|g| p.ticked.contains(&g.url))
-            .collect()
-    });
-    assert_eq!(ticks, [false, false, true], "known, skipped, ticked");
-}
-
-/// Find on two folders at once: one read to the end with its galleries ticked, one stopped at the site's check with
-/// Carry on; then two list pages arrived from outside, the arrivals panel offering to find the galleries of both.
-#[test]
-fn find_many_screenshots() {
+fn find_screen_screenshots() {
     let d = tempfile::tempdir().unwrap();
     let (data, _) = fixture(d.path());
     let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0 }"#;
@@ -1699,6 +1645,9 @@ fn find_many_screenshots() {
     let Some(mut shot) = Shot::start(env(d.path(), &vars)) else {
         return;
     };
+    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
+    assert!(dl.add(&[site.url("/gallery/5")])[0].is_ok());
+    assert!(dl.wait_idle(std::time::Duration::from_secs(10)));
     shot.act(|app, cx| app.go(Screen::Downloads, cx));
     let screen = shot
         .app
@@ -1709,34 +1658,51 @@ fn find_many_screenshots() {
         site.url("/showfavorites.php?userid=7&folderid=captcha"),
     ];
     screen.update(&mut shot.cx, |v, cx| v.open_finds(urls.clone(), cx));
-    let panel = screen.read_with(&shot.cx, |v, _| v.finds.clone()).unwrap();
+    let find = screen.read_with(&shot.cx, |v, _| v.find_screen.clone());
     let ended = |shot: &Shot| {
-        panel.read_with(&shot.cx, |p, cx| {
-            p.folders
-                .iter()
-                .all(|f| f.read(cx).read.as_ref().is_some_and(|r| r.finished))
+        find.read_with(&shot.cx, |f, _| {
+            urls.iter().all(|u| f.session.read(u).is_some_and(|r| r.finished))
         })
     };
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !ended(&shot) {
         assert!(std::time::Instant::now() < deadline, "both reads ended");
         std::thread::sleep(std::time::Duration::from_millis(20));
-        // the headless executor's clock moves only when told: the folders' 500 ms refresh
+        // the headless executor's clock moves only when told: the reads' 500 ms poll
         shot.cx.advance_clock(mezzotint_app::find::POLL);
         shot.frames();
     }
+    // the Downloads screen's look at the library, so the gallery downloaded reads as had
+    shot.cx.advance_clock(mezzotint_app::downloads::POLL);
     shot.frames();
-    shot.twins("find-many");
-    let (checked, ticked) = panel.read_with(&shot.cx, |p, cx| {
-        let check = p.folders[1].read(cx).read.as_ref().unwrap().check.is_some();
-        (check, p.ticked.len())
+    assert_eq!(shot.app.read_with(&shot.cx, |app, _| app.screen.clone()), Screen::Find);
+    find.update(&mut shot.cx, |f, cx| {
+        f.set_show(mezzotint_app::find_session::Show::All, cx);
+    });
+    shot.frames();
+    shot.twins("find-screen");
+    let (checked, ticked) = find.read_with(&shot.cx, |f, _| {
+        (
+            f.session.read(&urls[1]).unwrap().check.is_some(),
+            f.session.ticked().len(),
+        )
     });
     assert!(checked, "the second folder stopped at the check");
     assert!(ticked > 0, "the first folder's galleries are ticked");
 
-    // two list pages and a gallery arrived: nothing is read until a press
-    panel.update(&mut shot.cx, mezzotint_app::find_many::FindsView::close);
+    let skip = find.read_with(&shot.cx, |f, _| f.skip.clone());
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            skip.update(cx, |i, cx| i.set_value("Second", w, cx));
+        })
+        .unwrap();
+    find.update(&mut shot.cx, mezzotint_app::find_screen::FindScreen::words_changed);
     shot.frames();
+    assert!(find.read_with(&shot.cx, |f, _| f.words_differ()));
+    shot.twins("find-screen-words");
+
+    // two list pages and a gallery arrived: nothing is read until a press
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
     let a = mezzotint_app::send::Arrival {
         addresses: vec![
             site.url("/showfavorites.php?userid=6&folderid=1"),

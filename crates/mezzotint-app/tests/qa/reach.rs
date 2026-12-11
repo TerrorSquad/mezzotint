@@ -25,6 +25,11 @@ const N: usize = 3;
 /// Actions over `N` from a screen they apply to, kept where they are, each with its reason.
 const BURIED_OK: &[(&str, &str)] = &[
     (
+        "find.tick",
+        "Space on the Find screen's list ticks the row the keyboard is on; a click on any row ticks that row, one \
+         click, though the row isn't the action's own control",
+    ),
+    (
         "app.tours",
         "Take a tour… only opens the Tours card, whose rows start a tour; the palette, the ☰ menu's Help group and \
          the first start's welcome run it from anywhere",
@@ -64,6 +69,7 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
         ScreenKind::Trash => &["trash"],
         ScreenKind::History => &["history"],
         ScreenKind::Log => &["log"],
+        ScreenKind::Find => &["find several folders"],
     }
 }
 
@@ -973,7 +979,16 @@ const GROUPS: &[(&str, &[&str])] = &[
             "trash picked",
         ],
     ),
-    ("downloads", &["downloads", "history", "log", "site editor open"]),
+    (
+        "downloads",
+        &[
+            "downloads",
+            "history",
+            "log",
+            "find several folders",
+            "site editor open",
+        ],
+    ),
     ("settings", &["settings appearance"]),
     ("picking", &["galleries picking", "marked picked"]),
     (

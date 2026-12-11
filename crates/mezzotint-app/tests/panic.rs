@@ -299,12 +299,13 @@ fn panic_plain_library(cx: &mut TestAppContext) {
     let dv = view.read_with(cx, |app, _| app.downloads_view.clone()).unwrap();
     let input = dv.read_with(cx, |v, _| v.input.clone());
     let url = f.site.url(SLOW);
+    let url_read = url.clone();
     cx.update(|window, cx| input.update(cx, |s, cx| s.set_value(url, window, cx)));
     frames(cx);
     cx.update(|window, cx| window.click("download-add", cx));
     frames(cx);
-    let panel = dv.read_with(cx, |v, _| v.find.clone()).expect("the Find panel");
-    let id = panel.read_with(cx, |p, _| p.read.as_ref().unwrap().id.clone());
+    let find = dv.read_with(cx, |v, _| v.find_screen.clone());
+    let id = find.read_with(cx, |f, _| f.session.read(&url_read).unwrap().id.clone());
     until("reading", || engine.find_view(&id).is_some_and(|r| r.done >= 1));
     until("downloading", || engine.snapshot()[0].counts.saved >= 1);
 
@@ -313,7 +314,7 @@ fn panic_plain_library(cx: &mut TestAppContext) {
     view.read_with(cx, |app, _| {
         assert!(app.hidden, "covered");
         assert!(app.library.is_some(), "a plain library isn't locked");
-        assert_eq!(app.screen, Screen::Downloads);
+        assert_eq!(app.screen, Screen::Find);
     });
     assert_eq!(minimised(), 1);
     until("the job stopped", || engine.snapshot()[0].status == JobStatus::Stopped);
@@ -324,7 +325,7 @@ fn panic_plain_library(cx: &mut TestAppContext) {
     frames(cx);
     cx.update(|window, _| {
         assert!(window.try_find("cover").is_none());
-        assert!(window.try_find("download-add").is_some(), "Downloads, as it was");
+        assert!(window.try_find("find-screen").is_some(), "Find, as it was");
     });
 }
 

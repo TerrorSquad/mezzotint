@@ -162,13 +162,21 @@ fn list_page_waits_for_click(cx: &mut TestAppContext) {
     assert!(f.site.hits().is_empty(), "the folder isn't read until asked");
     let find_open = |view: &Entity<MezzotintApp>, cx: &mut VisualTestContext| {
         view.read_with(cx, |app, cx| {
-            app.downloads_view.as_ref().unwrap().read(cx).find.is_some()
+            !app.downloads_view
+                .as_ref()
+                .unwrap()
+                .read(cx)
+                .find_screen
+                .read(cx)
+                .session
+                .is_empty()
         })
     };
     assert!(!find_open(&view, cx));
     click(cx, ("arrived-find", 0usize));
     frame(cx);
-    assert!(find_open(&view, cx), "the Find panel opened");
+    assert!(find_open(&view, cx), "the Find screen reads it");
+    assert_eq!(view.read_with(cx, |app, _| app.screen.clone()), Screen::Find);
     assert!(rows(&view, cx).is_empty(), "the row went");
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while f.site.hits().is_empty() {
@@ -460,11 +468,11 @@ fn list_pages_find_together(cx: &mut TestAppContext) {
     assert!(f.site.hits().is_empty(), "nothing read until asked");
     click(cx, "arrived-find-all");
     frame(cx);
-    let finds = view.read_with(cx, |app, cx| {
-        app.downloads_view.as_ref().unwrap().read(cx).finds.clone()
+    let find = view.read_with(cx, |app, cx| {
+        app.downloads_view.as_ref().unwrap().read(cx).find_screen.clone()
     });
-    let urls = finds.expect("one Find panel").read_with(cx, |p, cx| {
-        p.folders.iter().map(|f| f.read(cx).url.clone()).collect::<Vec<_>>()
+    let urls = find.read_with(cx, |f, _| {
+        f.session.folders().into_iter().map(|f| f.url).collect::<Vec<_>>()
     });
     assert_eq!(urls, [a, b]);
     assert_eq!(
