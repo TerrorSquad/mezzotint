@@ -1130,24 +1130,41 @@ pub(super) fn viewer_routes() -> Vec<Route> {
     ]
 }
 
+/// A picture search for alpha, listed: the tile of its first picture by gallery and name, the same picture from every
+/// fresh stand (the grid's order can differ between stands).
+fn searched(w: &mut World) -> usize {
+    w.go(Screen::Search("alpha".into()));
+    w.cx.executor().advance_clock(Duration::from_secs(1));
+    frames(w.cx);
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
+    grid.read_with(w.cx, |g, _| {
+        (0..g.shown.len())
+            .min_by_key(|&at| {
+                let (gallery, p) = &g.items[g.shown[at]];
+                (gallery.clone(), p.file.clone())
+            })
+            .unwrap_or(0)
+    })
+}
+
 /// A picture search (pictures of many galleries) with its first picture picked: Go to gallery applies.
 pub(super) fn search_picking(w: &mut World) {
-    w.go(Screen::Search("alpha".into()));
+    let at = searched(w);
     trail("pick the first picture");
     let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
     if !grid.read_with(w.cx, |g, _| g.selecting) {
         w.cx.update(|window, cx| actions::run("pictures.select", window, cx));
         frames(w.cx);
     }
-    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", 0usize), cx));
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
     frames(w.cx);
 }
 
 /// The viewer over a picture search: Go to gallery applies.
 pub(super) fn search_viewer(w: &mut World) {
-    w.go(Screen::Search("alpha".into()));
+    let at = searched(w);
     trail("open the first picture");
-    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", 0usize), cx));
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
     frames(w.cx);
 }
 
