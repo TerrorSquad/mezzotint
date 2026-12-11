@@ -32,7 +32,7 @@ a blur** shows a face hidden by mistake: click its blur. Esc cancels either. A f
 removed stays shown, when the gallery is looked through again. **Copy picture** in a blurred gallery asks first: it
 copies the picture without its blur.
 
-It needs the face models (about 123 MB, **Face models** under **Blur faces** in Settings, one button). **Style**
+It needs the face models (about 124 MB, **Face models** under **Blur faces** in Settings, one button). **Style**
 there hides faces with a **Blur** or a **Pixelate**, for the whole library. Faces are found on this computer only;
 where they are is kept in the library (sealed in an encrypted one), never searchable and never sent anywhere. A
 face turned right away or very small may still be missed: look a gallery over before you show it to someone. The
