@@ -144,6 +144,8 @@ pub enum ViewerEvent {
     LikeThis { gallery: String, file: String },
     /// A tag in the details was clicked: the viewer closes and the grid searches `tag:<tag>`.
     SearchTag(String),
+    /// **Go to gallery**: the app closes the viewer and opens this picture's gallery with it in view.
+    GoGallery { gallery: String, file: String },
     /// The View menu's spread switches changed: the app saves them.
     Spread(SpreadPrefs),
     /// B: the sidebar, folded away while the viewer shows, comes back (or goes again).
@@ -266,6 +268,8 @@ pub struct Viewer {
     /// Where a gallery's own viewer records its place (the picture shown and the mode); none for a mix, Starred, a
     /// search or a look's results.
     pub places: Option<Arc<PlaceWriter>>,
+    /// Opened over a gallery's own grid: Go to gallery isn't offered, it would go nowhere.
+    pub in_gallery: bool,
     /// The picture on screen's animation, playing or paused.
     anim: Option<Anim>,
     /// Pictures whose bytes are an animation, by index: their full-size decode looks, off the UI thread.
@@ -644,6 +648,7 @@ impl Viewer {
             ratings: Arc::default(),
             seen: None,
             places: None,
+            in_gallery: false,
             anim: None,
             animated: HashMap::new(),
             anim_start: None,
@@ -1731,6 +1736,16 @@ impl Viewer {
             .on_action(cx.listener(|v, _: &FlipView, _, cx| v.turn(Orient::flip, cx)))
     }
 
+    /// Open the source page and Go to gallery, offered only where they lead somewhere.
+    fn elsewhere_keys<E: InteractiveElement + FluentBuilder>(&self, el: E, cx: &mut Context<Self>) -> E {
+        el.when(self.source_page().is_some(), |d| {
+            d.on_action(cx.listener(|v, _: &OpenSourceShown, _, cx| v.open_source(cx)))
+        })
+        .when(!self.in_gallery, |d| {
+            d.on_action(cx.listener(|v, _: &crate::actions::GoGalleryShown, _, cx| v.go_gallery(cx)))
+        })
+    }
+
     /// The actions on the picture shown (in a spread, the page under the pointer).
     fn picture_keys<E: InteractiveElement>(el: E, cx: &mut Context<Self>) -> E {
         el.on_action(cx.listener(|v, _: &SetAsideShown, _, cx| v.set_aside(cx)))
@@ -2425,6 +2440,16 @@ impl Viewer {
         }
     }
 
+    /// **Go to gallery** with the picture shown (`viewer.go_gallery`).
+    pub fn go_gallery(&mut self, cx: &mut Context<Self>) {
+        if let Some((g, p)) = self.items.get(self.target()).filter(|_| !self.in_gallery) {
+            cx.emit(ViewerEvent::GoGallery {
+                gallery: g.clone(),
+                file: p.file.clone(),
+            });
+        }
+    }
+
     /// More like the picture shown (`viewer.like_this`).
     pub fn like_this(&mut self, cx: &mut Context<Self>) {
         if let Some((g, p)) = self.items.get(self.target()) {
@@ -2621,7 +2646,12 @@ impl Viewer {
 
     /// Opens the menu at `at` with the keyboard on its first row.
     fn open_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        self.menu_list = VIEWER_MENU.to_vec();
+        let in_gallery = self.in_gallery;
+        self.menu_list = VIEWER_MENU
+            .iter()
+            .copied()
+            .filter(|id| *id != "viewer.go_gallery" || !in_gallery)
+            .collect();
         self.open_list(at, window, cx);
     }
 
@@ -2646,6 +2676,7 @@ impl Viewer {
             // a separator is never a row to land on, nor the plugins' slot (its rows are clicked, ADR 0023)
             "-" | "plugins.actions" => false,
             "viewer.open_source" => self.source_page().is_some(),
+            "viewer.go_gallery" => !self.in_gallery,
             "viewer.anim_toggle" | "viewer.anim_prev" | "viewer.anim_next" => self.anim_here().is_some(),
             // a video isn't turned, and spreads and the strip show pictures as they are turned in one picture
             "viewer.blur_faces" => !is_video(&self.item().1.file),
@@ -4078,10 +4109,8 @@ impl Render for Viewer {
                 // from the keys: in the middle of the picture area
                 let at = v.area.center();
                 v.open_menu(at, window, cx);
-            }))
-            .when(self.source_page().is_some(), |d| {
-                d.on_action(cx.listener(|v, _: &OpenSourceShown, _, cx| v.open_source(cx)))
-            });
+            }));
+        let root = self.elsewhere_keys(root, cx);
         // offered only while the picture on screen animates
         self.reading_keys(self.anim_keys(Self::picture_keys(root, cx), cx), cx)
             // the picture area is the whole stage; the bars lie over it

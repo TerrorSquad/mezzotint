@@ -595,3 +595,24 @@ fn toolbar_fits_at_larger_text(cx: &mut TestAppContext) {
         }
     });
 }
+
+/// A side's gallery title is a button to that gallery, with the side's picture under the keyboard.
+#[gpui_kit::test]
+fn side_title_goes_to_its_gallery(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let (p, _, _) = pair(&view, cx).expect("a pair");
+    click(cx, "duplicate-right-gallery");
+    assert_eq!(
+        view.read_with(cx, |a, _| a.screen.clone()),
+        Screen::Gallery(p.b.0.clone())
+    );
+    let grid = view
+        .read_with(cx, |a, _| a.pictures.clone())
+        .expect("the gallery's grid");
+    assert_eq!(grid.read_with(cx, |g, _| g.cursor.clone()), Some(p.b));
+}

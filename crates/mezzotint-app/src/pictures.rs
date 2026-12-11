@@ -221,6 +221,7 @@ pub struct PicturesView {
 }
 
 impl EventEmitter<OpenViewer> for PicturesView {}
+impl EventEmitter<GoToGallery> for PicturesView {}
 impl EventEmitter<LookAsk> for PicturesView {}
 impl EventEmitter<StarReverted> for PicturesView {}
 impl EventEmitter<EditRequest> for PicturesView {}
@@ -232,6 +233,9 @@ impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
 impl EventEmitter<crate::faces_view::BlurAsk> for PicturesView {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for PicturesView {}
+
+/// **Go to gallery**: the app opens this picture's gallery with the picture in view.
+pub struct GoToGallery(pub PictureId);
 
 /// Size or Layout chosen outside a gallery: the defaults (Settings › Appearance) change.
 pub struct DefaultView {
@@ -700,6 +704,8 @@ impl PicturesView {
             }
             "selection.open_source" => self.source_page().is_some(),
             "pictures.like_this" | "pictures.set_cover" | "selection.copy" => self.selected.len() == 1,
+            // a list of many galleries' pictures: on a gallery's own grid it would go nowhere
+            "pictures.go_gallery" => self.selected.len() == 1 && !matches!(self.source, Source::Gallery(_)),
             "pictures.blur_faces" | "pictures.upscale" => {
                 self.selected.len() == 1 && self.selected.keys().all(|(_, f)| !mezzotint_core::gallery::is_video(f))
             }
@@ -889,6 +895,25 @@ impl PicturesView {
             cx.emit(EditRequest(Edit::Note(g.name.clone(), text)));
         }
         cx.notify();
+    }
+
+    /// The right-click menu's rows: `PICTURE_MENU`, less Go to gallery on a gallery's own grid.
+    #[must_use]
+    pub fn menu_ids(&self) -> Vec<&'static str> {
+        PICTURE_MENU
+            .iter()
+            .copied()
+            .filter(|id| *id != "pictures.go_gallery" || !matches!(self.source, Source::Gallery(_)))
+            .collect()
+    }
+
+    /// **Go to gallery** over the one pick.
+    pub fn go_gallery(&mut self, cx: &mut Context<Self>) {
+        if self.available("pictures.go_gallery")
+            && let Some(id) = self.selected.keys().next()
+        {
+            cx.emit(GoToGallery(id.clone()));
+        }
     }
 
     /// Opens the one picked picture's web page in the browser.
@@ -1967,7 +1992,14 @@ impl PicturesView {
             .context_menu(move |menu, _, cx| {
                 let Some(view) = view.upgrade() else { return menu };
                 let v = view.read(cx);
-                actions::menu_why(menu, PICTURE_MENU, &focus, |id| v.available(id), |id| v.blocked(id), cx)
+                actions::menu_why(
+                    menu,
+                    &v.menu_ids(),
+                    &focus,
+                    |id| v.available(id),
+                    |id| v.blocked(id),
+                    cx,
+                )
             })
             .into_any_element()
     }
@@ -2439,6 +2471,9 @@ impl Render for PicturesView {
             })
             .when(self.available("selection.open_source"), |d| {
                 d.on_action(cx.listener(|v, _: &OpenSourceSelected, _, cx| v.open_source(cx)))
+            })
+            .when(self.available("pictures.go_gallery"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::GoGallerySelected, _, cx| v.go_gallery(cx)))
             })
             .when(self.available("pictures.like_this"), |d| {
                 d.on_action(cx.listener(|v, _: &LikeThisSelected, _, cx| v.like_this(cx)))

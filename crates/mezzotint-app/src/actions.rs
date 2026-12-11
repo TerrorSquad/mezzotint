@@ -97,9 +97,9 @@ actions!(
 
 actions!(viewer, [SetAsideShown, OpenSourceShown, OpenMenu]);
 
-actions!(pictures, [LikeThisSelected]);
+actions!(pictures, [LikeThisSelected, GoGallerySelected]);
 
-actions!(viewer, [LikeThisShown, ShowLocation]);
+actions!(viewer, [LikeThisShown, ShowLocation, GoGalleryShown]);
 
 actions!(app, [GoDuplicates]);
 actions!(library, [ShowStatistics, SwitchLibrary, OpenRebuild]);
@@ -676,6 +676,10 @@ table! {
         "More like this", "Shows the pictures that look most like the picked one.";
     "viewer.like_this" => LikeThisShown, Viewer, V, ["m"], Some(IconName::Images),
         "More like this", "Shows the pictures that look most like this one.";
+    "pictures.go_gallery" => GoGallerySelected, Pictures in [Picking], None, [], Some(IconName::FolderOpen),
+        "Go to gallery", "Opens the picked picture's gallery with the picture in view, from a list of many galleries.";
+    "viewer.go_gallery" => GoGalleryShown, Viewer, V, [], Some(IconName::FolderOpen),
+        "Go to gallery", "Closes the viewer and opens the picture's gallery with the picture in view.";
     "viewer.show_location" => ShowLocation, Viewer, V, [], None,
         "Show location", "Shows where the picture was taken, as text, until the next picture.";
     "app.go_duplicates" => GoDuplicates, Everywhere, None, [], Some(IconName::Copy),
@@ -1051,6 +1055,7 @@ pub const PICTURE_MENU: &[&str] = &[
     "plugins.actions",
     "-",
     "selection.open_source",
+    "pictures.go_gallery",
     "-",
     "selection.set_aside",
 ];
@@ -1074,6 +1079,7 @@ pub const VIEWER_MENU: &[&str] = &[
     "plugins.actions",
     "-",
     "viewer.open_source",
+    "viewer.go_gallery",
     "viewer.set_aside",
     "-",
     "viewer.copy",

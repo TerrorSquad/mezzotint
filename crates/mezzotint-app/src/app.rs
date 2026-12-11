@@ -29,7 +29,7 @@ use crate::looks_view::{EmbedFn, LookAsk, LookControls, LookResults, LooksHandle
 use crate::palette::Entry as PaletteEntry;
 use crate::palette_view::Palette;
 use crate::panic::{self, Panic};
-use crate::pictures::{DefaultView, Item, OpenViewer, PicturesView, PlaySource, Source, StarReverted};
+use crate::pictures::{DefaultView, GoToGallery, Item, OpenViewer, PicturesView, PlaySource, Source, StarReverted};
 use crate::prefs::{AutoLock, HideKey, Prefs};
 use crate::privacy::{self, QuickHide};
 use crate::regroup_dialogs::{RegroupAsk, RegroupClosed, RegroupDialog};
@@ -320,6 +320,8 @@ pub struct MezzotintApp {
     /// A viewer to open at the first picture once the grid has listed them, playing or not: Shift+← → went to
     /// another gallery (`Some(false)`), or Play all / a selection's Slideshow (`Some(true)`).
     open_first: Option<bool>,
+    /// **Go to gallery**'s picture: the gallery's grid about to be made opens with the keyboard on it, in view.
+    go_to: Option<(String, String)>,
     /// A slideshow put the window in full screen, and the person hasn't toggled it since: closing leaves it.
     pub entered_fullscreen: bool,
     /// The window has been seen full screen since the slideshow asked for it. On X11 the new size can come before
@@ -1194,6 +1196,7 @@ impl MezzotintApp {
             viewer: None,
             viewer_events: Vec::new(),
             open_first: None,
+            go_to: None,
             entered_fullscreen: false,
             seen_fullscreen: false,
             retired: Vec::new(),
@@ -1942,6 +1945,7 @@ impl MezzotintApp {
                 cx.subscribe(&view, |app, _, DuplicatesProblem(text), cx| {
                     app.show_toast(text.clone(), false, cx);
                 }),
+                cx.subscribe(&view, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
             ];
             self.duplicates = Some(view);
         }
@@ -2978,6 +2982,7 @@ impl MezzotintApp {
             let mut v = Viewer::new(open, lib, window, cx);
             v.seen = Some(seen);
             v.places = places;
+            v.in_gallery = from_gallery;
             v.gestures = gestures;
             v.spread = spread;
             v.mark_seen();
@@ -3054,6 +3059,15 @@ impl MezzotintApp {
                 if let Some(grid) = &self.pictures {
                     grid.update(cx, |g, cx| g.set_star(gallery, file, *on, cx));
                 }
+            }
+            ViewerEvent::GoGallery { gallery, file } => {
+                // the viewer goes as closing it would, full screen with it when a show put it there
+                if self.entered_fullscreen && window.is_fullscreen() {
+                    window.toggle_fullscreen();
+                }
+                self.entered_fullscreen = false;
+                self.seen_fullscreen = false;
+                self.go_to_picture((gallery.clone(), file.clone()), cx);
             }
             ViewerEvent::Gallery(name) => {
                 self.go(Screen::Gallery(name.clone()), cx);
@@ -3158,7 +3172,11 @@ impl MezzotintApp {
                 Source::Gallery(name) => {
                     // a gallery's screen opened: it is seen (written with the next flush)
                     self.seen.gallery(name);
-                    self.places.get(name).map(|p| (name.clone(), p.file))
+                    // Go to gallery's picture over the place it was left at
+                    self.go_to
+                        .take()
+                        .filter(|(g, _)| g == name)
+                        .or_else(|| self.places.get(name).map(|p| (name.clone(), p.file)))
                 }
                 _ => None,
             };
@@ -3187,6 +3205,7 @@ impl MezzotintApp {
                     app.show_viewer(grid, *index, *play, window, cx);
                 }),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
+                cx.subscribe(&grid, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
                 cx.subscribe_in(
@@ -3706,6 +3725,7 @@ impl MezzotintApp {
             view.update(cx, DownloadsView::refresh);
         }
         self.open_first = None;
+        self.go_to = None;
         self.continue_at = None;
         // a saved Starred search's text is for the Starred grid about to be made, not a later visit
         if screen != Screen::Starred {
@@ -3722,6 +3742,13 @@ impl MezzotintApp {
             self.save_prefs(cx);
         }
         cx.notify();
+    }
+
+    /// **Go to gallery**: the picture's gallery, with the keyboard on the picture and its tile in view (the viewer
+    /// closes with the move). A gallery out of sight says it isn't available, as any stale route to it does.
+    pub fn go_to_picture(&mut self, id: (String, String), cx: &mut Context<Self>) {
+        self.go(Screen::Gallery(id.0.clone()), cx);
+        self.go_to = Some(id);
     }
 
     /// The cheat-sheet or the Tours card is up: one is open and no viewer is (the viewer keeps its own dark list of

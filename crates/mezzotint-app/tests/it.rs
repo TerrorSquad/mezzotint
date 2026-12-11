@@ -28,6 +28,7 @@ mod find;
 mod fuzz_corpus;
 mod galleries;
 mod gestures;
+mod go_gallery;
 mod help;
 mod history;
 mod import_export;

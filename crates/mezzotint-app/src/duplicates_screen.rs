@@ -11,7 +11,7 @@ use crate::schedule::near_to_far;
 use crate::thumbs::{Thumbs, Tile};
 use crate::undo::EditRequest;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -183,6 +183,7 @@ pub struct DuplicatesView {
 impl EventEmitter<EditRequest> for DuplicatesView {}
 impl EventEmitter<NotSameMarked> for DuplicatesView {}
 impl EventEmitter<DuplicatesProblem> for DuplicatesView {}
+impl EventEmitter<crate::pictures::GoToGallery> for DuplicatesView {}
 
 impl Drop for DuplicatesView {
     fn drop(&mut self) {
@@ -388,6 +389,14 @@ impl DuplicatesView {
         }
     }
 
+    /// The side's gallery, with its picture in view (the side's title is the button).
+    pub fn go_gallery(&mut self, at: usize, cx: &mut Context<Self>) {
+        if let Some(p) = self.pair() {
+            let picture = if at == 0 { p.a.clone() } else { p.b.clone() };
+            cx.emit(crate::pictures::GoToGallery(picture));
+        }
+    }
+
     /// Keep left (`keep` 0) or right (1): the other is set aside through the app's edit path.
     pub fn keep(&mut self, keep: usize, cx: &mut Context<Self>) {
         if !self.can_decide() {
@@ -570,8 +579,7 @@ impl DuplicatesView {
         self.strip.read(cx).loads.load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    fn side(&self, at: usize, file: &str, cx: &Context<Self>) -> AnyElement {
-        let theme = cx.theme();
+    fn side(&self, at: usize, file: &str, cx: &mut Context<Self>) -> AnyElement {
         let id: SharedString = if at == 0 { "duplicate-left" } else { "duplicate-right" }.into();
         let side = self.sides.as_ref().map(|s| &s[at]);
         let big = self
@@ -607,6 +615,9 @@ impl DuplicatesView {
         } else {
             "duplicate-right-details"
         };
+        let title = Self::title_row(at, big, side, cx);
+        let meta = chrome::meta(meta.join(" \u{b7} "), cx);
+        let theme = cx.theme();
         div()
             .id(id)
             .flex()
@@ -646,27 +657,36 @@ impl DuplicatesView {
                     .flex_col()
                     .flex_shrink_0()
                     .gap_2()
-                    .child(Self::title_row(at, big, side, cx))
-                    .child(chrome::meta(meta.join(" \u{b7} "), cx))
+                    .child(title)
+                    .child(meta)
                     .test_support(),
             )
             .test_support()
             .into_any_element()
     }
 
-    /// A side's gallery title, and "Bigger" on the bigger one.
-    fn title_row(at: usize, big: Option<usize>, side: Option<&Side>, cx: &Context<Self>) -> AnyElement {
+    /// A side's gallery title, a link-styled button to that gallery (Go to gallery), and "Bigger" on the bigger one.
+    fn title_row(at: usize, big: Option<usize>, side: Option<&Side>, cx: &mut Context<Self>) -> AnyElement {
+        let id = if at == 0 {
+            "duplicate-left-gallery"
+        } else {
+            "duplicate-right-gallery"
+        };
+        let title = side.map_or_default(|s| s.title.clone());
+        // the title as a child, not the button's label: painted text the cover's tests can read
+        let gallery = chrome::button(id, crate::qa::Kind::Navigates)
+            .child(div().min_w_0().truncate().child(chrome::text(title.clone())))
+            .accessibility_label(title)
+            .link()
+            .tooltip("Go to gallery")
+            .on_click(cx.listener(move |v, _, _, cx| v.go_gallery(at, cx)));
         let theme = cx.theme();
         div()
             .flex()
             .items_center()
             .gap_2()
             .min_w_0()
-            .child(
-                div()
-                    .truncate()
-                    .child(chrome::text(side.map_or_default(|s| s.title.clone()))),
-            )
+            .child(div().min_w_0().overflow_hidden().child(gallery))
             .when(big == Some(at), |d| {
                 d.child(
                     div()
