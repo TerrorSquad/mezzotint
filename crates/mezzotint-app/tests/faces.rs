@@ -230,3 +230,29 @@ fn nothing_under_the_cover(cx: &mut TestAppContext) {
         "nothing waited for the cover to come down"
     );
 }
+
+#[gpui_kit::test]
+fn turning_on_while_the_check_waits_looks_at_once(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), true);
+    let lib = lib(&view, cx);
+    // nothing blurred yet: the pass finds nothing and waits a minute to check again
+    view.update(cx, MezzotintApp::run_face_pass);
+    frames(cx);
+    assert!(view.read_with(cx, |app, _| app.face_pass.is_some()));
+    view.update(cx, |app, cx| {
+        app.set_face_blur(
+            FaceBlurAsk {
+                gallery: "alpha".into(),
+                on: true,
+            },
+            cx,
+        );
+    });
+    frames(cx);
+    assert_eq!(
+        lib.face_todo("alpha").unwrap(),
+        Vec::<String>::new(),
+        "not a minute later"
+    );
+}

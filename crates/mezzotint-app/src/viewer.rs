@@ -2820,9 +2820,10 @@ impl Viewer {
                 .size_full()
                 .children(boxes)
                 .child(
+                    // under the top bar: the filmstrip covers the stage's foot
                     div()
                         .absolute()
-                        .bottom(px(16.))
+                        .top(px(64.))
                         .left_0()
                         .right_0()
                         .flex()

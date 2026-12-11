@@ -41,6 +41,8 @@ const RECHECK: Duration = Duration::from_secs(60);
 pub struct FacePass {
     /// The gallery being looked through (None: none needs it now, a check waits).
     pub gallery: Option<String>,
+    /// None needs it now and the check waits: a gallery turned on meanwhile starts a pass at once.
+    waiting: bool,
     pub progress: Arc<PassProgress>,
     stop: Arc<AtomicBool>,
     _task: Task<()>,
@@ -202,7 +204,7 @@ impl MezzotintApp {
     /// none, checks again in a minute (for pictures a download or an import brings). Nothing under the cover, with
     /// no library (locked, converting, closed) or without the models; one at a time.
     pub fn run_face_pass(&mut self, cx: &mut Context<Self>) {
-        if self.face_pass.is_some() || self.hidden || !self.face_model_ready() {
+        if self.face_pass.as_ref().is_some_and(|p| !p.waiting) || self.hidden || !self.face_model_ready() {
             return;
         }
         let Some(lib) = self.library.clone() else { return };
@@ -211,7 +213,12 @@ impl MezzotintApp {
         let task = cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let pick = lib.clone();
             let Some(gallery) = cx.background_spawn(async move { next_gallery(&pick) }).await else {
-                // none needs it now: check again later, unless dropped meanwhile
+                // none needs it now: check again later, unless dropped (or started again) meanwhile
+                let _ = this.update(cx, |app, _| {
+                    if let Some(pass) = &mut app.face_pass {
+                        pass.waiting = true;
+                    }
+                });
                 cx.background_executor().timer(RECHECK).await;
                 let _ = this.update(cx, |app, cx| {
                     app.face_pass = None;
@@ -254,6 +261,7 @@ impl MezzotintApp {
         });
         self.face_pass = Some(FacePass {
             gallery: None,
+            waiting: false,
             progress,
             stop,
             _task: task,

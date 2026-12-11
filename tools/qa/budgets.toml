@@ -11,6 +11,11 @@ keys = 2
 clicks = 5
 keys = 0
 
+# blur-gallery: a gallery's right-click menu on Galleries, then Blur faces in this gallery.
+[blur-gallery]
+clicks = 2
+keys = 0
+
 [close-dialogs]
 clicks = 3
 keys = 5
