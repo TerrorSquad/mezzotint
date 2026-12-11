@@ -865,8 +865,15 @@ fn faces_screenshots() {
     shot.frames();
     shot.twins("faces-viewer");
     shot.act(|app, cx| {
-        app.open_settings(mezzotint_app::settings::Category::Looks, cx);
+        app.open_settings(mezzotint_app::settings::Category::Privacy, cx);
     });
+    shot.frames();
+    // Blur faces is Privacy's last section: the page scrolled to its end
+    let scroll = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.settings.as_ref().unwrap().scroll.clone());
+    scroll.set_offset(gpui_kit::point(gpui_kit::px(0.), -scroll.max_offset().y));
+    shot.frames();
     shot.twins("faces-settings");
 }
 

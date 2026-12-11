@@ -8654,6 +8654,11 @@ impl MezzotintApp {
         if self.app_menu.is_some() {
             return;
         }
+        // and Start over's dialog, so its Esc still closes it after the screen under it is drawn again (Key
+        // needed's, for Delete this library…); Cancel gives the keyboard back as it closes
+        if self.start_over.is_some() {
+            return;
+        }
         // so does Import from… or Export to…'s chooser, for its Esc (it may open as the menu it came from closes)
         #[cfg(feature = "plugins")]
         if self.choosing.is_some() {

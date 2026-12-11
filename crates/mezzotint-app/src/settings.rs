@@ -283,8 +283,8 @@ pub const ENTRIES: &[Entry] = &[
     entry("Skip titles with", Category::Downloads, "skip-words", Only::Engine),
     entry("Only titles with", Category::Downloads, "only-words", Only::Engine),
     entry("Search by look", Category::Looks, "looks-on", Only::Always),
-    entry("Face model", Category::Looks, "blur-faces", Only::Always),
-    entry("Upscale model", Category::Looks, "upscale", Only::Always),
+    entry("Face model", Category::Privacy, "blur-faces", Only::Always),
+    entry("Upscale model", Category::Viewer, "upscale", Only::Always),
     entry("Sign-ins", Category::SignIns, "sign-ins", Only::Engine),
     entry("Import cookies.txt", Category::SignIns, "sign-ins-import", Only::Engine),
     entry(KEEP_RUNNING, Category::Desktop, "keep-running", Only::Tray),
@@ -2227,11 +2227,17 @@ fn sections(
             all.extend(crate::tag_groups_settings::section(app, window, cx));
             all
         }
+        // each page's first heading is its name in the list (review 2026-12-11, N3); Upscale is a viewer's tool, Blur
+        // faces a privacy one
         Category::Viewer => vec![
-            boxed_list(Some("Viewer"), viewer(app, cx), cx).into_any_element(),
+            boxed_list(Some(Category::Viewer.label()), viewer(app, cx), cx).into_any_element(),
             titled("Slideshow", "slideshow", slideshow(app, state, cx), cx),
+            crate::upscale_view::section(app, cx),
         ],
-        Category::Privacy => vec![titled("Privacy", "privacy", privacy(app, cx), cx)],
+        Category::Privacy => vec![
+            titled("Privacy", "privacy", privacy(app, cx), cx),
+            crate::faces_view::section(app, cx),
+        ],
         Category::Security => {
             let mut all: Vec<AnyElement> = crate::security_settings::section(app, window, cx).into_iter().collect();
             all.push(
@@ -2275,14 +2281,14 @@ fn sections(
             ]
         }
         Category::SignIns => crate::sign_ins_view::section(app, window, cx).into_iter().collect(),
-        Category::Looks => vec![
-            crate::looks_settings::section(app, cx),
-            crate::faces_view::section(app, cx),
-            crate::upscale_view::section(app, cx),
-        ],
+        Category::Looks => vec![crate::looks_settings::section(app, cx)],
         Category::Desktop => desktop(app, cx).into_iter().collect(),
         Category::Keyboard => crate::keys_settings::section(app, window, cx).into_iter().collect(),
-        Category::Customise => crate::customise::settings(app, cx),
+        Category::Customise => {
+            std::iter::once(section_title_help("Customise", "appearance#customise").into_any_element())
+                .chain(crate::customise::settings(app, cx))
+                .collect()
+        }
         // the numbers' view, made (and its read started) by the app while this page shows
         Category::Statistics => vec![
             // titled like every other page, so the numbers don't start the page unexplained

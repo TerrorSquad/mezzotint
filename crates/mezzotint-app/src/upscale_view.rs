@@ -56,7 +56,7 @@ pub(crate) fn pixels(ask: &PictureAsk, lib: &mezzotint_core::library::OpenLibrar
 #[derive(Clone)]
 pub struct UpscaleAsk(pub PictureAsk);
 
-pub const NO_MODEL: &str = "Upscale needs the upscale model: download it in Settings › Search by look";
+pub const NO_MODEL: &str = "Upscale needs the upscale model: download it in Settings › Viewer & Slideshow";
 /// Upscale and a slideshow don't run together: a show is heavy work's pause (the look indexer waits for it too).
 pub const NOT_IN_SHOW: &str = "Stop the slideshow to upscale";
 pub const STOPPED_FOR_SHOW: &str = "Upscale stopped for the slideshow";
@@ -629,8 +629,8 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
                 )
             })
             .child(meta(
-                "Makes pictures bigger on this computer only, for Upscale… in a picture's menu. The model is \
-                 Real-ESRGAN General x4v3 as Qualcomm AI Hub publishes it, under the BSD 3-Clause licence.",
+                "Makes pictures bigger on this computer, for Upscale… in a picture's menu. The model and its licence \
+                 are listed in About.",
                 cx,
             )),
     )

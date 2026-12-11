@@ -143,12 +143,23 @@ fn start_over_flow(cx: &mut TestAppContext) {
         !names.iter().any(|n| n.contains("/images")),
         "galleries stay: {names:?}"
     );
-    let shown = cx.update(|window, _| {
-        gpui_kit::base::test_support::texts(window)
-            .iter()
-            .map(|t| t.text().to_string())
-            .collect::<Vec<_>>()
-    });
+    let texts = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            gpui_kit::base::test_support::texts(window)
+                .iter()
+                .map(|t| t.text().to_string())
+                .collect::<Vec<_>>()
+        })
+    };
+    // grouped, with sizes; the files only behind Show the files
+    let shown = texts(cx);
+    assert!(
+        shown.iter().any(|t| t == mezzotint_app::start_over_view::GROUPS[0]),
+        "the group names it: {shown:?}"
+    );
+    assert!(!shown.iter().any(|t| t == "mezzotint/index.db"), "{shown:?}");
+    click(cx, "start-over-show-files");
+    let shown = texts(cx);
     assert!(
         shown.iter().any(|t| t == "mezzotint/index.db"),
         "the list names it: {shown:?}"
@@ -633,6 +644,14 @@ fn delete_this_library_closes_with_nothing_removed(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     frames(cx);
     assert!(closed(&view, cx));
+    // Show the files and back: Esc still closes it
+    click(cx, "key-lost");
+    open_lost(cx, &view);
+    click(cx, "start-over-show-files");
+    click(cx, "start-over-show-files");
+    cx.simulate_keystrokes("escape");
+    frames(cx);
+    assert!(closed(&view, cx), "Esc after Show the files");
     click(cx, "key-lost");
     let dialog = open_lost(cx, &view);
     type_in(cx, &dialog, false, "delete everything");

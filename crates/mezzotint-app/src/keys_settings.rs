@@ -353,7 +353,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     let weak = cx.weak_entity();
     let state = window.use_keyed_state("keys-state", cx, |window, cx| KeysSection::new(weak, window, cx));
     let s = state.read(cx);
-    let title = crate::chrome::section_title("Keys");
+    let title = crate::chrome::section_title(crate::settings::Category::Keyboard.label());
     if !s.open {
         let button = Button::new("keys-open")
             .label("Change keys…")

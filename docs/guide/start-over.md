@@ -1,7 +1,8 @@
 # Starting over
 
 **Start over…**, at the end of Settings › About (or from the palette), makes Mezzotint forget this library and
-itself, then opens as on a first start. It lists what goes and what stays, with sizes, before anything goes.
+itself, then opens as on a first start. It lists what goes, in groups with their sizes, and what stays, before anything
+goes; **Show the files** lists what goes file by file.
 
 - Goes: Mezzotint's own folder in the library (index, settings, waiting downloads, smart folders, rules, plugins,
   what you've seen), its thumbnails, and its files for this computer (desktop settings, start at login, the library

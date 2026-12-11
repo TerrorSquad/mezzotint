@@ -1224,9 +1224,12 @@ fn settings_at(w: &mut World, i: usize) {
                 };
                 a.set_slide_prefs(p, cx);
             }
-            Category::Privacy => a.set_hide_key(mezzotint_app::prefs::HideKey::F9, cx),
+            Category::Privacy => {
+                a.set_hide_key(mezzotint_app::prefs::HideKey::F9, cx);
+                a.set_face_style(mezzotint_core::looks::faces::Style::Pixelate, cx);
+            }
             Category::Downloads => a.change_downloads(|d| d.max_kbps = Some(512), cx),
-            Category::Looks => a.set_face_style(mezzotint_core::looks::faces::Style::Pixelate, cx),
+            Category::Looks => a.set_looks(true, cx),
             Category::Desktop => a.set_start_at_login(true, cx),
             Category::Customise => a.set_start_screen(mezzotint_app::customise::StartScreen::Starred, cx),
             _ => {}

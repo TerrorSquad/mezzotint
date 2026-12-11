@@ -123,6 +123,7 @@ fn changes() -> Vec<(Category, Change)> {
         (Category::Privacy, |a, cx| {
             a.set_blur(true, cx);
             a.set_hide_key(HideKey::F9, cx);
+            a.set_face_style(Style::Pixelate, cx);
         }),
         (Category::Downloads, |a, cx| {
             a.set_download_prefs(
@@ -161,7 +162,6 @@ fn changes() -> Vec<(Category, Change)> {
         }),
         (Category::Looks, |a, cx| {
             a.set_looks(true, cx);
-            a.set_face_style(Style::Pixelate, cx);
         }),
         (Category::Customise, |a, cx| {
             let mut t = a.prefs.toolbars.clone();
