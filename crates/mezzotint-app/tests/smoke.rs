@@ -1353,7 +1353,7 @@ fn sites_screenshot() {
     let Some(mut shot) = Shot::start(env(d.path(), &vars)) else {
         return;
     };
-    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    shot.act(|app, cx| app.go(Screen::Sites, cx));
     let screen = shot
         .app
         .read_with(&shot.cx, |app, _| app.downloads_view.clone())
@@ -1364,7 +1364,7 @@ fn sites_screenshot() {
     shot.cx
         .update_window(window, |_, w, cx| {
             section.update(cx, |s, cx| {
-                s.toggle(cx);
+                s.show(cx);
                 s.address.update(cx, |a, cx| a.set_value(url, w, cx));
                 s.test(cx);
             });
@@ -1419,8 +1419,9 @@ fn site_health_screenshot() {
     let section = shot.app.read_with(&shot.cx, |app, cx| {
         app.downloads_view.as_ref().unwrap().read(cx).sites.clone()
     });
+    shot.act(|app, cx| app.go(Screen::Sites, cx));
     shot.cx
-        .update(|cx| section.update(cx, mezzotint_app::sites::SitesSection::toggle));
+        .update(|cx| section.update(cx, mezzotint_app::sites::SitesSection::show));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while section.read_with(&shot.cx, |s, _| s.health.is_empty()) {
         assert!(std::time::Instant::now() < deadline, "the health rows were read");
@@ -1568,7 +1569,7 @@ fn site_editor_screenshot() {
     assert_eq!(got.title.as_deref(), Some("Album 3"), "{got:?}");
     shot.twins("site-editor");
     // Sites, an import's preview with a problem
-    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    shot.act(|app, cx| app.go(Screen::Sites, cx));
     let shared = d.path().join("shared.toml");
     std::fs::write(&shared, "format = 1\nid = \"shared\"\nname = \"Shared\"\nkind = \"site\"\nhosts = [\"example.org\"]\n\n[headers]\nreferer = \"x\"\n").unwrap();
     let section = shot.app.read_with(&shot.cx, |app, cx| {
@@ -1576,7 +1577,7 @@ fn site_editor_screenshot() {
     });
     shot.cx.update(|cx| {
         section.update(cx, |s, cx| {
-            s.toggle(cx);
+            s.show(cx);
             s.preview(shared, cx);
         });
     });

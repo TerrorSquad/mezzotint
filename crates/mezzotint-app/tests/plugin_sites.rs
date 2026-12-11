@@ -142,7 +142,7 @@ fn sites(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<Site
     let screen = view.read_with(cx, |app, _| app.downloads_view.clone()).unwrap();
     let s = screen.read_with(cx, |v, _| v.sites.clone());
     if !s.read_with(cx, |s, _| s.open) {
-        click(cx, "sites-toggle");
+        click(cx, "nav-sites");
     }
     until(cx, "the Sites list read", |cx| {
         s.read_with(cx, |s, _| s.view.as_ref().is_some_and(|v| !v.plugins.is_empty()))

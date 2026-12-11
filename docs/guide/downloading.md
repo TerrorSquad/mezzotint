@@ -16,7 +16,8 @@ finished** takes the done and failed ones off the list (their galleries stay). D
 When pictures don't arrive, the row says why in plain words ("3 not found on the site", "kept out by the site's
 robots.txt", "too small"). **Details** lists each with its reason, and **Retry** tries them again. A strip above
 the list says what needs you (a site asking for a check, downloads that found nothing, a full disk, a big download
-waiting for your yes), and the sidebar's Downloads row counts them. **Retry all** tries every failed one again.
+waiting for your yes), and the sidebar's Downloads row counts them; its **Retry all** tries every failed one again.
+How Mezzotint reads each site, and how each site's downloads went, is on [Sites](sites.md).
 
 ## Addresses
 
@@ -62,4 +63,5 @@ pictures that failed or waited, and pictures lost on disk. A picture you moved t
 **Pause everything**, the switch at the foot of the sidebar (also in the Downloads menu, the tray and the palette),
 holds every download, Find read and watched check, and is remembered after a restart. Pictures under way finish;
 nothing new starts. While it is on, the sidebar, the tray and Downloads say **Everything paused**, and waiting
-downloads say Paused. **Resume** lets them go.
+downloads say Paused. **Resume** lets them go: on Downloads it is on the banner (the sidebar's switch stays, on),
+elsewhere at the foot of the sidebar.

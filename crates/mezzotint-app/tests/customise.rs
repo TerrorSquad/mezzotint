@@ -86,10 +86,13 @@ fn sections_table() {
         sections(&s),
         [
             "nav.downloads",
+            "nav.sites",
             "nav.import",
             "nav.duplicates",
             "smart",
             "nav.trash",
+            "nav.rules",
+            "nav.plugins",
             "collections"
         ]
     );
@@ -348,7 +351,7 @@ fn toolbar_fits_full(cx: &mut TestAppContext) {
     // Downloads' bar (History, Log, Retry all, Browser button…) and the Log's (a site, Problems only, Copy)
     view.update(cx, |app, cx| app.go(Screen::Downloads, cx));
     frames(cx);
-    let ids = ["downloads-history", "downloads-log", "downloads-retry-all", "send-help"];
+    let ids = ["downloads-history", "downloads-log", "downloads-sites", "send-help"];
     all_on_screen(cx, &ids.map(String::from));
     view.update(cx, |app, cx| app.go(Screen::Log, cx));
     frames(cx);
@@ -529,13 +532,17 @@ fn sidebar_flow(cx: &mut TestAppContext) {
     on_settings(cx);
     click(cx, "sb-up-nav.duplicates");
     click(cx, "sb-up-nav.duplicates");
+    click(cx, "sb-up-nav.duplicates");
     assert_eq!(
         view.read_with(cx, |a, _| sections(&a.prefs.sidebar)),
         [
             "nav.starred",
             "nav.duplicates",
             "nav.downloads",
+            "nav.sites",
             "nav.import",
+            "nav.rules",
+            "nav.plugins",
             "collections",
             "smart"
         ]
@@ -754,14 +761,25 @@ fn sidebar_drag_starts_from_drawn_width(cx: &mut TestAppContext) {
     );
 }
 
-/// The group labels follow the owner's order: Library, Get and Tidy over their rows in the default order and in one
+/// The group labels follow the owner's order: Library, Get, Tidy and Automate over their rows in the default order and in one
 /// that keeps the groups together; none at all when the order splits a group or puts a row below the lists.
 #[test]
 fn group_labels_follow_the_order() {
     let default = sections(&SidebarPrefs::default());
     assert_eq!(
         group_labels(&default),
-        Some(vec![None, Some("Get"), None, Some("Tidy"), None, None, None]),
+        Some(vec![
+            None,
+            Some("Get"),
+            None,
+            None,
+            Some("Tidy"),
+            None,
+            Some("Automate"),
+            None,
+            None,
+            None
+        ]),
         "Starred under Library, which is drawn over Galleries"
     );
     // Trash above Duplicates and Starred hidden: still whole groups
@@ -773,6 +791,50 @@ fn group_labels_follow_the_order() {
     assert_eq!(group_labels(&["nav.trash", "nav.downloads", "nav.duplicates"]), None);
     assert_eq!(group_labels(&["nav.downloads", "nav.starred"]), None);
     assert_eq!(group_labels(&["nav.starred", "collections", "nav.trash"]), None);
+}
+
+/// Rules and Plugins are sidebar rows under Automate (review 2026-12-11 N1): each opens its screen and shows as the
+/// current row there; Customise hides each.
+#[gpui_kit::test]
+fn automate_rows(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    assert!(has(cx, "group-automate"));
+    click(cx, "nav-rules");
+    assert_eq!(screen(&view, cx), Screen::Rules);
+    assert_eq!(cx.update(|window, _| window.find("nav-rules").selected()), Some(true));
+    #[cfg(feature = "plugins")]
+    {
+        click(cx, "nav-plugins");
+        assert_eq!(screen(&view, cx), Screen::Plugins);
+        on_settings(cx);
+        click(cx, "sb-show-nav.plugins");
+        assert!(!has(cx, "nav-plugins"), "hidden");
+    }
+    on_settings(cx);
+    click(cx, "sb-show-nav.rules");
+    assert!(!has(cx, "nav-rules"), "hidden");
+}
+
+/// Sites is a sidebar row under Get, after Downloads (review 2026-12-11 L1): it opens the Sites screen and shows as
+/// the current row there; Customise hides it.
+#[gpui_kit::test]
+fn sites_row(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let (downloads, sites, import) = cx.update(|window, _| {
+        let top = |id: &'static str| window.find(id).bounds().top();
+        (top("nav-downloads"), top("nav-sites"), top("nav-import"))
+    });
+    assert!(downloads < sites && sites < import, "under Downloads, above Import");
+    click(cx, "nav-sites");
+    assert_eq!(screen(&view, cx), Screen::Sites);
+    assert_eq!(cx.update(|window, _| window.find("nav-sites").selected()), Some(true));
+    on_settings(cx);
+    click(cx, "sb-show-nav.sites");
+    assert!(!has(cx, "nav-sites"), "hidden");
 }
 
 /// Import is a sidebar row under Get (M31 decision 4): it opens the Import screen, as Import a folder does, and
@@ -1205,4 +1267,67 @@ fn sidebar_anchors_listed(cx: &mut TestAppContext) {
             "{id} is in SIDEBAR_ANCHORS but not drawn in the sidebar"
         );
     }
+}
+
+/// A sub-screen draws **Back** at its toolbar's start, to the screen above, and keeps that screen's sidebar row
+/// current (review 2026-12-11 N2, C4); a top-level screen and a gallery draw none.
+#[gpui_kit::test]
+fn back_and_you_are_here(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let current =
+        |cx: &mut VisualTestContext, id: &'static str| cx.update(|window, _| window.find(id).selected()) == Some(true);
+    // the screens under Downloads draw once the engine is up, on its own threads
+    let go = |view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, s: Screen| {
+        view.update(cx, |a, cx| a.go(s, cx));
+        for _ in 0..100 {
+            frames(cx);
+            if has(cx, "toolbar-title") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    assert!(!has(cx, "toolbar-back"), "none on Galleries");
+    // History and Log sit under Downloads
+    for sub in [Screen::History, Screen::Log] {
+        go(&view, cx, Screen::Downloads);
+        assert!(!has(cx, "toolbar-back"), "none on Downloads");
+        go(&view, cx, sub.clone());
+        assert!(current(cx, "nav-downloads"), "{sub:?} keeps Downloads current");
+        click(cx, "toolbar-back");
+        assert_eq!(screen(&view, cx), Screen::Downloads, "{sub:?}'s Back");
+    }
+    // the definition editor under Sites
+    view.update(cx, |a, cx| a.open_site_editor(String::new(), None, cx));
+    go(&view, cx, Screen::SiteEditor(None));
+    assert!(current(cx, "nav-sites"));
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Sites);
+    // a picture search from Galleries, and a gallery opened from it: Galleries stays current
+    go(&view, cx, Screen::Galleries);
+    go(&view, cx, Screen::Search("alpha".into()));
+    assert!(current(cx, "nav-galleries"));
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Galleries);
+    go(&view, cx, Screen::Gallery("alpha".into()));
+    assert!(current(cx, "nav-galleries"));
+    assert!(!has(cx, "toolbar-back"), "a gallery's bar has no room for it");
+    // Statistics from the palette, away from Settings
+    go(&view, cx, Screen::Starred);
+    cx.update(|window, cx| mezzotint_app::actions::run("library.statistics", window, cx));
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Settings);
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Starred);
+    // the rule editor goes back to the rules
+    go(&view, cx, Screen::Rules);
+    assert!(!has(cx, "toolbar-back"));
+    cx.update(|window, cx| mezzotint_app::actions::run("rules.new", window, cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, cx| a.rules_view.as_ref().unwrap().0.read(cx).editing()));
+    click(cx, "toolbar-back");
+    assert_eq!(screen(&view, cx), Screen::Rules);
+    assert!(!view.read_with(cx, |a, cx| a.rules_view.as_ref().unwrap().0.read(cx).editing()));
 }

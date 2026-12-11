@@ -795,7 +795,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     for (i, f) in list.iter().enumerate() {
         let id = SharedString::from(format!("smart-{i}"));
         let current = match f.place {
-            Place::Galleries => app.screen == Screen::SmartFolder(f.id.clone()),
+            Place::Galleries => *app.here() == Screen::SmartFolder(f.id.clone()),
             Place::Pictures => app.screen == Screen::Search(f.query.clone()),
             // Starred with its text in the box is Starred still
             Place::Starred => false,

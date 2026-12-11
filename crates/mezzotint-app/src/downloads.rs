@@ -2053,20 +2053,11 @@ impl DownloadsView {
 }
 
 impl DownloadsView {
-    /// The jobs in a boxed list, or what to do while there are none (nothing while Sites is open: the section needs
-    /// the room more than the hint does).
+    /// The jobs in a boxed list, or what to do while there are none.
     /// `room` is the column's visible height: the card is never taller, so a long list scrolls inside it (built
     /// row by row as it scrolls) while the column scrolls around it.
     fn jobs(&self, room: f32, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        if self.rows.is_empty() && self.sites.read(cx).open {
-            // one quiet line, where the first download's row (and its Watch) will be
-            return div()
-                .id("empty-downloads-short")
-                .test_support()
-                .child(chrome::meta("Nothing downloading yet.", cx))
-                .into_any_element();
-        }
         if self.rows.is_empty() {
             let paste = crate::actions::find("downloads.paste").map_or("", |d| d.label);
             let paste = chrome::action_button("empty-paste", "downloads.paste")
@@ -2167,19 +2158,6 @@ impl DownloadsView {
     }
 
     /// The toolbar's Retry all: disabled, saying why, with nothing to try again.
-    fn retry_button(&self) -> AnyElement {
-        let can_retry = self.can_retry();
-        chrome::action_button("downloads-retry-all", "downloads.retry_all")
-            .label("Retry all")
-            .outline()
-            .disabled(!can_retry)
-            .when(!can_retry, |b| {
-                b.tooltip("Nothing failed, so there is nothing to retry")
-            })
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx))
-            .into_any_element()
-    }
-
     /// Needs attention: under the toolbar, one line per kind of problem that needs the owner, each with what to do
     /// about it. Counts only (`Problems`); nothing at all while everything is fine.
     fn attention(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -2462,8 +2440,8 @@ impl Render for DownloadsView {
         let watch_hint = self.watch_hint(cx);
         let paste = crate::showme::anchor("downloads-box", self.paste_box(cx));
         let send = self.send_button(cx);
-        let retry = self.retry_button();
-        let (find, history, log) = (find_button(), history_button(), log_button());
+        // Retry all is the Needs attention strip's, shown only when something failed (review 2026-12-11 R1)
+        let (find, history, log, sites) = (find_button(), history_button(), log_button(), sites_button());
         let attention = self.attention(cx);
         let jobs = div()
             .flex_1()
@@ -2474,13 +2452,13 @@ impl Render for DownloadsView {
             .child(chrome::toolbar(
                 "Downloads",
                 None,
-                [find, history, log, retry, send],
+                [find, history, log, sites, send],
                 cx,
             ))
             .children(paused)
             .children(attention)
             .child(
-                // one scroll for the whole column: with the arrivals, Sites, jobs, Watching and Read before all
+                // one scroll for the whole column: with the arrivals, jobs, Watching and Read before all
                 // showing, each keeps its own size and the column scrolls, rather than each squeezing the others
                 div()
                     .id("downloads-column")
@@ -2499,7 +2477,6 @@ impl Render for DownloadsView {
                     .children(problem)
                     .children(notice)
                     .children(finding)
-                    .child(self.sites.clone())
                     // what is downloading comes straight under the box it was pasted into; the folders read before
                     // follow as their own list
                     .children(list)
@@ -2607,6 +2584,16 @@ fn history_button() -> AnyElement {
             .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::GoHistory), cx)),
     )
     .into_any_element()
+}
+
+/// The toolbar's **Sites**: the Sites screen, where the definitions and how each site's downloads went live (review
+/// 2026-12-11 L1: they were a section under the box).
+fn sites_button() -> AnyElement {
+    chrome::action_button("downloads-sites", "app.go_sites")
+        .label("Sites")
+        .outline()
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::GoSites), cx))
+        .into_any_element()
 }
 
 /// The toolbar's **Log**: what each download and Find read did.

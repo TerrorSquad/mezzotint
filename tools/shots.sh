@@ -139,19 +139,19 @@ shot() { away; sleep "${2:-3}"; import -window root "$out/$1-$theme$suffix.png";
 nav_galleries=(70 49)
 nav_downloads=(70 148)
 nav_settings=(181 853)
-nav_duplicates=(70 247)
+nav_duplicates=(70 282) # under Get's Downloads, Sites and Import and Tidy's label
 settings_security=(250 250) # Settings' Security page in its list on the left
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 card=(380 160)      # the first gallery card
 tile=(320 160)      # the first picture tile
 paste=(600 110)     # the Downloads address box
 download=(1188 166) # its Download button
-watch_sea=(1204 428) # the Sea and shore job's Watch (eye) button, below the Sites row
-sites=(246 213)     # the Sites row under the box, which opens the section
-site_test_address=(600 250) # its "Try an address" box
-site_test=(1240 250) # and its Test button
+watch_sea=(1204 392) # the Sea and shore job's Watch (eye) button (no Sites row above the jobs since Sites has its own screen)
+nav_sites=(70 183)  # the sidebar's Sites row, under Get's Downloads
+site_test_address=(600 80) # the Sites screen's "Try an address" box, first under its toolbar
+site_test=(1240 80) # and its Test button
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-smart_0=(100 405)   # the first smart folder's row in the sidebar, under Collections (its hint) and Smart folders
+smart_0=(100 540)   # the first smart folder's row in the sidebar, under Get's Sites, Automate's Rules and Plugins, Collections (its hint) and Smart folders
 editor_text=(580 250) # the definition editor's text
 editor_address=(1115 105) # and its Address box
 : >"$out/app.log"
@@ -212,15 +212,15 @@ for theme in light dark; do
   sleep 2
   at "${nav_downloads[@]}"
   sleep 1
-  # Sites: open the section and Test an album on the fake Piwigo site (it reads one page, never a picture), then
-  # close it again for Find
-  at "${sites[@]}"
+  # Sites: its screen, and a Test of an album on the fake Piwigo site (it reads one page, never a picture), then
+  # back to Downloads for Find
+  at "${nav_sites[@]}"
   sleep 1
   at "${site_test_address[@]}"
   xdotool type --delay 20 "$family/index.php?/category/5"
   at "${site_test[@]}"
   shot sites 4
-  at "${sites[@]}"
+  at "${nav_downloads[@]}"
   sleep 1
   # Find its galleries: an organizer address; the read is over once the folder file says it went through every page
   at "${paste[@]}"

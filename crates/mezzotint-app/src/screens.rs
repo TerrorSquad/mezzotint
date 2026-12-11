@@ -301,7 +301,11 @@ pub(crate) fn help_links(encryption: bool) -> AnyElement {
 pub const LIBRARY_IS: &str = "A library is a folder where Mezzotint keeps your galleries and pictures. Start a new one in \
                               the folder below, or open one you already have.";
 
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the screen's state, as `MezzotintApp` holds it
+#[allow(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    clippy::fn_params_excessive_bools
+)] // the screen's state, as `MezzotintApp` holds it
 pub fn key_needed(
     data_dir: &Path,
     state: KeyState,
@@ -317,10 +321,22 @@ pub fn key_needed(
     places_shown: bool,
     // **Lost the key?** is open, and whether this library's keychain entry exists
     lost: Option<bool>,
+    // **Remember on this computer** is ticked
+    remember: bool,
     cx: &mut Context<MezzotintApp>,
 ) -> AnyElement {
     if let Some(cause) = after_lock {
-        return locked(input, label, has_passphrase, said, busy, cause, cx);
+        return locked(
+            input,
+            label,
+            has_passphrase,
+            said,
+            busy,
+            cause,
+            lost.is_some(),
+            remember,
+            cx,
+        );
     }
     let lead = if label == crate::app::PASSPHRASE_PLACEHOLDER {
         KEY_LEAD
@@ -345,16 +361,13 @@ pub fn key_needed(
             .child(s)
             .into_any_element()
     }));
+    children.push(remember_box(remember, cx));
     children.push(chrome::button_row(vec![
         // the way out when this isn't the library wanted, or its key is gone: another folder, as Switch library…
         chrome::button("key-open-other", crate::qa::Kind::Button)
             .label("Open another folder\u{2026}")
             .ghost()
             .on_click(cx.listener(|app, _, _, cx| app.choose_folder(cx))),
-        chrome::button("save-keychain", crate::qa::Kind::Button)
-            .label("Save in keychain")
-            .outline()
-            .on_click(cx.listener(|app, _, window, cx| app.save_in_keychain(window, cx))),
         chrome::button("try-again", crate::qa::Kind::Button)
             // what it does, typed key or not: a first visit has tried nothing yet (review 2026-12-02)
             .label("Open")
@@ -416,11 +429,12 @@ pub fn key_needed(
                 .child(chrome::text(LOST_KEY))
                 .child(chrome::text(LOST_KEY_WHERE))
                 .children(in_keychain.then(|| chrome::meta(IN_KEYCHAIN, cx)))
+                // its own width on the card's spine, in danger's colour (review 2026-12-11 L5)
                 .child(
-                    div().child(
+                    div().flex().child(
                         chrome::button("key-lost-delete", crate::qa::Kind::Button)
                             .label("Delete this library\u{2026}")
-                            .outline()
+                            .danger()
                             .small()
                             .on_click(cx.listener(|app, _, window, cx| app.open_key_lost(window, cx))),
                     ),
@@ -439,10 +453,26 @@ pub const LOST_KEY: &str = "Without its passphrase or recovery key nothing in th
 pub const LOST_KEY_WHERE: &str = "Before you give up, look where the recovery key might still be: the keychain on \
                                   another computer you used Mezzotint on, a .env file in a backup, a password \
                                   manager, or wherever you saved it when you encrypted the library.";
+/// Locked's **Lost the key?** ends here: deleting is offered only at a start nothing opened, never after a lock (ADR
+/// 0028 amended 2026-12-22), so a library locked a moment ago never looks lost.
+pub const LOST_KEY_LOCKED: &str = "If it's gone for good, quit Mezzotint and start it again: when nothing opens the \
+                                   library at the start, Key needed offers Delete this library\u{2026}.";
 /// Said under **Lost the key?** when this library's own keychain entry exists: the key is there but wrong.
 pub const IN_KEYCHAIN: &str = "Your keychain has an entry for this library; it didn't open it.";
 
-/// A ghost toggle with a chevron that shows or hides what is under it (Key needed's two).
+/// **Remember on this computer**: Open or Unlock saves the key in the keychain first (review 2026-12-11 K4: a box
+/// over the one primary button, as Encrypt has it, not a second button beside it).
+fn remember_box(remember: bool, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    crate::qa::note(&"remember-key".into(), crate::qa::Kind::Toggle, None);
+    gpui_kit::component::checkbox::Checkbox::new("remember-key")
+        .checked(remember)
+        .label("Remember on this computer")
+        .on_click(cx.listener(|app, _: &bool, _, cx| app.toggle_remember_key(cx)))
+        .into_any_element()
+}
+
+/// A ghost toggle with a chevron that shows or hides what is under it (Key needed's two, Locked's one), on the card's
+/// leading edge (review 2026-12-11 L5).
 fn disclosure(
     id: &'static str,
     label: &'static str,
@@ -450,16 +480,20 @@ fn disclosure(
     toggle: fn(&mut MezzotintApp, &mut Context<MezzotintApp>),
     cx: &mut Context<MezzotintApp>,
 ) -> AnyElement {
-    chrome::button(id, crate::qa::Kind::Toggle)
-        .label(label)
-        .icon(if open {
-            IconName::ChevronDown
-        } else {
-            IconName::ChevronRight
-        })
-        .ghost()
-        .small()
-        .on_click(cx.listener(move |app, _, _, cx| toggle(app, cx)))
+    div()
+        .flex()
+        .child(
+            chrome::button(id, crate::qa::Kind::Toggle)
+                .label(label)
+                .icon(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .ghost()
+                .small()
+                .on_click(cx.listener(move |app, _, _, cx| toggle(app, cx))),
+        )
         .into_any_element()
 }
 
@@ -527,7 +561,9 @@ pub fn locked_says(said: SharedString) -> SharedString {
 pub const FORGOT_PASSPHRASE: &str = "Forgot your passphrase? Use the recovery key instead.";
 
 /// Key needed after an auto-lock: the key field and Unlock, and nothing of the library (no names, no counts). Only a
-/// typed key, or the keychain item the OS checks the person for first, opens it again.
+/// typed key, or the keychain item the OS checks the person for first, opens it again. **Lost the key?** says where
+/// it may be and how a start offers the delete, never the delete itself (review 2026-12-11 M1).
+#[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)] // the card's state, as `MezzotintApp` holds it
 fn locked(
     input: &Entity<InputState>,
     label: &'static str,
@@ -535,6 +571,8 @@ fn locked(
     said: Option<SharedString>,
     busy: bool,
     cause: crate::lock::LockCause,
+    lost: bool,
+    remember: bool,
     cx: &mut Context<MezzotintApp>,
 ) -> AnyElement {
     let said = said.map(locked_says);
@@ -580,7 +618,29 @@ fn locked(
             .loading(busy)
             .on_click(cx.listener(|app, _, window, cx| app.unlock(window, cx))),
     );
+    children.push(remember_box(remember, cx));
     children.push(chrome::button_row(buttons));
+    children.push(disclosure(
+        "key-lost",
+        "Lost the key?",
+        lost,
+        MezzotintApp::toggle_key_lost,
+        cx,
+    ));
+    if lost {
+        children.push(
+            div()
+                .id("key-lost-text")
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(chrome::text(LOST_KEY))
+                .child(chrome::text(LOST_KEY_WHERE))
+                .child(chrome::meta(LOST_KEY_LOCKED, cx))
+                .test_support()
+                .into_any_element(),
+        );
+    }
     chrome::centred_card(IconName::Lock, "Locked", children, cx)
 }
 

@@ -511,17 +511,16 @@ fn job_status_icons(cx: &mut TestAppContext) {
     assert_eq!(StatusIcon::of(&partial).name(), "problems");
 }
 
-/// With the Sites section open in a short window, the jobs card still shows at least one whole row and the Sites list
-/// keeps its height: the Downloads column scrolls rather than squeezing either (the window smoke showed the card
-/// squeezed to half a row, then the list to 90 px).
+/// Sites is its own screen (review 2026-12-11 L1): Downloads draws none of its controls, and its toolbar's **Sites**
+/// goes there, where the Test and the list show. The toolbar's Retry all went too (R1): Needs attention has the one.
 #[gpui_kit::test]
-fn open_sites_leave_a_whole_job_row(cx: &mut TestAppContext) {
+fn sites_left_downloads(cx: &mut TestAppContext) {
     let (_f, view, cx) = rows_in_every_state(cx);
-    // short: the room the smoke's window had left once Watching and Read before took theirs
-    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1280.), gpui_kit::px(500.)));
-    let sites = screen(&view, cx).read_with(cx, |v, _| v.sites.clone());
-    sites.update(cx, mezzotint_app::sites::SitesSection::toggle);
-    // the list is read on the background
+    frame(cx);
+    assert!(cx.debug_bounds("site-test-address").is_none(), "no Sites on Downloads");
+    assert!(!cx.update(|window, _| window.try_find("downloads-retry-all").is_some()));
+    click(cx, "downloads-sites");
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Sites);
     for _ in 0..50 {
         frame(cx);
         if cx.debug_bounds("site-summary-4").is_some() {
@@ -529,18 +528,13 @@ fn open_sites_leave_a_whole_job_row(cx: &mut TestAppContext) {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert!(cx.debug_bounds("site-test-address").is_some(), "the section is open");
-    let row = cx.update(|_, cx| {
-        mezzotint_app::downloads::row_height(&mezzotint_app::look::current(cx).metrics(), cx.theme().font_size)
-    });
-    let card = cx.debug_bounds("jobs-card").unwrap().size.height;
-    assert!(f32::from(card) >= row, "card {card:?}, a row {row}");
-    // nor is the Sites list squeezed into a box of its own: the whole column scrolls instead
-    let body = cx.debug_bounds("sites-body").unwrap();
-    let last = cx.debug_bounds("site-summary-4").unwrap();
     assert!(
-        last.bottom() <= body.bottom(),
-        "the list scrolls inside its section: {last:?} in {body:?}"
+        cx.debug_bounds("site-test-address").is_some(),
+        "the Test, first on Sites"
+    );
+    assert!(
+        cx.debug_bounds("site-summary-4").is_some(),
+        "and the list, read when the screen shows"
     );
 }
 
@@ -1313,10 +1307,10 @@ fn needs_attention_opens_sign_ins(cx: &mut TestAppContext) {
     assert_eq!(page, mezzotint_app::settings::Category::SignIns);
 }
 
-/// Retry all, from the strip and from the toolbar, asks for the failed picture again and says so; with nothing to
-/// retry the toolbar's button is disabled, the palette leaves it out and the strip is gone.
+/// Retry all, from the strip, asks for the failed picture again and says so; the palette's too. With nothing to retry
+/// the palette leaves it out and the strip is gone. The toolbar has none (review 2026-12-11 R1).
 #[gpui_kit::test]
-fn retry_all_from_strip_and_toolbar(cx: &mut TestAppContext) {
+fn retry_all_from_strip_and_palette(cx: &mut TestAppContext) {
     let f = fixture(&json!({}));
     let (view, cx) = open(cx, &f);
     let available = |cx: &mut VisualTestContext| {
@@ -1346,9 +1340,9 @@ fn retry_all_from_strip_and_toolbar(cx: &mut TestAppContext) {
     let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
     assert_eq!(toast.as_deref(), Some("Retrying 1 download"));
     let before = hits();
-    click(cx, "downloads-retry-all");
+    assert!(cx.update(|window, cx| mezzotint_app::actions::run("downloads.retry_all", window, cx)));
     idle(&view, cx);
-    assert!(hits() > before, "the toolbar's too");
+    assert!(hits() > before, "the palette's too");
 }
 
 /// A wheel over the box with more addresses than it shows scrolls the box, never the screen around it; a box whose
@@ -1365,10 +1359,6 @@ fn wheel_over_the_box_scrolls_only_the_box(cx: &mut TestAppContext) {
         (0..30).map(|i| job(&format!("r{i}"), JobStatus::Done)).collect(),
     );
     let v = screen(&view, cx);
-    let sites = v.read_with(cx, |v, _| v.sites.clone());
-    if !sites.read_with(cx, |s, _| s.open) {
-        sites.update(cx, mezzotint_app::sites::SitesSection::toggle);
-    }
     // a box whose lines all show leaves the wheel to the screen
     paste(&view, cx, "https://example.org/g/1");
     frame(cx);

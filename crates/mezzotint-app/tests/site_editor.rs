@@ -117,7 +117,7 @@ fn section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<Si
 }
 
 fn open_section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<SitesSection> {
-    click(cx, "sites-toggle");
+    click(cx, "nav-sites");
     section(view, cx)
 }
 
@@ -226,7 +226,7 @@ fn editor_flow(cx: &mut TestAppContext) {
     );
     // saved: leaving doesn't ask, and the Sites list shows it
     click(cx, "editor-close");
-    assert_eq!(screen(&view, cx), Screen::Downloads);
+    assert_eq!(screen(&view, cx), Screen::Sites);
     let s = section(&view, cx);
     frame(cx);
     let defs = s.read_with(cx, |s, _| s.view.clone().unwrap().defs);
@@ -314,7 +314,7 @@ fn unsaved_leave_asks(cx: &mut TestAppContext) {
     let e = editor(&view, cx);
     // the template untouched: nothing to lose, so no ask
     click(cx, "editor-close");
-    assert_eq!(screen(&view, cx), Screen::Downloads);
+    assert_eq!(screen(&view, cx), Screen::Sites);
     click(cx, "sites-new");
     let e2 = editor(&view, cx);
     assert!(e != e2, "a new editor each time");
@@ -333,7 +333,7 @@ fn unsaved_leave_asks(cx: &mut TestAppContext) {
     frame(cx);
     assert!(shown(cx, "editor-leave-ask"), "Esc asks too");
     click(cx, "editor-leave");
-    assert_eq!(screen(&view, cx), Screen::Downloads, "Leave goes where Esc was going");
+    assert_eq!(screen(&view, cx), Screen::Sites, "Leave goes where Esc was going");
     assert!(view.read_with(cx, |app, _| app.site_editor.is_none()));
     assert_eq!(files(&sites_dir(&f)), Vec::<String>::new(), "nothing written");
 }
@@ -480,7 +480,7 @@ fn editor_actions_dispatch(cx: &mut TestAppContext) {
     view.update(cx, |app, cx| app.go(Screen::Galleries, cx));
     frame(cx);
     assert!(run("sites.import", cx));
-    assert_eq!(screen(&view, cx), Screen::Downloads);
+    assert_eq!(screen(&view, cx), Screen::Sites);
     let shared = f.d.path().join("shared.toml");
     std::fs::write(&shared, ALBUM).unwrap();
     answer_picker(cx, shared);
@@ -497,7 +497,7 @@ fn editor_actions_dispatch(cx: &mut TestAppContext) {
     assert!(run("editor.save", cx));
     assert_eq!(files(&sites_dir(&f)), ["album-html.toml"]);
     assert!(run("editor.close", cx));
-    assert_eq!(screen(&view, cx), Screen::Downloads);
+    assert_eq!(screen(&view, cx), Screen::Sites);
     assert!(!run("editor.save", cx), "only in the editor");
 }
 

@@ -51,6 +51,7 @@ about.check_updates
 about.release_notes
 app.palette
 app.go_trash
+app.go_sites
 app.go_history
 history.clear
 app.go_log

@@ -39,16 +39,6 @@ const BURIED_OK: &[(&str, &str)] = &[
         "Settings › About is 2 clicks from anywhere (the gear, then About), but a Settings category row names no \
          action, so the walk can't credit it; the palette has it too",
     ),
-    (
-        "rules.new",
-        "a rule is made on the Rules screen, beside the rules there already: 3 from Galleries (More › Rules › New \
-         rule…), one more from elsewhere, and the palette runs it from anywhere",
-    ),
-    (
-        "plugins.install",
-        "plugins are installed on the Plugins screen, beside what is installed: 3 from Galleries (More › Plugins › \
-         Install…), one more from elsewhere, and the palette runs it from anywhere",
-    ),
 ];
 
 /// The routes each kind of screen is measured from.
@@ -426,13 +416,6 @@ fn key_now(w: &mut World, last: Option<&str>) -> String {
         (a.privacy_open, format!("{}{compare}", page.unwrap_or_default()), menu)
     });
     let page = if menu { format!("{page} viewer-menu") } else { page };
-    // Downloads' Sites section, open or folded
-    let sites = w.view.read_with(w.cx, |a, cx| {
-        a.downloads_view
-            .as_ref()
-            .is_some_and(|d| a.screen == Screen::Downloads && d.read(cx).sites.read(cx).open)
-    });
-    let page = if sites { format!("{page} sites") } else { page };
     let privacy = if privacy { " privacy" } else { "" };
     match last {
         Some(id) if place.overlays.contains(&"menu") => format!("{place:?}{privacy}{page} via {id}"),
@@ -518,16 +501,6 @@ impl Graph<'_, '_> {
                 a.set_sidebar(back, cx);
             }
         });
-        // Downloads' Sites section opened by a step stays open in its view: folded again, or every later stand on
-        // Downloads lands on "sites" and what is reached from there (the ☰ menu's rows) is never visited
-        let sites = self.w.view.read_with(self.w.cx, |a, cx| {
-            a.downloads_view.as_ref().map(|d| d.read(cx).sites.clone())
-        });
-        if let Some(sites) = sites
-            && sites.read_with(self.w.cx, |s, _| s.open)
-        {
-            sites.update(self.w.cx, mezzotint_app::sites::SitesSection::toggle);
-        }
         let (galleries, pictures) = self
             .w
             .view
@@ -1036,6 +1009,21 @@ fn buried_groups_cover_every_route() {
     }
 }
 
+/// Galleries' More menu's row labels, the menu left open.
+fn more_rows(w: &mut World) -> Vec<String> {
+    let more = everything(w.cx)
+        .into_iter()
+        .find(|c| show(c) == "galleries-more")
+        .unwrap();
+    w.click(&more);
+    frames(w.cx);
+    everything(w.cx)
+        .into_iter()
+        .filter(|c| c.kind == Kind::MenuItem)
+        .filter_map(|c| c.label)
+        .collect()
+}
+
 /// Every action is within `N` clicks (or `N - 1` and its key) of each screen it applies to where the fixture makes
 /// it available, unless `BURIED_OK` says why it isn't: the actions whose routes are `group`'s.
 fn buried(cx: &mut TestAppContext, name: &str) {
@@ -1186,37 +1174,51 @@ fn chooser_closes_with_esc(cx: &mut TestAppContext) {
     }
 }
 
-/// Every row of Galleries' More menu runs: Rules, Plugins, Import from… and Export to… were greyed out (the grid's
-/// `available` didn't know them), so the menu offered them and a click did nothing.
+/// Every row of Galleries' More menu runs: Import from… and Export to… were greyed out (the grid's `available` didn't
+/// know them), so the menu offered them and a click did nothing. Rules and Plugins left the menu for the sidebar's
+/// Automate rows (review 2026-12-11 N1): each row there lands on its screen.
 #[gpui_kit::test]
 fn galleries_more_rows_run(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut w = open_world(cx, dir.path(), None);
     let r = routes();
     // with no plugin that imports, More's one Import row is Import a folder (Import from… stands in once one does)
-    let mut rows = vec![("Rules", Some("rules")), ("Import a folder", Some("import"))];
+    let mut rows = vec![("Rules", Some("rules"))];
     if cfg!(feature = "plugins") {
         rows.push(("Plugins", Some("plugins")));
     }
     for (row, screen) in rows {
         w.enter(&r["galleries"]);
-        let more = everything(w.cx)
+        assert!(
+            !more_rows(&mut w).iter().any(|l| l == row),
+            "{row} left Galleries' More menu"
+        );
+        w.press("escape");
+        let nav = everything(w.cx)
             .into_iter()
-            .find(|c| show(c) == "galleries-more")
-            .unwrap();
-        w.click(&more);
+            .find(|c| c.kind == Kind::Navigates && c.label.as_deref() == Some(row))
+            .unwrap_or_else(|| panic!("{row} not in the sidebar"));
+        w.click(&nav);
         frames(w.cx);
-        let c = everything(w.cx)
-            .into_iter()
-            .find(|c| c.kind == Kind::MenuItem && c.label.as_deref() == Some(row))
-            .unwrap_or_else(|| panic!("{row} not in More"));
-        w.click(&c);
-        frames(w.cx);
-        w.answer_prompts();
-        let place = w.place();
-        assert!(!place.overlays.contains(&"menu"), "{row} did nothing: {place:?}");
-        if let Some(screen) = screen {
-            assert_eq!(place.screen, screen, "{row}");
-        }
+        assert_eq!(w.place().screen, screen.unwrap(), "{row}");
     }
+    // Import a folder stays in More
+    let row = "Import a folder";
+    w.enter(&r["galleries"]);
+    let more = everything(w.cx)
+        .into_iter()
+        .find(|c| show(c) == "galleries-more")
+        .unwrap();
+    w.click(&more);
+    frames(w.cx);
+    let c = everything(w.cx)
+        .into_iter()
+        .find(|c| c.kind == Kind::MenuItem && c.label.as_deref() == Some(row))
+        .unwrap_or_else(|| panic!("{row} not in More"));
+    w.click(&c);
+    frames(w.cx);
+    w.answer_prompts();
+    let place = w.place();
+    assert!(!place.overlays.contains(&"menu"), "{row} did nothing: {place:?}");
+    assert_eq!(place.screen, "import", "{row}");
 }

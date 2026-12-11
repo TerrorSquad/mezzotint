@@ -62,11 +62,11 @@ keys = 0
 clicks = 2
 keys = 1
 
-# install-plugin: the Plugins screen from the palette; the directory's tab is gone while it is off (Install from
-# file… opens a picker the harness doesn't answer).
+# install-plugin: the Plugins screen from the sidebar's Automate row (review 2026-12-11 N1; it was the palette's 3
+# keys); the directory's tab is gone while it is off (Install from file… opens a picker the harness doesn't answer).
 [install-plugin]
-clicks = 0
-keys = 3
+clicks = 1
+keys = 0
 
 # linux-menu (M31 T7): F10 opens the ☰ menu, then View and Zoom in.
 [linux-menu]
@@ -84,9 +84,10 @@ keys = 4
 clicks = 1
 keys = 5
 
+# make-rule: the Rules screen from the sidebar's Automate row (review 2026-12-11 N1; it was the palette's 3 keys).
 [make-rule]
-clicks = 1
-keys = 3
+clicks = 2
+keys = 0
 
 [rate-picture]
 clicks = 2

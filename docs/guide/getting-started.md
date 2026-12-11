@@ -37,10 +37,15 @@ A new library isn't encrypted. While Galleries is empty it offers to encrypt it:
 
 ## Getting around
 
-The sidebar takes you round: **Galleries** (every gallery), **Starred** (every starred picture), **Downloads**
-(paste gallery addresses), **Import**, **Duplicates**, **Trash** and **Settings**. Privacy, Help and **Find
+The sidebar takes you round: **Galleries** (every gallery), **Starred** (every starred picture), **Downloads** (paste
+gallery addresses), **Sites** (how each site is read), **Import**, **Duplicates**, **Trash**, **Rules** and **Plugins**
+(under Automate) and **Settings**. Settings › Customise hides the rows you don't use. Privacy, Help and **Find
 anything** sit at its foot. **Find anything** (Ctrl+K) finds an action, a gallery or a setting by typing: see
 [Keyboard](keyboard.md).
+
+A screen opened from another (History and Log from Downloads, a picture search, the definition editor, a rule being
+edited, Statistics from **Find anything**) has a **Back** arrow at the start of its toolbar, and the sidebar keeps the
+row it came from highlighted.
 
 On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button at the foot
 of the sidebar, or F10.

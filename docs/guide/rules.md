@@ -1,6 +1,6 @@
 # Rules
 
-**Rules** (the More menu on Galleries, or the palette) do the same thing to every gallery that arrives: add tags,
+**Rules** (in the sidebar under Automate, or the palette) do the same thing to every gallery that arrives: add tags,
 rate it, give it a colour label, add it to a collection, mark it safe, hide it, or run a plugin's action. No rule
 deletes or moves anything to the Trash.
 

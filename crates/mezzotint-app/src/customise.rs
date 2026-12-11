@@ -210,9 +210,14 @@ pub fn drawn_width(saved: f32, window_rem: f32) -> f32 {
 pub const SECTIONS: &[&str] = &[
     "nav.starred",
     "nav.downloads",
+    // its own screen since the review of 2026-12-11 (L1): a section of Downloads before
+    "nav.sites",
     "nav.import",
     "nav.duplicates",
     "nav.trash",
+    // Automate (review 2026-12-11 N1): whole screens that had no home but Galleries' … menu
+    "nav.rules",
+    "nav.plugins",
     // "searches" (Saved searches) was here until they became smart folders: a saved order or hidden list naming it
     // is read as not naming it
     "collections",
@@ -275,14 +280,15 @@ pub fn sections(s: &SidebarPrefs) -> Vec<&'static str> {
     all_sections(s).into_iter().filter(|id| s.shows(id)).collect()
 }
 
-/// The small label a sidebar row is grouped under: Library (Galleries, Starred), Get (Downloads, Import), Tidy
-/// (Duplicates, Trash). The lists below them have headings of their own.
+/// The small label a sidebar row is grouped under: Library (Galleries, Starred), Get (Downloads, Sites, Import), Tidy
+/// (Duplicates, Trash), Automate (Rules, Plugins). The lists below them have headings of their own.
 #[must_use]
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
         "nav.starred" => Some("Library"),
-        "nav.downloads" | "nav.import" => Some("Get"),
+        "nav.downloads" | "nav.sites" | "nav.import" => Some("Get"),
         "nav.duplicates" | "nav.trash" => Some("Tidy"),
+        "nav.rules" | "nav.plugins" => Some("Automate"),
         _ => None,
     }
 }
@@ -316,12 +322,19 @@ pub fn group_labels(shown: &[&str]) -> Option<Vec<Option<&'static str>>> {
     Some(out)
 }
 
+/// `SECTIONS` this build draws: Plugins only with the plugin host.
+fn known_sections() -> impl Iterator<Item = &'static &'static str> {
+    SECTIONS
+        .iter()
+        .filter(|id| cfg!(feature = "plugins") || **id != "nav.plugins")
+}
+
 /// Every section in the saved order, hidden ones included (Settings lists them all).
 #[must_use]
 pub fn all_sections(s: &SidebarPrefs) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
     for id in &s.order {
-        if let Some(known) = SECTIONS.iter().find(|k| **k == id)
+        if let Some(known) = known_sections().find(|k| **k == id)
             && !out.contains(known)
         {
             out.push(known);
@@ -330,7 +343,7 @@ pub fn all_sections(s: &SidebarPrefs) -> Vec<&'static str> {
     // one the save doesn't name (a row added since, as Import was) goes in after the row it follows by default, so
     // a saved order keeps its groups; one with no such row goes first
     for (i, known) in SECTIONS.iter().enumerate() {
-        if out.contains(known) {
+        if out.contains(known) || !known_sections().any(|k| k == known) {
             continue;
         }
         let at = SECTIONS[..i]
@@ -664,9 +677,12 @@ fn section_label(id: &str) -> &'static str {
     match id {
         "nav.starred" => "Starred",
         "nav.downloads" => "Downloads",
+        "nav.sites" => "Sites",
         "nav.import" => "Import",
         "nav.trash" => "Trash",
         "nav.duplicates" => "Duplicates",
+        "nav.rules" => "Rules",
+        "nav.plugins" => "Plugins",
         "collections" => "Collections",
         _ => "Smart folders",
     }

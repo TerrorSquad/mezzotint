@@ -346,7 +346,8 @@ fn locked_screen_shows_nothing_of_the_library(cx: &mut TestAppContext) {
     cx.update(|window, _| {
         assert!(window.try_find("sidebar").is_none(), "no sidebar");
         assert!(window.try_find("gallery-card").is_none());
-        assert!(window.try_find("save-keychain").is_none() && window.try_find("try-again").is_none());
+        assert!(window.try_find("try-again").is_none());
+        assert!(window.try_find("remember-key").is_some());
         for e in window.elements() {
             let label = e.label().unwrap_or_default();
             assert!(!label.contains("alpha") && !label.contains("beta"), "{label}");
@@ -584,4 +585,47 @@ fn manual_lock_words_and_return_unlocks(cx: &mut TestAppContext) {
     settle(&view, cx);
     assert!(!locked(&view, cx), "Return unlocked");
     assert!(view.read_with(cx, |app, _| app.library.is_some()));
+}
+
+/// Locked's **Lost the key?** says where the key may be and how a start offers the delete, never the delete itself
+/// (ADR 0028 amended 2026-12-22; review 2026-12-11 M1).
+#[gpui_kit::test]
+fn locked_lost_the_key_never_deletes(cx: &mut TestAppContext) {
+    let f = fixture(Some(K1));
+    let (view, cx) = open(cx, &f, true);
+    lock(&view, cx);
+    frames(cx);
+    cx.update(|window, cx| window.click("key-lost", cx));
+    frames(cx);
+    cx.update(|window, _| {
+        assert!(window.try_find("key-lost-text").is_some());
+        assert!(window.try_find("key-lost-delete").is_none(), "no delete after a lock");
+    });
+}
+
+/// **Remember on this computer** ticked on Locked: Unlock saves the typed key in the keychain as it opens; unticked,
+/// it saves nothing.
+#[gpui_kit::test]
+fn locked_remember_saves_the_key(cx: &mut TestAppContext) {
+    let chain = mezzotint_app::app::MemoryKeychain::default();
+    let saved = chain.0.clone();
+    cx.update(|cx| cx.set_global(chain));
+    let f = fixture(Some(K1));
+    let (view, cx) = open(cx, &f, true);
+    lock(&view, cx);
+    frames(cx);
+    type_and_unlock(&view, cx, K1);
+    settle(&view, cx);
+    assert!(!locked(&view, cx), "opened");
+    assert!(saved.lock().unwrap().is_empty(), "unticked: nothing saved");
+    lock(&view, cx);
+    frames(cx);
+    cx.update(|window, cx| window.click("remember-key", cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.remember_key));
+    type_and_unlock(&view, cx, K1);
+    settle(&view, cx);
+    assert!(!locked(&view, cx), "opened");
+    let values: Vec<Vec<u8>> = saved.lock().unwrap().values().map(|v| v.to_vec()).collect();
+    assert_eq!(values, [K1.as_bytes().to_vec()], "the key, saved");
 }

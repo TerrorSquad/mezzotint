@@ -78,10 +78,10 @@ const VERBS: &[&str] = &[
     "Add", "Apply", "Back", "Blur", "Cancel", "Change", "Check", "Choose", "Clear", "Close", "Collapse", "Compare",
     "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Export", "Fade", "Fetch", "Find",
     "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge", "Move",
-    "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Remove", "Rename", "Repair", "Reset",
-    "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select", "Send", "Set",
-    "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test", "Tick", "Turn",
-    "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
+    "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove", "Rename", "Repair",
+    "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select", "Send",
+    "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test", "Tick",
+    "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
 ];
 
 /// Buttons and rows that keep a noun: places the sidebar and menus go to, on/off modes named by the state they turn
@@ -95,6 +95,7 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Trash", "a place"),
     ("History", "a place"),
     ("Log", "a place"),
+    ("Sites", "a place"),
     ("Duplicates", "a place"),
     ("Statistics", "a place"),
     ("Rules", "a place"),
@@ -104,6 +105,10 @@ const NOUN_OK: &[(&str, &str)] = &[
     (
         "Browser button…",
         "opens the card about the browser bookmark that sends pages to Mezzotint",
+    ),
+    (
+        "How to write one",
+        "the guide's page on writing a site definition, beside the line that says where they go",
     ),
     ("Filter", "on/off: the filter bar"),
     ("More", "a menu button"),
@@ -245,10 +250,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("action:rules.", "rules", "the Rules screen's own actions"),
     ("control:rules:", "rule", "the Rules screen"),
     ("control:rules:", "rules", "the Rules screen"),
+    // the sidebar row that opens the Rules screen, drawn beside every screen (a leading `*` matches the place's end)
     (
-        "control:galleries-more:MenuItem:Name(\"menu:Rules\")",
+        "*:Navigates:Name(\"nav-rules\")",
         "rules",
-        "the row that opens the Rules screen",
+        "the sidebar row that opens the Rules screen",
     ),
     // the plugin directory is a list of plugins online, not a folder
     ("action:plugins.", "directory", "the plugin directory"),
@@ -328,9 +334,12 @@ fn texts(cx: &mut TestAppContext) -> Vec<Text> {
 }
 
 fn allowed(place: &str, word: &str) -> bool {
-    ALLOWED
-        .iter()
-        .any(|&(p, w, _)| place.starts_with(p) && w.eq_ignore_ascii_case(word))
+    ALLOWED.iter().any(|&(p, w, _)| {
+        let at = p
+            .strip_prefix('*')
+            .map_or_else(|| place.starts_with(p), |end| place.ends_with(end));
+        at && w.eq_ignore_ascii_case(word)
+    })
 }
 
 fn report(rule: &str, mut found: Vec<String>) {

@@ -55,6 +55,7 @@ fn needs(screen: &Screen) -> Needs {
         | Screen::Play(_)
         | Screen::Search(_)
         | Screen::Downloads
+        | Screen::Sites
         | Screen::Settings
         | Screen::Trash
         | Screen::History
@@ -78,6 +79,7 @@ fn library_routes() -> Vec<Screen> {
         Screen::Play(PlaySource::All),
         Screen::Search("alpha".into()),
         Screen::Downloads,
+        Screen::Sites,
         Screen::Settings,
         Screen::Trash,
         Screen::History,
@@ -271,7 +273,7 @@ fn controls_listed_on_galleries(cx: &mut TestAppContext) {
         rows.iter().all(|r| r.action.is_some() && r.bounds.is_some()),
         "{rows:#?}"
     );
-    assert!(rows.iter().any(|r| r.action == Some("rules.open")), "{rows:#?}");
+    assert!(rows.iter().any(|r| r.action == Some("library.surprise")), "{rows:#?}");
 }
 
 /// No two controls drawn in one frame share an id: the walks' `where <id>`, the crawler and UI tests find a control

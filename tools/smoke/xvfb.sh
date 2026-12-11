@@ -117,7 +117,7 @@ shot() { sleep "${2:-3}"; import -window root "$out/$1"; }
 # Where things are in the 1280x800 window: the sidebar is 14.5 rem at the 14 px rem (203 px), each screen's
 # toolbar 48 px tall, the grids below it. Galleries, Downloads and Settings are reached by their keys (Ctrl+1, Ctrl+3,
 # Ctrl+,) and Hide again, Safe mode, Start over and the tours from the palette, so the sidebar's rows can move; the
-# sidebar's rows under their Library, Get and Tidy labels, its foot two rows (Find anything, then the ☰, Privacy,
+# sidebar's rows under their Library, Get, Tidy and Automate labels (each label about 29 px, each row 35), its foot two rows (Find anything, then the ☰, Privacy,
 # Hide now, ? and the gear), with Safe mode's or a reveal's row above it while on
 card=(380 150)      # the first gallery card
 tile=(310 150)      # the first picture tile
@@ -125,17 +125,17 @@ tile2=(480 150)     # the second
 next_arrow=(1255 400) # the viewer's arrow to the next picture: its 40 px button at the stage's right, halfway down
 paste=(600 130)     # the Downloads address box (inside it with or without the Needs attention strip)
 download=(1205 166) # its Download button
-job_watch=(1121 300) # the first job row's Watch (bell) button, left of Show log, below the Sites row
-sites=(246 282)     # the Sites row under the box (below the Needs attention strip and the Find line by then), which opens it
-site_test_address=(600 319) # its "Try an address" box
-site_test=(1240 319) # and its Test button
-nav_duplicates=(70 247) # under Get's Downloads and Import and Tidy's label
+job_watch=(1121 264) # the first job row's Watch (bell) button, left of Show log (Sites left the column for its own screen)
+nav_sites=(70 183)  # the sidebar's Sites row, under Get's Downloads
+site_test_address=(600 80) # the Sites screen's "Try an address" box, first under its toolbar
+site_test=(1240 80) # and its Test button
+nav_duplicates=(70 282) # under Get's Downloads, Sites and Import and Tidy's label
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
 search_save=(973 23) # Galleries' Save (the bookmark) beside the search, left of the sort
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-collection_new=(179 317) # the + beside Collections, under Tidy's Duplicates and Trash
-collection_0=(100 346) # the first collection's row
+collection_new=(179 452) # the + beside Collections, under Tidy's Duplicates and Trash and Automate's Rules and Plugins
+collection_0=(100 481) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
 galleries_more=(1255 24) # Galleries' More (the … button), last on its toolbar
@@ -146,9 +146,12 @@ lock_5=(850 372)    # Settings > Security > Lock after > 5 min, under the Securi
 # Recovery key rows are taller (Lock after 40 px lower), and both key cards carry Use the recovery key under the
 # field (Locked 13 px taller, Key needed's field higher). Each is the earlier coordinate plus the change measured in
 # a 1280x800 test window on the same library, before and after M34.
-unlock=(813 492)    # the Locked screen's Unlock button, its card centred in the window
-key_field=(640 404) # its passphrase field once a message line shows (the card stays centred, so it rises)
-key_field_first=(640 379) # Key needed's field on the first start (read off x-passphrase.png)
+# Review 2026-12-11 item 9 gave both cards Remember on this computer over the buttons (about 32 px) and Locked a Lost
+# the key? under them (about 36 px); Key needed lost its Save in keychain button (same row). Reasoned, not measured:
+# the centred Locked card rises 34 px (Unlock 2 px up), Key needed's 16 px.
+unlock=(813 490)    # the Locked screen's Unlock button, its card centred in the window
+key_field=(640 370) # its passphrase field once a message line shows (the card stays centred, so it rises)
+key_field_first=(640 363) # Key needed's field on the first start (read off x-passphrase.png)
 menu_hide=(420 405) # Hide in the first card's right-click menu (opened at the card), after Play, Continue and the Star, Tag... group
 # Settings is a list of pages on its left: Security, Desktop and Customise there
 settings_security=(250 250)
@@ -336,9 +339,9 @@ done
 job=$(family_job)
 [ -n "$job" ] && grep -qsE '"status": ?"done"' "$job" || { echo "xvfb: the Piwigo album never got to Done" >&2; exit 1; }
 shot x-family-done.png 2
-# Sites: open the section, Test the same address; the Test reads the album's first page (never a picture)
+# Sites: its screen from the sidebar, Test the same address; the Test reads the album's first page (never a picture)
 before=$(wc -l <"$family_log")
-xdotool mousemove "${sites[@]}" click 1
+xdotool mousemove "${nav_sites[@]}" click 1
 sleep 1
 xdotool mousemove "${site_test_address[@]}" click 1
 xdotool type --delay 20 "$family/index.php?/category/5"
