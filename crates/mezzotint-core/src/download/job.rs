@@ -264,7 +264,7 @@ pub struct Job {
     pub slideshow_selector: String,
     /// The gallery folder, known once the first gallery page is read.
     pub name: Option<String>,
-    /// With a key: the name its page shows, written as a new gallery's title.
+    /// The name its page shows (else one from its address), written as a new gallery's title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// The name its page showed when the gallery was first read, in any library: what the Downloads row calls it

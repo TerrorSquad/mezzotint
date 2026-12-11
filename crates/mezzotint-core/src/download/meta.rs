@@ -44,6 +44,8 @@ pub struct FileRecord {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MetaUpdate {
     pub title: Option<String>,
+    /// The title only when the gallery has none (a run's end: a new gallery whose first picture's write was lost).
+    pub fill_title: Option<String>,
     pub source: Option<Map<String, Value>>,
     pub files: Vec<Map<String, Value>>,
     /// The files given were recognised again on the site's pages: their offset, via and page now win (a `page` of
@@ -157,7 +159,11 @@ pub fn update_meta(lib: &Library, key: Option<&Key>, gallery: &str, u: MetaUpdat
     lib.mkdir_in_library(&dir)?;
     let mut meta = read_meta(lib, key, gallery)?;
     let mut title_last = false;
-    if let Some(t) = u.title.filter(|t| !t.is_empty()) {
+    if let Some(t) = u
+        .title
+        .or(u.fill_title.filter(|_| meta.title.is_none()))
+        .filter(|t| !t.is_empty())
+    {
         title_last = meta.title.is_none();
         meta.title = Some(t);
     }

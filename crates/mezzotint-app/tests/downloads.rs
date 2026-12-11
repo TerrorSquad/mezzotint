@@ -786,11 +786,9 @@ fn finished_row_shows_the_gallery_title(cx: &mut TestAppContext) {
         })
     };
     assert_eq!(shown(cx, titled), "Beach day");
-    assert_eq!(
-        shown(cx, plain),
-        untitled,
-        "no title anywhere: the address, not the folder's slug"
-    );
+    // no title on its page: the name the gallery was given from its address, as the library shows it
+    let given = mezzotint_core::gallery::title_from_url(&untitled).unwrap();
+    assert_eq!(shown(cx, plain), given, "not the folder's slug");
     assert_ne!(shown(cx, plain), engine.job(&rows[plain].id).unwrap().name.unwrap());
     // Open goes to the gallery it landed in
     click(cx, ("job-open", titled));

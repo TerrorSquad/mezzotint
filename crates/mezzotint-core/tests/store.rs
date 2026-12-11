@@ -58,6 +58,7 @@ fn obj(v: &Value) -> Map<String, Value> {
 fn update_from(v: &Value) -> MetaUpdate {
     MetaUpdate {
         title: v.get("title").and_then(Value::as_str).map(String::from),
+        fill_title: v.get("fillTitle").and_then(Value::as_str).map(String::from),
         source: v.get("source").map(obj),
         files: v
             .get("files")

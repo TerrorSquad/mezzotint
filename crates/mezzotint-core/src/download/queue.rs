@@ -38,6 +38,7 @@ use super::store::new_gallery_name;
 use super::walk::{GalleryOptions, WalkError, gallery_items};
 use super::watch::{self, SELF_PAUSE_AFTER, Subscription, WatchKind, kind_of, next_check, snap_hours, watch_id};
 use super::{Kind, Stop, StopWhy};
+use crate::gallery::{UNTITLED, title_from_url};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::ports::favourites::folder_id;
@@ -390,9 +391,19 @@ fn job_outcome(job: &Job) -> Option<Outcome> {
     }
 }
 
+/// The title a job's new gallery is given: its page's, else a name from its address, else `UNTITLED`.
+fn job_title(job: &Job) -> String {
+    job.title
+        .clone()
+        .or_else(|| job.page_title.clone())
+        .filter(|t| !t.trim().is_empty())
+        .or_else(|| title_from_url(&job.url))
+        .unwrap_or_else(|| UNTITLED.to_string())
+}
+
 /// `recordGallery`: each kept picture's offset and size in `gallery.json` (so the gallery shows in the site's order)
-/// and, once the job is done, where the gallery came from. A job that saved nothing into a folder not there leaves no
-/// empty gallery.
+/// and, once the job is done, where the gallery came from; a gallery with no title gets `job_title`. A job that saved
+/// nothing into a folder not there leaves no empty gallery.
 fn record_gallery(lib: &OpenLibrary, job: &Job) -> Result<(), LibraryError> {
     let Some(name) = job.name.as_deref() else {
         return Ok(());
@@ -428,6 +439,7 @@ fn record_gallery(lib: &OpenLibrary, job: &Job) -> Result<(), LibraryError> {
         name,
         MetaUpdate {
             title: None,
+            fill_title: Some(job_title(job)),
             source,
             files,
             renumber: false,
@@ -2699,10 +2711,10 @@ impl Inner {
         }
         let name = {
             let mut j = lock(&run.job);
-            // with a key the folder is an id: the gallery's first picture writes this inside, as its title
-            if lib.key().is_some() {
-                j.title = Some(batch.title.clone().unwrap_or_else(|| batch.name.clone()));
-            }
+            // the gallery's first picture writes this inside, as its title (with a key the folder is an id); the run's
+            // end writes it again when that write was lost
+            j.title = batch.title.clone().filter(|t| !t.trim().is_empty());
+            j.title = Some(job_title(&j));
             j.name.clone().unwrap_or_default()
         };
         if *first && !lib.paths().images_dir.join(&name).exists() {
@@ -4156,6 +4168,43 @@ mod tests {
         assert!(!data.join("images/cats/tags.json").exists(), "closing: nothing written");
         save_source_tags(&lib, &job, &AtomicBool::new(false));
         assert!(data.join("images/cats/tags.json").exists());
+    }
+
+    /// A run's end gives a gallery with no title one (the first picture's write lost, a run resumed after a
+    /// crash, a plain library): the page's title, else a name from the address; a title already there stays.
+    #[test]
+    fn a_run_end_titles_an_untitled_gallery() {
+        const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+        let job = |page: Option<&str>| -> Job {
+            serde_json::from_value(serde_json::json!({
+                "id": "1", "url": "https://a.example/albums/cats-at-home", "selector": "#gallery",
+                "slideshowSelector": "#slideshow", "name": "ab12cd34ef", "status": "done", "error": null,
+                "stated": null, "items": [], "createdAt": "t", "updatedAt": "t", "pageTitle": page
+            }))
+            .unwrap()
+        };
+        for (key, page, want) in [
+            (None, None, "cats at home (a.example)"),
+            (Some(K1), None, "cats at home (a.example)"),
+            (None, Some("Cats at home"), "Cats at home"),
+            (Some(K1), Some("Cats at home"), "Cats at home"),
+        ] {
+            let d = tempfile::tempdir().unwrap();
+            let data = d.path().join("data");
+            std::fs::create_dir_all(data.join("images/ab12cd34ef")).unwrap();
+            let key = key.map(|k| crate::key::Key::parse(k).unwrap());
+            let lib = OpenLibrary::open(data, &|_| None, key).unwrap();
+            let title = || read_meta(lib.paths(), lib.key(), "ab12cd34ef").unwrap().title;
+            record_gallery(&lib, &job(page)).unwrap();
+            assert_eq!(title().as_deref(), Some(want), "{page:?}");
+            let mine = MetaUpdate {
+                title: Some("Mine".into()),
+                ..MetaUpdate::default()
+            };
+            update_meta(lib.paths(), lib.key(), "ab12cd34ef", mine).unwrap();
+            record_gallery(&lib, &job(page)).unwrap();
+            assert_eq!(title().as_deref(), Some("Mine"), "a title there stays");
+        }
     }
 
     #[test]
