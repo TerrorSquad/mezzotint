@@ -80,10 +80,16 @@ pub struct DirectoryPrefs {
 
 /// Settings › Search by look's Blur faces style (ADR 0038): how a blurred gallery's faces are hidden, for the whole
 /// library. A word this version doesn't know reads as Blur.
-#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FaceBlurPrefs {
     pub style: String,
+}
+
+impl Default for FaceBlurPrefs {
+    fn default() -> Self {
+        FaceBlurPrefs::of(mezzotint_core::looks::faces::Style::Blur)
+    }
 }
 
 impl FaceBlurPrefs {
@@ -366,7 +372,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_string(&Prefs::default()).unwrap(),
-            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null}}"#
+            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"}}"#
         );
     }
 
