@@ -279,6 +279,9 @@ pub struct MezzotintApp {
     /// Bumped by every open: an open's (or its sync's) result that isn't the latest is ignored, so overlapping opens
     /// can't leave an older library up.
     generation: u64,
+    /// Surprise me's draws: random when shipped; a fixed sequence per window with `test-support`, so a seeded QA walk
+    /// replays the same picks.
+    chance: u64,
     pub(crate) env: Env,
     /// The key field: made with the window (on the frame that needs it) and let go with it, and made anew whenever
     /// a key was taken from it or the library closed.
@@ -1199,6 +1202,11 @@ impl MezzotintApp {
             data_dir: None,
             start_rows: Vec::new(),
             generation: 0,
+            chance: if cfg!(feature = "test-support") {
+                0x9e37_79b9_7f4a_7c15
+            } else {
+                rand::random()
+            },
             env,
             key_input: None,
             window: None,
@@ -5364,10 +5372,19 @@ impl MezzotintApp {
 
     /// **Surprise me**: a gallery's grid, picked at random off the UI thread, unseen galleries four times as likely,
     /// this session's picks last.
+    /// The next of `chance`'s draws (splitmix64).
+    fn next_chance(&mut self) -> u64 {
+        self.chance = self.chance.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.chance;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
     fn surprise(&mut self, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         let recent = self.surprised.clone();
-        let (generation, rand) = (self.generation, rand::random::<u64>());
+        let (generation, rand) = (self.generation, self.next_chance());
         // picks made under one view never open under another (Hide again, safe mode on: ADR 0019)
         let sight = lib.sight_generation();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {

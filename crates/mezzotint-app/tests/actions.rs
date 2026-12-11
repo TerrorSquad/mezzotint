@@ -171,6 +171,9 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
                 && !a.id.starts_with("log.")
                 // the update check's need it open in this build and a newer release (tests/about.rs)
                 && !["about.check_updates", "about.release_notes"].contains(&a.id)
+                // Open in browser and Copy address need an address shown in a row (tests/downloads.rs and the other
+                // surfaces' tests run them)
+                && !a.id.starts_with("address.")
                 // Lock now needs an encrypted library (tests/onboarding.rs locks one)
                 && a.id != "app.lock"
                 // only where the system can keep a window out of screen sharing

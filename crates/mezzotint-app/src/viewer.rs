@@ -636,6 +636,8 @@ impl Viewer {
             title,
             sources,
         } = open;
+        // ponytail: an unseeded shuffle, so a seeded QA walk that plays a shuffled show may not replay the same order;
+        // pass the app's `chance` in `Opening` when one does
         let seed = rand::random();
         // the executor's count: the machine's in the app, a fixed one in tests
         let cores = cx.background_executor().num_cpus();
