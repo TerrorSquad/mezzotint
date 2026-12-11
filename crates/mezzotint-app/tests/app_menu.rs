@@ -255,7 +255,10 @@ fn menu_button_absent_on_macos(cx: &mut TestAppContext) {
             window.find("sidebar").bounds(),
         )
     });
-    assert!(menu.top() >= hint.bottom(), "{menu:?} in the bottom row, under Find anything {hint:?}");
+    assert!(
+        menu.top() >= hint.bottom(),
+        "{menu:?} in the bottom row, under Find anything {hint:?}"
+    );
     assert!(menu.left() <= privacy.left(), "first in the foot");
     assert!(
         hint.right() <= sidebar.right() && settings.right() <= sidebar.right(),
