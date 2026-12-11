@@ -502,6 +502,9 @@ const ENGINE_ONLY: &[&str] = &[
     "index.rs:all_pictures",
     "index.rs:hashes",
     "looks/mod.rs:looks_todo",
+    // the galleries whose faces are blurred and the pictures a face pass looks at: never drawn as a list
+    "looks/face_blur.rs:face_blurred",
+    "looks/face_blur.rs:face_todo",
     "looks/mod.rs:load_vectors",
     "trash.rs:parse_trash_dir",
     "trash.rs:set_aside",

@@ -1,8 +1,9 @@
-//! Blur faces (ADR 0032): the viewer's and the picture grid's **Blur faces**, which adds a copy of a picture with
-//! every face blurred (one `Edit::AddPictures`, undone like any), and Settings' face model row. The model is fetched
-//! only on that row's button; the faces found live only for the call.
+//! Blur faces while browsing (ADR 0038), the window's side: **Blur faces in this gallery** and **Stop blurring
+//! faces**, the viewer's **Add a blur** and **Remove this blur**, the pass that looks through a blurred gallery, the
+//! banner that counts it, and Settings' Blur faces section (the models' download and the style). The drawing itself
+//! is `face_blur.rs`; what is stored, `mezzotint_core::looks::face_blur`.
 
-use crate::app::MezzotintApp;
+use crate::app::{MezzotintApp, Screen};
 use crate::chrome::{boxed_list, list_row, meta, section_title_help};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::ActiveTheme as _;
@@ -12,71 +13,89 @@ use gpui_kit::component::progress::Progress;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderImage, SharedString, Styled as _, TestSupportExt as _, WeakEntity, div, rems,
+    SharedString, Styled as _, Task, TestSupportExt as _, WeakEntity, div, rems,
 };
 use mezzotint_core::download::queue::ModelFetch;
 use mezzotint_core::download::{Stop, StopWhy};
-use mezzotint_core::edits::{Edit, PictureBytes};
-use mezzotint_core::looks::faces::{self, Finder};
+use mezzotint_core::library::OpenLibrary;
+use mezzotint_core::looks::face_blur::PassProgress;
+use mezzotint_core::looks::faces::{self, FaceBox, Finder, Outliner, Style};
 use mezzotint_core::looks::model::ModelState;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-/// Blur faces asked for (`viewer.blur_faces`, `pictures.blur_faces`). The viewer hands over its full-size decode when
-/// it holds one upright and whole, so the picture isn't decoded twice.
-#[derive(Clone)]
-pub struct BlurAsk {
+/// A gallery's face blur asked for (`gallery.blur_faces`, `gallery.unblur_faces`), from a gallery or Galleries.
+#[derive(Clone, Debug)]
+pub struct FaceBlurAsk {
     pub gallery: String,
-    pub file: String,
-    pub image: Option<Arc<RenderImage>>,
+    pub on: bool,
 }
 
-pub const NO_MODEL: &str = "Blur faces needs the face model: download it in Settings › Search by look";
-pub const NO_FACES: &str = "No faces found";
+pub const NO_MODEL: &str = "Blur faces needs the face models: download them in Settings › Search by look";
 const POLL: Duration = Duration::from_secs(1);
+/// How often a blurred gallery is checked for pictures that arrived (a download, an import) while nothing runs.
+const RECHECK: Duration = Duration::from_secs(60);
 
-/// What a blur came to, off the UI thread.
-enum Blurred {
-    Copy(Vec<u8>),
-    NoFaces,
-    Failed(String),
+/// The pass running now, or waiting to check again: one at a time, dropped under the cover, at a lock and a close.
+pub struct FacePass {
+    /// The gallery being looked through (None: none needs it now, a check waits).
+    pub gallery: Option<String>,
+    /// None needs it now and the check waits: a gallery turned on meanwhile starts a pass at once.
+    waiting: bool,
+    pub progress: Arc<PassProgress>,
+    stop: Arc<AtomicBool>,
+    _task: Task<()>,
 }
 
-/// The picture's pixels: the viewer's BGRA frame read across, else the file decoded upright.
-pub(crate) fn pixels(ask: &BlurAsk, lib: &mezzotint_core::library::OpenLibrary) -> Result<image::RgbaImage, String> {
-    if let Some(image) = &ask.image {
-        let (w, h) = crate::viewer::image_size(image);
-        let mut bytes = image.as_bytes(0).ok_or("The picture isn't loaded")?.to_vec();
-        for p in bytes.as_chunks_mut::<4>().0 {
-            p.swap(0, 2);
-        }
-        return image::RgbaImage::from_raw(w, h, bytes).ok_or_else(|| "The picture isn't loaded".into());
+impl Drop for FacePass {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
     }
-    let bytes = lib.picture_bytes(&ask.gallery, &ask.file).map_err(|e| e.to_string())?;
-    Ok(mezzotint_core::thumbs::decode_oriented(bytes)
-        .map_err(|e| e.to_string())?
-        .into_rgba8())
 }
 
-fn blur(ask: &BlurAsk, lib: &mezzotint_core::library::OpenLibrary) -> Blurred {
-    let run = || -> Result<Blurred, String> {
-        let finder = Finder::load(&lib.paths().own_dir).map_err(|e| e.to_string())?;
-        let img = pixels(ask, lib)?;
-        let found = finder.find(&img).map_err(|e| e.to_string())?;
-        if found.is_empty() {
-            return Ok(Blurred::NoFaces);
-        }
-        let out = faces::blur_faces(&img, &found);
-        faces::encode_like(&ask.file, &out)
-            .map(Blurred::Copy)
-            .map_err(|_| "The blurred copy couldn't be saved".into())
+/// "Looking for faces… 120 of 800".
+#[must_use]
+pub fn looking(done: usize, total: usize) -> String {
+    format!("Looking for faces… {done} of {total}")
+}
+
+/// The threads a pass looks with: half the computer's, 1 to 4.
+fn threads() -> usize {
+    std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4))
+}
+
+/// The first blurred gallery with pictures not looked at yet.
+fn next_gallery(lib: &OpenLibrary) -> Option<String> {
+    lib.face_blurred()
+        .into_iter()
+        .find(|g| lib.face_todo(g).is_ok_and(|t| !t.is_empty()))
+}
+
+/// A hand area: the outline found inside `rect` (fractions of the upright picture), else the box's oval.
+#[allow(clippy::many_single_char_names)] // a box's x, y, w, h
+fn hand_mask(lib: &OpenLibrary, gallery: &str, file: &str, rect: [f32; 4]) -> faces::Mask {
+    let [x, y, w, h] = rect;
+    let found = || -> Option<faces::Mask> {
+        let outliner = Outliner::load(&lib.paths().own_dir).ok()?;
+        let bytes = lib.picture_bytes(gallery, file).ok()?;
+        let img = mezzotint_core::thumbs::decode_oriented(bytes).ok()?.into_rgba8();
+        #[allow(clippy::cast_precision_loss)]
+        let (iw, ih) = (img.width() as f32, img.height() as f32);
+        let b = FaceBox {
+            x: x * iw,
+            y: y * ih,
+            w: w * iw,
+            h: h * ih,
+            score: 1.0,
+        };
+        outliner.outline(&img, &b).ok()
     };
-    run().unwrap_or_else(Blurred::Failed)
+    found().unwrap_or_else(|| faces::oval_mask(x, y, w, h))
 }
 
 impl MezzotintApp {
-    /// The face model is in place.
+    /// The face models are in place.
     #[must_use]
     pub fn face_model_ready(&self) -> bool {
         self.library
@@ -84,42 +103,187 @@ impl MezzotintApp {
             .is_some_and(|l| faces::model_state(&l.paths().own_dir) == ModelState::Ready)
     }
 
-    /// Blur faces: the faces found and blurred off the UI thread, then the copy added beside the original as one
-    /// edit. Refused under the cover, while locked or converting (no library), and without the model; a lock, close
-    /// or the cover drops one on its way.
-    pub fn blur_faces(&mut self, ask: BlurAsk, cx: &mut Context<Self>) {
-        if self.hidden {
+    /// A refusal where the person is: the toast (over the viewer too). Under the cover nothing shows.
+    fn face_refused(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.show_toast(text.into(), false, cx);
+    }
+
+    /// **Blur faces in this gallery** (`on`) or **Stop blurring faces**: written off the UI thread, then what is on
+    /// screen drawn again and the pass started. Turning on needs the models (it says where to get them and changes
+    /// nothing); off forgets every face of the gallery. Refused under the cover and with no library open.
+    pub fn set_face_blur(&mut self, ask: FaceBlurAsk, cx: &mut Context<Self>) {
+        let Some(lib) = self.library.clone().filter(|_| !self.hidden) else {
+            return;
+        };
+        if ask.on && !self.face_model_ready() {
+            return self.face_refused(NO_MODEL, cx);
+        }
+        if !ask.on
+            && self
+                .face_pass
+                .as_ref()
+                .is_some_and(|p| p.gallery.as_ref() == Some(&ask.gallery))
+        {
+            self.stop_face_pass();
+        }
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let FaceBlurAsk { gallery, on } = ask;
+            let done = cx
+                .background_spawn(async move { lib.set_face_blur(&gallery, on) })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if let Err(e) = done {
+                    app.show_toast(e.to_string(), false, cx);
+                }
+                app.faces_changed(cx);
+                app.run_face_pass(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// **Add a blur**: `rect` (fractions of the upright picture) hidden by the outline found inside it, else its
+    /// oval. A gallery not blurred yet is turned on with it (which needs the models to look at the rest).
+    pub fn add_face_blur(&mut self, gallery: String, file: String, rect: [f32; 4], cx: &mut Context<Self>) {
+        let Some(lib) = self.library.clone().filter(|_| !self.hidden) else {
+            return;
+        };
+        if !lib.face_blur_on(&gallery) && !self.face_model_ready() {
+            return self.face_refused(NO_MODEL, cx);
+        }
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let done = cx
+                .background_spawn(async move {
+                    if !lib.face_blur_on(&gallery) {
+                        lib.set_face_blur(&gallery, true)?;
+                    }
+                    let mask = hand_mask(&lib, &gallery, &file, rect);
+                    lib.add_face_area(&gallery, &file, &mask)
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if let Err(e) = done {
+                    app.show_toast(e.to_string(), false, cx);
+                }
+                app.faces_changed(cx);
+                app.run_face_pass(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// **Remove this blur**: area `index` of the picture goes; a found one stays away when the gallery is looked
+    /// through again.
+    pub fn remove_face_blur(&mut self, gallery: String, file: String, index: usize, cx: &mut Context<Self>) {
+        let Some(lib) = self.library.clone().filter(|_| !self.hidden) else {
+            return;
+        };
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let done = cx
+                .background_spawn(async move { lib.remove_face_area(&gallery, &file, index) })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if let Err(e) = done {
+                    app.show_toast(e.to_string(), false, cx);
+                }
+                app.faces_changed(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// What is on screen is drawn again under the faces as they are now (the grids reload what went stale).
+    pub fn faces_changed(&mut self, cx: &mut Context<Self>) {
+        if let Some(v) = &self.viewer {
+            v.update(cx, crate::viewer::Viewer::faces_changed);
+        }
+        cx.refresh_windows();
+    }
+
+    /// Looks through the next blurred gallery with pictures not looked at, off the UI thread, then the next; with
+    /// none, checks again in a minute (for pictures a download or an import brings). Nothing under the cover, with
+    /// no library (locked, converting, closed) or without the models; one at a time.
+    pub fn run_face_pass(&mut self, cx: &mut Context<Self>) {
+        if self.face_pass.as_ref().is_some_and(|p| !p.waiting) || self.hidden || !self.face_model_ready() {
             return;
         }
         let Some(lib) = self.library.clone() else { return };
-        if !self.face_model_ready() {
-            return self.show_toast(NO_MODEL.into(), false, cx);
-        }
-        self.blurring = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
-            let (gallery, file) = (ask.gallery.clone(), ask.file.clone());
-            let done = cx.background_spawn(async move { blur(&ask, &lib) }).await;
+        let (stop, progress) = (Arc::new(AtomicBool::new(false)), Arc::new(PassProgress::default()));
+        let (s, p) = (stop.clone(), progress.clone());
+        let task = cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let pick = lib.clone();
+            let Some(gallery) = cx.background_spawn(async move { next_gallery(&pick) }).await else {
+                // none needs it now: check again later, unless dropped (or started again) meanwhile
+                let _ = this.update(cx, |app, _| {
+                    if let Some(pass) = &mut app.face_pass {
+                        pass.waiting = true;
+                    }
+                });
+                cx.background_executor().timer(RECHECK).await;
+                let _ = this.update(cx, |app, cx| {
+                    app.face_pass = None;
+                    app.run_face_pass(cx);
+                });
+                return;
+            };
             let _ = this.update(cx, |app, cx| {
-                app.blurring = None;
-                if app.hidden || app.library.is_none() {
-                    return;
+                if let Some(pass) = &mut app.face_pass {
+                    pass.gallery = Some(gallery.clone());
                 }
-                match done {
-                    Blurred::Copy(bytes) => app.apply_edit(
-                        Edit::AddPictures {
-                            gallery,
-                            pictures: vec![PictureBytes::new(bytes)],
-                            after: Some(file),
-                        },
-                        cx,
-                    ),
-                    Blurred::NoFaces => app.show_toast(NO_FACES.into(), false, cx),
-                    Blurred::Failed(e) => app.show_toast(e, false, cx),
+                cx.notify();
+            });
+            let run = cx.background_spawn(async move {
+                let own = lib.paths().own_dir.clone();
+                let models = (Finder::load(&own), Outliner::load(&own));
+                let (Ok(f), Ok(o)) = models else { return false };
+                lib.face_pass(&gallery, (&f, &o), threads(), &s, &p).is_ok() && !s.load(Ordering::SeqCst)
+            });
+            // the pictures looked at are drawn again as their answers land
+            let poll = this.clone();
+            let ticking = cx.spawn(async move |cx: &mut AsyncApp| {
+                loop {
+                    cx.background_executor().timer(POLL).await;
+                    if poll.update(cx, MezzotintApp::faces_changed).is_err() {
+                        return;
+                    }
                 }
             });
-        }));
+            let finished = run.await;
+            drop(ticking);
+            let _ = this.update(cx, |app, cx| {
+                app.face_pass = None;
+                app.faces_changed(cx);
+                // a pass that failed (the models wouldn't load) waits for the next change, not a loop
+                if finished {
+                    app.run_face_pass(cx);
+                }
+            });
+        });
+        self.face_pass = Some(FacePass {
+            gallery: None,
+            waiting: false,
+            progress,
+            stop,
+            _task: task,
+        });
     }
 
-    /// Settings' Download button: the one pinned file, through the engine.
+    /// The pass stops between pictures (what it found so far is saved) and its check waits no more.
+    pub fn stop_face_pass(&mut self) {
+        self.face_pass = None;
+    }
+
+    /// Settings' Style: how faces are hidden, for the whole library, drawn again at once.
+    pub fn set_face_style(&mut self, style: Style, cx: &mut Context<Self>) {
+        if self.prefs.face_blur.style() != style {
+            self.prefs.face_blur = crate::prefs::FaceBlurPrefs::of(style);
+            crate::face_blur::set_style(style);
+            self.save_prefs(cx);
+            self.faces_changed(cx);
+        }
+    }
+
+    /// Settings' Download button: the pinned files, through the engine.
     pub fn download_face_model(&mut self, cx: &mut Context<Self>) {
         let (Some(lib), Some(dl)) = (self.library.as_ref(), self.downloads.clone()) else {
             return;
@@ -148,6 +312,8 @@ impl MezzotintApp {
                     if let Some(r) = &result {
                         app.face_fetch = None;
                         app.face_problem = r.clone().err();
+                        // a gallery turned on before is looked through now
+                        app.run_face_pass(cx);
                     }
                     cx.notify();
                     result.is_none()
@@ -170,14 +336,56 @@ impl MezzotintApp {
     }
 }
 
-/// "Download the face model (1 MB)", from the pinned size.
+/// "Download the face models (123 MB)", from the pinned sizes.
 #[must_use]
 pub fn download_label() -> String {
-    let bytes: u64 = faces::FILES.iter().map(|f| f.bytes).sum();
-    format!("Download the face model ({} MB)", bytes.div_ceil(1_000_000))
+    format!(
+        "Download the face models ({} MB)",
+        faces::download_bytes().div_ceil(1_000_000)
+    )
 }
 
-/// Settings' Blur faces section, under Search by look.
+/// Over the gallery being looked through: how far the pass is. Counts only.
+pub fn banner(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
+    let pass = app.face_pass.as_ref()?;
+    let gallery = pass.gallery.as_ref()?;
+    if app.screen != Screen::Gallery(gallery.clone()) || app.viewer_shown() {
+        return None;
+    }
+    let (done, total) = (
+        pass.progress.done.load(Ordering::SeqCst),
+        pass.progress.total.load(Ordering::SeqCst).max(1),
+    );
+    #[allow(clippy::cast_precision_loss)] // a percentage
+    let pct = done.min(total) as f32 * 100. / total as f32;
+    let theme = cx.theme().clone();
+    let text = looking(done.min(total), total);
+    Some(
+        div()
+            .id("faces-looking")
+            .test_support()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap_3()
+            .px_3()
+            .py_2()
+            .bg(theme.muted)
+            .border_b_1()
+            .border_color(theme.border)
+            .child(div().flex_1().child(crate::chrome::text(text)))
+            .child(
+                div().w(rems(8.)).child(
+                    Progress::new("faces-looking-progress")
+                        .value(pct)
+                        .accessibility_label("Looking for faces"),
+                ),
+            )
+            .into_any_element(),
+    )
+}
+
+/// Settings' Blur faces section, under Search by look: the models and the style.
 pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
     let control = if let Some((fetch, _)) = &app.face_fetch {
         let (done, total) = (
@@ -194,7 +402,7 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
                 div().w(rems(8.)).child(
                     Progress::new("faces-download-progress")
                         .value(pct)
-                        .accessibility_label("Downloading the face model"),
+                        .accessibility_label("Downloading the face models"),
                 ),
             )
             .child(
@@ -218,10 +426,11 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
             .on_click(cx.listener(|app, _, _, cx| app.download_face_model(cx)))
             .into_any_element()
     };
-    let row = list_row(SharedString::from("row-Face model"), cx)
-        .child("Face model".test_text("Face model"))
+    let models = list_row(SharedString::from("row-Face models"), cx)
+        .child("Face models".test_text("Face models"))
         .child(control)
         .into_any_element();
+    let style = crate::settings::face_style_row(app, cx);
     crate::showme::anchor(
         "blur-faces",
         div()
@@ -229,7 +438,7 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
             .flex_col()
             .gap_2()
             .child(section_title_help("Blur faces", "search-by-look"))
-            .child(boxed_list(None, vec![row], cx))
+            .child(boxed_list(None, vec![models, style], cx))
             .when_some(app.face_problem.clone(), |d, p| {
                 d.child(
                     div()
@@ -241,8 +450,9 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
                 )
             })
             .child(meta(
-                "Finds faces on this computer only, for Blur faces in a picture's menu. The model is YuNet from \
-                 OpenCV, under the MIT licence.",
+                "Finds faces on this computer only, for Blur faces in this gallery in a gallery's menu, and draws \
+                 them hidden; the pictures never change. YOLOv11l-face (AGPL-3.0) finds them, MediaPipe's selfie \
+                 segmenter and face landmarker (Apache-2.0) trace their outlines.",
                 cx,
             )),
     )

@@ -309,9 +309,10 @@ actions!(
     [HideSelected, UnhideSelected, MarkSafeSelected, UnmarkSafeSelected]
 );
 actions!(library, [RevealHidden, HideAgain, ToggleSafeMode]);
-actions!(viewer, [CopyShown, BlurFacesShown, UpscaleShown]);
+actions!(viewer, [CopyShown, UpscaleShown, AddBlur, RemoveBlur]);
 actions!(selection, [CopySelected]);
-actions!(pictures, [BlurFacesSelected, UpscaleSelected]);
+actions!(pictures, [UpscaleSelected]);
+actions!(gallery, [BlurGalleryFaces, UnblurGalleryFaces]);
 
 /// Opens a smart folder's screen (by its id).
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -952,10 +953,15 @@ table! {
     // macOS only: elsewhere the root never handles it, so the palette and the Privacy popover leave it out
     "app.hide_from_sharing" => ToggleHideSharing, Everywhere, None, [], Some(IconName::ScreenShareOff),
         "Hide from screen sharing", "Keeps the window out of screen shares, recordings and screenshots, or lets it show again.";
-    "viewer.blur_faces" => BlurFacesShown, Viewer, V, [], Some(IconName::EyeOff),
-        "Blur faces", "Adds a copy of the picture with every face blurred past recognition; the original stays.";
-    "pictures.blur_faces" => BlurFacesSelected, Pictures in [Picking], None, [], Some(IconName::EyeOff),
-        "Blur faces", "Adds a copy of the picked picture with every face blurred past recognition; the original stays.";
+    "gallery.blur_faces" => BlurGalleryFaces, Pictures in [Gallery, Picking], None, [], Some(IconName::EyeOff),
+        "Blur faces in this gallery",
+        "Hides every face in the gallery's pictures, in thumbnails and the viewer, until you stop it; the pictures never change.";
+    "gallery.unblur_faces" => UnblurGalleryFaces, Pictures in [Gallery, Picking], None, [], Some(IconName::Eye),
+        "Stop blurring faces", "Shows the gallery's faces again and forgets where they are.";
+    "viewer.add_blur" => AddBlur, Viewer, V, [], None,
+        "Add a blur", "Hides a face Mezzotint missed: drag a box round it.";
+    "viewer.remove_blur" => RemoveBlur, Viewer, V, [], None,
+        "Remove a blur", "Shows a face hidden by mistake again: click its blur.";
     "viewer.upscale" => UpscaleShown, Viewer + dialog, V, [], Some(IconName::ImageUpscale),
         "Upscale…", "Adds a copy of the picture 2 or 4 times as big, its detail filled in by a model; the original stays.";
     "pictures.upscale" => UpscaleSelected, Pictures + dialog in [Picking], None, [], Some(IconName::ImageUpscale),
@@ -1037,6 +1043,8 @@ pub const GALLERY_MENU: &[&str] = &[
     "selection.unhide",
     "selection.mark_safe",
     "selection.unmark_safe",
+    "gallery.blur_faces",
+    "gallery.unblur_faces",
     "-",
     "selection.set_aside",
     "-",
@@ -1054,7 +1062,6 @@ pub const PICTURE_MENU: &[&str] = &[
     "pictures.set_cover",
     "pictures.split",
     "selection.copy",
-    "pictures.blur_faces",
     "pictures.upscale",
     "-",
     "plugins.actions",
@@ -1073,7 +1080,8 @@ pub const VIEWER_MENU: &[&str] = &[
     "-",
     "viewer.tag",
     "viewer.set_cover",
-    "viewer.blur_faces",
+    "viewer.add_blur",
+    "viewer.remove_blur",
     "viewer.upscale",
     "viewer.anim_toggle",
     "-",

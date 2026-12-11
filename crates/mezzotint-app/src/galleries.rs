@@ -184,6 +184,7 @@ impl EventEmitter<RegroupAsk> for GalleriesView {}
 impl EventEmitter<CollectionsAsk> for GalleriesView {}
 impl EventEmitter<ColourAsk> for GalleriesView {}
 impl EventEmitter<RepairAsk> for GalleriesView {}
+impl EventEmitter<crate::faces_view::FaceBlurAsk> for GalleriesView {}
 
 impl GalleriesView {
     /// The grid for a library whose first sync has finished: it lists the galleries at once.
@@ -682,6 +683,14 @@ impl GalleriesView {
             // one pick that has a place
             "gallery.continue" => self.continue_pick().is_some(),
             "galleries.rename" => self.selected.len() == 1 && !self.picks_in_use(),
+            // one gallery: its faces blurred, or not yet
+            "gallery.blur_faces" | "gallery.unblur_faces" => {
+                self.selected.len() == 1
+                    && self
+                        .selected
+                        .keys()
+                        .all(|g| self.lib.face_blur_on(g) == (id == "gallery.unblur_faces"))
+            }
             "galleries.merge" => self.can_merge() && !self.picks_in_use(),
             "collections.remove" => self.collection.is_some() && !self.selected.is_empty(),
             "selection.open_source" => self.source_page().is_some(),
@@ -726,6 +735,16 @@ impl GalleriesView {
             if on {
                 self.set_selecting(false, cx);
             }
+        }
+    }
+
+    /// **Blur faces in this gallery** (`on`) or **Stop blurring faces**, for the one picked gallery: the app does it.
+    pub fn face_blur(&mut self, on: bool, cx: &mut Context<Self>) {
+        if let Some(gallery) = self.selected.keys().next().filter(|_| self.selected.len() == 1) {
+            cx.emit(crate::faces_view::FaceBlurAsk {
+                gallery: gallery.clone(),
+                on,
+            });
         }
     }
 
@@ -1264,7 +1283,10 @@ impl GalleriesView {
                 "collections.remove" => self.collection.is_some(),
                 "selection.hide" => !all(|m| m.hide),
                 "selection.mark_safe" => !all(|m| m.safe),
-                "selection.unhide" | "selection.unmark_safe" => self.available(id),
+                // the half of each pair that applies (face blur's only for one gallery)
+                "selection.unhide" | "selection.unmark_safe" | "gallery.blur_faces" | "gallery.unblur_faces" => {
+                    self.available(id)
+                }
                 _ => true,
             })
             .collect()
@@ -1694,6 +1716,12 @@ impl Render for GalleriesView {
             })
             .when(self.available("selection.unmark_safe"), |d| {
                 d.on_action(cx.listener(|v, _: &UnmarkSafeSelected, _, cx| v.safe_selected(false, cx)))
+            })
+            .when(self.available("gallery.blur_faces"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::BlurGalleryFaces, _, cx| v.face_blur(true, cx)))
+            })
+            .when(self.available("gallery.unblur_faces"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::UnblurGalleryFaces, _, cx| v.face_blur(false, cx)))
             })
             .map(|d| self.regroup_actions(d, cx))
             .child(toolbar)

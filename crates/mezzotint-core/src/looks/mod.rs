@@ -7,6 +7,7 @@
 
 pub mod colours;
 pub mod duplicates;
+pub mod face_blur;
 pub mod faces;
 pub mod model;
 pub mod suggest;

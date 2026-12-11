@@ -368,6 +368,21 @@ opens the old shape.
   - Keep left / right and Keep all the bigger ones… (one batch) on Duplicates are an `Edit::SetAside` through
     `apply_edit`, never a delete; the pair list is memory only. Keep both and Not the same aren't edits: their toast's
     Undo (and Ctrl+Z while it shows) clears the mark.
+- Blur faces while browsing (M44, ADR 0038): core `looks/faces.rs` (the three pinned models: YOLOv11l-face, AGPL-3.0,
+  exported by `tools/face-model.sh` and hosted on the `models-1` release; MediaPipe's selfie segmenter and face
+  landmarker, Apache-2.0; `Finder`, `Outliner`, `hide`, `hide_whole`, `Style`) and `looks/face_blur.rs`
+  (`face-blur.json`, `face_shield`, `face_pass`); app `face_blur.rs` (`apply`, `key`, `drawable`: the drawing) and
+  `faces_view.rs` (the actions, the pass runner, the banner, Settings' section). Rules:
+  - Every decode of a blurred gallery's picture goes through `face_blur::apply` before it is uploaded (thumbnails,
+    the viewer's full size, thumbnail and strip, compare, Duplicates, the Trash); a picture not looked at yet is
+    hidden whole; a decode made under another key loads again, and one made unhidden is never drawn for a picture
+    now hidden (`drawable`). An animation there shows as its hidden still. Copy picture asks first. The pictures on
+    disk and `thumbs/` never change.
+  - The models are fetched only on Settings' one button, pinned by address, size and SHA-256. The pass runs one at a
+    time off the UI thread, never under the cover, locked or converting, saving every 20 answers; turning a gallery
+    on needs the models (else the toast says where to get them, the viewer too).
+  - Turning blur on or off isn't an `Edit` (like `seen.json`); hand areas (`viewer.add_blur`, `viewer.remove_blur`)
+    outlast a look again. Face data is never searchable, grouped, logged, in `Debug` or sent anywhere.
 - Know your pictures (M30, ADR 0024): core `meta_read.rs` (EXIF through `kamadak-exif` (crate `exif`) and PNG text
   chunks through `png` into `PictureMeta`, generation data from A1111, ComfyUI, NovelAI and InvokeAI; pure, bounded,
   never fails), `histogram.rs` (bins and the aspect ratio's name, pure), `jxl.rs` (JPEG XL through `jxl-oxide`:
@@ -578,7 +593,9 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
   `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
   encrypted, and Mezzotint's own `<data>/mezzotint/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
   `favourites/`, `subscriptions.json`, `archive/`, `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
-  `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `plugins.json` and
+  `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `face-blur.json`, the blurred
+  galleries and each picture's face outlines, sealed, backed up, not in the rebuild file, a file that won't read
+  hiding everything: ADR 0038; `plugins.json` and
 `plugins/<id>.wasm`, installed plugins and their grants (`askedHosts`, `netHosts` and `source`, file or directory,
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an

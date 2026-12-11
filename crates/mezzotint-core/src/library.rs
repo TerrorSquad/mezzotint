@@ -39,6 +39,8 @@ pub struct OpenLibrary {
     pub(crate) rules_bus: Mutex<Option<std::sync::Arc<crate::rules::events::Bus>>>,
     /// The decoder plugins the window set (M25); none in the CLI. Memory only.
     decoders: std::sync::RwLock<Option<std::sync::Arc<dyn crate::decoders::Decoders>>>,
+    /// `face-blur.json` as read, once per open (`looks::face_blur`); memory only.
+    pub(crate) face_blur: Mutex<Option<crate::looks::face_blur::Held>>,
 }
 
 fn names(gallery: &str, file: &str) -> Result<(), LibraryError> {
@@ -101,6 +103,7 @@ impl OpenLibrary {
             sight_generation: std::sync::atomic::AtomicU64::new(0),
             rules_bus: Mutex::new(None),
             decoders: std::sync::RwLock::new(None),
+            face_blur: Mutex::new(None),
         };
         // the label and seen tables are a cache: one that won't fill (an own file that won't open) is emptied, so no
         // stale label shows, and reading or changing that file reports the error itself; with the marks unknown

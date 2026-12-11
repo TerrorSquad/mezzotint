@@ -1,0 +1,7 @@
+# Blur the faces in a gallery.
+open plain
+note I want to browse this gallery without seeing the faces in it.
+right-click gallery-card-0
+click menu:Blur faces in this gallery
+stall Without the face models a toast says where to get them: the walk's library has none.
+shot blurred

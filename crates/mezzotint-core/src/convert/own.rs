@@ -38,6 +38,9 @@ pub const FOLDER_REFS: &[(&str, &[&str])] = &[
     ("mezzotint/views.json", &["galleries", "*key"]),
     // `{"v":1,"entries":[{"url","kind","at","outcome","gallery"}]}`: the gallery an address became (ADR 0035)
     ("mezzotint/history.json", &["entries", "*", "gallery"]),
+    // `{"galleries":{"<folder>":{"pictures":{…}}}}`: each blurred gallery's faces (ADR 0038); the pictures follow by
+    // their renames
+    ("mezzotint/face-blur.json", &["galleries", "*key"]),
 ];
 
 /// Files under `<data>/mezzotint/` left as they are: the index (dropped), the models, partial downloads (emptied),
@@ -77,6 +80,8 @@ const OWN_FILES: &[&str] = &[
     "history.json",
     "themes.json",
     "views.json",
+    // blurred galleries and their faces (ADR 0038)
+    "face-blur.json",
     // the rebuild file's folder, salt and derived key (ADR 0031)
     "rebuild.json",
     // installed plugins and their grants (ADR 0023)
@@ -580,6 +585,13 @@ mod tests {
         assert_eq!(
             seen,
             json!({"galleries": ["abcdefghij", "beta"], "pictures": ["alpha"]})
+        );
+        let mut faces = json!({"galleries": {"alpha": {"pictures": {"alpha": {}}}}});
+        map_folders("mezzotint/face-blur.json", &mut faces, &f);
+        assert_eq!(
+            faces,
+            json!({"galleries": {"abcdefghij": {"pictures": {"alpha": {}}}}}),
+            "the gallery renamed, not a picture"
         );
         let mut other = json!({"name": "alpha"});
         map_folders("mezzotint/prefs.json", &mut other, &f);

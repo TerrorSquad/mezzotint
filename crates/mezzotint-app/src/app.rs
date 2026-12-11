@@ -14,7 +14,7 @@ use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
 use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
-use crate::faces_view::BlurAsk;
+use crate::faces_view::FaceBlurAsk;
 use crate::filter_bar::SaveSearch;
 use crate::galleries::{
     ColourAsk, ContinueAsk, EncryptLibrary, GalleriesView, Open, Play, RepairAsk, SamplesAdded, ShowDownloads,
@@ -208,6 +208,8 @@ pub struct Toast {
     pub settled: Option<(Settle, Picture, Picture)>,
     /// A download started from elsewhere (a Repair): its **Show in Downloads** button goes there.
     pub show_downloads: bool,
+    /// Copy picture asked in a blurred gallery: its **Copy anyway** button copies the picture whole.
+    pub copy_anyway: Option<CopyAsk>,
     _timer: Task<()>,
 }
 
@@ -584,8 +586,9 @@ pub struct MezzotintApp {
     engine_pause: Arc<AtomicBool>,
     /// Copy picture's read and decode, while it runs (let go with the library).
     copying: Option<Task<()>>,
-    /// Blur faces while it runs (`faces_view`): dropped with the library, by the cover and the panic key.
-    pub(crate) blurring: Option<Task<()>>,
+    /// The face pass looking through a blurred gallery, or waiting to check again (`faces_view`): dropped with the
+    /// library and by the cover.
+    pub face_pass: Option<crate::faces_view::FacePass>,
     /// The face model's download, while it runs, and why the last one failed (Settings › Search by look).
     pub(crate) face_fetch: Option<(
         Arc<mezzotint_core::download::queue::ModelFetch>,
@@ -1348,7 +1351,7 @@ impl MezzotintApp {
             interrupted: None,
             engine_pause: Arc::default(),
             copying: None,
-            blurring: None,
+            face_pass: None,
             face_fetch: None,
             face_problem: None,
             upscale: crate::upscale_view::State::default(),
@@ -1608,6 +1611,8 @@ impl MezzotintApp {
                     // cache), and no library file is written before this
                     let lock = instance::lock_library(&dir)?;
                     let prefs = Prefs::load(&lib);
+                    // a blurred gallery's first thumbnails are drawn in the library's style
+                    crate::face_blur::set_style(prefs.face_blur.style());
                     // safe mode applies before anything lists; every open starts with hidden galleries hidden
                     lib.set_shown(mezzotint_core::shown::Shown {
                         reveal: false,
@@ -1863,6 +1868,7 @@ impl MezzotintApp {
                             app.start_purge(&lib, cx);
                             app.start_downloads(lib, cx);
                             app.start_looks(cx);
+                            app.run_face_pass(cx);
                             app.apply_start(start, cx);
                             // a window's frame would start them too; with none (`--background`) they start here
                             app.watch_idle(cx);
@@ -3023,7 +3029,6 @@ impl MezzotintApp {
                 app.open_tags(target.clone(), window, cx);
             }),
             cx.subscribe(&viewer, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
-            cx.subscribe(&viewer, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
             cx.subscribe_in(
                 &viewer,
                 window,
@@ -3096,6 +3101,13 @@ impl MezzotintApp {
                 self.sidebar_in_viewer = !self.sidebar_in_viewer;
                 cx.notify();
             }
+            ViewerEvent::AddBlur { gallery, file, rect } => {
+                self.add_face_blur(gallery.clone(), file.clone(), *rect, cx);
+            }
+            ViewerEvent::RemoveBlur { gallery, file, index } => {
+                self.remove_face_blur(gallery.clone(), file.clone(), *index, cx);
+            }
+            ViewerEvent::Refused(why) => self.show_toast((*why).into(), false, cx),
             ViewerEvent::Fullscreen => {
                 window.toggle_fullscreen();
                 // the person took it over: closing the viewer leaves it as they put it
@@ -3226,7 +3238,9 @@ impl MezzotintApp {
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
-                cx.subscribe(&grid, |app, _, ask: &BlurAsk, cx| app.blur_faces(ask.clone(), cx)),
+                cx.subscribe(&grid, |app, _, ask: &FaceBlurAsk, cx| {
+                    app.set_face_blur(ask.clone(), cx);
+                }),
                 cx.subscribe_in(
                     &grid,
                     window,
@@ -3333,6 +3347,9 @@ impl MezzotintApp {
                     app.open_settings(settings::Category::Security, cx);
                 }),
                 cx.subscribe(&grid, |app, _, RepairAsk(name), cx| app.repair(name.clone(), cx)),
+                cx.subscribe(&grid, |app, _, ask: &FaceBlurAsk, cx| {
+                    app.set_face_blur(ask.clone(), cx);
+                }),
                 cx.subscribe(&grid, |app, _, ShowPicturesEvent(text), cx| {
                     app.go(Screen::Search(text.clone()), cx);
                 }),
@@ -6127,6 +6144,7 @@ impl MezzotintApp {
             undo: self.undo.top().filter(|_| undo),
             settled: None,
             show_downloads: false,
+            copy_anyway: None,
             _timer: timer,
         });
         cx.notify();
@@ -6155,6 +6173,23 @@ impl MezzotintApp {
     /// library it leaves after `CLEAR_AFTER` (on the executor's clock), if it is still there. One that lands under
     /// the cover, or after the library was let go, is dropped.
     pub fn copy_picture(&mut self, ask: CopyAsk, cx: &mut Context<Self>) {
+        // a blurred gallery's picture leaves whole only once the owner says so (ADR 0038)
+        if self
+            .library
+            .as_ref()
+            .is_some_and(|l| crate::face_blur::key(l, &ask.gallery, &ask.file) != 0)
+        {
+            self.show_toast(crate::face_blur::COPY_WHOLE.into(), false, cx);
+            if let Some(t) = &mut self.toast {
+                t.copy_anyway = Some(ask);
+            }
+            return;
+        }
+        self.copy_whole(ask, cx);
+    }
+
+    /// Copy picture without asking: the picture as it is on disk, faces and all.
+    pub fn copy_whole(&mut self, ask: CopyAsk, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         self.copying = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let png = cx
@@ -6236,6 +6271,8 @@ impl MezzotintApp {
         if !self.hidden {
             // a picture a decoder plugin reads, refused under the cover, is decoded now
             self.retry_plugin_pictures(cx);
+            // the face pass carries on where it stopped
+            self.run_face_pass(cx);
         }
         // the tray's counts go with the cover at once, not at its next tick
         self.refresh_tray(cx);
@@ -6246,7 +6283,7 @@ impl MezzotintApp {
             // a Play all or Continue still waiting for its grid doesn't open under the cover
             self.open_first = None;
             self.continue_at = None;
-            self.blurring = None;
+            self.stop_face_pass();
             self.upscale.drop_work();
             self.colour_picker = None;
             self.clear_seen_ask = false;
@@ -6745,7 +6782,7 @@ impl MezzotintApp {
         self.continue_at = None;
         // a picture of the library let go leaves the clipboard (if it is still ours), and one on its way never lands
         self.copying = None;
-        self.blurring = None;
+        self.stop_face_pass();
         self.upscale.retire();
         if let Some((_, stop)) = self.face_fetch.take() {
             stop.stop(mezzotint_core::download::StopWhy::Stop);
@@ -8605,6 +8642,7 @@ impl MezzotintApp {
         notices.extend(self.update_banner(cx));
         notices.extend(self.searching_row(cx));
         notices.extend(crate::upscale_view::banner(self, cx));
+        notices.extend(crate::faces_view::banner(self, cx));
         #[cfg(feature = "plugins")]
         notices.extend(self.plugin_banner(cx));
         // the toast floats over the screen, bottom centre, so it never moves the layout (the tile under the pointer
@@ -8686,6 +8724,7 @@ impl MezzotintApp {
 
     /// The toast, floating over the content column's foot, while one shows.
     fn toast_slot(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        type OnClick = Box<dyn Fn(&gpui_kit::ClickEvent, &mut Window, &mut App)>;
         let t = self.toast.as_ref()?;
         let id = t.undo.filter(|id| self.undo.top() == Some(*id));
         let settled = t.settled.clone();
@@ -8696,13 +8735,21 @@ impl MezzotintApp {
                 _ => {}
             })
         });
-        let on_downloads = t
-            .show_downloads
-            .then(|| cx.listener(|app, _, _, cx| app.go(Screen::Downloads, cx)));
+        let action: Option<(_, _, OnClick)> = if let Some(ask) = t.copy_anyway.clone() {
+            let go = cx.listener(move |app, _, _, cx| {
+                app.toast = None;
+                app.copy_whole(ask.clone(), cx);
+            });
+            Some(("toast-copy-anyway", "Copy anyway", Box::new(go)))
+        } else {
+            let go = cx.listener(|app, _, _, cx| app.go(Screen::Downloads, cx));
+            t.show_downloads
+                .then(|| ("toast-downloads", "Show in Downloads", Box::new(go) as OnClick))
+        };
         Some(chrome::toast(
             t.text.clone(),
             on_undo,
-            on_downloads,
+            action,
             cx.listener(|app, _, _, cx| {
                 app.toast = None;
                 cx.notify();

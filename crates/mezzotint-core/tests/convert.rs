@@ -529,6 +529,12 @@ fn nothing_plain_left() {
     // each gallery's own view and the imported themes, as the window writes them
     std::fs::write(data.join("mezzotint/views.json"), r#"{"galleries":{}}"#).unwrap();
     std::fs::write(data.join("mezzotint/themes.json"), r#"{"themes":[]}"#).unwrap();
+    // blurred galleries and their faces (ADR 0038)
+    std::fs::write(
+        data.join("mezzotint/face-blur.json"),
+        r#"{"galleries":{"alpha":{"pictures":{}}}}"#,
+    )
+    .unwrap();
     // an installed plugin and its grants (ADR 0023)
     std::fs::create_dir(data.join("mezzotint/plugins")).unwrap();
     std::fs::write(data.join("mezzotint/plugins/tidy.wasm"), b"\0asm").unwrap();
@@ -557,6 +563,7 @@ fn nothing_plain_left() {
         "mezzotint/site-health.json",
         "mezzotint/places.json",
         "mezzotint/views.json",
+        "mezzotint/face-blur.json",
         "mezzotint/themes.json",
         "mezzotint/plugins/tidy.wasm",
         "mezzotint/plugins.json",

@@ -1,6 +1,7 @@
-//! Blur faces: a copy with the faces blurred lands beside the original (left byte for byte), undo takes it away;
-//! nothing without the model, under the cover, or when no face is found. The model is a stand-in here
-//! (`faces::FIND_FOR_TESTS`, one face in the middle): tests fetch nothing.
+//! Blur faces while browsing (ADR 0038), the controls: a gallery turned on is looked through and turned off forgets
+//! its faces; the viewer's Add a blur and Remove a blur; without the models it says where to get them, the viewer
+//! too; nothing under the cover. The models are a stand-in (`faces::FIND_FOR_TESTS`, one face in the middle): tests
+//! fetch nothing.
 #![allow(clippy::unwrap_used)]
 
 use crate::common;
@@ -8,12 +9,15 @@ use crate::common;
 use common::{env, library, start};
 // not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
-use mezzotint_app::actions::BlurFacesShown;
+use gpui_kit::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
+use mezzotint_app::actions::{AddBlur, BlurGalleryFaces, RemoveBlur, UnblurGalleryFaces};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::faces_view::{NO_FACES, NO_MODEL};
+use mezzotint_app::faces_view::{FaceBlurAsk, NO_MODEL};
+use mezzotint_core::library::OpenLibrary;
+use mezzotint_core::looks::face_blur::{Shield, Source};
 use mezzotint_core::looks::faces::{self, FIND_FOR_TESTS, FaceBox};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 
 #[allow(clippy::cast_precision_loss)]
 fn one_face(img: &image::RgbaImage) -> Vec<FaceBox> {
@@ -27,10 +31,6 @@ fn one_face(img: &image::RgbaImage) -> Vec<FaceBox> {
     }]
 }
 
-fn no_face(_: &image::RgbaImage) -> Vec<FaceBox> {
-    Vec::new()
-}
-
 fn frames(cx: &mut VisualTestContext) {
     for _ in 0..3 {
         cx.update(|window, cx| {
@@ -41,124 +41,223 @@ fn frames(cx: &mut VisualTestContext) {
     }
 }
 
-/// `alpha` (3 pictures) open on its gallery screen, with the face model "downloaded" when `model`.
-fn open<'a>(
-    cx: &'a mut TestAppContext,
-    d: &Path,
-    model: bool,
-) -> (Entity<MezzotintApp>, PathBuf, &'a mut VisualTestContext) {
+/// `alpha` (3 pictures) open on its gallery screen, with the face models "downloaded" when `model`.
+fn open<'a>(cx: &'a mut TestAppContext, d: &Path, model: bool) -> (Entity<MezzotintApp>, &'a mut VisualTestContext) {
+    *FIND_FOR_TESTS.write().unwrap() = Some(one_face);
     let data = library(d, None, &[("alpha", 3)]);
     let (view, cx) = start(cx, env(d, &[("DATA_DIR", data.to_str().unwrap())]));
     frames(cx);
-    let (own, name) = view.read_with(cx, |app, cx| {
-        (
-            app.library.as_ref().unwrap().paths().own_dir.clone(),
-            app.galleries.as_ref().unwrap().read(cx).list[0].name.clone(),
-        )
-    });
     if model {
-        // the stand-in never reads it: only its pinned size counts as downloaded
-        let f = &faces::FILES[0];
+        let own = lib(&view, cx).paths().own_dir.clone();
+        // the stand-in never reads them: only their pinned sizes count as downloaded (sparse, so nothing is written)
         std::fs::create_dir_all(own.join(faces::DIR)).unwrap();
-        std::fs::write(
-            own.join(faces::DIR).join(f.name),
-            vec![0; usize::try_from(f.bytes).unwrap()],
-        )
-        .unwrap();
+        for f in faces::FILES {
+            std::fs::File::create(own.join(faces::DIR).join(f.name))
+                .unwrap()
+                .set_len(f.bytes)
+                .unwrap();
+        }
     }
-    view.update(cx, |app, cx| app.go(Screen::Gallery(name), cx));
+    view.update(cx, |app, cx| app.go(Screen::Gallery("alpha".into()), cx));
     frames(cx);
-    (view, data.join("images").join("alpha"), cx)
+    (view, cx)
 }
 
-fn files(dir: &Path) -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .flatten()
-        .map(|e| e.file_name().into_string().unwrap())
-        .filter(|n| mezzotint_core::gallery::picture_name(n))
-        .collect();
-    v.sort();
-    v
+fn lib(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Arc<OpenLibrary> {
+    view.read_with(cx, |app, _| app.library.clone().unwrap())
 }
 
 fn toast(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<String> {
     view.read_with(cx, |app, _| app.toast.as_ref().map(|t| t.text.to_string()))
 }
 
-/// The first picture in the viewer, then Blur faces from there; the original's bytes.
-fn blur_first(dir: &Path, cx: &mut VisualTestContext) -> (String, Vec<u8>) {
+fn first(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> String {
+    let grid = view.read_with(cx, |app, _| app.pictures.clone().unwrap());
+    grid.read_with(cx, |g, _| g.items[0].1.file.clone())
+}
+
+fn sources(lib: &OpenLibrary, file: &str) -> Option<Vec<Source>> {
+    match lib.face_shield("alpha", file).0 {
+        Shield::Areas(a) => Some(a.iter().map(|a| a.source).collect()),
+        _ => None,
+    }
+}
+
+/// The gallery's grid has the keyboard, so its actions dispatch there.
+fn focus_grid(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) {
+    let grid = view.read_with(cx, |app, _| app.pictures.clone().unwrap());
+    let focus = grid.read_with(cx, |g, _| g.focus.clone());
+    cx.update(|window, cx| focus.focus(window, cx));
+}
+
+#[gpui_kit::test]
+fn on_looks_through_and_off_forgets(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), true);
+    let lib = lib(&view, cx);
+    focus_grid(&view, cx);
+    cx.update(|window, cx| window.dispatch_action(Box::new(BlurGalleryFaces), cx));
+    frames(cx);
+    assert_eq!(lib.face_blurred(), vec!["alpha".to_string()]);
+    let file = first(&view, cx);
+    assert_eq!(sources(&lib, &file), Some(vec![Source::Found]), "looked through");
+    assert_eq!(lib.face_todo("alpha").unwrap(), Vec::<String>::new());
+    assert!(view.read_with(cx, |app, _| app.face_pass.as_ref().is_none_or(|p| p.gallery.is_none())));
+    focus_grid(&view, cx);
+    let offered = cx.update(|window, cx| mezzotint_app::actions::available(window, cx));
+    assert!(
+        offered.iter().any(|d| d.id == "gallery.unblur_faces") && !offered.iter().any(|d| d.id == "gallery.blur_faces"),
+        "the palette offers the half that applies"
+    );
+    cx.update(|window, cx| window.dispatch_action(Box::new(UnblurGalleryFaces), cx));
+    frames(cx);
+    assert_eq!(lib.face_blurred(), Vec::<String>::new());
+    assert!(
+        matches!(lib.face_shield("alpha", &file).0, Shield::Off),
+        "its faces forgotten"
+    );
+}
+
+#[gpui_kit::test]
+fn hand_blurs_add_and_remove(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), true);
+    let lib = lib(&view, cx);
+    view.update(cx, |app, cx| {
+        app.set_face_blur(
+            FaceBlurAsk {
+                gallery: "alpha".into(),
+                on: true,
+            },
+            cx,
+        );
+    });
+    frames(cx);
+    let file = first(&view, cx);
     cx.update(|window, cx| window.click(("picture-tile", 0usize), cx));
     frames(cx);
-    let before = files(dir);
-    let original = before
-        .iter()
-        .map(|f| (f.clone(), std::fs::read(dir.join(f)).unwrap()))
-        .collect::<Vec<_>>();
-    cx.update(|window, cx| window.dispatch_action(Box::new(BlurFacesShown), cx));
+    let viewer = view.read_with(cx, |app, _| app.viewer.clone().unwrap());
+    let area = viewer.read_with(cx, |v, _| v.area);
+    let at = |fx: f32, fy: f32| {
+        point(
+            area.origin.x + area.size.width * fx,
+            area.origin.y + area.size.height * fy,
+        )
+    };
+    // a box round the top left of the picture's middle
+    cx.update(|window, cx| window.dispatch_action(Box::new(AddBlur), cx));
     frames(cx);
-    // every original is left byte for byte
-    for (f, bytes) in &original {
-        assert_eq!(&std::fs::read(dir.join(f)).unwrap(), bytes, "{f} untouched");
-    }
-    original.into_iter().next().unwrap()
-}
-
-#[gpui_kit::test]
-fn blur_adds_a_copy_and_undo_takes_it(cx: &mut TestAppContext) {
-    *FIND_FOR_TESTS.write().unwrap() = Some(one_face);
-    let d = tempfile::tempdir().unwrap();
-    let (view, dir, cx) = open(cx, d.path(), true);
-    let before = files(&dir);
-    blur_first(&dir, cx);
-    let after = files(&dir);
-    assert_eq!(after.len(), before.len() + 1, "one copy added: {after:?}");
-    let added: Vec<_> = after.iter().filter(|f| !before.contains(f)).collect();
-    assert!(toast(&view, cx).unwrap().starts_with("Added"), "{:?}", toast(&view, cx));
-    view.update(cx, MezzotintApp::undo_last);
+    cx.simulate_mouse_down(at(0.45, 0.45), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(at(0.5, 0.5), Some(MouseButton::Left), Modifiers::none());
+    cx.simulate_mouse_up(at(0.5, 0.5), MouseButton::Left, Modifiers::none());
     frames(cx);
-    assert!(
-        dir.join(format!("{}.deleted", added[0])).is_file(),
-        "undo sets the copy aside"
+    assert_eq!(sources(&lib, &file), Some(vec![Source::Found, Source::Hand]));
+    assert!(viewer.read_with(cx, |v, _| v.blur_edit.is_none()), "one box, then done");
+    // looked at again: the hand area stays
+    lib.set_faces_found(
+        "alpha",
+        vec![(file.clone(), vec![faces::oval_mask(0.25, 0.25, 0.5, 0.5)])],
+    )
+    .unwrap();
+    assert_eq!(sources(&lib, &file), Some(vec![Source::Hand, Source::Found]));
+    // a click off every area keeps Remove waiting; one on the found area takes it, and a look again leaves it away
+    cx.update(|window, cx| window.dispatch_action(Box::new(RemoveBlur), cx));
+    frames(cx);
+    cx.simulate_mouse_down(at(0.5, 0.95), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at(0.5, 0.95), MouseButton::Left, Modifiers::none());
+    frames(cx);
+    assert!(viewer.read_with(cx, |v, _| v.blur_edit.is_some()));
+    cx.simulate_mouse_down(at(0.6, 0.6), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at(0.6, 0.6), MouseButton::Left, Modifiers::none());
+    frames(cx);
+    assert_eq!(sources(&lib, &file), Some(vec![Source::Hand]));
+    lib.set_faces_found(
+        "alpha",
+        vec![(file.clone(), vec![faces::oval_mask(0.25, 0.25, 0.5, 0.5)])],
+    )
+    .unwrap();
+    assert_eq!(
+        sources(&lib, &file),
+        Some(vec![Source::Hand]),
+        "removed by hand: stays away"
     );
-    assert_eq!(files(&dir), before);
 }
 
 #[gpui_kit::test]
-fn nothing_without_the_model(cx: &mut TestAppContext) {
-    *FIND_FOR_TESTS.write().unwrap() = Some(one_face);
+fn without_the_models_it_says_so_in_the_viewer(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
-    let (view, dir, cx) = open(cx, d.path(), false);
-    let before = files(&dir);
-    blur_first(&dir, cx);
-    assert_eq!(files(&dir), before);
+    let (view, cx) = open(cx, d.path(), false);
+    let lib = lib(&view, cx);
+    cx.update(|window, cx| window.click(("picture-tile", 0usize), cx));
+    frames(cx);
+    cx.update(|window, cx| window.dispatch_action(Box::new(AddBlur), cx));
+    frames(cx);
     assert_eq!(toast(&view, cx).as_deref(), Some(NO_MODEL));
-}
-
-#[gpui_kit::test]
-fn nothing_when_no_face(cx: &mut TestAppContext) {
-    *FIND_FOR_TESTS.write().unwrap() = Some(no_face);
-    let d = tempfile::tempdir().unwrap();
-    let (view, dir, cx) = open(cx, d.path(), true);
-    let before = files(&dir);
-    blur_first(&dir, cx);
-    assert_eq!(files(&dir), before);
-    assert_eq!(toast(&view, cx).as_deref(), Some(NO_FACES));
+    let viewer = view.read_with(cx, |app, _| app.viewer.clone().unwrap());
+    assert!(viewer.read_with(cx, |v, _| v.blur_edit.is_none()));
+    view.update(cx, |app, cx| {
+        app.toast = None;
+        app.set_face_blur(
+            FaceBlurAsk {
+                gallery: "alpha".into(),
+                on: true,
+            },
+            cx,
+        );
+    });
+    frames(cx);
+    assert_eq!(toast(&view, cx).as_deref(), Some(NO_MODEL));
+    assert_eq!(lib.face_blurred(), Vec::<String>::new(), "nothing changes");
+    assert!(!lib.paths().own_dir.join("face-blur.json").exists());
 }
 
 #[gpui_kit::test]
 fn nothing_under_the_cover(cx: &mut TestAppContext) {
-    *FIND_FOR_TESTS.write().unwrap() = Some(one_face);
     let d = tempfile::tempdir().unwrap();
-    let (view, dir, cx) = open(cx, d.path(), true);
-    let before = files(&dir);
-    cx.update(|window, cx| window.click(("picture-tile", 0usize), cx));
+    let (view, cx) = open(cx, d.path(), true);
+    let lib = lib(&view, cx);
+    view.update(cx, MezzotintApp::toggle_hidden);
+    view.update(cx, |app, cx| {
+        app.set_face_blur(
+            FaceBlurAsk {
+                gallery: "alpha".into(),
+                on: true,
+            },
+            cx,
+        );
+    });
     frames(cx);
+    assert_eq!(lib.face_blurred(), Vec::<String>::new());
     view.update(cx, MezzotintApp::toggle_hidden);
     frames(cx);
-    cx.update(|window, cx| window.dispatch_action(Box::new(BlurFacesShown), cx));
+    assert!(
+        lib.face_blurred().is_empty(),
+        "nothing waited for the cover to come down"
+    );
+}
+
+#[gpui_kit::test]
+fn turning_on_while_the_check_waits_looks_at_once(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), true);
+    let lib = lib(&view, cx);
+    // nothing blurred yet: the pass finds nothing and waits a minute to check again
+    view.update(cx, MezzotintApp::run_face_pass);
     frames(cx);
-    view.update(cx, MezzotintApp::toggle_hidden);
+    assert!(view.read_with(cx, |app, _| app.face_pass.is_some()));
+    view.update(cx, |app, cx| {
+        app.set_face_blur(
+            FaceBlurAsk {
+                gallery: "alpha".into(),
+                on: true,
+            },
+            cx,
+        );
+    });
     frames(cx);
-    assert_eq!(files(&dir), before, "nothing added under the cover");
+    assert_eq!(
+        lib.face_todo("alpha").unwrap(),
+        Vec::<String>::new(),
+        "not a minute later"
+    );
 }

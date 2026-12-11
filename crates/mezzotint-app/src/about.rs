@@ -32,6 +32,14 @@ pub const LICENCE_TEXT: &str = include_str!("../../../LICENSE");
 pub const THIRD_PARTY: &str = include_str!("../assets/third-party.txt");
 /// The built-in themes' sources and MIT notices, shown after the crates (`builtin_theme_notices`).
 pub const THEME_NOTICE: &str = include_str!("../assets/themes/NOTICE");
+/// The face models Blur faces downloads (ADR 0038), shown after the themes: fetched on Settings' button, never
+/// shipped, but run here, so their licences are listed.
+pub const MODEL_NOTICE: &str = "Face models (downloaded by Settings \u{203a} Search by look \u{203a} Blur faces)
+
+YOLOv11l-face, from akanametov/yolo-face, trained with Ultralytics: AGPL-3.0
+MediaPipe selfie multiclass segmenter, from Google (ONNX conversion by senty-au): Apache-2.0
+MediaPipe face landmarker, from Google (ONNX conversion by yakhyo): Apache-2.0
+";
 /// What About says in place of the update section while the check is off in this build.
 pub const NOT_OPEN: &str = "Update checks arrive when Mezzotint is published.";
 /// Shown when Copy details put the details on the clipboard.
@@ -159,7 +167,7 @@ impl Shown {
     pub fn lines(self) -> &'static [SharedString] {
         static LICENCE_LINES: LazyLock<Vec<SharedString>> = LazyLock::new(|| wrap(LICENCE_TEXT));
         static THIRD_LINES: LazyLock<Vec<SharedString>> =
-            LazyLock::new(|| wrap(&format!("{THIRD_PARTY}\n{THEME_NOTICE}")));
+            LazyLock::new(|| wrap(&format!("{THIRD_PARTY}\n{THEME_NOTICE}\n{MODEL_NOTICE}")));
         match self {
             Shown::Licence => &LICENCE_LINES,
             Shown::ThirdParty => &THIRD_LINES,

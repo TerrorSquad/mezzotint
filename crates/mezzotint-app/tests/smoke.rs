@@ -795,6 +795,77 @@ fn looks_screenshots() {
     shot.twins("looks");
 }
 
+/// Blur faces while browsing (ADR 0038), with the stand-in finder (one face in each picture's middle): a gallery
+/// blurred, the viewer over its first picture with a hand area added and Remove a blur showing the areas, and
+/// Settings' Blur faces section with its style.
+#[test]
+fn faces_screenshots() {
+    use mezzotint_core::looks::faces::{self, FIND_FOR_TESTS, FaceBox};
+    #[allow(clippy::cast_precision_loss)]
+    fn one_face(img: &image::RgbaImage) -> Vec<FaceBox> {
+        let (w, h) = (img.width() as f32, img.height() as f32);
+        vec![FaceBox {
+            x: w / 4.0,
+            y: h / 4.0,
+            w: w / 2.0,
+            h: h / 2.0,
+            score: 0.9,
+        }]
+    }
+    *FIND_FOR_TESTS.write().unwrap() = Some(one_face);
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    // the stand-in never reads them: only their pinned sizes count as downloaded (sparse, so nothing is written)
+    let models = data.join("mezzotint").join(faces::DIR);
+    std::fs::create_dir_all(&models).unwrap();
+    for f in faces::FILES {
+        std::fs::File::create(models.join(f.name))
+            .unwrap()
+            .set_len(f.bytes)
+            .unwrap();
+    }
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::Gallery("gamma".into()), cx));
+    shot.act(|app, cx| {
+        app.set_face_blur(
+            mezzotint_app::faces_view::FaceBlurAsk {
+                gallery: "gamma".into(),
+                on: true,
+            },
+            cx,
+        );
+    });
+    let lib = shot.app.read_with(&shot.cx, |app, _| app.library.clone().unwrap());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while !lib.face_todo("gamma").is_ok_and(|t| t.is_empty()) {
+        assert!(std::time::Instant::now() < deadline, "the pass never finished");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    shot.act(MezzotintApp::faces_changed);
+    shot.twins("faces-gallery");
+    let file = lib.pictures("gamma").unwrap()[0].file.clone();
+    lib.add_face_area("gamma", &file, &faces::oval_mask(0.05, 0.08, 0.2, 0.3))
+        .unwrap();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("picture-tile", 0usize), cx))
+        .unwrap();
+    shot.frames();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.dispatch_action(Box::new(mezzotint_app::actions::RemoveBlur), cx);
+        })
+        .unwrap();
+    shot.frames();
+    shot.twins("faces-viewer");
+    shot.act(|app, cx| {
+        app.open_settings(mezzotint_app::settings::Category::Looks, cx);
+    });
+    shot.twins("faces-settings");
+}
+
 /// The Duplicates screen on the fixture's look-alike pictures: the first pair side by side.
 #[test]
 fn duplicates_screenshots() {

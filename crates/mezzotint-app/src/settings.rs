@@ -1937,6 +1937,22 @@ fn downloads(app: &MezzotintApp, state: &SettingsState, cx: &mut Context<Mezzoti
         .into_any_element()
 }
 
+/// Settings › Search by look's Blur faces style: Blur or Pixelate, for the whole library.
+pub(crate) fn face_style_row(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    use mezzotint_core::looks::faces::Style;
+    let style = segmented(
+        "settings-face-style",
+        app.prefs.face_blur.style(),
+        vec![
+            (Style::Blur, option("settings-face-blur").label("Blur")),
+            (Style::Pixelate, option("settings-face-pixelate").label("Pixelate")),
+        ],
+        MezzotintApp::set_face_style,
+        cx,
+    );
+    row("Style", style, cx)
+}
+
 /// Settings › Viewer's Filmstrip and bars.
 fn bars_row(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
     let bars = segmented(

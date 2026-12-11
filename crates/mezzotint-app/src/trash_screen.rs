@@ -307,7 +307,9 @@ impl TrashView {
                     .background_spawn(async move {
                         let bytes = lib.thumbnail(&key.0, &key.1, Size::Normal).ok()?;
                         let img = image::load_from_memory_with_format(&bytes, image::ImageFormat::WebP).ok()?;
-                        Some(crate::thumbs::render_image(img.into_rgba8()))
+                        let mut img = img.into_rgba8();
+                        crate::face_blur::apply(&lib, &key.0, &key.1, &mut img);
+                        Some(crate::thumbs::render_image(img))
                     })
                     .await;
                 let _ = this.update(cx, |v, cx| {

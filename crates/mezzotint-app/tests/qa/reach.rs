@@ -139,6 +139,11 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
         "Clear history… runs only with addresses listed; the crawl library's history is empty (history.rs)",
     ),
     (
+        "gallery.unblur_faces",
+        "Stop blurring faces applies only to a blurred gallery, and turning one on needs the face models; the crawl \
+         library has neither (faces.rs, on_looks_through_and_off_forgets checks the palette offers it)",
+    ),
+    (
         "app.lock",
         "Lock now is handled only for an encrypted library; the fixture is plain (onboarding.rs checks the palette \
          lists it for one)",

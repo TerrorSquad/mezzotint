@@ -412,24 +412,6 @@ async fn part_name_keeps_odd_bytes() {
     );
 }
 
-/// The real face model, when `MEZZOTINT_FACE_MODEL` names its file (tests fetch nothing; without it this checks
-/// nothing): it loads in tract, its digest holds, and a blank picture has no face.
-#[test]
-fn real_face_model_runs() {
-    use mezzotint_core::looks::faces::{DIR as FACES, Finder};
-    let Ok(file) = std::env::var("MEZZOTINT_FACE_MODEL") else {
-        return;
-    };
-    let own = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(own.path().join(FACES)).unwrap();
-    std::fs::copy(file, own.path().join(FACES).join("face_detection_yunet_2023mar.onnx")).unwrap();
-    let finder = Finder::load(own.path()).unwrap();
-    let blank = image::RgbaImage::from_pixel(800, 600, image::Rgba([128, 128, 128, 255]));
-    let t = std::time::Instant::now();
-    assert_eq!(finder.find(&blank).unwrap(), Vec::new());
-    eprintln!("one picture: {:?}", t.elapsed());
-}
-
 /// The real upscale model, when `MEZZOTINT_UPSCALE_MODEL` names its zip (tests fetch nothing; without it this checks
 /// nothing): it loads in tract from the zip, its digest holds, and a small picture comes out four times as big and
 /// not all one colour.

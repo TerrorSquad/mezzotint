@@ -1,7 +1,7 @@
 # 0032. Face blur: YuNet in tract, a blurred copy beside the original
 
 - Date: 2026-12-10
-- Status: Accepted
+- Status: Superseded by 0038
 
 ## Context
 

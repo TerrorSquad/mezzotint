@@ -299,6 +299,7 @@ impl OpenLibrary {
     /// starts unlabelled and unseen (ADR 0017). Best effort: a file that won't read or write keeps the entry.
     pub(crate) fn forget_gallery_marks(&self, name: &str) {
         self.forget_gallery_view(name);
+        self.forget_face_gallery(name);
         let mut changed = false;
         let _ = self.update_own_json_strict(LABELS, labels_shaped, |v| {
             if let Some(g) = v.get_mut("galleries").and_then(Value::as_object_mut) {
