@@ -434,7 +434,9 @@ impl WatchingView {
         } else {
             next_line(s, now)
         };
-        list_row(("watch", i), cx)
+        // a gallery out of sight: no address to open or copy
+        let address = (!crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url)).then(|| s.url.clone());
+        let row = list_row(("watch", i), cx)
             .w_full()
             .h(px(height))
             .when(i > 0, |d| d.border_t_1().border_color(border))
@@ -477,7 +479,8 @@ impl WatchingView {
                             ),
                     ),
             )
-            .into_any_element()
+            .test_support();
+        crate::addresses::menu(row, address.as_deref(), cx)
     }
 }
 

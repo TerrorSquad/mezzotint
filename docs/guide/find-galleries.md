@@ -10,7 +10,9 @@ gallery whose title has one of your skip words starts unticked and says which wo
 
 - If the page lists no galleries, the panel says "No galleries found" and shows what a folder's address looks like.
 - A site's check stops the read; carry on later. Empty pages at a folder's end are its end, not a check.
-- A folder read before stays under **Read before**, to read again or forget.
+- A folder read before stays under **Read before**, to read again or forget. The × on its row,
+  **Remove from Read before**, forgets it there and then (a read of it stops first); the note that follows has
+  **Undo**.
 - Several addresses, one per line, read several folders at once: a row each, their galleries in one list, one
   **Download**. Folders on one site take turns at its pace; up to 20 are read at a time.
 

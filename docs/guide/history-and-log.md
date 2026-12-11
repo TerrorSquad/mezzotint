@@ -8,7 +8,7 @@ gone, until you clear it.
 
 Search for a site or address, or pick a kind or an outcome. **Download again** puts an address through the box;
 **Find again** reads a folder again; **Open** shows the gallery while it is in the library. A hidden gallery's row
-reads Hidden gallery, with no address.
+reads Hidden gallery, with no address. Right-click any other row for **Open in browser** and **Copy address**.
 
 **Clear history…** asks first, and clears all of it or, with a site typed in the search, that site alone. It can't
 be undone; galleries and downloads stay.
@@ -22,4 +22,5 @@ download's row shows its last 500 steps, kept with the download. Otherwise the l
 Mezzotint locks, closes or quits.
 
 Pick a site, or **Problems only**. **Copy for a bug report** copies the steps shown with every address replaced
-(site-1, p1 and so on). No cookie, request header or plugin answer is ever in the log.
+(site-1, p1 and so on). No cookie, request header or plugin answer is ever in the log. Right-click a line that
+shows an address to open or copy it.

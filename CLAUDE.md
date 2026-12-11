@@ -309,7 +309,9 @@ opens the old shape.
   - Right-click menus list registry ids (`GALLERY_MENU`, `PICTURE_MENU`, `VIEWER_MENU` in `actions.rs`); the palette
     lists `actions::available`. A new action is a registry row first.
   - The window opens a browser in three places only, one open per click: Open the source page (`listing::web_page`,
-    `http`/`https` only), About's **Release notes** (the update check's `html_url`, on
+    `http`/`https` only; it also serves **Open in browser** on any address a row shows, `addresses.rs`, from the
+    row's right-click menu `ADDRESS_MENU`, never a plain click, never under the cover or locked, never for a hidden
+    gallery's row; `browser_opens_only_in_three_places`), About's **Release notes** (the update check's `html_url`, on
     `github.com/TerrorSquad/mezzotint/releases/` only; ADR 0026) and the guide and What's new (`site::open`, under
     `site::PREFIX` only; ADR 0036).
   - The 30-day purge runs `PURGE_AFTER` an open's first sync, off the UI thread, and a lock or quit stops it.

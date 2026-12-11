@@ -313,7 +313,7 @@ impl HistoryView {
             }
         };
         let radius = theme.radius_lg;
-        chrome::list_row(("history-row", i), cx)
+        let row = chrome::list_row(("history-row", i), cx)
             .debug_selector(move || format!("history-row-{i}"))
             .size_full()
             .bg(theme.secondary)
@@ -348,8 +348,9 @@ impl HistoryView {
                     ),
             )
             .child(div().flex().flex_shrink_0().gap_2().children(buttons))
-            .test_support()
-            .into_any_element()
+            .test_support();
+        // a hidden gallery's row has no address: nothing to open or copy
+        crate::addresses::menu(row, r.url.as_deref(), cx)
     }
 
     fn toolbar(&self, any: bool, cx: &mut Context<Self>) -> gpui_kit::Div {

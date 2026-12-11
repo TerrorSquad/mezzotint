@@ -291,7 +291,8 @@ impl FindsView {
         };
         let stopped = read.as_deref().and_then(stopped_text);
         let action = self.folder_action(i, read.as_deref(), running, starting, cx);
-        div()
+        let address = url.clone();
+        let row = div()
             .id(("finds-folder", i))
             .test_support()
             .flex()
@@ -320,8 +321,8 @@ impl FindsView {
                             .child(said)
                     })),
             )
-            .children(action.map(|b| div().flex_none().child(b)))
-            .into_any_element()
+            .children(action.map(|b| div().flex_none().child(b)));
+        crate::addresses::menu(row, Some(&address), cx)
     }
 
     /// A line of the combined list: a folder's heading, or a gallery's row.

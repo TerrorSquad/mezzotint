@@ -4064,9 +4064,8 @@ impl Viewer {
             || text("unknown".into()),
             // a code span: selectable, and never turned into a link
             |src| {
-                TextView::markdown("details-src", format!("`` {src} ``"))
-                    .selectable(true)
-                    .into_any_element()
+                let text = TextView::markdown("details-src", format!("`` {src} ``")).selectable(true);
+                crate::addresses::menu(div().id("details-source").child(text).test_support(), Some(src), cx)
             },
         );
         div()

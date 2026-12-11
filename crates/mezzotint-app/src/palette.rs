@@ -89,6 +89,18 @@ pub const NOT_LISTED: &[(&str, &str)] = &[
     ),
     ("downloads.watch", "watches one download's gallery, from its row"),
     (
+        "downloads.forget_folder",
+        "forgets one folder read before, from its Read before row",
+    ),
+    (
+        "address.open",
+        "opens the one address a row shows, from that row's right-click menu",
+    ),
+    (
+        "address.copy",
+        "copies the one address a row shows, from that row's right-click menu",
+    ),
+    (
         "collections.rename",
         "acts on one collection by its id, from its sidebar row",
     ),
