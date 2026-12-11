@@ -709,6 +709,7 @@ fn keep_bigger_batch_and_undo(cx: &mut TestAppContext) {
         view.read_with(cx, |a, _| a.keep_bigger_ask.is_some()),
         "the dialog is up"
     );
+    counted(&view, cx, 95);
     assert!(
         painted(cx).contains("Moves 3 smaller pictures to the Trash"),
         "{}",
@@ -760,4 +761,112 @@ fn keep_bigger_cancel(cx: &mut TestAppContext) {
         listed.iter().all(|p| !aside(&data, &p.a) && !aside(&data, &p.b)),
         "nothing set aside"
     );
+}
+
+/// Waits for Keep all the bigger ones…' count at `at` % (it runs off the UI thread); the count.
+fn counted(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, at: u32) -> usize {
+    let dups = screen_view(view, cx);
+    for _ in 0..500 {
+        frames(cx);
+        if let Some(n) = dups.read_with(cx, |d, _| d.bigger_count(at)) {
+            return n;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the count never landed");
+}
+
+/// A grey picture whose dHash is `hash`: a 9×8 grid of flat blocks `scale` pixels wide, each row stepping up for a
+/// set bit and down for a clear one.
+fn hashed(hash: u64, scale: u32) -> RgbImage {
+    let grid: Vec<[u8; 9]> = (0..8)
+        .map(|y| {
+            let mut row = [128u8; 9];
+            for x in 0..8 {
+                let bit = hash >> (63 - (y * 8 + x)) & 1 == 1;
+                row[x + 1] = if bit { row[x] + 10 } else { row[x] - 10 };
+            }
+            row
+        })
+        .collect();
+    RgbImage::from_fn(9 * scale, 8 * scale, |x, y| {
+        let v = grid[(y / scale) as usize][(x / scale) as usize];
+        Rgb([v, v, v])
+    })
+}
+
+/// 65 copies of one picture at 65 sizes (2,080 pairs, all 100 % alike: the list holds only them), then a pair
+/// 96 % alike and one 90 % alike, neither listed.
+fn clustered(dir: &Path) -> PathBuf {
+    library_painted(dir, None, &[("alpha", 69)], &|i, _| match i {
+        0..65 => hashed(0x0123_4567_89ab_cdef, u32::try_from(i).unwrap() + 1),
+        65 => hashed(0xf0e1_d2c3_b4a5_9687, 3),
+        66 => hashed(0xf0e1_d2c3_b4a5_9687 ^ 0b11, 2),
+        67 => hashed(0x5a5a_3c3c_0ff0_6996, 3),
+        _ => hashed(0x5a5a_3c3c_0ff0_6996 ^ 0b11_1111, 2),
+    })
+}
+
+fn aside_count(data: &Path) -> usize {
+    std::fs::read_dir(data.join("images/alpha"))
+        .unwrap()
+        .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(".deleted"))
+        .count()
+}
+
+/// Keep all the bigger ones… counts every pair in the library, not only the listed 2,000: the count grows as the
+/// level drops, a newer level's count wins, and Move to Trash sets the counted batch aside as one undo step.
+#[gpui_kit::test]
+fn keep_bigger_counts_every_pair(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = clustered(d.path());
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let dups = screen_view(&view, cx);
+    let listed = dups.read_with(cx, |d, _| d.pairs.clone());
+    assert!(dups.read_with(cx, |d, _| d.more));
+    assert!(listed.iter().all(|p| p.distance == 0), "the list is all identical");
+    assert!(cx.update(|window, cx| actions::run("duplicates.keep_bigger", window, cx)));
+    // the count runs off the UI thread: the dialog says so meanwhile
+    assert!(painted(cx).contains("Counting…"), "{}", painted(cx));
+    assert_eq!(counted(&view, cx, 95), 65);
+    view.update(cx, |a, cx| a.keep_bigger_at(100, cx));
+    assert_eq!(counted(&view, cx, 100), 64);
+    // an older level's count never lands over a newer one
+    view.update(cx, |a, cx| {
+        a.keep_bigger_at(95, cx);
+        a.keep_bigger_at(90, cx);
+    });
+    assert_eq!(counted(&view, cx, 90), 66);
+    assert_eq!(
+        dups.read_with(cx, |d, _| d.bigger_count(95)),
+        None,
+        "the stale count was dropped"
+    );
+    assert!(
+        painted(cx).contains("Moves 66 smaller pictures to the Trash"),
+        "{}",
+        painted(cx)
+    );
+    click(cx, "keep-bigger-confirm");
+    assert_eq!(aside_count(&data), 66);
+    let gone: Vec<String> = std::fs::read_dir(data.join("images/alpha"))
+        .unwrap()
+        .filter_map(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .strip_suffix(".deleted")
+                .map(str::to_string)
+        })
+        .collect();
+    assert!(
+        gone.iter().any(|f| !listed.iter().any(|p| &p.a.1 == f || &p.b.1 == f)),
+        "a picture from a pair not listed went too"
+    );
+    let z = secondary("z", cx);
+    keys(cx, &z);
+    assert_eq!(aside_count(&data), 0, "one undo puts them all back");
 }

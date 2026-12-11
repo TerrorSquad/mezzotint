@@ -4,7 +4,7 @@
 //! settled when a gallery is merged or renamed. A file from before Keep both was remembered has `pairs` only.
 
 use crate::download::Stop;
-use crate::download::similar::{near_index, pixels};
+use crate::download::similar::{NearIndex, near_index, pixels};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use std::collections::{BTreeSet, HashMap};
@@ -121,6 +121,96 @@ fn sorted(a: &str, b: &str) -> (String, String) {
     }
 }
 
+/// How alike two pictures `distance` bits apart are, in percent of the 64-bit hash (rounded down).
+#[must_use]
+pub fn alike_pct(distance: u32) -> u32 {
+    64u32.saturating_sub(distance) * 100 / 64
+}
+
+/// The farthest distance still at least `at_least` % alike, within the finder's `NEAR_BITS`; None when no
+/// distance is.
+#[must_use]
+pub fn max_distance(at_least: u32) -> Option<u32> {
+    (0..=NEAR_BITS).rev().find(|&d| alike_pct(d) >= at_least)
+}
+
+/// Rows handed to the threads at a time by `bigger_batch_all`: a cluster of near-identical pictures gives a row
+/// as many pairs as there are pictures, so a block holds at most `BLOCK_ROWS` × pictures candidates.
+const BLOCK_ROWS: usize = 128;
+
+/// Every (i, j), i < j, i in `rows`, with `hashes[i]` and `hashes[j]` exactly `d` bits apart and `keep(i, j)`,
+/// in (i, j) order; flat hashes pair with nothing. None when `stop` is set midway.
+fn pairs_at(
+    hashes: &[u64],
+    rows: std::ops::Range<usize>,
+    d: u32,
+    keep: &(impl Fn(usize, usize) -> bool + Sync),
+    stop: &Stop,
+) -> Option<Vec<(u32, u32)>> {
+    let threads = std::thread::available_parallelism()
+        .map_or(2, |n| n.get().saturating_sub(1))
+        .max(2);
+    let next = AtomicUsize::new(rows.start);
+    let out = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..threads.min(rows.len()) {
+            s.spawn(|| {
+                let mut found = Vec::new();
+                while !stop.is_stopped() {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    if i >= rows.end {
+                        break;
+                    }
+                    let h = hashes[i];
+                    if flat(h) {
+                        continue;
+                    }
+                    for (j, &g) in hashes.iter().enumerate().skip(i + 1) {
+                        if (h ^ g).count_ones() == d && !flat(g) && keep(i, j) {
+                            // indices fit: a library of more than 4 billion pictures isn't one
+                            #[allow(clippy::cast_possible_truncation)]
+                            found.push((i as u32, j as u32));
+                        }
+                    }
+                }
+                out.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .append(&mut found);
+            });
+        }
+    });
+    if stop.is_stopped() {
+        return None;
+    }
+    let mut found = out.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+    found.sort_unstable();
+    Some(found)
+}
+
+/// The near-copy candidates: one hash per visible file name (the same name is the same picture), the galleries
+/// showing each, the settled pairs, and the index they came from (its listed sizes).
+struct NearFiles {
+    near: NearIndex,
+    not_same: BTreeSet<(String, String)>,
+    visible: HashMap<String, Vec<String>>,
+    files: Vec<(String, u64)>,
+}
+
+/// A picture's (pixels, bytes): listed pixels, then the file's size on disk (the same order sealed or plain).
+fn sizer<'a>(lib: &'a OpenLibrary, near: &'a NearIndex) -> impl Fn(&Picture) -> (u64, u64) + 'a {
+    let dims: HashMap<&str, (Option<u32>, Option<u32>)> = near
+        .pictures
+        .iter()
+        .map(|p| (p.file.as_str(), (p.width, p.height)))
+        .collect();
+    let images = &lib.paths().images_dir;
+    move |(g, f): &Picture| {
+        let (w, h) = dims.get(f.as_str()).copied().unwrap_or_default();
+        let bytes = std::fs::metadata(images.join(g).join(f)).map_or(0, |m| m.len());
+        (pixels(w, h), bytes)
+    }
+}
+
 impl OpenLibrary {
     /// Every near-copy pair across the library from `near_index` (hashing what isn't hashed yet, stoppable), flat
     /// pictures left out, pairs in `not-same.json` left out; identical names in two galleries are pairs with
@@ -134,23 +224,15 @@ impl OpenLibrary {
 
     /// `duplicate_pairs`, the closest `cap` only; true when there were more.
     pub fn duplicate_pairs_capped(&self, cap: usize, stop: &Stop) -> Result<Option<(Vec<Pair>, bool)>, LibraryError> {
-        let Some(near) = near_index(self, NEAR_BITS, stop)? else {
+        let Some(NearFiles {
+            near,
+            not_same,
+            visible,
+            files,
+        }) = self.near_files(stop)?
+        else {
             return Ok(None);
         };
-        let not_same = self.settled()?;
-        let visible = self.visible()?;
-        // one hash per file name (the same name is the same picture), with the galleries showing it
-        let mut files: Vec<(String, u64)> = Vec::new();
-        let mut at: HashMap<&str, usize> = HashMap::new();
-        for p in &near.pictures {
-            let Ok(h) = u64::from_str_radix(&p.hash, 16) else {
-                continue;
-            };
-            if visible.get(&p.file).is_some_and(|g| g.contains(&p.gallery)) && !at.contains_key(p.file.as_str()) {
-                at.insert(&p.file, files.len());
-                files.push((p.file.clone(), h));
-            }
-        }
         let hashes: Vec<u64> = files.iter().map(|(_, h)| *h).collect();
         // pairs marked "not the same" are dropped below, so they mustn't take the kept places
         let Some((near_pairs, mut more)) =
@@ -189,18 +271,7 @@ impl OpenLibrary {
         pairs.sort_by(|x, y| (x.distance, !x.identical, &x.a, &x.b).cmp(&(y.distance, !y.identical, &y.a, &y.b)));
         more |= pairs.len() > cap;
         pairs.truncate(cap);
-        // the bigger on the left: listed pixels, then the file's size on disk (the same order sealed or plain)
-        let dims: HashMap<&str, (Option<u32>, Option<u32>)> = near
-            .pictures
-            .iter()
-            .map(|p| (p.file.as_str(), (p.width, p.height)))
-            .collect();
-        let images = &self.paths().images_dir;
-        let size = |(g, f): &Picture| {
-            let (w, h) = dims.get(f.as_str()).copied().unwrap_or_default();
-            let bytes = std::fs::metadata(images.join(g).join(f)).map_or(0, |m| m.len());
-            (pixels(w, h), bytes)
-        };
+        let size = sizer(self, &near);
         for p in pairs.iter_mut().filter(|p| !p.identical) {
             match bigger(size(&p.a), size(&p.b)) {
                 Some(0) => p.a_bigger = true,
@@ -212,6 +283,108 @@ impl OpenLibrary {
             }
         }
         Ok(Some((pairs, more)))
+    }
+
+    /// What Keep all the bigger ones sets aside at `at_least` % alike, over every near pair in the library, not
+    /// only the closest `PAIRS_KEPT` the screen lists: the smaller picture of each pair, closest pairs first (among
+    /// pairs equally alike, the biggest picture's first), the bigger kept (more pixels, then more bytes). A pair is skipped when its pictures are the same size, when it is
+    /// settled (`not-same.json`), when its bigger picture is going already or its smaller one is kept by a closer
+    /// pair, so a picture two pairs share is never both kept and set aside. A lower level only adds farther pairs
+    /// after the closer ones are decided, so its batch holds every picture a higher level's does. The same file in
+    /// two galleries is one picture (by its first gallery), never a pair here. None when `stop` is set midway.
+    ///
+    /// Memory stays bounded however clustered the library is: pairs are never all held, only one distance's
+    /// candidates for `BLOCK_ROWS` rows at a time, and what each picture is (kept, going).
+    /// ponytail: one O(n²) pass per distance (up to 7), a BK-tree when 50k pictures stop fitting in seconds
+    pub fn bigger_batch_all(&self, at_least: u32, stop: &Stop) -> Result<Option<Vec<Picture>>, LibraryError> {
+        let Some(NearFiles {
+            near,
+            not_same,
+            visible,
+            files,
+        }) = self.near_files(stop)?
+        else {
+            return Ok(None);
+        };
+        let Some(farthest) = max_distance(at_least) else {
+            return Ok(Some(Vec::new()));
+        };
+        // biggest first, so a row's pairs all keep its own picture, and among pairs equally alike the biggest
+        // picture is kept first: a cluster of copies keeps its biggest and sets the rest aside
+        let size = sizer(self, &near);
+        let mut files: Vec<(Picture, u64, (u64, u64))> = files
+            .into_iter()
+            .map(|(f, h)| {
+                let picture = (visible[&f][0].clone(), f);
+                let s = size(&picture);
+                (picture, h, s)
+            })
+            .collect();
+        files.sort_by(|x, y| y.2.cmp(&x.2).then_with(|| x.0.1.cmp(&y.0.1)));
+        let at: HashMap<&str, usize> = files.iter().enumerate().map(|(i, f)| (f.0.1.as_str(), i)).collect();
+        let settled: std::collections::HashSet<(usize, usize)> = not_same
+            .iter()
+            .filter_map(|(a, b)| {
+                let (i, j) = (*at.get(a.as_str())?, *at.get(b.as_str())?);
+                Some((i.min(j), i.max(j)))
+            })
+            .collect();
+        let hashes: Vec<u64> = files.iter().map(|f| f.1).collect();
+        let (mut kept, mut going) = (vec![false; files.len()], vec![false; files.len()]);
+        let mut out = Vec::new();
+        for d in 0..=farthest {
+            for start in (0..files.len()).step_by(BLOCK_ROWS) {
+                let rows = start..(start + BLOCK_ROWS).min(files.len());
+                // i < j, so i is the bigger; the same size is no pair here. What's kept and going only grows, so a
+                // pair skipped now would be skipped when its turn comes.
+                let (k, g) = (&kept, &going);
+                let open = |i: usize, j: usize| {
+                    files[i].2 != files[j].2 && !settled.contains(&(i, j)) && !g[i] && !k[j] && (!k[i] || !g[j])
+                };
+                let Some(found) = pairs_at(&hashes, rows, d, &open, stop) else {
+                    return Ok(None);
+                };
+                for (i, j) in found {
+                    let (big, small) = (i as usize, j as usize);
+                    if going[big] || kept[small] {
+                        continue;
+                    }
+                    kept[big] = true;
+                    if !going[small] {
+                        going[small] = true;
+                        out.push(files[small].0.clone());
+                    }
+                }
+            }
+        }
+        Ok(Some(out))
+    }
+
+    /// `near_index` (hashing what isn't hashed yet, stoppable) narrowed to what the finder pairs: flat or unread
+    /// hashes left out, hidden pictures left out, one hash per file name by its first visible gallery.
+    fn near_files(&self, stop: &Stop) -> Result<Option<NearFiles>, LibraryError> {
+        let Some(near) = near_index(self, NEAR_BITS, stop)? else {
+            return Ok(None);
+        };
+        let not_same = self.settled()?;
+        let visible = self.visible()?;
+        let mut files: Vec<(String, u64)> = Vec::new();
+        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        for p in &near.pictures {
+            let Ok(h) = u64::from_str_radix(&p.hash, 16) else {
+                continue;
+            };
+            if visible.get(&p.file).is_some_and(|g| g.contains(&p.gallery)) && seen.insert(&p.file) {
+                files.push((p.file.clone(), h));
+            }
+        }
+        drop(seen);
+        Ok(Some(NearFiles {
+            near,
+            not_same,
+            visible,
+            files,
+        }))
     }
 
     /// Marks pairs "not the same" (or clears the mark): `<data>/mezzotint/not-same.json`, file-name pairs sorted.

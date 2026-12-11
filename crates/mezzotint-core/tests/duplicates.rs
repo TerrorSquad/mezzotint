@@ -364,3 +364,170 @@ fn bigger_reads_pixels_then_bytes() {
     assert_eq!(bigger((100, 5), (100, 9)), Some(1), "same pixels: more bytes");
     assert_eq!(bigger((100, 5), (100, 5)), None);
 }
+
+/// A grey picture whose dHash is `hash`: a 9×8 grid of flat blocks `scale` pixels wide, each row stepping up for a
+/// set bit and down for a clear one, so the shrink to 9×8 gives the grid back exactly.
+fn hashed(hash: u64, scale: u32) -> RgbImage {
+    let grid: Vec<[u8; 9]> = (0..8)
+        .map(|y| {
+            let mut row = [128u8; 9];
+            for x in 0..8 {
+                let bit = hash >> (63 - (y * 8 + x)) & 1 == 1;
+                row[x + 1] = if bit { row[x] + 10 } else { row[x] - 10 };
+            }
+            row
+        })
+        .collect();
+    RgbImage::from_fn(9 * scale, 8 * scale, |x, y| {
+        let v = grid[(y / scale) as usize][(x / scale) as usize];
+        Rgb([v, v, v])
+    })
+}
+
+/// The bigger-picture batch's file names at `at` % alike, over the whole library.
+fn batch(lib: &OpenLibrary, at: u32) -> Vec<String> {
+    let mut got: Vec<String> = lib
+        .bigger_batch_all(at, &Stop::new())
+        .unwrap()
+        .unwrap()
+        .into_iter()
+        .map(|(_, f)| f)
+        .collect();
+    got.sort_unstable();
+    got
+}
+
+const HA: u64 = 0x0123_4567_89ab_cdef;
+const HB: u64 = 0xf0e1_d2c3_b4a5_9687;
+const HC: u64 = 0x5a5a_3c3c_0ff0_6996;
+const HD: u64 = 0x9669_a55a_c33c_f00f;
+const HE: u64 = 0x3cc3_9a65_5aa5_0ff0;
+
+/// 65 pictures one hash apart in size only (2,080 pairs, all 100 % alike), then pairs at 96, 93 and 90 %: the
+/// listed closest 2,000 are all identical, and the batch still reaches the farther pairs. Returns the smaller
+/// picture of each far pair (96, 93, 90) and the bigger one.
+fn clustered(data: &Path) -> [(String, String); 3] {
+    let hashes = [HA, HB, HC, HD, HE];
+    for (i, a) in hashes.iter().enumerate() {
+        for b in &hashes[i + 1..] {
+            assert!((a ^ b).count_ones() > 2 * NEAR_BITS, "{a:x} {b:x}");
+        }
+    }
+    for s in 1..=65 {
+        put(data, None, "cluster", s, "png", &png(&hashed(HA, s)));
+    }
+    let mut far = Vec::new();
+    for (n, (h, flip)) in [(HB, 0b11_u64), (HC, 0b1111), (HD, 0b11_1111)].into_iter().enumerate() {
+        let n = u32::try_from(n).unwrap() * 2 + 100;
+        let big = put(data, None, "far", n, "png", &png(&hashed(h, 3)));
+        let small = put(data, None, "far", n + 1, "png", &png(&hashed(h ^ flip, 2)));
+        far.push((small, big));
+    }
+    far.try_into().unwrap()
+}
+
+#[test]
+fn bigger_batch_covers_every_pair() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), None);
+    let [f96, f93, f90] = clustered(&data);
+    // two pictures the same size: never in the batch
+    put(&data, None, "same", 200, "png", &png(&hashed(HE, 2)));
+    put(&data, None, "same", 201, "png", &png(&hashed(HE, 2)));
+    let lib = open(&data, None);
+    let (listed, more) = lib
+        .duplicate_pairs_capped(mezzotint_core::looks::duplicates::PAIRS_KEPT, &Stop::new())
+        .unwrap()
+        .unwrap();
+    assert!(
+        more && listed.iter().all(|p| p.distance == 0),
+        "the list is all identical"
+    );
+    let at100 = batch(&lib, 100);
+    // the biggest of the cluster stays, the other 64 go
+    assert_eq!(at100.len(), 64);
+    assert!(!at100.contains(&format!("{:012x}.png", 65)));
+    let has = |b: &[String], f: &str| b.iter().any(|x| x == f);
+    let at96 = batch(&lib, 96);
+    assert_eq!(at96.len(), 65);
+    assert!(has(&at96, &f96.0) && !has(&at96, &f96.1), "beyond the listed pairs");
+    let at93 = batch(&lib, 93);
+    assert_eq!(at93.len(), 66);
+    assert!(has(&at93, &f93.0));
+    let at90 = batch(&lib, 90);
+    assert_eq!(at90.len(), 67);
+    assert!(has(&at90, &f90.0) && !has(&at90, &f90.1));
+    assert!(batch(&lib, 101).is_empty(), "no distance is that alike");
+}
+
+#[test]
+fn bigger_batch_never_shrinks_as_the_level_drops() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), None);
+    clustered(&data);
+    // a chain of near copies one or two bits apart, each a different size, to mix the levels
+    for (n, (flip, scale)) in [(0u64, 4), (1, 3), (0b11, 5), (0b111, 2), (0b1111, 6), (0b11_1111, 1)]
+        .into_iter()
+        .enumerate()
+    {
+        put(
+            &data,
+            None,
+            "chain",
+            300 + u32::try_from(n).unwrap(),
+            "png",
+            &png(&hashed(HE ^ flip, scale)),
+        );
+    }
+    let lib = open(&data, None);
+    let mut last: Vec<String> = Vec::new();
+    for level in [100, 98, 96, 95, 93, 92, 90] {
+        let got = batch(&lib, level);
+        assert!(
+            last.iter().all(|f| got.contains(f)),
+            "{level} % holds every picture of the level above"
+        );
+        assert!(got.len() >= last.len());
+        last = got;
+    }
+    assert!(last.len() > 64, "the chain adds to the cluster's");
+}
+
+#[test]
+fn bigger_batch_skips_settled_and_keeps_shared() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), None);
+    // x and y 1 bit apart, x bigger: y goes. w, the biggest, is 2 bits from x: x is kept by the closer pair, so
+    // it never goes, though w is bigger.
+    let x = put(&data, None, "g", 1, "png", &png(&hashed(HA, 3)));
+    let y = put(&data, None, "g", 2, "png", &png(&hashed(HA ^ 0b1, 2)));
+    let w = put(&data, None, "g", 3, "png", &png(&hashed(HA ^ 0b110, 4)));
+    let big = put(&data, None, "h", 4, "png", &png(&hashed(HB, 3)));
+    let small = put(&data, None, "h", 5, "png", &png(&hashed(HB ^ 0b11, 2)));
+    let other = put(&data, None, "h", 6, "png", &png(&hashed(HC, 3)));
+    let smaller = put(&data, None, "h", 7, "png", &png(&hashed(HC ^ 0b111, 2)));
+    let lib = open(&data, None);
+    assert_eq!(batch(&lib, 90), {
+        let mut v = vec![y.clone(), small.clone(), smaller.clone()];
+        v.sort_unstable();
+        v
+    });
+    assert!(!batch(&lib, 90).contains(&x) && !batch(&lib, 90).contains(&w));
+    lib.set_not_same(&[(("h".into(), big), ("h".into(), small))], true)
+        .unwrap();
+    lib.set_kept_both(&[(("h".into(), smaller), ("h".into(), other))], true)
+        .unwrap();
+    assert_eq!(batch(&lib, 90), vec![y], "settled pairs left out");
+}
+
+#[test]
+fn bigger_batch_stops() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data(dir.path(), None);
+    put(&data, None, "g", 1, "png", &png(&hashed(HA, 3)));
+    put(&data, None, "g", 2, "png", &png(&hashed(HA, 2)));
+    let lib = open(&data, None);
+    let stop = Stop::new();
+    stop.stop(StopWhy::Shutdown);
+    assert_eq!(lib.bigger_batch_all(90, &stop).unwrap(), None);
+}

@@ -2,7 +2,8 @@
 //! near-copy pairs in a strip on the left and shows the chosen one large, side by side (the bigger on the left), to
 //! keep the better copy. Keep left / right ask the app for an `Edit::SetAside` of the other (so it undoes and waits in
 //! the Trash); Keep both and Not the same settle the pair in `not-same.json`, so no later Find lists it. **Keep all
-//! the bigger ones…** sets aside the smaller of every listed pair at least so alike, as one edit. A pair decided keeps
+//! the bigger ones…** sets aside the smaller of every pair in the library at least so alike (listed or not, counted
+//! off the UI thread), as one edit. A pair decided keeps
 //! its row with a ✓ and what was decided, and the choice moves on to the next undecided pair. The list lives in
 //! memory only, for as long as the library is open.
 
@@ -68,6 +69,9 @@ pub struct PairSettled(pub Settle, pub Picture, pub Picture);
 
 /// **Keep all the bigger ones…** asked for: the app shows its dialog.
 pub struct AskKeepBigger;
+
+/// Keep all the bigger ones…' count landed: the app draws its dialog again.
+pub struct BiggerCounted;
 
 /// The likeness levels of the finder's scale (64 bits, at most `NEAR_BITS` apart), highest first.
 pub const ALIKE_LEVELS: [u32; 7] = [100, 98, 96, 95, 93, 92, 90];
@@ -139,7 +143,7 @@ fn kind(file: &str) -> String {
 /// How alike a pair is in percent, from its dHash distance (64 bits).
 #[must_use]
 pub fn alike_pct(p: &Pair) -> u32 {
-    64u32.saturating_sub(p.distance) * 100 / 64
+    mezzotint_core::looks::duplicates::alike_pct(p.distance)
 }
 
 /// How alike a pair is: "Same file" for one file in two galleries.
@@ -150,28 +154,6 @@ pub fn alike(p: &Pair) -> String {
     } else {
         format!("{} % alike", alike_pct(p))
     }
-}
-
-/// What Keep all the bigger ones sets aside: the smaller of each pair `open` says is undecided, at least `at_least` %
-/// alike and with a bigger side (`a`). Best first (the list is closest first), and a pair is skipped when its bigger
-/// picture is going already or its smaller one is kept by a pair before it, so a picture two pairs share is never
-/// both kept and set aside.
-#[must_use]
-pub fn bigger_batch(pairs: &[Pair], open: impl Fn(usize) -> bool, at_least: u32) -> Vec<Picture> {
-    let mut order: Vec<usize> = (0..pairs.len()).collect();
-    order.sort_by_key(|&i| pairs[i].distance);
-    let (mut kept, mut going): (HashSet<&Picture>, Vec<&Picture>) = (HashSet::new(), Vec::new());
-    for i in order {
-        let p = &pairs[i];
-        if !p.a_bigger || alike_pct(p) < at_least || !open(i) || going.contains(&&p.a) || kept.contains(&p.b) {
-            continue;
-        }
-        kept.insert(&p.a);
-        if !going.contains(&&p.b) {
-            going.push(&p.b);
-        }
-    }
-    going.into_iter().cloned().collect()
 }
 
 /// The undecided pair after `from` (wrapping round to the top), never `skip`; `open` says which are undecided.
@@ -218,6 +200,12 @@ pub struct DuplicatesView {
     /// The picture a Keep asked to set aside, until that edit has finished: the choices wait meanwhile, so Keep left
     /// then Keep right can't set both aside.
     pending: Option<Picture>,
+    /// Keep all the bigger ones…' batch for a likeness level, once counted over the whole library.
+    bigger: Option<(u32, Vec<Picture>)>,
+    /// The count running now, stopped when a newer one starts.
+    counting: Option<Stop>,
+    /// Bumped by each count, so an older level's answer never lands.
+    count_generation: u64,
     /// Thumbnail blur, as the grids have it.
     pub reveal: Reveal,
     _activation: Subscription,
@@ -226,6 +214,7 @@ pub struct DuplicatesView {
 impl EventEmitter<EditRequest> for DuplicatesView {}
 impl EventEmitter<PairSettled> for DuplicatesView {}
 impl EventEmitter<AskKeepBigger> for DuplicatesView {}
+impl EventEmitter<BiggerCounted> for DuplicatesView {}
 impl EventEmitter<DuplicatesProblem> for DuplicatesView {}
 impl EventEmitter<crate::pictures::GoToGallery> for DuplicatesView {}
 
@@ -235,6 +224,7 @@ impl Drop for DuplicatesView {
         if let Finding::Running(stop) = &self.finding {
             stop.stop(StopWhy::Stop);
         }
+        self.stop_counting();
     }
 }
 
@@ -262,6 +252,9 @@ impl DuplicatesView {
             find_generation: 0,
             side_generation: 0,
             pending: None,
+            bigger: None,
+            counting: None,
+            count_generation: 0,
             reveal: Reveal::new(blur, window.is_window_active()),
             _activation: cx.observe_window_activation(window, |v, window, cx| {
                 v.reveal.set_active(window.is_window_active());
@@ -536,26 +529,69 @@ impl DuplicatesView {
         cx.notify();
     }
 
-    /// Keep all the bigger ones can act: a listed, undecided pair with a bigger side, and no Keep waiting.
+    /// Keep all the bigger ones can act: the finder has listed pairs, and no Keep is waiting.
     #[must_use]
     pub fn can_keep_bigger(&self) -> bool {
-        !self.waiting()
-            && matches!(self.finding, Finding::Done)
-            && !self.bigger_batch(*ALIKE_LEVELS.last().unwrap_or(&0)).is_empty()
+        !self.waiting() && matches!(self.finding, Finding::Done) && !self.pairs.is_empty()
     }
 
-    /// What Keep all the bigger ones would set aside at `at_least` % alike.
+    /// Counts what Keep all the bigger ones sets aside at `at_least` % alike, over every pair in the library, off
+    /// the UI thread. A count already running is stopped, and only the newest lands.
+    pub fn count_bigger(&mut self, at_least: u32, cx: &mut Context<Self>) {
+        self.stop_counting();
+        let stop = Stop::new();
+        self.counting = Some(stop.clone());
+        self.count_generation += 1;
+        let (generation, lib) = (self.count_generation, self.lib.clone());
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let got = cx
+                .background_spawn(async move { lib.bigger_batch_all(at_least, &stop) })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                if v.count_generation != generation {
+                    return;
+                }
+                v.counting = None;
+                match got {
+                    Ok(Some(batch)) => v.bigger = Some((at_least, batch)),
+                    Ok(None) => {}
+                    Err(e) => cx.emit(DuplicatesProblem(format!(
+                        "Couldn't count them: {}",
+                        crate::screens::problem_text(&e)
+                    ))),
+                }
+                cx.emit(BiggerCounted);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Stops a count still running, and forgets the last one: the next dialog counts again.
+    pub fn stop_counting(&mut self) {
+        if let Some(stop) = self.counting.take() {
+            stop.stop(StopWhy::Stop);
+        }
+        self.count_generation += 1;
+        self.bigger = None;
+    }
+
+    /// How many smaller pictures Keep all the bigger ones sets aside at `at_least` % alike; None until counted.
     #[must_use]
-    pub fn bigger_batch(&self, at_least: u32) -> Vec<Picture> {
-        bigger_batch(&self.pairs, |i| self.open(i), at_least)
+    pub fn bigger_count(&self, at_least: u32) -> Option<usize> {
+        self.bigger
+            .as_ref()
+            .filter(|(at, _)| *at == at_least)
+            .map(|(_, batch)| batch.len())
     }
 
-    /// Keep all the bigger ones at `at_least` % alike: one set-aside through the app's edit path (one undo step).
+    /// Keep all the bigger ones at `at_least` % alike: the counted batch, one set-aside through the app's edit path
+    /// (one undo step). Nothing until that level is counted.
     pub fn keep_bigger(&mut self, at_least: u32, cx: &mut Context<Self>) {
-        if !self.can_keep_bigger() {
+        if !self.can_keep_bigger() || self.bigger_count(at_least).is_none() {
             return;
         }
-        let batch = self.bigger_batch(at_least);
+        let Some((_, batch)) = self.bigger.take() else { return };
         let Some(first) = batch.first().cloned() else { return };
         // the choices wait until it has run, as after a Keep
         self.pending = Some(first);
@@ -1205,11 +1241,12 @@ fn alike_levels<V: 'static>(
 }
 
 /// **Keep all the bigger ones…** asking first: how alike a pair must be (the finder's own scale, `ALIKE_LEVELS`), how
-/// many smaller pictures that sets aside (`counts`, one per level), then Set aside or Cancel (Esc, a click outside).
+/// many smaller pictures that sets aside over the whole library (`count`, None while it is counted), then Move to
+/// Trash or Cancel (Esc, a click outside).
 pub fn keep_bigger_dialog<V: 'static>(
     focus: &FocusHandle,
     at: u32,
-    counts: [usize; ALIKE_LEVELS.len()],
+    count: Option<usize>,
     choose: impl Fn(&mut V, u32, &mut Context<V>) + Clone + 'static,
     answer: impl Fn(&mut V, bool, &mut Context<V>) + Clone + 'static,
     cx: &mut Context<V>,
@@ -1217,11 +1254,11 @@ pub fn keep_bigger_dialog<V: 'static>(
     use gpui_kit::{KeyDownEvent, MouseButton};
     let theme = cx.theme().clone();
     let (out, key, no, yes) = (answer.clone(), answer.clone(), answer.clone(), answer);
-    let n = ALIKE_LEVELS.iter().position(|l| *l == at).map_or(0, |i| counts[i]);
-    let says = match n {
-        0 => "No pair that alike has a bigger picture.".to_string(),
-        1 => "Moves 1 smaller picture to the Trash.".to_string(),
-        n => format!(
+    let says = match count {
+        None => "Counting…".to_string(),
+        Some(0) => "No pair that alike has a bigger picture.".to_string(),
+        Some(1) => "Moves 1 smaller picture to the Trash.".to_string(),
+        Some(n) => format!(
             "Moves {} smaller pictures to the Trash.",
             crate::looks_view::thousands(n)
         ),
@@ -1268,7 +1305,7 @@ pub fn keep_bigger_dialog<V: 'static>(
                 .shadow_lg()
                 .child(chrome::section_title("Keep the bigger picture of each pair?"))
                 .child(chrome::text(
-                    "Choose how alike a listed pair must be. The smaller picture of each goes to the Trash, where it \
+                    "Choose how alike a pair must be: every pair that alike in the library counts. The smaller picture of each goes to the Trash, where it \
                      waits 30 days; pairs the same size are left for you to choose.",
                 ))
                 .child(alike_levels(at, choose, cx))
@@ -1288,7 +1325,7 @@ pub fn keep_bigger_dialog<V: 'static>(
                             chrome::button("keep-bigger-confirm", crate::qa::Kind::Button)
                                 .label("Move to Trash")
                                 .primary()
-                                .disabled(n == 0)
+                                .disabled(count.unwrap_or(0) == 0)
                                 .on_click(cx.listener(move |v, _, _, cx| yes(v, true, cx))),
                         ),
                 )
@@ -1299,7 +1336,7 @@ pub fn keep_bigger_dialog<V: 'static>(
 
 #[cfg(test)]
 mod tests {
-    use super::{ALIKE_LEVELS, alike, bigger_batch, kind, next_open};
+    use super::{ALIKE_LEVELS, alike, kind, next_open};
     use mezzotint_core::looks::duplicates::{NEAR_BITS, Pair};
 
     #[test]
@@ -1348,27 +1385,5 @@ mod tests {
             .map(|d| super::alike_pct(&pair("a", "b", d, false)))
             .collect();
         assert_eq!(got, ALIKE_LEVELS);
-    }
-
-    #[test]
-    fn bigger_batch_keeps_shared_skips_equal_and_far() {
-        let pairs = [
-            pair("big", "small", 0, true),
-            // the same size: no bigger side, left alone
-            pair("same1", "same2", 0, false),
-            // "small" is going already: nothing here to decide
-            pair("small", "smaller", 1, true),
-            // "big" is kept above: never set aside below
-            pair("bigger", "big", 2, true),
-            // under 95 %: left alone at 95
-            pair("far", "farther", 5, true),
-            // decided already
-            pair("done", "gone", 0, true),
-        ];
-        let open = |i: usize| i != 5;
-        let names = |at| -> Vec<String> { bigger_batch(&pairs, open, at).into_iter().map(|(_, f)| f).collect() };
-        assert_eq!(names(95), ["small"]);
-        assert_eq!(names(90), ["small", "farther"]);
-        assert_eq!(names(100), ["small"]);
     }
 }
