@@ -693,3 +693,42 @@ fn key_lost_never_after_lock(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.start_over.is_none() && !a.key_lost_keychain));
     assert!(data.join("key-check").exists() && data.join("mezzotint").exists());
 }
+
+/// The dialog is a centred modal (review 2026-12-11 L3), and every row of what goes and what stays is drawn whole
+/// inside its list, none hidden in a short box of its own (L2).
+#[gpui_kit::test]
+fn dialog_centred_and_every_row_drawn(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let (_data, view, cx) = opened(cx, home.path(), Some(K1));
+    let dialog = open_dialog(cx, &view);
+    click(cx, "start-over-show-files");
+    let (goes, stays) = dialog.read_with(cx, |d, _| {
+        let plan = d.plan.as_ref().unwrap().as_ref().unwrap();
+        (plan.remove.len(), plan.keep.len())
+    });
+    assert!(goes > 2 && stays > 0, "{goes} {stays}");
+    cx.update(|window, _| {
+        let inside = |list: &'static str, row: (&'static str, usize)| {
+            let (l, r) = (window.find(list).bounds(), window.find(row).bounds());
+            assert!(
+                r.top() >= l.top() && r.bottom() <= l.bottom() + gpui_kit::px(0.5),
+                "{row:?} at {r:?} outside {list} at {l:?}"
+            );
+        };
+        for i in 0..goes {
+            inside("start-over-goes", ("start-over-goes", i));
+        }
+        for i in 0..stays {
+            inside("start-over-stays", ("start-over-stays", i));
+        }
+        let (d, w) = (
+            window.find("start-over-dialog").bounds(),
+            window.find("start-over-backdrop").bounds(),
+        );
+        let gap = (d.top() - w.top()) - (w.bottom() - d.bottom());
+        assert!(
+            d.size.height >= w.size.height - gpui_kit::px(80.) || gap.abs() < gpui_kit::px(2.),
+            "centred: {d:?} in {w:?}"
+        );
+    });
+}

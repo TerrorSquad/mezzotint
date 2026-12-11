@@ -763,10 +763,13 @@ impl Render for RebuildDialog {
                     cx.emit(RebuildEvent::Cancel);
                 }),
             )
+            // a centred modal over a scrim, never a popover pinned to the top: it decides about the whole library
+            // (review 2026-12-11 L3)
+            .bg(crate::tour_view::scrim_colour(theme.overlay))
             .flex()
-            .items_start()
+            .items_center()
             .justify_center()
-            .py(rems(2.))
+            .p(rems(2.))
             .child(
                 div()
                     .id("rebuild-dialog")

@@ -16,7 +16,8 @@ A backup carries the passphrase file too, so it opens with the passphrase or the
 ## Verify the library
 
 **Verify the library** (the Security page) opens every file and checks each picture is what its name says. It only
-reads. Damaged pictures are listed with **Move to Trash** and **Open gallery**; a banner on Galleries counts them.
+reads. What it finds is listed by gallery and place ("picture 3"), with what is wrong ("isn't encrypted", "doesn't
+open"), **Move to Trash** and **Open gallery**; a banner on Galleries counts them.
 
 ## The rebuild file
 

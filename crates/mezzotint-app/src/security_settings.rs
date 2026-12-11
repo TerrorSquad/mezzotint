@@ -637,7 +637,67 @@ pub struct Found {
     folder: Option<String>,
     pub title: String,
     pub file: String,
+    /// Its place in its gallery's order, from 1, when it is a picture there: what the row names it by (review
+    /// 2026-12-11 C5: a content id means nothing to anyone).
+    pub position: Option<usize>,
     pub problem: Problem,
+}
+
+/// What Verify's summary says it found: the rows' own word when they share one problem, "pictures" when every one is
+/// a picture (review 2026-12-11 C5: never "damaged" over rows that say "isn't encrypted").
+#[must_use]
+pub fn found_words(found: &[Found]) -> String {
+    let n = found.len();
+    let pictures = found
+        .iter()
+        .all(|f| f.gallery.is_some() && mezzotint_core::gallery::picture_name(&f.file));
+    let what = if pictures {
+        mezzotint_core::text::plural(n, "picture", "pictures")
+    } else {
+        mezzotint_core::text::plural(n, "file", "files")
+    };
+    let one = n == 1;
+    let verb = match found.first().map(|f| f.problem) {
+        Some(p) if found.iter().all(|f| f.problem == p) => match p {
+            Problem::WontOpen | Problem::BadJson => {
+                if one {
+                    "doesn't open"
+                } else {
+                    "don't open"
+                }
+            }
+            Problem::WrongName => {
+                if one {
+                    "doesn't match its name"
+                } else {
+                    "don't match their names"
+                }
+            }
+            Problem::Unreadable => {
+                if one {
+                    "is unreadable"
+                } else {
+                    "are unreadable"
+                }
+            }
+            Problem::NotSealed => {
+                if one {
+                    "isn't encrypted"
+                } else {
+                    "aren't encrypted"
+                }
+            }
+            Problem::Unknown => {
+                if one {
+                    "wasn't made by Mezzotint"
+                } else {
+                    "weren't made by Mezzotint"
+                }
+            }
+        },
+        _ => "have problems",
+    };
+    format!("{what} {verb}")
 }
 
 /// What a damaged file's row says about it.
@@ -738,6 +798,9 @@ impl Verify {
                         .map(|g| (g.name, g.title))
                         .collect();
                     Ok::<_, mezzotint_core::paths::LibraryError>(damaged.map(|list| {
+                        // each gallery's order read once, for the rows' "picture 3"
+                        let mut orders: std::collections::HashMap<String, Vec<String>> =
+                            std::collections::HashMap::new();
                         list.into_iter()
                             .map(|d| {
                                 let live = d.gallery.clone().filter(|g| titles.contains_key(g));
@@ -750,11 +813,22 @@ impl Verify {
                                     (None, Some(g)) => format!("{g} (in the Trash)"),
                                     (None, None) => "Mezzotint's own files".into(),
                                 };
+                                let position = live.as_ref().and_then(|g| {
+                                    let order = orders.entry(g.clone()).or_insert_with(|| {
+                                        lib.pictures(g)
+                                            .unwrap_or_default()
+                                            .into_iter()
+                                            .map(|p| p.file)
+                                            .collect()
+                                    });
+                                    order.iter().position(|f| *f == d.file).map(|i| i + 1)
+                                });
                                 Found {
                                     gallery: live,
                                     folder: d.gallery,
                                     title,
                                     file: d.file,
+                                    position,
                                     problem: d.problem,
                                 }
                             })
@@ -878,8 +952,7 @@ fn verify_rows(
         (Some((done, total)), ..) => format!("Checking: {done} of {total} files").into(),
         (None, _, Some(m)) => m.clone(),
         (None, Some(f), None) if f.is_empty() => NO_DAMAGE.into(),
-        (None, Some(f), None) if f.len() == 1 => "1 file is damaged".into(),
-        (None, Some(f), None) => format!("{} files are damaged", f.len()).into(),
+        (None, Some(f), None) => found_words(f).into(),
         _ => "Opens every file and checks it is what its name says".into(),
     };
     let button = if running.is_some() {
@@ -922,7 +995,15 @@ fn verify_rows(
                         .flex_col()
                         .min_w_0()
                         .child(div().truncate().child(crate::chrome::text(f.title.clone())))
-                        .child(meta(format!("{}: {}", f.file, problem_words(f.problem)), cx)),
+                        // "picture 3", its place in the gallery, where it has one; the file's name only otherwise
+                        .child(meta(
+                            format!(
+                                "{}: {}",
+                                f.position.map_or_else(|| f.file.clone(), |n| format!("picture {n}")),
+                                problem_words(f.problem)
+                            ),
+                            cx,
+                        )),
                 )
                 .child(div().flex().gap_2().children(buttons))
                 .into_any_element(),
@@ -937,4 +1018,40 @@ fn verify_on(
 ) -> impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static {
     let state = state.clone();
     move |_, _, cx| state.update(cx, |v, cx| f(v, cx))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Found, Problem, found_words};
+
+    fn found(gallery: Option<&str>, file: &str, problem: Problem) -> Found {
+        Found {
+            gallery: gallery.map(str::to_string),
+            folder: gallery.map(str::to_string),
+            title: String::new(),
+            file: file.into(),
+            position: None,
+            problem,
+        }
+    }
+
+    /// The summary says what the rows say (review 2026-12-11 C5), "pictures" only when every row is one.
+    #[test]
+    fn found_words_table() {
+        let pic = |p| found(Some("beta"), "1f7eb8ee4f43.png", p);
+        assert_eq!(found_words(&[pic(Problem::NotSealed)]), "1 picture isn't encrypted");
+        assert_eq!(
+            found_words(&[pic(Problem::NotSealed), pic(Problem::NotSealed)]),
+            "2 pictures aren't encrypted"
+        );
+        assert_eq!(found_words(&[pic(Problem::WontOpen)]), "1 picture doesn't open");
+        assert_eq!(
+            found_words(&[pic(Problem::WontOpen), found(None, "index.db", Problem::WontOpen)]),
+            "2 files don't open"
+        );
+        assert_eq!(
+            found_words(&[pic(Problem::NotSealed), pic(Problem::WrongName)]),
+            "2 pictures have problems"
+        );
+    }
 }

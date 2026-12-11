@@ -102,8 +102,19 @@ fn verify_lists_and_sets_aside(cx: &mut TestAppContext) {
     click(cx, "verify-run");
     assert!(has(cx, "verify-row-0"), "listed: {:?}", painted(cx));
     let texts = painted(cx);
+    // named by its place in the gallery, and the summary says the row's own words (review 2026-12-11 C5)
     assert!(
-        texts.iter().any(|t| t == &format!("{bad}: doesn't match its name")),
+        ["picture 1: doesn't match its name", "picture 2: doesn't match its name"]
+            .iter()
+            .any(|w| texts.iter().any(|t| t == w)),
+        "{texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|t| t.contains(&bad)),
+        "never its content id: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t == "1 picture doesn't match its name"),
         "{texts:?}"
     );
     assert!(texts.iter().any(|t| t == "alpha"), "with its gallery's title");

@@ -429,6 +429,7 @@ impl StartOverDialog {
         let row = |id: ElementId, name: String, right: String, cx: &mut Context<Self>| {
             div()
                 .id(id)
+                .test_support()
                 .flex()
                 .items_center()
                 .justify_between()
@@ -532,11 +533,13 @@ impl Render for StartOverDialog {
         let reading = self.plan.is_none();
         let all = self.options.galleries;
         let ready = self.ready(cx);
+        // every row drawn at its height, never a short box of its own inside the dialog's scroll (review 2026-12-11
+        // L2: five of seven rows hid there); the dialog scrolls as a whole
         let list = |id: &'static str, rows: Vec<AnyElement>, cx: &mut Context<Self>| {
             div()
                 .id(id)
-                .max_h(rems(9.))
-                .overflow_y_scroll()
+                .test_support()
+                .flex_shrink_0()
                 .child(chrome::boxed_list(None, rows, cx))
         };
         let key_lost = self.is_key_lost();
@@ -621,6 +624,7 @@ impl Render for StartOverDialog {
             .on_click(cx.listener(|v, _, window, cx| v.confirm(window, cx)));
         div()
             .id("start-over-backdrop")
+            .test_support()
             .absolute()
             .size_full()
             .occlude()
@@ -631,10 +635,13 @@ impl Render for StartOverDialog {
                     cx.emit(StartOverEvent::Cancel);
                 }),
             )
+            // a centred modal over a scrim, never a popover pinned to the top: it decides about the whole library
+            // (review 2026-12-11 L3)
+            .bg(crate::tour_view::scrim_colour(theme.overlay))
             .flex()
-            .items_start()
+            .items_center()
             .justify_center()
-            .py(rems(2.))
+            .p(rems(2.))
             .child(
                 div()
                     .id("start-over-dialog")
