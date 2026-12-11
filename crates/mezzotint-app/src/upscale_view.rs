@@ -5,7 +5,7 @@
 
 use crate::app::MezzotintApp;
 use crate::chrome::{boxed_list, list_row, meta, section_title_help};
-use crate::faces_view::BlurAsk;
+use gpui_kit::RenderImage;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Disableable as _;
@@ -27,9 +27,34 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
+/// A picture to work on. The viewer hands over its full-size decode when it holds one upright, whole and unhidden,
+/// so the picture isn't decoded twice.
+#[derive(Clone)]
+pub struct PictureAsk {
+    pub gallery: String,
+    pub file: String,
+    pub image: Option<Arc<RenderImage>>,
+}
+
+/// The picture's pixels: the viewer's BGRA frame read across, else the file decoded upright.
+pub(crate) fn pixels(ask: &PictureAsk, lib: &mezzotint_core::library::OpenLibrary) -> Result<image::RgbaImage, String> {
+    if let Some(image) = &ask.image {
+        let (w, h) = crate::viewer::image_size(image);
+        let mut bytes = image.as_bytes(0).ok_or("The picture isn't loaded")?.to_vec();
+        for p in bytes.as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+        }
+        return image::RgbaImage::from_raw(w, h, bytes).ok_or_else(|| "The picture isn't loaded".into());
+    }
+    let bytes = lib.picture_bytes(&ask.gallery, &ask.file).map_err(|e| e.to_string())?;
+    Ok(mezzotint_core::thumbs::decode_oriented(bytes)
+        .map_err(|e| e.to_string())?
+        .into_rgba8())
+}
+
 /// Upscale asked for (`viewer.upscale`, `pictures.upscale`): the picture, with the viewer's decode when it has one.
 #[derive(Clone)]
-pub struct UpscaleAsk(pub BlurAsk);
+pub struct UpscaleAsk(pub PictureAsk);
 
 pub const NO_MODEL: &str = "Upscale needs the upscale model: download it in Settings › Search by look";
 /// Upscale and a slideshow don't run together: a show is heavy work's pause (the look indexer waits for it too).
@@ -169,8 +194,7 @@ impl MezzotintApp {
         let task = cx.spawn_in(window, async move |this: WeakEntity<Self>, cx| {
             let got = {
                 let ask = ask.clone();
-                cx.background_spawn(async move { crate::faces_view::pixels(&ask, &lib) })
-                    .await
+                cx.background_spawn(async move { pixels(&ask, &lib) }).await
             };
             let _ = this.update_in(cx, |app, window, cx| {
                 app.upscale.opening = None;

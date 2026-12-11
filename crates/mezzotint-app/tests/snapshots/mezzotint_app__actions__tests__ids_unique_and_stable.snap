@@ -194,7 +194,9 @@ viewer.copy
 selection.copy
 app.pause_everything
 app.hide_from_sharing
-viewer.blur_faces
-pictures.blur_faces
+gallery.blur_faces
+gallery.unblur_faces
+viewer.add_blur
+viewer.remove_blur
 viewer.upscale
 pictures.upscale

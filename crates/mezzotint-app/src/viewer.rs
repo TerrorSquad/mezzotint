@@ -2,11 +2,11 @@
 
 use crate::actions::{AcceptSuggestion, DismissSuggestion};
 use crate::actions::{
-    AnimNext, AnimPrev, AnimToggle, BlurFacesShown, CopyShown, CycleFit, Details, Escape, Faster, First, FlipView,
-    Fullscreen, Group, HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextTransition, OpenMenu,
-    OpenSourceShown, PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown,
-    ShowKeys, ShowLocation, Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar,
-    VIEWER, VIEWER_MENU, VIEWER_STRIP, cheat_rows,
+    AddBlur, AnimNext, AnimPrev, AnimToggle, CopyShown, CycleFit, Details, Escape, Faster, First, FlipView, Fullscreen,
+    Group, HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextTransition, OpenMenu, OpenSourceShown,
+    PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown, ShowKeys, ShowLocation,
+    Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar, VIEWER, VIEWER_MENU,
+    VIEWER_STRIP, cheat_rows,
 };
 use crate::animation::{Format, Frames, animated};
 use crate::chrome;
@@ -150,6 +150,60 @@ pub enum ViewerEvent {
     Spread(SpreadPrefs),
     /// B: the sidebar, folded away while the viewer shows, comes back (or goes again).
     Sidebar,
+    /// **Add a blur**'s box, in fractions of the upright picture: the app hides it.
+    AddBlur {
+        gallery: String,
+        file: String,
+        rect: [f32; 4],
+    },
+    /// **Remove a blur**'s click landed on area `index`: the app takes it away.
+    RemoveBlur {
+        gallery: String,
+        file: String,
+        index: usize,
+    },
+    /// Something asked for can't happen now: the app says why in its toast.
+    Refused(&'static str),
+}
+
+/// **Add a blur** or **Remove a blur** waiting for the pointer: Add's box from where the press began to where the
+/// pointer is (in the window), once pressed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BlurEdit {
+    Add(Option<(Point<Pixels>, Point<Pixels>)>),
+    Remove,
+}
+
+/// `p` moved inside `b`: a box dragged past the stage's edge stops at it.
+fn clamp_to(b: Bounds<Pixels>, p: Point<Pixels>) -> Point<Pixels> {
+    let max = b.origin + gpui_kit::point(b.size.width, b.size.height);
+    gpui_kit::point(
+        p.x.clamp(b.origin.x, max.x - px(1.)),
+        p.y.clamp(b.origin.y, max.y - px(1.)),
+    )
+}
+
+/// A point in fractions of the picture as drawn, turned back to the upright picture's (mirrored first, then turned
+/// clockwise is how `o` draws it).
+#[must_use]
+pub fn unturned(o: Orient, (mut u, mut v): (f32, f32)) -> (f32, f32) {
+    for _ in 0..o.quarter_turns % 4 {
+        (u, v) = (v, 1.0 - u);
+    }
+    if o.mirrored { (1.0 - u, v) } else { (u, v) }
+}
+
+/// The other way: a point of the upright picture where `o` draws it.
+#[must_use]
+pub fn turned_point(o: Orient, (mut x, y): (f32, f32)) -> (f32, f32) {
+    if o.mirrored {
+        x = 1.0 - x;
+    }
+    let (mut x, mut y) = (x, y);
+    for _ in 0..o.quarter_turns % 4 {
+        (x, y) = (1.0 - y, x);
+    }
+    (x, y)
 }
 
 #[allow(clippy::struct_excessive_bools)] // independent switches, not states of one thing
@@ -246,6 +300,8 @@ pub struct Viewer {
     pub area: Bounds<Pixels>,
     /// Where the pointer was at the last drag step.
     drag: Option<Point<Pixels>>,
+    /// **Add a blur** or **Remove a blur** waiting for the pointer (Esc ends it; moving on to another picture too).
+    pub blur_edit: Option<BlurEdit>,
     /// Where a left press on the stage began: a release near it is a click, which shows or hides the bars.
     press: Option<Point<Pixels>>,
     /// A click's bar toggle, waiting out `CLICK_WAIT` so the second click of a double-click can cancel it.
@@ -331,7 +387,6 @@ impl EventEmitter<ViewerEvent> for Viewer {}
 impl EventEmitter<EditRequest> for Viewer {}
 impl EventEmitter<TagAsk> for Viewer {}
 impl EventEmitter<CopyAsk> for Viewer {}
-impl EventEmitter<crate::faces_view::BlurAsk> for Viewer {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for Viewer {}
 
 impl Offers for Viewer {
@@ -648,6 +703,7 @@ impl Viewer {
             strip_sizes,
             area: Bounds::default(),
             drag: None,
+            blur_edit: None,
             press: None,
             click_toggle: None,
             sources,
@@ -1250,6 +1306,8 @@ impl Viewer {
         self.index = i;
         self.sync_anim(cx);
         self.mark_seen();
+        // a blur edit was for the picture before
+        self.blur_edit = None;
         // back to a picture moved off a moment ago: it's about to be painted, so it stays in the atlas
         let showing: Vec<_> = [Kind::Full, Kind::Thumb]
             .iter()
@@ -1801,7 +1859,10 @@ impl Viewer {
             .on_action(cx.listener(|v, _: &TagShown, _, cx| v.tag(cx)))
             .on_action(cx.listener(|v, _: &SetCoverShown, _, cx| v.set_cover(cx)))
             .on_action(cx.listener(|v, _: &CopyShown, _, cx| v.copy(cx)))
-            .on_action(cx.listener(|v, _: &BlurFacesShown, _, cx| v.blur_faces(cx)))
+            .on_action(cx.listener(|v, _: &AddBlur, _, cx| v.start_blur_edit(BlurEdit::Add(None), cx)))
+            .on_action(cx.listener(|v, _: &crate::actions::RemoveBlur, _, cx| {
+                v.start_blur_edit(BlurEdit::Remove, cx);
+            }))
             .on_action(cx.listener(|v, _: &crate::actions::UpscaleShown, _, cx| v.upscale(cx)))
             .on_action(cx.listener(|v, a: &RateShown, _, cx| v.rate(a.stars, cx)))
     }
@@ -2592,8 +2653,8 @@ impl Viewer {
     }
 
     /// The picture shown (in a spread, the page under the pointer), with the viewer's full-size decode when held
-    /// upright and whole (one shrunk to `MAX_TEXTURE` isn't): what Blur faces and Upscale work on.
-    fn picture_ask(&self) -> Option<crate::faces_view::BlurAsk> {
+    /// upright, whole (one shrunk to `MAX_TEXTURE` isn't) and unhidden: what Upscale works on.
+    fn picture_ask(&self) -> Option<crate::upscale_view::PictureAsk> {
         let at = self.target();
         let (gallery, picture) = self.items.get(at)?;
         let key = (at, Kind::Full);
@@ -2605,18 +2666,180 @@ impl Viewer {
                 width.max(height) < MAX_TEXTURE && self.made.get(&key).is_none_or(|m| m.0 == Orient::default())
             })
             .cloned();
-        Some(crate::faces_view::BlurAsk {
+        // a blurred gallery's frame is drawn hidden: the file is read whole instead
+        let image = image.filter(|_| self.face_key(at) == 0);
+        Some(crate::upscale_view::PictureAsk {
             gallery: gallery.clone(),
             file: picture.file.clone(),
             image,
         })
     }
 
-    /// Asks the app to blur the faces in the picture shown (`viewer.blur_faces`).
-    pub fn blur_faces(&mut self, cx: &mut Context<Self>) {
-        if let Some(ask) = self.picture_ask() {
-            cx.emit(ask);
+    /// One still picture on show, at rest: what Add a blur and Remove a blur draw over.
+    fn can_edit_blur(&self) -> bool {
+        self.mode == Mode::Single && !self.playing && !is_video(&self.item().1.file) && self.shown_image().is_some()
+    }
+
+    /// The picture's hidden areas now (none while it isn't looked at yet).
+    fn blur_areas(&self) -> Arc<[mezzotint_core::looks::face_blur::Area]> {
+        let (g, p) = self.item();
+        match self.lib.face_shield(g, &p.file).0 {
+            mezzotint_core::looks::face_blur::Shield::Areas(a) => a,
+            _ => Arc::from(Vec::new()),
         }
+    }
+
+    /// **Add a blur** or **Remove a blur**: waits for the pointer on the picture. Adding in a gallery not blurred
+    /// yet needs the face models (the rest of it is looked through); without them the app says where to get them.
+    pub fn start_blur_edit(&mut self, edit: BlurEdit, cx: &mut Context<Self>) {
+        if !self.can_edit_blur() || (edit == BlurEdit::Remove && self.blur_areas().is_empty()) {
+            return;
+        }
+        let gallery = &self.item().0;
+        let ready = mezzotint_core::looks::faces::model_state(&self.lib.paths().own_dir)
+            == mezzotint_core::looks::model::ModelState::Ready;
+        if edit != BlurEdit::Remove && !self.lib.face_blur_on(gallery) && !ready {
+            cx.emit(ViewerEvent::Refused(crate::faces_view::NO_MODEL));
+            return;
+        }
+        self.blur_edit = Some(edit);
+        self.drag = None;
+        self.press = None;
+        cx.notify();
+    }
+
+    /// A point in the window as a point of the upright picture (fractions), when it is on the picture.
+    fn picture_point(&self, at: Point<Pixels>) -> Option<(f32, f32)> {
+        let (w, h) = self.dims()?;
+        let View { scale, offset } = self.view;
+        let local = at - self.area.origin;
+        #[allow(clippy::cast_precision_loss)]
+        let (u, v) = (
+            (local.x.as_f32() - offset.0) / (w as f32 * scale),
+            (local.y.as_f32() - offset.1) / (h as f32 * scale),
+        );
+        ((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v)).then(|| unturned(self.orient(self.index), (u, v)))
+    }
+
+    /// The pointer came up with a blur edit waiting: Add's box, or Remove's click. True when it took the release.
+    fn end_blur_edit(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) -> bool {
+        let Some(edit) = self.blur_edit else { return false };
+        let (gallery, file) = (self.item().0.clone(), self.item().1.file.clone());
+        match edit {
+            // not pressed yet: a release alone does nothing
+            BlurEdit::Add(None) => return true,
+            BlurEdit::Add(Some((from, _))) => {
+                let corners = (
+                    self.picture_point(clamp_to(self.area, from)),
+                    self.picture_point(clamp_to(self.area, at)),
+                );
+                if let (Some(a), Some(b)) = corners {
+                    let (x, y) = (a.0.min(b.0), a.1.min(b.1));
+                    let (w, h) = ((a.0 - b.0).abs(), (a.1 - b.1).abs());
+                    // a click, or a sliver: nothing to hide
+                    if w > 0.01 && h > 0.01 {
+                        cx.emit(ViewerEvent::AddBlur {
+                            gallery,
+                            file,
+                            rect: [x, y, w, h],
+                        });
+                    }
+                }
+            }
+            BlurEdit::Remove => {
+                let Some((px, py)) = self.picture_point(at) else {
+                    return true;
+                };
+                // the last one drawn is on top
+                if let Some(index) = self.blur_areas().iter().rposition(|a| a.contains(px, py)) {
+                    cx.emit(ViewerEvent::RemoveBlur { gallery, file, index });
+                } else {
+                    return true;
+                }
+            }
+        }
+        self.blur_edit = None;
+        cx.notify();
+        true
+    }
+
+    /// Over the picture while a blur edit waits: Add's box as it is dragged, or every area Remove can take, and a
+    /// line saying what to do. Drawn in the viewer's own dark chrome.
+    #[allow(clippy::many_single_char_names)] // corners and sides
+    fn blur_edit_layer(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let edit = self.blur_edit?;
+        let ring = look::stage_accent(cx).0;
+        let o = self.orient(self.index);
+        let (w, h) = self.dims()?;
+        let View { scale, offset } = self.view;
+        #[allow(clippy::cast_precision_loss)]
+        let (dw, dh) = (w as f32 * scale, h as f32 * scale);
+        let frame = |l: f32, t: f32, fw: f32, fh: f32| {
+            div()
+                .absolute()
+                .left(px(l))
+                .top(px(t))
+                .w(px(fw))
+                .h(px(fh))
+                .border_2()
+                .border_color(ring)
+                .rounded_sm()
+        };
+        let mut boxes: Vec<AnyElement> = Vec::new();
+        let hint = match edit {
+            BlurEdit::Add(drag) => {
+                if let Some((a, b)) = drag {
+                    let (a, b) = (
+                        clamp_to(self.area, a) - self.area.origin,
+                        clamp_to(self.area, b) - self.area.origin,
+                    );
+                    let (l, t) = (a.x.as_f32().min(b.x.as_f32()), a.y.as_f32().min(b.y.as_f32()));
+                    let (r, bt) = (a.x.as_f32().max(b.x.as_f32()), a.y.as_f32().max(b.y.as_f32()));
+                    boxes.push(frame(l, t, r - l, bt - t).into_any_element());
+                }
+                "Drag a box round the face. Esc cancels."
+            }
+            BlurEdit::Remove => {
+                for area in self.blur_areas().iter() {
+                    let m = area.mask();
+                    let (a, b) = (turned_point(o, (m.x, m.y)), turned_point(o, (m.x + m.w, m.y + m.h)));
+                    let (l, t) = (a.0.min(b.0) * dw + offset.0, a.1.min(b.1) * dh + offset.1);
+                    let (fw, fh) = ((a.0 - b.0).abs() * dw, (a.1 - b.1).abs() * dh);
+                    boxes.push(frame(l, t, fw, fh).into_any_element());
+                }
+                "Click a blur to show that face again. Esc cancels."
+            }
+        };
+        Some(
+            div()
+                .id("viewer-blur-edit")
+                .debug_selector(|| "viewer-blur-edit".into())
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .children(boxes)
+                .child(
+                    div()
+                        .absolute()
+                        .bottom(px(16.))
+                        .left_0()
+                        .right_0()
+                        .flex()
+                        .justify_center()
+                        .child(
+                            div()
+                                .px_3()
+                                .py_1()
+                                .rounded_md()
+                                .bg(look::PANEL)
+                                .text_color(look::CHROME_FG)
+                                .text_sm()
+                                .child(hint),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
 
     /// Asks the app for Upscale's dialog over the picture shown (`viewer.upscale`).
@@ -2727,7 +2950,8 @@ impl Viewer {
             "viewer.go_gallery" => !self.in_gallery,
             "viewer.anim_toggle" | "viewer.anim_prev" | "viewer.anim_next" => self.anim_here().is_some(),
             // a video isn't turned, and spreads and the strip show pictures as they are turned in one picture
-            "viewer.blur_faces" => !is_video(&self.item().1.file),
+            "viewer.add_blur" => self.can_edit_blur(),
+            "viewer.remove_blur" => self.can_edit_blur() && !self.blur_areas().is_empty(),
             // heavy work waits for a show to stop (the look indexer's rule)
             "viewer.upscale" => !is_video(&self.item().1.file) && !self.playing,
             "viewer.rotate_cw" | "viewer.rotate_ccw" | "viewer.flip" => {
@@ -2893,7 +3117,9 @@ impl Viewer {
     /// Esc: the slideshow popover, the key list or details close first, then a zoomed picture goes back to fit, then
     /// the viewer closes.
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.menu.is_some() {
+        if self.blur_edit.is_some() {
+            self.blur_edit = None;
+        } else if self.menu.is_some() {
             self.menu = None;
             self.focus.focus(window, cx);
         } else if self.slide_menu.is_some() {
@@ -3064,6 +3290,7 @@ impl Viewer {
                     .opacity(1.0 - self.leaving_alpha().unwrap_or(0.0))
                     .child(content),
             )
+            .children(self.blur_edit_layer(cx))
             .on_scroll(cx.listener(|v, e: &ScrollEvent, _, cx| v.on_scroll(e, cx)))
             .on_pinch(cx.listener(|v, e: &PinchEvent, _, cx| v.on_pinch(e, cx)))
             // the mouse's side buttons: back is the previous picture, forward the next
@@ -3081,6 +3308,11 @@ impl Viewer {
                     if v.slide_menu.is_some() {
                         // a click off the popover closes it, and does nothing else
                         v.toggle_slide_menu(window, cx);
+                    } else if let Some(BlurEdit::Add(_)) = v.blur_edit {
+                        // Add a blur's box starts here, in place of a pan
+                        v.blur_edit = Some(BlurEdit::Add(Some((e.position, e.position))));
+                        cx.notify();
+                    } else if v.blur_edit.is_some() {
                     } else if e.click_count == 2 {
                         // a double-click, not two clicks: the first one's bar toggle never happens
                         v.click_toggle = None;
@@ -3099,6 +3331,11 @@ impl Viewer {
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                 v.pointer_moved(cx);
                 v.point_page(e.position);
+                if let Some(BlurEdit::Add(Some((from, _)))) = v.blur_edit {
+                    v.blur_edit = Some(BlurEdit::Add(Some((from, e.position))));
+                    cx.notify();
+                    return;
+                }
                 v.on_drag(e, cx);
             }))
             // off the stage (out of the window): the actions go back to the first page, unless the menu took it. GPUI
@@ -3113,7 +3350,9 @@ impl Viewer {
                 MouseButton::Left,
                 cx.listener(|v, e: &MouseUpEvent, _, cx| {
                     v.drag = None;
-                    v.clicked(e.position, cx);
+                    if !v.end_blur_edit(e.position, cx) {
+                        v.clicked(e.position, cx);
+                    }
                 }),
             )
             .on_mouse_down(

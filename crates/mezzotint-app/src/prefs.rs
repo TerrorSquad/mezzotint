@@ -78,6 +78,28 @@ pub struct DirectoryPrefs {
     pub on: bool,
 }
 
+/// Settings › Search by look's Blur faces style (ADR 0038): how a blurred gallery's faces are hidden, for the whole
+/// library. A word this version doesn't know reads as Blur.
+#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FaceBlurPrefs {
+    pub style: String,
+}
+
+impl FaceBlurPrefs {
+    #[must_use]
+    pub fn style(&self) -> mezzotint_core::looks::faces::Style {
+        mezzotint_core::looks::faces::Style::from_word(&self.style)
+    }
+
+    #[must_use]
+    pub fn of(style: mezzotint_core::looks::faces::Style) -> Self {
+        FaceBlurPrefs {
+            style: style.word().into(),
+        }
+    }
+}
+
 /// Settings › About's update check (ADR 0026, decision 5): off until the owner turns on **Check for updates**.
 /// `last_checked` is when the last check ran (it failed or not), in ms since 1970; `latest` the newer release it
 /// found, if any; `dismissed` the version whose banner the owner dismissed.
@@ -156,6 +178,8 @@ pub struct Prefs {
     pub directory: DirectoryPrefs,
     #[serde(deserialize_with = "lenient")]
     pub updates: UpdatePrefs,
+    #[serde(deserialize_with = "lenient")]
+    pub face_blur: FaceBlurPrefs,
 }
 
 impl Default for Prefs {
@@ -183,6 +207,7 @@ impl Default for Prefs {
             last_screen: None,
             directory: DirectoryPrefs::default(),
             updates: UpdatePrefs::default(),
+            face_blur: FaceBlurPrefs::default(),
         }
     }
 }

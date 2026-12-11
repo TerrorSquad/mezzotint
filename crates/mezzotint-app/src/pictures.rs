@@ -231,7 +231,7 @@ impl EventEmitter<crate::export_view::ExportRequest> for PicturesView {}
 impl EventEmitter<TagAsk> for PicturesView {}
 impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
-impl EventEmitter<crate::faces_view::BlurAsk> for PicturesView {}
+impl EventEmitter<crate::faces_view::FaceBlurAsk> for PicturesView {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for PicturesView {}
 
 /// **Go to gallery**: the app opens this picture's gallery with the picture in view.
@@ -706,7 +706,10 @@ impl PicturesView {
             "pictures.like_this" | "pictures.set_cover" | "selection.copy" => self.selected.len() == 1,
             // a list of many galleries' pictures: on a gallery's own grid it would go nowhere
             "pictures.go_gallery" => self.selected.len() == 1 && !matches!(self.source, Source::Gallery(_)),
-            "pictures.blur_faces" | "pictures.upscale" => {
+            "gallery.blur_faces" | "gallery.unblur_faces" => {
+                matches!(&self.source, Source::Gallery(g) if self.lib.face_blur_on(g) == (id == "gallery.unblur_faces"))
+            }
+            "pictures.upscale" => {
                 self.selected.len() == 1 && self.selected.keys().all(|(_, f)| !mezzotint_core::gallery::is_video(f))
             }
             "pictures.split" => self.can_split() && !self.gallery_in_use(),
@@ -795,23 +798,26 @@ impl PicturesView {
         }
     }
 
-    /// The one picked picture, for Blur faces and Upscale.
-    fn picked_ask(&self) -> Option<crate::faces_view::BlurAsk> {
+    /// The one picked picture, for Upscale.
+    fn picked_ask(&self) -> Option<crate::upscale_view::PictureAsk> {
         if self.selected.len() != 1 {
             return None;
         }
         let (g, f) = self.selected.keys().next()?;
-        Some(crate::faces_view::BlurAsk {
+        Some(crate::upscale_view::PictureAsk {
             gallery: g.clone(),
             file: f.clone(),
             image: None,
         })
     }
 
-    /// Asks the app to blur the faces in the one picked picture (`pictures.blur_faces`).
-    pub fn blur_faces_selected(&mut self, cx: &mut Context<Self>) {
-        if let Some(ask) = self.picked_ask() {
-            cx.emit(ask);
+    /// **Blur faces in this gallery** (`on`) or **Stop blurring faces**, for the gallery shown: the app does it.
+    pub fn face_blur(&mut self, on: bool, cx: &mut Context<Self>) {
+        if let Source::Gallery(gallery) = &self.source {
+            cx.emit(crate::faces_view::FaceBlurAsk {
+                gallery: gallery.clone(),
+                on,
+            });
         }
     }
 
@@ -2349,7 +2355,9 @@ impl PicturesView {
     /// More (the … button): what the owner's bar leaves out of `candidates`, each row greyed out while it can't run.
     /// Drawn only with something in it.
     fn more_button(&self, bar: &[&str], cx: &mut Context<Self>) -> Option<AnyElement> {
-        let ids = customise::more(customise::Place::Pictures, bar);
+        // of the on/off pair only the half that applies
+        let mut ids = customise::more(customise::Place::Pictures, bar);
+        ids.retain(|id| !id.ends_with("blur_faces") || self.available(id));
         if ids.is_empty() {
             return None;
         }
@@ -2479,7 +2487,6 @@ impl Render for PicturesView {
                 d.on_action(cx.listener(|v, _: &LikeThisSelected, _, cx| v.like_this(cx)))
                     .on_action(cx.listener(|v, _: &SetCoverSelected, _, cx| v.set_cover_selected(cx)))
                     .on_action(cx.listener(|v, _: &CopySelected, _, cx| v.copy_selected(cx)))
-                    .on_action(cx.listener(|v, _: &crate::actions::BlurFacesSelected, _, cx| v.blur_faces_selected(cx)))
                     .on_action(cx.listener(|v, _: &crate::actions::UpscaleSelected, _, cx| v.upscale_selected(cx)))
             })
             .when(self.available("selection.tag"), |d| {
@@ -2488,6 +2495,12 @@ impl Render for PicturesView {
             })
             .when(self.available("gallery.export"), |d| {
                 d.on_action(cx.listener(|v, _: &ExportGallery, _, cx| v.export_gallery(cx)))
+            })
+            .when(self.available("gallery.blur_faces"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::BlurGalleryFaces, _, cx| v.face_blur(true, cx)))
+            })
+            .when(self.available("gallery.unblur_faces"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::UnblurGalleryFaces, _, cx| v.face_blur(false, cx)))
             })
             .when(self.available("gallery.edit_note"), |d| {
                 d.on_action(cx.listener(|v, _: &EditNote, window, cx| v.start_note(window, cx)))
