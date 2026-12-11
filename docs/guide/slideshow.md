@@ -1,7 +1,8 @@
 # Slideshows
 
-A slideshow is the viewer playing by itself. Press Space in the viewer, or the slideshow button at its top (it shows
-the speed) and Play, or **Play all** in the More menu on Galleries to play every gallery. Playing goes full screen.
+A slideshow is the viewer playing by itself. Press **Play** on a gallery's toolbar, Space in the viewer, or the
+speed button at the viewer's top and Play, or **Play all** in the More menu on Galleries to play every gallery.
+Playing goes full screen.
 
 - `]` (or `+`) is faster, `[` (or `-`) slower; T changes the transition, L turns looping on or off, S shuffles.
 - Pausing holds the picture; playing again carries on.
