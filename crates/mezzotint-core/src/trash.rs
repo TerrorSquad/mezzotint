@@ -753,6 +753,8 @@ impl OpenLibrary {
         let before = rec.clone();
         rec.retain(|k, v| names.contains(k.as_str()) || (is_tombstone(v) && wanted(k)));
         let mut changed = rec != before;
+        // pictures gone for good (no live copy back): their faces go too
+        let mut gone = Vec::new();
         for (file, aside) in files {
             // a lock or a quit: what is done so far is written below
             if stop.load(Ordering::Relaxed) {
@@ -786,6 +788,9 @@ impl OpenLibrary {
             }
             match crate::fsio::remove_file(&aside) {
                 Ok(()) => {
+                    if !dir.join(&file).exists() {
+                        gone.push(file.clone());
+                    }
                     if wanted(&file) {
                         rec.insert(file, tombstone(now_ms));
                     } else {
@@ -803,6 +808,11 @@ impl OpenLibrary {
         }
         if changed {
             write_record(dir, self, &rec);
+        }
+        if let Some(name) = dir.file_name().and_then(|n| n.to_str())
+            && !gone.is_empty()
+        {
+            self.forget_face_pictures(name, &gone);
         }
     }
 }

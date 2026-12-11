@@ -511,6 +511,8 @@ impl OpenLibrary {
             read_object(&into_dir.join("picture-tags.json"), key)?;
 
             let (linked, err) = Self::place_staged(&mut staged, &into_dir);
+            // a blurred gallery's faces go with its pictures, before they can be drawn
+            self.carry_face_blur(from, into, &linked);
             if linked.is_empty()
                 && let Some(e) = err
             {
@@ -697,6 +699,7 @@ impl OpenLibrary {
         let mut staged = self.stage(&twin_dir, Some(&dir), files, now_ms)?;
         let mut index = self.index();
         let (linked, err) = Self::place_staged(&mut staged, &dir);
+        self.carry_face_blur(twin, gallery, &linked);
         drop(index.sync_gallery(self.paths(), self.key(), gallery));
         if linked.is_empty()
             && let Some(e) = err
@@ -836,6 +839,7 @@ impl OpenLibrary {
             // never an existing folder, never the library folder made again
             crate::fsio::create_dir(&new_dir)?;
             let (linked, mut err) = Self::place_staged(&mut staged, &new_dir);
+            self.carry_face_blur(from, &name, &linked);
             if err.is_none() {
                 let mut meta = Map::new();
                 meta.insert("title".into(), title.into());
