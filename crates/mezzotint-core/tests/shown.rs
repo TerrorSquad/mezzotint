@@ -550,6 +550,8 @@ const LOOKUP: &[&str] = &[
     "seen.rs:seen",
     "gallery.rs:read_gallery",
     "gallery.rs:list_galleries",
+    // one named gallery's chosen cover, asked only about a gallery a filtered grid already shows (Rotate covers)
+    "library.rs:pinned_cover",
     // a backup's own hide marks: names the Restore list leaves out, never drawn
     "backup.rs:hidden_galleries",
     "labels.rs:hidden_in",
