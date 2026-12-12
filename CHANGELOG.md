@@ -5,14 +5,11 @@
 
 ### Features
 
-* a home for every screen and a way back (UI review, second batch) ([1407209](https://github.com/TerrorSquad/mezzotint/commit/14072090c6f26ab160fb4e26807df62164f5e2ae))
-* animations play in grids, and covers can rotate ([602fc70](https://github.com/TerrorSquad/mezzotint/commit/602fc703a96fa3f81f847f94e4fbe8ed57b71ad6))
 * **dialogs:** whole-library dialogs centred, every row shown, Verify in one word ([9a24377](https://github.com/TerrorSquad/mezzotint/commit/9a243773885044996987d1ef182395dc4f69e2eb))
 * **grids:** play animations in grids and rotate gallery covers ([d35cc1d](https://github.com/TerrorSquad/mezzotint/commit/d35cc1dbc990267c1c2d64489c030978f5f5451e))
 * **lock:** Locked gets Lost the key?, and Remember on this computer ([d3393c2](https://github.com/TerrorSquad/mezzotint/commit/d3393c26248d7c09d54fa9542da98171063c3d15))
 * **nav:** Back and the current row on every sub-screen ([28ccfb8](https://github.com/TerrorSquad/mezzotint/commit/28ccfb8b6cb60c0c709383260696cda040d17964))
 * **onboarding:** a welcome with the defaults, and first-time hints ([1fad8a9](https://github.com/TerrorSquad/mezzotint/commit/1fad8a9fcf213d8847c7da0c196176348b689c24))
-* **onboarding:** a welcome with the defaults, and first-time tips ([21cf9dd](https://github.com/TerrorSquad/mezzotint/commit/21cf9dd692886dbaf16a795d174cb5b5dda63d15))
 * **sidebar:** Rules and Plugins get rows under Automate ([e0276d0](https://github.com/TerrorSquad/mezzotint/commit/e0276d099087dbd9e82108ef115e49d9d9111a5a))
 * **sites:** Sites gets its own screen ([926d0c4](https://github.com/TerrorSquad/mezzotint/commit/926d0c4dcfb507da85a9b9ebb809b67d1da17fa4))
 
@@ -21,7 +18,6 @@
 
 * **downloads:** name the browser button and the paused state plainly ([7aee21e](https://github.com/TerrorSquad/mezzotint/commit/7aee21e46b2574cf9ccf172718de917f2bb967c1))
 * **onboarding:** no welcome over the viewer ([db027d9](https://github.com/TerrorSquad/mezzotint/commit/db027d98ec46b939819459571ef6811bd28e21a7))
-* one word and one look per thing (UI review, first batch) ([9a7ab19](https://github.com/TerrorSquad/mezzotint/commit/9a7ab191eea72ffde6015bd9603b7b97b26ef38a))
 * **settings:** pages hold what their names promise ([746151e](https://github.com/TerrorSquad/mezzotint/commit/746151e14dff0509e95696e668c8282b8edea9af))
 * **smart:** a smart folder's parts are conditions, so Rules means only the automation ([716828a](https://github.com/TerrorSquad/mezzotint/commit/716828ada1897283910e49fc775b5d673f730ce4))
 * **ui:** one treatment for a row's actions, and primary only for a default commit ([65d040a](https://github.com/TerrorSquad/mezzotint/commit/65d040a8f5d4b84d9dacefeb4d9c5fc33d96d3c8))
