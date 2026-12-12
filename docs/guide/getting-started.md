@@ -1,3 +1,6 @@
+<!-- shot: galleries | The Galleries screen: a sidebar with Galleries, Starred and Downloads, and a grid of gallery
+covers with picture counts, sizes and dates. -->
+
 # Getting started
 
 Mezzotint keeps your galleries in a library: a folder on your computer.

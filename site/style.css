@@ -852,6 +852,150 @@ section {
   padding-bottom: 0.75rem;
 }
 
+/* --- the guide: every page in a side list on a wide screen, folded above the text on a narrow one --- */
+
+.guide {
+  max-width: 46rem;
+}
+
+.guide-nav {
+  display: none;
+}
+
+@media (min-width: 62rem) {
+  .guide {
+    max-width: 66rem;
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 46rem);
+    gap: 4rem;
+  }
+
+  .guide-nav {
+    display: block;
+    position: sticky;
+    top: 5.25rem;
+    align-self: start;
+    max-height: calc(100vh - 6.5rem);
+    overflow-y: auto;
+    padding: 0.25rem 0.5rem 1rem 0;
+  }
+
+  /* the side list starts with the guide's own link, so the one above the title goes */
+  .guide-toc,
+  .guide-main > .lede {
+    display: none;
+  }
+}
+
+.guide-nav,
+.guide-toc {
+  font-size: 0.92rem;
+}
+
+.page .guide-nav ul,
+.page .guide-toc ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+
+.page .guide-nav li,
+.page .guide-toc li {
+  margin: 0;
+}
+
+.guide-nav a,
+.guide-toc a {
+  display: block;
+  padding: 0.22rem 0.6rem;
+  border-radius: 7px;
+  color: var(--muted);
+  text-decoration: none;
+  line-height: 1.4;
+}
+
+.guide-nav a:hover,
+.guide-toc a:hover {
+  color: var(--text);
+  background: var(--bg-sunk);
+}
+
+.guide-nav a[aria-current='page'],
+.guide-toc a[aria-current='page'] {
+  color: var(--text);
+  background: var(--bg-sunk);
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.guide-home {
+  margin: 0 0 0.5rem;
+  font-weight: 650;
+}
+
+.guide-home a {
+  color: var(--text);
+}
+
+.guide-group {
+  margin: 1rem 0 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.guide-toc {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  padding: 0 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+.guide-toc summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0.7rem 0;
+}
+
+.guide-shot {
+  margin: 1.75rem 0 2.25rem;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.pager a {
+  display: flex;
+  flex-direction: column;
+  max-width: 48%;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pager a:hover {
+  text-decoration: underline;
+}
+
+.pager a[rel='next'] {
+  margin-left: auto;
+  text-align: right;
+}
+
+.pager small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
 /* --- footer --- */
 
 .site-footer {

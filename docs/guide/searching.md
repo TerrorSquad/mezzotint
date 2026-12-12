@@ -1,3 +1,6 @@
+<!-- shot: filter | Galleries narrowed by filter chips for shape, type, width and starred only: six covers with their
+star ratings, picture counts and sizes. -->
+
 # Finding and searching
 
 **Galleries** shows every gallery as a card; click one to open it. The sort orders them: **Newest**, **Largest**,

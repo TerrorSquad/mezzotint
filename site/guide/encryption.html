@@ -30,7 +30,40 @@
     </header>
 
     <main id="main" class="page">
-      <div class="wrap narrow">
+      <div class="wrap guide">
+<nav class="guide-nav" aria-label="Guide pages">
+<p class="guide-home"><a href="./">The guide</a></p>
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html" aria-current="page">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+<div class="guide-main">
+<details class="guide-toc">
+<summary>All guide pages</summary>
+<nav aria-label="Guide pages">
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html" aria-current="page">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+</details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>Encryption</h1>
 <p>An encrypted library is sealed with a key: a long random string made when you encrypt it. You open it with a passphrase you choose; the key itself is the recovery key, for the day you forget the passphrase. Without one or the other, the library's files can't be read. The long form is the <a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/security/threat-model.html">threat model</a>.</p>
@@ -49,6 +82,11 @@
 <p>If you lose both the passphrase and the recovery key, nobody can open the library: there is no reset and no back door. <strong>Lost the key?</strong> on Key needed says where the key might still be; if it is gone for good, <strong>Delete this library…</strong> removes the library without opening it. The <strong>Locked</strong> screen has <strong>Lost the key?</strong> too, but never the delete: a library locked a moment ago isn't lost. Quit and start Mezzotint again; when nothing opens it, Key needed offers the delete.</p>
 <h2 id="locking">Locking</h2>
 <p>On the Security page, <strong>Lock after</strong> some idle minutes, or <strong>Lock when the computer sleeps</strong>, or (Linux, GNOME and KDE) <strong>Lock when the screen locks</strong>. <strong>Lock now</strong> in the menu or the palette locks at once. A lock closes the library, forgets the key and stops downloads. Only the passphrase or recovery key typed again (or Touch ID on a Mac) opens it; a key from the environment or a <code>.env</code> isn't used again after a lock. A plain library can't lock: the cover goes up instead.</p>
+<nav class="pager" aria-label="Previous and next">
+<a rel="prev" href="privacy.html"><small>Previous</small>Privacy</a>
+<a rel="next" href="backup.html"><small>Next</small>Backups and the rebuild file</a>
+</nav>
+</div>
       </div>
     </main>
 

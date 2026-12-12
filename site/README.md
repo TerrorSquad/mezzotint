@@ -14,6 +14,11 @@ lines), then the changelog's list folded under **Every change**, without the int
 `ci` or `release`, file names, milestone tags) and near-repeats. Write the summary on the release pull request,
 before it merges: `--check` fails while the newest release in `CHANGELOG.md` has none.
 
+A guide page lists every page beside its text (folded under **All guide pages** on a narrow screen), grouped and
+ordered as `docs/guide/index.md` lists them, with Previous and Next in that order; a page missing from the index
+fails the build. A page's first line may name a screenshot, `<!-- shot: viewer | alt text -->`, shown after its first
+paragraph from `img/<name>-{light,dark}[@2x].webp`; a name with no files fails the build.
+
 Published by the `pages` workflow (started by hand).
 
 ## Preview
@@ -58,15 +63,15 @@ sed -i 's#https://mezzotint.goranninkovic.com/#https://example.org/#g' site/*.ht
 
 | Screen | Files | Used for |
 |---|---|---|
-| Galleries grid | `img/galleries-{light,dark}.webp`, `img/galleries-{light,dark}@2x.webp` | hero (cropped at the bottom with a fade) |
+| Galleries grid | `img/galleries-{light,dark}.webp`, `img/galleries-{light,dark}@2x.webp` | hero (cropped at the bottom with a fade); guide: getting-started |
 | A gallery's pictures | `img/gallery-{light,dark}[@2x].webp` | Browse |
-| Viewer | `img/viewer-{light,dark}[@2x].webp` | View and play slideshows |
-| Downloads | `img/downloads-{light,dark}[@2x].webp` | Download and watch |
-| Find galleries | `img/find-{light,dark}[@2x].webp` | Find a page's galleries |
-| Trash | `img/trash-{light,dark}[@2x].webp` | Tidy up |
-| Galleries filtered | `img/filter-{light,dark}[@2x].webp` | Organise and find again |
-| Library overview | `img/overview-{light,dark}[@2x].webp` | See where your library came from |
-| Collages | `img/collages-{light,dark}[@2x].webp` | Make collages |
+| Viewer | `img/viewer-{light,dark}[@2x].webp` | View and play slideshows; guide: viewer |
+| Downloads | `img/downloads-{light,dark}[@2x].webp` | Download and watch; guide: downloading |
+| Find galleries | `img/find-{light,dark}[@2x].webp` | Find a page's galleries; guide: find-galleries |
+| Trash | `img/trash-{light,dark}[@2x].webp` | Tidy up; guide: trash-and-undo |
+| Galleries filtered | `img/filter-{light,dark}[@2x].webp` | Organise and find again; guide: searching |
+| Library overview | `img/overview-{light,dark}[@2x].webp` | See where your library came from; guide: library-overview |
+| Collages | `img/collages-{light,dark}[@2x].webp` | Make collages; guide: collages |
 | Settings › Security | `img/security-{light,dark}[@2x].webp` | Keep it private |
 | Slideshow, Settings | `img/slideshow-…`, `img/settings-…` | made, not on the landing page now |
 

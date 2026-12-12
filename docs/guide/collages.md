@@ -1,3 +1,6 @@
+<!-- shot: collages | The Make collages dialog over a gallery: layout, canvas, look and picture options on the left, a
+preview of the first collage on the right. -->
+
 # Collages
 
 **Make collages…** lays a gallery's pictures out as new pictures: a grid, a wall of rows, a scatter, a ring or one

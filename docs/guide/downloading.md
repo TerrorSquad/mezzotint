@@ -1,3 +1,6 @@
+<!-- shot: downloads | The Downloads screen: the address box with its Download button, recent jobs with Resume, Open,
+Watch and Show log, and two watched pages below, each with how often it is checked. -->
+
 # Downloading
 
 Go to **Downloads**, paste a gallery address in the box and press **Download**. Ctrl+L puts the cursor in the box.
