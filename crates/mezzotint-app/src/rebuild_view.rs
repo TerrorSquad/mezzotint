@@ -695,7 +695,7 @@ impl Render for RebuildDialog {
                         .test_support()
                         .max_h(rems(9.))
                         .overflow_y_scroll()
-                        .child(boxed_list(
+                        .child(chrome::dialog_list(
                             None,
                             s.no_source.iter().map(|t| {
                                 div()
@@ -790,16 +790,13 @@ impl Render for RebuildDialog {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .rounded(theme.radius_lg)
-                    .bg(theme.popover)
-                    .text_color(theme.popover_foreground)
-                    .shadow_lg()
+                    .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(chrome::section_title("Rebuild from a file"))
                     .child(chrome::text(
                         "Mezzotint reads a rebuild file and shows what it holds. Nothing downloads until you press \
                          Download.",
                     ))
-                    .child(boxed_list(None, [file], cx))
+                    .child(chrome::dialog_list(None, [file], cx))
                     .child(passphrase)
                     .children(summary)
                     .children(message)

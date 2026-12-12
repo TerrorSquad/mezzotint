@@ -6,6 +6,7 @@ use crate::look;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, ElementId, FocusHandle, Hsla, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
@@ -172,10 +173,7 @@ pub fn picker<V: 'static>(
                 .flex()
                 .flex_col()
                 .gap_3()
-                .rounded(theme.radius_lg)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(crate::chrome::section_title(heading))
                 .child(div().flex().items_center().gap_1().children(swatches).child(none))
                 .test_support(),
@@ -234,12 +232,9 @@ pub fn clear_seen_dialog<V: 'static>(
                 .flex()
                 .flex_col()
                 .gap_3()
-                .rounded(theme.radius_lg)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(crate::chrome::section_title("Clear what you've seen?"))
                 .child(crate::chrome::text(
                     "Every gallery and picture shows as unseen again, and no gallery remembers where you were. This can't \

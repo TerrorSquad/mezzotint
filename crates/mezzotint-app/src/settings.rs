@@ -157,6 +157,7 @@ pub const ENTRIES: &[Entry] = &[
     entry("Accent", Category::Appearance, "Accent", Only::Always),
     entry("Text size", Category::Appearance, "Text size", Only::Always),
     entry("Font", Category::Appearance, "Font", Only::Always),
+    entry("Flat look", Category::Appearance, "Flat look", Only::Always),
     entry("Density", Category::Browsing, "Density", Only::Always),
     entry("Thumbnail size", Category::Browsing, "Thumbnail size", Only::Always),
     entry("Layout", Category::Browsing, "Layout", Only::Always),
@@ -1560,6 +1561,14 @@ fn appearance(
                 .on_click(cx.listener(|app, _, _, cx| app.set_zoom(look::Zoom::default(), cx))),
         );
     let accents = swatches(&look, state, window, cx);
+    // the warmer look's glow, dialog band and rounder lists off (`warmth`)
+    let flat = crate::chrome::switch("flat-look-toggle")
+        .checked(look.flat)
+        .accessibility_label("Flat look")
+        .on_click(cx.listener(|app, on: &bool, _, cx| {
+            let on = *on;
+            app.set_look(with_look(app, |l| l.flat = on), cx);
+        }));
     let mut rows = theme_rows;
     rows.extend([
         row("Light or dark", theme, cx),
@@ -1573,6 +1582,7 @@ fn appearance(
             ),
             cx,
         ),
+        row("Flat look", flat, cx),
     ]);
     rows
 }
@@ -2325,9 +2335,9 @@ fn nav_row(
     cx: &mut Context<MezzotintApp>,
 ) -> AnyElement {
     let theme = cx.theme();
-    // the selected page in the sidebar's selected fill, a step darker than a hover's, so a row under the pointer
-    // never reads as a second selection
-    let (active, hover, ring) = (theme.list_active, theme.sidebar_accent, theme.ring);
+    // the selected page filled as the sidebar's rows are (`warmth::nav_row`), a step stronger than a hover's, so a
+    // row under the pointer never reads as a second selection
+    let (base, ring) = (theme.background, theme.ring);
     let focus = crate::chrome::keyed_focus(id.clone(), window, cx);
     crate::qa::note(&gpui_kit::ElementId::from(id.clone()), crate::qa::Kind::Row, None);
     let height = look::current(cx).metrics().nav_row;
@@ -2348,8 +2358,7 @@ fn nav_row(
         .px_2()
         .min_h(height)
         .rounded(crate::chrome::NAV_RADIUS)
-        .when(current, |d| d.bg(active).font_weight(FontWeight::MEDIUM))
-        .when(!current, |d| d.hover(move |s| s.bg(hover)))
+        .map(|d| crate::warmth::nav_row(d, current, base, cx))
         .on_click(on_click)
         .child(label)
         .children(under.map(|u| crate::chrome::meta(u, cx)))

@@ -540,7 +540,7 @@ impl Render for StartOverDialog {
                 .id(id)
                 .test_support()
                 .flex_shrink_0()
-                .child(chrome::boxed_list(None, rows, cx))
+                .child(chrome::dialog_list(None, rows, cx))
         };
         let key_lost = self.is_key_lost();
         // the key lost: nothing to tick, everything goes
@@ -662,10 +662,7 @@ impl Render for StartOverDialog {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .rounded(theme.radius_lg)
-                    .bg(theme.popover)
-                    .text_color(theme.popover_foreground)
-                    .shadow_lg()
+                    .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(crate::chrome::section_title(title))
                     .child(chrome::text(intro))
                     .when(reading, |d| d.child(chrome::meta("Reading what Mezzotint made…", cx)))

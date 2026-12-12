@@ -108,6 +108,7 @@ pub fn copy(page: Category, from: &Values, to: &mut Values) {
             t.text_size = f.text_size;
             t.font.clone_from(&f.font);
             t.zoom = f.zoom;
+            t.flat = f.flat;
         }
         Category::Browsing => {
             let (f, t) = (&from.appearance, &mut to.appearance);

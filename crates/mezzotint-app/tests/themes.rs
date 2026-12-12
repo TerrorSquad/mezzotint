@@ -981,6 +981,65 @@ fn builtin_contrast() {
     }
 }
 
+/// The warmer look's rows (`warmth::glow`): the selected row's label and its muted count hold AA on the glow's
+/// strongest end, and a hovered row's on its tint, over the sidebar and Settings' page alike, with every preset accent
+/// in Mezzotint's two themes and every built-in, and a dialog's title on its band. Where the full glow would cost that, it is laid on thinner, but in
+/// Mezzotint's own themes the default accent keeps most of it.
+#[test]
+fn glow_contrast() {
+    use mezzotint_app::warmth::{BAND, GLOW, glow, held, tint};
+    let ours: serde_json::Value = serde_json::from_str(OURS).unwrap();
+    let mut all: Vec<(String, ThemeMode, serde_json::Value)> = ours["themes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            let mode = if t["mode"] == "dark" {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            };
+            (t["name"].as_str().unwrap().to_string(), mode, t["colors"].clone())
+        })
+        .collect();
+    for t in themes::BUILTIN.iter() {
+        for c in [&t.light, &t.dark].into_iter().flatten() {
+            all.push((c.name.to_string(), c.mode, serde_json::to_value(&c.colors).unwrap()));
+        }
+    }
+    assert_eq!(all.len(), 7, "two of ours and five built-in");
+    let mut bad = Vec::new();
+    for (name, mode, colours) in &all {
+        let get = |k: &str| -> Hsla { rgb(look::contrast::hex(colours[k].as_str().unwrap()).unwrap()).into() };
+        let texts = ["foreground", "sidebar.foreground", "muted.foreground"].map(get);
+        for accent in Accent::ALL {
+            let (fill, _) = look::accent(accent, *mode);
+            // a dialog's title on the band across its top
+            let banded = tint(get("popover.background"), fill, BAND);
+            let r = look::contrast(get("popover.foreground").to_rgb(), banded.to_rgb());
+            if r < TEXT_CONTRAST {
+                bad.push(format!("{name} {accent:?} a dialog's title on its band: {r:.2}"));
+            }
+            for surface in ["sidebar.background", "background"] {
+                let base = get(surface);
+                for under in glow(base, fill, &texts) {
+                    for text in texts {
+                        let r = look::contrast(text.to_rgb(), under.to_rgb());
+                        if r < TEXT_CONTRAST {
+                            bad.push(format!("{name} {accent:?} on {surface}: {r:.2}"));
+                        }
+                    }
+                }
+                if name.starts_with("Mezzotint") && accent == Accent::Blue {
+                    let share = held(base, fill, GLOW.0, &texts);
+                    assert!(share >= 0.15, "{name} on {surface}: the glow down to {share}");
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "under WCAG AA:\n{}", bad.join("\n"));
+}
+
 /// A built-in is chosen, never kept: the Theme row offers no **Remove** for it, and `themes.json` stays empty.
 #[gpui_kit::test]
 fn builtin_not_removable(cx: &mut TestAppContext) {

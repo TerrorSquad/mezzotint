@@ -237,7 +237,6 @@ impl RegroupDialog {
 
 impl Render for RegroupDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
         let (heading, field, button, label) = match &self.kind {
             Regroup::Rename { .. } => ("Rename gallery".to_string(), "rename-title", "rename-confirm", "Rename"),
             Regroup::Split { files, .. } => (
@@ -300,10 +299,7 @@ impl Render for RegroupDialog {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .rounded(theme.radius_lg)
-                    .bg(theme.popover)
-                    .text_color(theme.popover_foreground)
-                    .shadow_lg()
+                    .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(crate::chrome::section_title(heading))
                     .child(div().id(field).child(Input::new(&self.input)).test_support())
                     .when(merging, |d| {

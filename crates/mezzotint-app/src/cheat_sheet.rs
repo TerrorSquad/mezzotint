@@ -7,6 +7,7 @@ use crate::chrome;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _,
@@ -102,7 +103,7 @@ pub fn cheat_sheet(sheet: Sheet, window: &mut Window, cx: &App) -> AnyElement {
                         )
                         .into_any_element()
                 });
-                chrome::boxed_list(Some(g.title()), rows, cx)
+                chrome::dialog_list(Some(g.title()), rows, cx)
                     .id(SharedString::from(format!("cheat-{}", g.title())))
                     .test_support()
                     .into_any_element()
@@ -143,12 +144,9 @@ pub fn cheat_sheet(sheet: Sheet, window: &mut Window, cx: &App) -> AnyElement {
                 .flex_col()
                 .gap_4()
                 .p_6()
-                .rounded(theme.radius_lg)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(chrome::section_title("Keyboard shortcuts"))
                 .child(
                     Input::new(&search.input)

@@ -7,6 +7,8 @@ On the Appearance page of Settings:
 - **Accent**: one of ten colours, or any colour from the last circle's picker. Text on it is white or dark,
   whichever reads better.
 - **Text size** and **Font**. Ctrl+= and Ctrl+- zoom the whole window, Ctrl+0 resets it.
+- **Flat look** (off by default) draws the window plainer: the selected row in the sidebar and Settings in a neutral
+  fill rather than a soft glow of the accent, and dialogs without the accent's band across their top.
 
 The viewer stays dark whatever the theme.
 

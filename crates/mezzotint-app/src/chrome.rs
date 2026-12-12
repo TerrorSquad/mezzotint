@@ -10,8 +10,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _}
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window, div, px, rems,
+    ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Styled, TestSupportExt as _,
+    Window, div, px, rems,
 };
 
 /// The nav row's corner radius, from the radius table (controls).
@@ -533,12 +533,22 @@ pub fn stage_empty(icon: impl Into<Icon>, title: &str, body: &str, action: Optio
 
 /// Rows grouped in one rounded card on the surface colour, a hairline between them (libadwaita's boxed list).
 pub fn boxed_list(title: Option<&str>, rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
+    boxed(title, rows, false, cx)
+}
+
+/// A boxed list inside a dialog (`dialog_card`): its corner a step inside the dialog's, so it reads as part of the
+/// dialog, not a second card on it.
+pub fn dialog_list(title: Option<&str>, rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
+    boxed(title, rows, true, cx)
+}
+
+fn boxed(title: Option<&str>, rows: impl IntoIterator<Item = AnyElement>, inset: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let card = div()
         .flex()
         .flex_col()
         .overflow_hidden()
-        .rounded(theme.radius_lg)
+        .rounded(crate::warmth::list_radius(crate::warmth::flat(cx), inset, theme))
         .border_1()
         .border_color(theme.border)
         .bg(theme.secondary)
@@ -665,6 +675,20 @@ pub fn centred_card(
             ),
         )
         .into_any_element()
+}
+
+/// A dialog's card over the window: the popover's corner, fill, text colour and shadow, and the warmer look's band
+/// across its top (`warmth::dialog`). The one place a dialog's surface is styled; an edge a dialog draws of its own
+/// stays its own.
+pub fn dialog_card<E: Styled>(d: E, cx: &App) -> E {
+    let theme = cx.theme();
+    let s = crate::warmth::dialog(crate::warmth::flat(cx), theme);
+    let d = d.rounded(s.radius).bg(s.bg).text_color(theme.popover_foreground);
+    let d = match s.border {
+        Some(edge) => d.border_1().border_color(edge),
+        None => d,
+    };
+    if s.raised { d.shadow_xl() } else { d.shadow_lg() }
 }
 
 /// A path or other machine text, in the mono font on a muted rounded box.

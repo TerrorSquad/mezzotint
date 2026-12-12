@@ -13,6 +13,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::text::{TextView, TextViewStyle};
 use gpui_kit::component::{Disableable as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Bounds, Context, FocusHandle, FontWeight, Global, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Role, Size, StatefulInteractiveElement as _,
@@ -387,14 +388,11 @@ pub fn tours_card(
                 .flex_col()
                 .gap_4()
                 .p_6()
-                .rounded(theme.radius_lg)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(chrome::section_title("Tours"))
-                .child(chrome::boxed_list(None, rows, cx)),
+                .child(chrome::dialog_list(None, rows, cx)),
         )
         .into_any_element()
 }

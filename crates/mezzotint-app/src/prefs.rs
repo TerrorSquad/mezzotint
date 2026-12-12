@@ -375,7 +375,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_string(&Prefs::default()).unwrap(),
-            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0,"gridAnimations":"hover","rotateCovers":false},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"hintsSeen":[],"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"}}"#
+            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0,"gridAnimations":"hover","rotateCovers":false,"flat":false},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"hintsSeen":[],"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"}}"#
         );
     }
 
@@ -506,6 +506,7 @@ mod tests {
                     zoom: crate::look::Zoom::percent(120),
                     grid_animations: crate::moving::GridPlay::Always,
                     rotate_covers: true,
+                    flat: true,
                 },
                 ..Prefs::default()
             };
@@ -516,7 +517,7 @@ mod tests {
                     serde_json::from_slice(&std::fs::read(d.path().join("mezzotint/prefs.json")).unwrap()).unwrap();
                 assert_eq!(
                     raw["appearance"],
-                    serde_json::json!({"theme":"dark","accent":"teal","textSize":"large","density":"compact","thumbSize":"large","font":"DejaVu Sans","accentCustom":"#c0ffee","themeId":"0a1b2c3d","layout":"justified","zoom":1.2,"gridAnimations":"always","rotateCovers":true})
+                    serde_json::json!({"theme":"dark","accent":"teal","textSize":"large","density":"compact","thumbSize":"large","font":"DejaVu Sans","accentCustom":"#c0ffee","themeId":"0a1b2c3d","layout":"justified","zoom":1.2,"gridAnimations":"always","rotateCovers":true,"flat":true})
                 );
             }
         }

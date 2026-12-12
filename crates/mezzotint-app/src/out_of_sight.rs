@@ -11,6 +11,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, SharedString, Styled as _, Subscription, TestSupportExt as _, WeakEntity, Window,
@@ -349,10 +350,7 @@ pub fn prompt(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .rounded(theme.radius_lg)
-                    .bg(theme.popover)
-                    .text_color(theme.popover_foreground)
-                    .shadow_lg()
+                    .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(chrome::section_title("Reveal hidden galleries"))
                     .child(chrome::text(
                         "Type the library's passphrase to show its hidden galleries.",

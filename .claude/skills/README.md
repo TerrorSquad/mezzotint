@@ -1,8 +1,8 @@
 # Agent skills
 
 Project skills that every Claude Code session and agent in this repository can load. The upstream ones were copied
-unchanged on 2026-12-15; update them by copying again, never by editing them here. `mezzotint-qa` is this project's
-own and is edited here.
+unchanged on 2026-12-09 (their first commit here); update them by copying again, never by editing them here.
+`mezzotint-qa` is this project's own and is edited here.
 
 | Skill | Source | Licence | Load it for |
 |---|---|---|---|

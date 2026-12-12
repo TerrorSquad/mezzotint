@@ -110,5 +110,6 @@ pub mod undo;
 pub mod unlock;
 pub mod upscale_view;
 pub mod viewer;
+pub mod warmth;
 pub mod watching;
 pub mod zoom;

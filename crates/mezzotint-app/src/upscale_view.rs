@@ -431,12 +431,9 @@ pub fn dialog(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .rounded(theme.radius_lg)
                     .border_1()
                     .border_color(theme.border)
-                    .bg(theme.popover)
-                    .text_color(theme.popover_foreground)
-                    .shadow_lg()
+                    .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(crate::chrome::section_title("Upscale picture"))
                     .child(crate::chrome::text(format!("Now {w} × {h} pixels.")))
                     .child(
