@@ -1,4 +1,4 @@
-# Smart folders and statistics
+# Smart folders
 
 ## Smart folders
 
@@ -20,9 +20,3 @@ Galleries, on Starred or as a search across the library.
 Mezzotint remembers which galleries you opened and which pictures the viewer showed, so `unseen` finds what you
 haven't looked at. It is never in a backup, and what you saw in the last half minute is dropped at a lock or
 quick-hide. **Clear what I've seen** in Settings forgets all of it, after asking.
-
-## Statistics
-
-The **Statistics** page of Settings (also in the palette) shows the library's galleries and pictures, the room they
-take, how many are rated and how many you haven't opened; then the **Largest galleries**, the **Sites** they came
-from, **Growth** month by month and **File types**. Click a gallery or a site to go there.

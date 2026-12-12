@@ -284,3 +284,50 @@ fn clear_asks_first(cx: &mut TestAppContext) {
     let raw = std::fs::read(f.data.join("mezzotint/history.json")).unwrap();
     assert!(!String::from_utf8_lossy(&raw).contains("example"), "off the disk");
 }
+
+/// The toolbar's count (`chrome::toolbar`) shows whole or not at all, never cut mid-word ("7 addre" at 1024 px
+/// beside Back): squeezed, it sits on a clipped second line, wholly below the bar.
+#[gpui_kit::test]
+fn toolbar_count_whole_or_gone(cx: &mut TestAppContext) {
+    use mezzotint_app::look::{self, Look, TextSize};
+    let f = fixture(false);
+    let (_view, cx) = open(cx, &f);
+    for (w, size) in [
+        (1600., TextSize::Default),
+        (1024., TextSize::Default),
+        (1024., TextSize::Larger),
+    ] {
+        cx.simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(700.)));
+        cx.update(|window, cx| {
+            let look = Look {
+                text_size: size,
+                ..Look::default()
+            };
+            look::apply(look, window.appearance(), cx);
+        });
+        frame(cx);
+        frame(cx);
+        let (shown, text) = cx.update(|window, cx| {
+            window.render_frame(cx);
+            (
+                window.find("toolbar-meta").bounds(),
+                window.find("toolbar-meta-text").bounds(),
+            )
+        });
+        let inside = text.left() >= shown.left() - gpui_kit::px(0.5)
+            && text.right() <= shown.right() + gpui_kit::px(0.5)
+            && text.top() >= shown.top() - gpui_kit::px(0.5)
+            && text.bottom() <= shown.bottom() + gpui_kit::px(0.5);
+        let gone = text.top() >= shown.bottom();
+        assert!(inside || gone, "{w} {size:?}: the count cut: {text:?} in {shown:?}");
+        if w > 1500. {
+            assert!(inside, "room to spare: the count shows");
+        }
+        if size == TextSize::Larger {
+            assert!(
+                gone,
+                "no room beside Back and the filters at 1024 px: the count goes whole"
+            );
+        }
+    }
+}

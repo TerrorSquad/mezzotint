@@ -24,6 +24,7 @@ pub const GUIDE: &[&str] = &[
     "index",
     "installing",
     "keyboard",
+    "library-overview",
     "organising",
     "plugins",
     "privacy",

@@ -10,8 +10,8 @@
 # the screen with a folder's galleries), then a search opening the filter bar (x-filter.png) and saved to the
 # sidebar as a smart folder (x-saved.png), a gallery tagged from its header (x-tags.png), a collection made and opened
 # (x-collections.png), a picture rated and a smart folder made (x-smart.png), Galleries' More menu (x-more.png) and
-# Settings › Statistics
-# (x-stats.png), then a gallery hidden, revealed and shown again (x-hide-menu.png, x-hid.png, x-revealed.png,
+# Library overview
+# (x-overview.png), then a gallery hidden, revealed and shown again (x-hide-menu.png, x-hid.png, x-revealed.png,
 # x-unhidden.png), Safe mode (x-safe.png) and the panic key (x-panic.png), then Downloads paused by the panic
 # (x-paused.png), resumed from the palette, Settings at Desktop (x-desktop.png) and About (x-about.png), Start over's
 # dialog from there, cancelled (x-start-over.png), and a tour's first card (x-tour.png). That pass is in the Light theme;
@@ -126,16 +126,17 @@ next_arrow=(1255 400) # the viewer's arrow to the next picture: its 40 px button
 paste=(600 130)     # the Downloads address box (inside it with or without the Needs attention strip)
 download=(1205 166) # its Download button
 job_watch=(1121 264) # the first job row's Watch (bell) button, left of Show log (Sites left the column for its own screen)
-nav_sites=(70 183)  # the sidebar's Sites row, under Get's Downloads
+nav_overview=(70 119) # the sidebar's Overview row, under Library's Galleries and Starred
+nav_sites=(70 218)  # the sidebar's Sites row, under Get's Downloads (Overview added a row above it: +35)
 site_test_address=(600 80) # the Sites screen's "Try an address" box, first under its toolbar
 site_test=(1240 80) # and its Test button
-nav_duplicates=(70 282) # under Get's Downloads, Sites and Import and Tidy's label
+nav_duplicates=(70 317) # under Overview, Get's Downloads, Sites and Import and Tidy's label
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
 search_save=(973 23) # Galleries' Save (the bookmark) beside the search, left of the sort
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-collection_new=(179 452) # the + beside Collections, under Tidy's Duplicates and Trash and Automate's Rules and Plugins
-collection_0=(100 481) # the first collection's row
+collection_new=(179 487) # the + beside Collections, under Overview, Tidy's Duplicates and Trash and Automate's Rules and Plugins
+collection_0=(100 516) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
 galleries_more=(1255 24) # Galleries' More (the … button), last on its toolbar
@@ -157,7 +158,6 @@ menu_hide=(420 405) # Hide in the first card's right-click menu (opened at the c
 settings_security=(250 250)
 settings_desktop=(250 390)
 settings_customise=(250 461)
-settings_statistics=(250 496) # the page after Customise
 tour_first=(640 330) # the Tours card's first row, First look (the card is centred in the window)
 # a palette entry run: Ctrl+K, the words, Enter
 palette() {
@@ -449,7 +449,7 @@ xdotool key Return
 xdotool mousemove 700 700
 shot x-smart.png 2
 grep -qs '"Opened"' "$data/mezzotint/smart-folders.json" || { echo "xvfb: the smart folder wasn't written" >&2; exit 1; }
-# Galleries' More menu (x-more.png), then Settings › Statistics (x-stats.png)
+# Galleries' More menu (x-more.png), then Library overview from the sidebar (x-overview.png)
 # (after the "Made a smart folder" notice goes)
 sleep 5
 xdotool key ctrl+1
@@ -457,11 +457,10 @@ sleep 1
 xdotool mousemove "${galleries_more[@]}" click 1
 shot x-more.png 1
 xdotool key Escape
-xdotool key ctrl+comma
 sleep 1
-xdotool mousemove "${settings_statistics[@]}" click 1
+xdotool mousemove "${nav_overview[@]}" click 1
 xdotool mousemove 700 700
-shot x-stats.png 2
+shot x-overview.png 2
 # Out of sight: the first gallery hidden from its right-click menu (x-hide-menu.png, then x-hid.png without it),
 # revealed with its key (x-revealed.png: the sidebar's chip, the gallery back with its mark), hidden again, the hide
 # undone; Safe mode on with nothing marked safe (x-safe.png) and off; then the panic key (x-panic.png: only the
@@ -688,6 +687,6 @@ mkdir -p "$work/home" && : >"$work/home/empty.env"
 
 env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" \
   xvfb-run -a -s '-screen 0 1280x800x24' "$work/run.sh" "$tgt/release/mezzotint" "$work/data" "$PWD/$out" "$work/home" "$site" "$work/keyed/data" "$smoke_key" "$family" "$work/family.txt" "$smoke_pass" "$PWD"
-echo "xvfb: $out/x-galleries.png x-folded.png x-gallery.png x-viewer.png x-arrows.png x-spread.png x-strip.png x-details.png x-hidden.png x-play-{1,2,pre,hidden,back}.png x-kenburns.png x-selected.png x-trash.png x-palette.png x-colour.png x-duplicates.png x-compare.png x-downloads.png x-watching.png x-find.png x-family-done.png x-sites-test.png x-keys.png x-filter.png x-saved.png x-security.png x-import.png x-tags.png x-collections.png x-rated.png x-smart-dialog.png x-smart-text.png x-smart.png x-more.png x-stats.png x-hide-menu.png x-hid.png x-revealed.png x-unhidden.png x-safe.png x-panic.png x-paused.png x-desktop.png x-about.png x-start-over.png x-tour.png x-paste.png x-site-editor.png x-justified.png x-theme.png x-customise.png x-rules.png x-plugin-hosts.png x-{galleries,gallery,viewer,downloads}-dark.png"
+echo "xvfb: $out/x-galleries.png x-folded.png x-gallery.png x-viewer.png x-arrows.png x-spread.png x-strip.png x-details.png x-hidden.png x-play-{1,2,pre,hidden,back}.png x-kenburns.png x-selected.png x-trash.png x-palette.png x-colour.png x-duplicates.png x-compare.png x-downloads.png x-watching.png x-find.png x-family-done.png x-sites-test.png x-keys.png x-filter.png x-saved.png x-security.png x-import.png x-tags.png x-collections.png x-rated.png x-smart-dialog.png x-smart-text.png x-smart.png x-more.png x-overview.png x-hide-menu.png x-hid.png x-revealed.png x-unhidden.png x-safe.png x-panic.png x-paused.png x-desktop.png x-about.png x-start-over.png x-tour.png x-paste.png x-site-editor.png x-justified.png x-theme.png x-customise.png x-rules.png x-plugin-hosts.png x-{galleries,gallery,viewer,downloads}-dark.png"
 [ "${SMOKE_LOCK:-}" = 1 ] && echo "xvfb: $out/x-lock-set.png x-locked.png x-locked-empty.png x-unlocked.png x-passphrase.png"
 exit 0

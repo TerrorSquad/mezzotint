@@ -2269,9 +2269,9 @@ fn smart_screenshots() {
     shot.twins("tag-groups");
 }
 
-/// Settings › Statistics on the fixture, with a rating and a gallery opened so its numbers aren't all one kind.
+/// Library overview on the fixture, with a rating so its numbers aren't all one kind: `overview.png`, light and dark.
 #[test]
-fn stats_screenshots() {
+fn overview_screenshots() {
     use mezzotint_core::edits::Edit;
     use mezzotint_core::labels::Rated;
     let d = tempfile::tempdir().unwrap();
@@ -2283,13 +2283,13 @@ fn stats_screenshots() {
     let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
         return;
     };
-    shot.act(|app, cx| app.open_settings(mezzotint_app::settings::Category::Statistics, cx));
+    shot.act(|app, cx| app.go(Screen::Overview, cx));
     let read = shot
         .app
         .read_with(&shot.cx, |app, cx| app.stats.as_ref().unwrap().read(cx).stats.clone());
     let s = read.unwrap().unwrap();
     assert!(s.galleries > 0 && s.rated == 1, "{s:?}");
-    shot.twins("stats");
+    shot.twins("overview");
 }
 
 /// The History screen (ADR 0035) with an address of each kind and outcome, alpha's hidden: `history.png`, light and

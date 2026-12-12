@@ -22,7 +22,7 @@ it. The viewer shows the picture itself.
 ## Hidden galleries
 
 Right-click a gallery and choose **Hide**: it shows nowhere, not in a grid, a search, a collection, a smart folder,
-the palette, a slideshow, Duplicates, Statistics or the Trash. A download into it still works; its row reads
+the palette, a slideshow, Duplicates, the Library overview or the Trash. A download into it still works; its row reads
 Hidden gallery.
 
 Ctrl+Shift+H reveals them for now, asking for the passphrase first when there is one. The sidebar says **Hidden

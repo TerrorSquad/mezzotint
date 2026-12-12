@@ -57,7 +57,7 @@ opens the old shape.
   then a Piwigo album through its family, `x-family-done.png`, and the Sites Test of it, `x-sites-test.png`, then
   `?` on Galleries, `x-keys.png`, then Settings at Security, `x-security.png`, and the Import screen,
   `x-import.png`, then a search opening the filter bar, `x-filter.png`, saved to the sidebar as a smart folder, `x-saved.png`, a
-  picture rated and a smart folder made, `x-smart.png`, Settings at Statistics, `x-stats.png`, then a gallery
+  picture rated and a smart folder made, `x-smart.png`, Library overview, `x-overview.png`, then a gallery
   hidden from its menu and revealed, `x-hid.png` and `x-revealed.png`, Safe mode, `x-safe.png`, and the panic key,
   `x-panic.png`, only the cover, then Downloads paused by it, `x-paused.png`, resumed from the palette, and Settings at
   Desktop, `x-desktop.png`, and About, `x-about.png`, Start over's dialog cancelled, `x-start-over.png`, and a
@@ -332,10 +332,11 @@ opens the old shape.
   an `Edit`, left out of backups), `smart.rs` (`smart-folders.json`: a query's text, Match all / any and its
   `place`: galleries (the default; their own screen, Match any too), pictures or Starred (that grid with the text in
   its box); the sidebar's one list of named queries, made by the rule dialog or a search's Save),
-  `stats.rs` (Statistics: plain queries over the index, every count joined with the galleries and pictures there
-  are); app `rating.rs` (stars, the colour dot and picker), `tag_groups_settings.rs` (Settings › Tag groups),
+  `stats.rs` (Library overview: plain queries over the index, every count joined with the galleries and pictures
+  there are, each site's watched galleries and `site-health.json` word); app `rating.rs` (stars, the colour dot and picker), `tag_groups_settings.rs` (Settings › Tag groups),
   `smart_view.rs` (the sidebar's Smart folders and the rule dialog; a rule's value never adds a clause) and
-  `stats_screen.rs` (the Statistics page in Settings, also from the palette). Actions that need an id
+  `stats_screen.rs` (`Screen::Overview`, the sidebar's Overview and the palette's `library.statistics`: each row
+  opens what it counts through the ordinary search, `site:` or a month's `added>=` / `added<`). Actions that need an id
   (`collections.open`, `smart.*`) stay out of the palette (`palette::NOT_LISTED`).
 - Out of sight (M19, ADR 0019): core `shown.rs` (`Shown`: usual, hidden revealed, safe only, held by `OpenLibrary`;
   the hide and safe marks live in `labels.json`, `Edit::Hide` / `Edit::Safe`); app `out_of_sight.rs` (the reveal and
