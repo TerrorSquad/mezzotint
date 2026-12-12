@@ -7,6 +7,7 @@ mod archive;
 mod backup;
 mod cli;
 mod cli_docs;
+mod collage;
 mod collections;
 mod convert;
 mod cookies;

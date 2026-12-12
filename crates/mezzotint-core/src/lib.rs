@@ -1,6 +1,7 @@
 //! Headless core of Mezzotint: reads and writes its library folder, plain or encrypted.
 
 pub mod backup;
+pub mod collage;
 pub mod collections;
 pub mod convert;
 pub mod decoders;
