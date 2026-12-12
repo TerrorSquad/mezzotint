@@ -279,6 +279,14 @@ fn checked(w: &mut World, step: &Step, chosen: Option<Control>, digests: bool) -
             ),
         });
     }
+    // a step can record an edit and leave a dialog open (a note written as its field loses the keyboard to New smart
+    // folder's dialog): Undo waits while a dialog holds the keyboard, by design, so close it as a person would first
+    for _ in 0..3 {
+        if !w.view.read_with(w.cx, |a, _| a.dialog_open()) {
+            break;
+        }
+        w.press("escape");
+    }
     w.undo();
     // an undone restore trashes the gallery again under a new Trash folder: compare by gallery, as the crawler does
     let left: Vec<String> = walk::digest_diff(&trash_free_digest(before.clone()), &trash_free_digest(w.digest()))
