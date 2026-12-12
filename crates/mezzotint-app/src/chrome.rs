@@ -38,7 +38,7 @@ pub fn section_title(text: impl Into<SharedString>) -> Div {
 
 /// A screen's top row at the density's height: the title, its muted meta, then the actions on the right.
 ///
-/// When the row is short of room the count (`meta`) gives way first, to nothing, then the title's words after its
+/// When the row is short of room the count (`meta`) gives way first, whole (never cut mid-word), then the title's words after its
 /// first (to an ellipsis) and the search; the first word (up to 10 rem) gives way last, so the screen is still named
 /// at 150 % or with Larger text, and the actions on the right always stay in the window.
 pub fn toolbar(
@@ -79,15 +79,28 @@ pub fn toolbar(
     });
     let theme = cx.theme();
     let meta = meta.map(|meta| {
-        // it shrinks first and hardest (see above)
+        // it shrinks first and hardest (see above), and shows whole or not at all, never cut mid-word ("7 addre"):
+        // short of room the text wraps to a second line, under the bar's height and clipped, behind a first line
+        // held open by a bar-high strut of no width
+        let text = div()
+            .id("toolbar-meta-text")
+            .flex_shrink_0()
+            .whitespace_nowrap()
+            .child(meta)
+            .test_support();
         let mut count = div()
             .id("toolbar-meta")
             .min_w_0()
+            .h_full()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .content_start()
             .overflow_hidden()
-            .whitespace_nowrap()
             .text_size(rems(0.875))
             .text_color(theme.muted_foreground)
-            .child(meta);
+            .child(div().h_full())
+            .child(text);
         count.style().flex_shrink = Some(1000.);
         count.test_support().into_any_element()
     });
