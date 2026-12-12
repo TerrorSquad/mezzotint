@@ -135,6 +135,13 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.weezl]
 opt-level = 3
+# collages draw 4K canvases (the crawl, the walks, the collage tests)
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+[profile.dev.package.fast_image_resize]
+opt-level = 3
 # the passphrase tests run Argon2id at its real cost (64 MiB, 3 passes)
 [profile.dev.package.argon2]
 opt-level = 3

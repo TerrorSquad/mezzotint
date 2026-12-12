@@ -1,0 +1,10 @@
+# Make collages of a gallery.
+open plain
+note I want new pictures laid out from this gallery's.
+right-click gallery-card-0
+click menu:Make collages…
+wait collage-preview
+shot dialog
+click collage-make
+stall The collages are drawn at full size; the dialog's row counts them.
+shot made

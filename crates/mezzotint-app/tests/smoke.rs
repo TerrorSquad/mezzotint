@@ -2086,7 +2086,8 @@ fn tag_screenshots() {
     shot.twins("tags-editor");
 }
 
-/// Make collages' dialog over a gallery, its preview drawn (`collage-dialog.png`), light and dark.
+/// Make collages' dialog over a gallery, its preview drawn (`collage-dialog.png`), then a collage gallery with its
+/// banner (`collage-gallery.png`), light and dark.
 #[test]
 fn collage_screenshots() {
     let d = tempfile::tempdir().unwrap();
@@ -2115,6 +2116,48 @@ fn collage_screenshots() {
         "the preview landed"
     );
     shot.twins("collage-dialog");
+    shot.act(|app, _| app.collage.drop_work());
+    // a collage gallery, its banner over the pictures (`collage-gallery.png`)
+    let lib = OpenLibrary::open(data.clone(), &|_: &str| None, None).unwrap();
+    let recipe = mezzotint_core::collage::Recipe {
+        count: 4,
+        canvas: mezzotint_core::collage::Canvas::Custom { w: 1200, h: 800 },
+        ..Default::default()
+    };
+    let pictures = mezzotint_core::collage::make(&lib, "alpha", &recipe, &|_, _, _| true, &|_| {}, &|| false).unwrap();
+    let edit = mezzotint_core::edits::Edit::Collage {
+        source: "alpha".into(),
+        title: "alpha collages".into(),
+        recipe: Box::new(recipe),
+        pictures,
+        into: None,
+    };
+    drop(lib);
+    let images = data.join("images");
+    let before: Vec<_> = std::fs::read_dir(&images)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    // through the window's own edit, so its lists hear of the gallery as after a Make
+    shot.act(|app, cx| app.apply_edit(edit, cx));
+    let name = std::fs::read_dir(&images)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .find(|n| !before.contains(n))
+        .unwrap()
+        .into_string()
+        .unwrap();
+    shot.act(|app, cx| app.go(Screen::Gallery(name), cx));
+    assert!(
+        shot.app.read_with(&shot.cx, |app, cx| app
+            .pictures
+            .as_ref()
+            .is_some_and(|p| p.read(cx).collage.is_some())),
+        "the banner's recipe was read"
+    );
+    shot.twins("collage-gallery");
 }
 
 /// Collections in the sidebar with one open (`collections.png`), then Merge into…'s dialog over Galleries

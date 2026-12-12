@@ -27,3 +27,12 @@ moves to the [Trash](trash-and-undo.md). It is hidden when its gallery is hidden
 With [face blur](search-by-look.md#blur-faces) on in a gallery, its faces stay blurred in the collages, for good:
 turning the blur off later doesn't take it out of them. Pictures the face pass hasn't looked at yet are left out,
 and the dialog counts them.
+
+A gallery of collages says over its pictures which gallery it was made from, with two buttons:
+
+- **Make again** makes new collages from the same recipe with a new seed, in a new gallery beside it (the same seed
+  would make the same pictures). A gallery of collages with no pictures, as one comes back from the
+  [rebuild file](backup.md), is filled with its own recipe instead.
+- **Edit recipe…** opens the dialog with the recipe as it was, to change it and make a new gallery.
+
+Both are off when the gallery it came from is gone, or hidden ("Made from a hidden gallery").

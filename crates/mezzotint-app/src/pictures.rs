@@ -215,6 +215,8 @@ pub struct PicturesView {
     pub ratings: Arc<HashMap<String, u8>>,
     /// A gallery's own row (its tags and note) for the header; none for other grids.
     pub gallery: Option<GallerySummary>,
+    /// A collage gallery's recipe and where it came from (its banner); none for any other gallery.
+    pub collage: Option<crate::collage_view::Made>,
     /// The gallery on screen is starred (its own star, `labels.json`): which of Star and Unstar gallery More offers.
     pub gallery_starred: bool,
     /// On Starred, the starred galleries shown now, newest first: the row of cards above the pictures.
@@ -402,6 +404,7 @@ impl PicturesView {
             tags: Arc::default(),
             ratings: Arc::default(),
             gallery: None,
+            collage: None,
             gallery_starred: false,
             starred_galleries: Vec::new(),
             note_input: None,
@@ -474,9 +477,13 @@ impl PicturesView {
                     let tags = tag_lines(lib.tagged_pictures(own.as_deref())?);
                     // a labels file that won't open shows no ratings; the grid still lists
                     let ratings = lib.picture_ratings().unwrap_or_default();
-                    let gallery = match &own {
-                        Some(name) => lib.galleries()?.into_iter().find(|g| &g.name == name),
-                        None => None,
+                    let (gallery, collage) = match &own {
+                        Some(name) => {
+                            let all = lib.galleries()?;
+                            let collage = crate::collage_view::made_from(&lib, name, &all);
+                            (all.into_iter().find(|g| &g.name == name), collage)
+                        }
+                        None => (None, None),
                     };
                     // a views file that won't open shows the defaults; the grid still lists
                     let own_view = read_view.map(|name| {
@@ -495,7 +502,7 @@ impl PicturesView {
                         matched,
                         tags,
                         ratings,
-                        gallery,
+                        (gallery, collage),
                         own_view,
                         (own_star, galleries),
                     ))
@@ -508,13 +515,14 @@ impl PicturesView {
                     return;
                 }
                 match got {
-                    Ok((mut items, matched, tags, ratings, gallery, own_view, (own_star, galleries))) => {
+                    Ok((mut items, matched, tags, ratings, (gallery, collage), own_view, (own_star, galleries))) => {
                         view.own_view_read(own_view);
                         view.gallery_starred = own_star;
                         view.starred_galleries = galleries;
                         view.tags = Arc::new(tags);
                         view.ratings = Arc::new(ratings);
                         view.gallery = gallery;
+                        view.collage = collage;
                         if let Some((generation, m)) = matched
                             && view.filter.current(generation)
                         {
@@ -877,6 +885,22 @@ impl PicturesView {
                 gallery: gallery.clone(),
                 on,
             });
+        }
+    }
+
+    /// **Make again** on a collage gallery's banner.
+    pub fn collage_again(&mut self, cx: &mut Context<Self>) {
+        if let (Source::Gallery(g), Some(made)) = (&self.source, &self.collage)
+            && let Some(ask) = crate::collage_view::make_again(g, self.items.is_empty(), made)
+        {
+            cx.emit(ask);
+        }
+    }
+
+    /// **Edit recipe…** on a collage gallery's banner.
+    pub fn collage_edit(&mut self, cx: &mut Context<Self>) {
+        if let Some(ask) = self.collage.as_ref().and_then(crate::collage_view::edit_recipe) {
+            cx.emit(ask);
         }
     }
 
@@ -2755,6 +2779,7 @@ impl Render for PicturesView {
                 d.on_action(cx.listener(|v, _: &SplitPictures, _, cx| v.split_selected(cx)))
             })
             .child(toolbar)
+            .children(self.collage.as_ref().map(|m| crate::collage_view::banner(m, cx)))
             .children(header)
             .children(error)
             .children(naming)

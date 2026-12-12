@@ -51,7 +51,7 @@ opens the old shape.
   unless the owner asks for parallel work. Fix rounds carry Critical/Important findings and anything touching
   security or data loss; Minor ones go to the final review.
 - `mise run smoke` (`tools/smoke/xvfb.sh`; on a Mac, in `tools/smoke/linux.sh smoke`'s container): the real release window under Xvfb with lavapipe, `x-*.png` (galleries, a
-  gallery, the sidebar folded (`x-folded.png`), the viewer and its next arrow (`x-arrows.png`), its spread and strip (`x-spread.png`, `x-strip.png`), quick-hide, then a slideshow playing and
+  gallery, the sidebar folded (`x-folded.png`), its Make collages dialog (`x-collage.png`), the viewer and its next arrow (`x-arrows.png`), its spread and strip (`x-spread.png`, `x-strip.png`), quick-hide, then a slideshow playing and
   covered and a Ken Burns one moving (`x-kenburns.png`), two tiles picked, set aside and in the Trash,
   the palette, a colour search (`x-colour.png`) and the Duplicates screen (`x-duplicates.png`), then a download from the fake site on the Downloads screen, watched from its row: `x-watching.png`,
   then a Piwigo album through its family, `x-family-done.png`, and the Sites Test of it, `x-sites-test.png`, then
@@ -398,6 +398,13 @@ opens the old shape.
     on needs the models (else the toast says where to get them, the viewer too).
   - Turning blur on or off isn't an `Edit` (like `seen.json`); hand areas (`viewer.add_blur`, `viewer.remove_blur`)
     outlast a look again. Face data is never searchable, grouped, logged, in `Debug` or sent anywhere.
+- Collages (ADR 0039): core `collage/` (`recipe.rs` the recipe and its `layout` version, `layout.rs` the seeded
+  layouts, `render.rs` the drawing through tiny-skia, `make.rs` `sources` / `draw` / `make`, in memory; `mod.rs`
+  `collage.json` and `Edit::Collage`'s apply); app `collage_view.rs` (**Make collages…**'s dialog, its debounced
+  preview, the make, the collage gallery's banner with **Make again** and **Edit recipe…**). Rules: every picture is
+  decoded through `thumbs::decode_oriented` and drawn as face blur shows it (`face_blur::apply`; pictures its pass
+  hasn't looked at are left out of the pick); the collages land only as one `Edit::Collage` after every one is drawn
+  (a stop, the cover, a lock or a close writes nothing); no collage bytes outside the library.
 - Know your pictures (M30, ADR 0024): core `meta_read.rs` (EXIF through `kamadak-exif` (crate `exif`) and PNG text
   chunks through `png` into `PictureMeta`, generation data from A1111, ComfyUI, NovelAI and InvokeAI; pure, bounded,
   never fails), `histogram.rs` (bins and the aspect ratio's name, pure), `jxl.rs` (JPEG XL through `jxl-oxide`:

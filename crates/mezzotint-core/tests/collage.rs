@@ -420,6 +420,25 @@ fn make_makes_count_jpegs() {
     ));
 }
 
+#[test]
+fn sources_leave_out_pictures_not_looked_at() {
+    let (_d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0]), (50, 50, [30, 0, 0])]);
+    let r = Recipe::default();
+    let files: Vec<String> = lib.pictures(&g).unwrap().into_iter().map(|p| p.file).collect();
+    lib.set_face_blur(&g, true).unwrap();
+    assert!(matches!(
+        collage::sources(&lib, &g, &r),
+        Err(CollageError::NotLookedYet)
+    ));
+    lib.set_faces_found(&g, vec![(files[1].clone(), Vec::new())]).unwrap();
+    let got: Vec<String> = collage::sources(&lib, &g, &r)
+        .unwrap()
+        .into_iter()
+        .map(|p| p.file)
+        .collect();
+    assert_eq!(got, vec![files[1].clone()], "only the one looked at");
+}
+
 // ---- the edit and the recipe file ----
 
 use mezzotint_core::key::Key;

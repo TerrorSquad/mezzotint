@@ -12,11 +12,13 @@ use super::{CollageError, Recipe, layout_on, pick};
 use crate::edits::PictureBytes;
 use crate::gallery::{Picture, is_video};
 use crate::library::OpenLibrary;
+use crate::looks::face_blur::Shield;
 use image::RgbaImage;
 use std::collections::HashMap;
 
 /// The pictures a recipe draws from, in the gallery's order: the gallery's pictures as the window shows them (its
-/// own hidden ones left out, refused for a gallery out of sight), stills only, only the starred ones when asked.
+/// own hidden ones left out, refused for a gallery out of sight), stills only, only the starred ones when asked,
+/// and in a gallery with face blur on only those its pass has looked at.
 pub fn sources(lib: &OpenLibrary, gallery: &str, r: &Recipe) -> Result<Vec<Picture>, CollageError> {
     let mut pictures = lib.pictures(gallery)?;
     pictures.retain(|p| !is_video(&p.file) && (!r.only_starred || p.starred));
@@ -26,6 +28,13 @@ pub fn sources(lib: &OpenLibrary, gallery: &str, r: &Recipe) -> Result<Vec<Pictu
         } else {
             CollageError::NoPictures
         });
+    }
+    // with face blur on, a picture its pass hasn't looked at would be a blurred block: left out of the pick
+    if lib.face_blur_on(gallery) {
+        pictures.retain(|p| !matches!(lib.face_shield(gallery, &p.file).0, Shield::Whole));
+        if pictures.is_empty() {
+            return Err(CollageError::NotLookedYet);
+        }
     }
     Ok(pictures)
 }

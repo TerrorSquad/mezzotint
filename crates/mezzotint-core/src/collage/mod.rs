@@ -33,6 +33,8 @@ pub enum CollageError {
     NoPictures,
     #[error("this gallery has no starred pictures")]
     NoStarred,
+    #[error("faces haven't been looked for in these pictures yet")]
+    NotLookedYet,
     #[error("no picture could be read")]
     Unreadable,
     #[error("stopped")]

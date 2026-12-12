@@ -159,11 +159,6 @@ pub(super) fn trash_free_digest(d: Vec<walk::Entry>) -> Vec<walk::Entry> {
 pub(super) const NEVER_CLICK: &[(&str, &str)] = &[
     ("nav-quit", "the same as app.quit"),
     (
-        "collage-make",
-        "Make draws every collage at full size (a 4K canvas each), tens of seconds in a debug build; \
-         tests/collages.rs makes small ones and undoes them",
-    ),
-    (
         "start-over-confirm",
         "Start over removes the library's own files and has no undo (ADR 0028); it waits for a typed phrase the \
          crawler and the monkey never type, and tests/start_over.rs confirms it",

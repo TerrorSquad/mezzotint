@@ -45,6 +45,8 @@ pub struct CollageAsk {
     pub title: String,
     pub recipe: Option<Recipe>,
     pub into: Option<String>,
+    /// Make at once (Make again): the dialog shows only the make's progress and Stop.
+    pub now: bool,
 }
 
 impl CollageAsk {
@@ -55,8 +57,134 @@ impl CollageAsk {
             title,
             recipe: None,
             into: None,
+            now: false,
         }
     }
+}
+
+/// Where a collage gallery's pictures came from, as its banner says it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MadeFrom {
+    /// A gallery shown now, by folder and title.
+    Gallery { name: String, title: String },
+    /// One out of sight (hidden, or not safe in Safe mode).
+    Hidden,
+    /// One no longer in the library (or not known, after a rebuild without it).
+    Gone,
+    /// The recipe won't read (damaged, or a newer Mezzotint's).
+    Problem(String),
+}
+
+/// A collage gallery's recipe and where it came from; none for any other gallery.
+#[derive(Clone, Debug)]
+pub struct Made {
+    pub from: MadeFrom,
+    pub recipe: Option<Recipe>,
+}
+
+/// `gallery`'s collage recipe and its source, read off the UI thread with the gallery's listing. `shown` is the
+/// galleries the window shows now: a source folder still on disk but not among them is out of sight.
+#[must_use]
+pub fn made_from(lib: &OpenLibrary, gallery: &str, shown: &[mezzotint_core::gallery::GallerySummary]) -> Option<Made> {
+    let (source, recipe) = match collage::read_recipe(lib, gallery) {
+        Ok(None) => return None,
+        Ok(Some(found)) => found,
+        Err(e) => {
+            return Some(Made {
+                from: MadeFrom::Problem(e.to_string()),
+                recipe: None,
+            });
+        }
+    };
+    let from = match source {
+        Some(name) => match shown.iter().find(|g| g.name == name) {
+            Some(g) => MadeFrom::Gallery {
+                name,
+                title: g.title.clone(),
+            },
+            None if lib.paths().images_dir.join(&name).is_dir() => MadeFrom::Hidden,
+            None => MadeFrom::Gone,
+        },
+        None => MadeFrom::Gone,
+    };
+    Some(Made {
+        from,
+        recipe: Some(recipe),
+    })
+}
+
+/// What **Make again** asks for: an empty collage gallery (a rebuilt one) is filled with its own recipe; one with
+/// pictures makes a new gallery with a new seed (the same seed would make pictures the library already holds).
+#[must_use]
+pub fn make_again(gallery: &str, empty: bool, made: &Made) -> Option<CollageAsk> {
+    let (MadeFrom::Gallery { name, title }, Some(recipe)) = (&made.from, &made.recipe) else {
+        return None;
+    };
+    let mut recipe = recipe.clone();
+    if !empty {
+        recipe.seed = rand::random();
+    }
+    Some(CollageAsk {
+        gallery: name.clone(),
+        title: title.clone(),
+        recipe: Some(recipe),
+        into: empty.then(|| gallery.to_string()),
+        now: true,
+    })
+}
+
+/// What **Edit recipe…** asks for: the dialog over the source with the recipe; Make makes a new gallery.
+#[must_use]
+pub fn edit_recipe(made: &Made) -> Option<CollageAsk> {
+    let (MadeFrom::Gallery { name, title }, Some(recipe)) = (&made.from, &made.recipe) else {
+        return None;
+    };
+    Some(CollageAsk {
+        recipe: Some(recipe.clone()),
+        ..CollageAsk::new(name.clone(), title.clone())
+    })
+}
+
+/// The banner over a collage gallery: where it came from, **Make again** and **Edit recipe…**.
+pub fn banner(made: &Made, cx: &mut Context<crate::pictures::PicturesView>) -> AnyElement {
+    let theme = cx.theme().clone();
+    let words = match &made.from {
+        MadeFrom::Gallery { title, .. } => format!("Made from {title}"),
+        MadeFrom::Hidden => "Made from a hidden gallery".into(),
+        MadeFrom::Gone => "Its gallery is gone".into(),
+        MadeFrom::Problem(p) => p.clone(),
+    };
+    let can = matches!(made.from, MadeFrom::Gallery { .. }) && made.recipe.is_some();
+    div()
+        .id("collage-banner")
+        .test_support()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .py_2()
+        .bg(theme.muted)
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().flex_1().child(crate::chrome::text(words)))
+        .child(
+            crate::chrome::button("collage-make-again", crate::qa::Kind::Button)
+                .label("Make again")
+                .outline()
+                .small()
+                .disabled(!can)
+                .on_click(cx.listener(|v, _, _, cx| v.collage_again(cx))),
+        )
+        .child(
+            crate::chrome::button("collage-edit-recipe", crate::qa::Kind::Button)
+                .label("Edit recipe…")
+                .outline()
+                .small()
+                .disabled(!can)
+                .on_click(cx.listener(|v, _, _, cx| v.collage_edit(cx))),
+        )
+        .into_any_element()
 }
 
 /// The open dialog: what it makes from, the recipe as set, and the preview of its first collage.
@@ -139,6 +267,14 @@ fn preview(lib: &OpenLibrary, gallery: &str, r: &Recipe) -> Result<image::RgbaIm
     })
 }
 
+/// An error's words as a sentence on their own.
+fn sentence(e: &CollageError) -> String {
+    let words = e.to_string();
+    let mut c = words.chars();
+    c.next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(c).collect())
+}
+
 /// The made gallery's title.
 #[must_use]
 pub fn made_title(source: &str) -> String {
@@ -153,6 +289,7 @@ impl MezzotintApp {
             return;
         }
         let Some(lib) = self.library.clone() else { return };
+        let now = ask.now;
         let focus = self.collage.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         self.collage.back = window.focused(cx);
         self.collage.asked = Some(Asked {
@@ -170,6 +307,9 @@ impl MezzotintApp {
         });
         focus.focus(window, cx);
         self.redraw_preview(cx);
+        if now {
+            self.start_collage(window, cx);
+        }
     }
 
     /// A change to the recipe: kept in range, and the preview drawn again after the pause.
@@ -209,7 +349,7 @@ impl MezzotintApp {
                     }
                     Err(e) => {
                         a.preview = None;
-                        a.problem = Some(e.to_string());
+                        a.problem = Some(sentence(&e));
                     }
                 }
                 cx.notify();
@@ -233,7 +373,7 @@ impl MezzotintApp {
 
     /// **Make**: every collage drawn off the UI thread, then landed as one edit; the dialog shows the count meanwhile
     /// and closes when they land.
-    pub fn start_collage(&mut self, cx: &mut Context<Self>) {
+    pub fn start_collage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.hidden || self.collage.run.is_some() {
             return;
         }
@@ -243,7 +383,7 @@ impl MezzotintApp {
         let (stop, done) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(0)));
         let (stopped, counted) = (stop.clone(), done.clone());
         let total = recipe.count;
-        let task = cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+        let task = cx.spawn_in(window, async move |this: WeakEntity<Self>, cx| {
             let (g, r) = (gallery.clone(), recipe.clone());
             let ran = cx.background_spawn(async move {
                 collage::make(
@@ -256,7 +396,7 @@ impl MezzotintApp {
                 )
             });
             let poll = this.clone();
-            let ticks = cx.spawn(async move |cx: &mut AsyncApp| {
+            let ticks = cx.spawn(async move |cx: &mut gpui_kit::AsyncWindowContext| {
                 loop {
                     cx.background_executor().timer(POLL).await;
                     if poll.update(cx, |_, cx| cx.notify()).is_err() {
@@ -266,7 +406,7 @@ impl MezzotintApp {
             });
             let got = ran.await;
             drop(ticks);
-            let _ = this.update(cx, |app, cx| {
+            let _ = this.update_in(cx, |app, window, cx| {
                 app.collage.run = None;
                 cx.notify();
                 if app.hidden || app.library.is_none() || !app.collage.dialog_open() {
@@ -275,7 +415,7 @@ impl MezzotintApp {
                 match got {
                     Ok(pictures) => {
                         app.collage.asked = None;
-                        app.collage.back = None;
+                        app.collage_refocus(window, cx);
                         app.apply_edit(
                             Edit::Collage {
                                 source: gallery,
@@ -290,7 +430,7 @@ impl MezzotintApp {
                     Err(CollageError::Stopped) => {}
                     Err(e) => {
                         if let Some(a) = &mut app.collage.asked {
-                            a.problem = Some(e.to_string());
+                            a.problem = Some(sentence(&e));
                         }
                     }
                 }
@@ -700,7 +840,7 @@ pub fn dialog(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
                     .label("Make")
                     .primary()
                     .disabled(a.problem.is_some())
-                    .on_click(cx.listener(|app, _, _, cx| app.start_collage(cx))),
+                    .on_click(cx.listener(|app, _, window, cx| app.start_collage(window, cx))),
             )
             .into_any_element()
     };
@@ -730,7 +870,7 @@ pub fn dialog(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyE
                     .capture_key_down(cx.listener(|app, e: &KeyDownEvent, window, cx| {
                         match e.keystroke.key.as_str() {
                             "escape" => app.cancel_collage(window, cx),
-                            "enter" => app.start_collage(cx),
+                            "enter" => app.start_collage(window, cx),
                             _ => return,
                         }
                         cx.stop_propagation();
