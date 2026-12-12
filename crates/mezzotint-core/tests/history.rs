@@ -7,6 +7,7 @@ use crate::common;
 use mezzotint_core::convert::{Done, Kind as Convert, Progress, begin, finish_commit, resume};
 use mezzotint_core::download::favourites::FindHow;
 use mezzotint_core::download::history::{self, Entry, History, Kind, MAX, Outcome, Row};
+use mezzotint_core::download::job::JobStatus;
 use mezzotint_core::download::queue::{Action, Downloads, Env, WatchAction};
 use mezzotint_core::edits::Edit;
 use mezzotint_core::key::Key;
@@ -139,6 +140,41 @@ fn recorded_as_it_happens() {
     drop(dl);
     let dl = Downloads::start(lib.clone(), &env).unwrap();
     assert_eq!(dl.history().unwrap().len(), 5);
+    dl.shutdown();
+    drop(dl);
+    drop(site);
+    drop(rt);
+}
+
+/// A download removed while its run is held (Pause everything) reads Removed: the run ending after the Remove,
+/// stopped by it, doesn't settle it as Stopped over the Removed.
+#[test]
+fn removed_while_running_stays_removed() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(start("127.0.0.1"));
+    let d = tempfile::tempdir().unwrap();
+    let data = d.path().join("data");
+    std::fs::create_dir_all(data.join("images")).unwrap();
+    let lib = Arc::new(OpenLibrary::open(data, &no_env, None).unwrap());
+    let env: Env = Arc::new(|k: &str| (k == "MEZZOTINT_ALLOW_PRIVATE_NETWORK").then(|| "1".to_string()));
+    let dl = Downloads::start(lib, &env).unwrap();
+    let held = site.url("/g/held-2-800-0");
+    dl.set_paused_all(true);
+    let id = dl.add(std::slice::from_ref(&held)).remove(0).unwrap().id;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while dl.snapshot().iter().all(|j| j.status != JobStatus::Running) {
+        assert!(Instant::now() < deadline, "{:?}", dl.snapshot());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(dl.act(&id, Action::Remove));
+    assert!(dl.wait_idle(Duration::from_secs(30)), "{:?}", dl.snapshot());
+    let rows = dl.history().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(outcome_word(&rows[0].outcome), "removed");
     dl.shutdown();
     drop(dl);
     drop(site);
