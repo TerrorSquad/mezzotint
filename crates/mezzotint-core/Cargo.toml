@@ -14,6 +14,8 @@ workspace = true
 aes-gcm.workspace = true
 hkdf.workspace = true
 rand.workspace = true
+# collages' seeded layouts (collage/layout.rs): a stream fixed by its algorithm, so a recipe makes the same collages
+rand_chacha.workspace = true
 sha2.workspace = true
 semver.workspace = true
 ed25519-dalek.workspace = true

@@ -16,7 +16,8 @@ repository = "https://github.com/TerrorSquad/mezzotint"
 aes-gcm = { version = "0.11.1", features = ["zeroize"] }
 hkdf = "0.13.0"
 rand = "0.10.4"
-# the monkey's seeded walks (mezzotint-app tests): a stream fixed by its algorithm, not by rand's StdRng choice
+# seeded streams fixed by their algorithm, not by rand's StdRng choice: the monkey's walks (mezzotint-app tests) and
+# collages' layouts (mezzotint-core collage/layout.rs)
 rand_chacha = "0.9.0"
 sha2 = "0.11.2"
 # the update check's version comparison (update.rs)
