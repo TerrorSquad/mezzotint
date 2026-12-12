@@ -171,7 +171,21 @@ const WHAT: &str = "look-search model";
 
 pub(super) type Plan = TypedRunnableModel;
 
+/// Puts tract's matrix maths on a pool of half the computer's threads, 1 to 4, once per process. tract runs
+/// single-threaded by default, which leaves every model 3-4 times slower than it need be; half the threads (the
+/// face pass's rule) leaves the rest for the window and the indexer's own threads. The pool is one for the whole
+/// process: the indexer's threads, a face pass's and an upscale's tiles all queue on it, so they share these
+/// threads rather than each starting its own.
+pub(super) fn use_threads() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let n = std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 4));
+        tract_linalg::multithread::set_default_executor(tract_linalg::multithread::Executor::multithread(n));
+    });
+}
+
 fn plan(onnx: &[u8], input: InferenceFact) -> Result<Arc<Plan>, LooksError> {
+    use_threads();
     let run = || -> TractResult<Arc<Plan>> {
         let to_f32 = tract_onnx::tract_core::transform::get_transform("f16_to_f32")?
             .ok_or_else(|| TractError::msg("no f16_to_f32 transform"))?;

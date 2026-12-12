@@ -179,6 +179,7 @@ impl Upscaler {
         let zip = read_pinned(&own_dir.join(DIR), &FILES[0], WHAT)?;
         let (graph, weights) = unzip(&zip)?;
         drop(zip);
+        super::model::use_threads();
         let run = || -> TractResult<Arc<Plan>> {
             let onnx = tract_onnx::Onnx {
                 provider: Arc::new(Weights(weights)),

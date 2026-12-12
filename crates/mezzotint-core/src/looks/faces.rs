@@ -142,6 +142,7 @@ pub fn download_bytes() -> u64 {
 }
 
 fn plan(onnx: &[u8], input: InferenceFact) -> Result<Arc<Plan>, LooksError> {
+    super::model::use_threads();
     let run = || -> TractResult<Arc<Plan>> {
         tract_onnx::onnx()
             // the exports' value_info names symbolic sizes that won't unify with the fixed input

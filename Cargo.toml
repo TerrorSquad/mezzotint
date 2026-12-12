@@ -92,6 +92,8 @@ unicode-properties = "0.1.5"
 rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl", "fallible_uint"] }
 # Find by look (ADR 0015): the CLIP model's ONNX graphs on the CPU, pure Rust, no native library or build-time download
 tract-onnx = "=0.23.11"
+# tract's matrix maths on a small rayon pool (looks/model.rs `use_threads`); the same pin as tract-onnx
+tract-linalg = { version = "=0.23.11", features = ["multithread-mm"] }
 # the passphrase's key derivation (ADR 0016): Argon2id, no password-hash strings, its buffers zeroized
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 # gallery exports as ZIP and CBZ (export.rs): stored entries only, pictures are compressed already

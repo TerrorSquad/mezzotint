@@ -371,6 +371,55 @@ fn bench_text_embed() {
     assert!(median < Duration::from_millis(150), "{median:?}");
 }
 
+/// The picture tower's time for one picture (release), and the face finder's when `MEZZOTINT_FACE_MODELS` names its
+/// folder: what tract's thread pool (`model::use_threads`) buys. Returns at once without the model.
+/// `MEZZOTINT_MODEL_DIR=<folder> cargo nextest run --release -p mezzotint-core --test it --run-ignored only bench_image_embed --no-capture`
+#[test]
+#[ignore = "needs the downloaded model (MEZZOTINT_MODEL_DIR); run in release"]
+fn bench_image_embed() {
+    let Ok(files) = std::env::var("MEZZOTINT_MODEL_DIR") else {
+        return;
+    };
+    let picture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mezzotint-sites/tests/dhash-cases/site-0-1000.jpeg");
+    let img = image::open(picture).unwrap();
+    let own = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(own.path().join("models")).unwrap();
+    std::os::unix::fs::symlink(files, own.path().join(DIR)).unwrap();
+    let median = |mut f: Box<dyn FnMut()>| {
+        f();
+        let mut times: Vec<Duration> = (0..9)
+            .map(|_| {
+                let t = std::time::Instant::now();
+                f();
+                t.elapsed()
+            })
+            .collect();
+        times.sort();
+        times[times.len() / 2]
+    };
+    let vision = Model::load_vision(own.path()).unwrap();
+    eprintln!(
+        "picture tower: median {:?}",
+        median(Box::new(|| {
+            vision.embed_image(&img).unwrap();
+        }))
+    );
+    if let Ok(models) = std::env::var("MEZZOTINT_FACE_MODELS") {
+        use mezzotint_core::looks::faces;
+        let dir = own.path().join(faces::DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in faces::FILES {
+            std::fs::copy(Path::new(&models).join(f.name), dir.join(f.name)).unwrap();
+        }
+        let finder = faces::Finder::load(own.path()).unwrap();
+        let rgba = img.to_rgba8();
+        eprintln!(
+            "face finder: median {:?}",
+            median(Box::new(|| drop(finder.find(&rgba).unwrap())))
+        );
+    }
+}
+
 /// The `.part` name is the destination's own bytes plus `.part`, not its lossy display form.
 #[cfg(target_os = "linux")]
 #[tokio::test]

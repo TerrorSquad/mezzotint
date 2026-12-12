@@ -5386,6 +5386,7 @@ dependencies = [
  "tokio",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
+ "tract-linalg",
  "tract-onnx",
  "unicode-normalization",
  "unicode-properties",
@@ -9214,6 +9215,7 @@ dependencies = [
  "minijinja",
  "num-traits",
  "pastey 0.2.3",
+ "rayon",
  "tract-data",
  "walkdir",
 ]
