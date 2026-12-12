@@ -9,6 +9,11 @@ from `docs/guide/*.md` and `CHANGELOG.md`. The guide's pages are committed (edit
 `mise run check` fails when they are stale); `whats-new.html` isn't, since release-please changes the changelog, and
 the `pages` workflow makes it before it uploads. The rest is written by hand.
 
+What's new shows each version's summary for people from `docs/whats-new.md` (a `## <version>` heading and a few
+lines), then the changelog's list folded under **Every change**, without the internal lines (scopes such as `core`,
+`ci` or `release`, file names, milestone tags) and near-repeats. Write the summary on the release pull request,
+before it merges: `--check` fails while the newest release in `CHANGELOG.md` has none.
+
 Published by the `pages` workflow (started by hand).
 
 ## Preview

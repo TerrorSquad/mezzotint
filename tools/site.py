@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the site's guide (docs/guide/*.md -> site/guide/*.html) and What's new (CHANGELOG.md ->
-site/whats-new.html), in the look of site/faq.html. Python's standard library only, no framework: the Markdown it
-reads is a small subset (headings, paragraphs, lists, tables, **bold**, `code`, [links](...)).
+"""Builds the site's guide (docs/guide/*.md -> site/guide/*.html) and What's new (docs/whats-new.md and
+CHANGELOG.md -> site/whats-new.html), in the look of site/faq.html. Python's standard library only, no framework:
+the Markdown it reads is a small subset (headings, paragraphs, lists, tables, **bold**, `code`, [links](...)).
 
     python3 tools/site.py           write the pages
     python3 tools/site.py --check   fail when a page on disk differs from what the sources make, or a link is broken
@@ -167,33 +167,82 @@ def guide_pages():
     return pages
 
 
-def whats_new():
-    """site/whats-new.html from CHANGELOG.md: each version a heading whose id is the version (the app opens
-    whats-new.html#<version>), commit and compare links and repeated lines left out. It stops before FIRST_BEFORE,
-    the last release under an earlier name, and leaves out a line naming one (`no_old_names`)."""
+# Changelog scopes about building, testing and releasing Mezzotint rather than using it; What's new leaves their
+# lines out of its list, and any line in the words of the code rather than of the window (DEV_WORDS)
+INTERNAL = {"core", "ci", "build", "test", "deps", "release", "chore", "qa", "smoke", "fuzz", "scrub"}
+DEV_WORDS = re.compile(
+    r"release pr|metainfo|\b\w+\.(json|rs|toml)\b|, pure\b|ui thread|\btests?\b|\bci\b|\badr\b|\bapproves?\b"
+)
+
+
+def summaries():
+    """{version: html} from docs/whats-new.md, a `## <version>` heading and a few lines for people each."""
+    found = {}
+    parts = re.split(r"^## (\S+)\n", (ROOT / "docs" / "whats-new.md").read_text(encoding="utf-8"), flags=re.M)
+    for version, text in zip(parts[1::2], parts[2::2]):
+        found[version] = markdown(text)[1]
+    return found
+
+
+def change_line(line):
+    """A changelog line as What's new lists it, or None when it is internal: commit links and milestone tags taken
+    out. Its second value is what tells near-duplicates apart, the words after the scope."""
+    item = re.sub(r"\s*\(\[[0-9a-f]{7,}\]\([^)]*\)\)", "", line[2:])
+    item = re.sub(r"\s*\(M\d+\)", "", item)
+    m = re.match(r"\*\*([^*]+?):\*\* (.*)", item)
+    scopes, words = (m.group(1), m.group(2)) if m else ("", item)
+    lower = item.lower()
+    if any(w in lower for w in OLD_NAMES) or DEV_WORDS.search(lower):
+        return None
+    if scopes and all(s.strip() in INTERNAL for s in scopes.split(",")):
+        return None
+    return item, re.sub(r"[\W_]+", " ", words.lower()).strip()
+
+
+def whats_new(check=False):
+    """site/whats-new.html from CHANGELOG.md and docs/whats-new.md: each version a heading whose id is the version
+    (the app opens whats-new.html#<version>), its summary for people, then the changelog's list folded under Every
+    change (internal lines, milestone tags and repeated lines left out). A version with no summary shows the list
+    alone; with `check`, the newest release without one fails. It stops before FIRST_BEFORE, the last release under
+    an earlier name."""
+    told = summaries()
     blocks = ["<h1>What's new</h1>", '<p class="lede">What changed in each release, newest first.</p>']
-    items = []
+    version, groups, seen = None, [], set()
 
     def flush():
-        if items:
-            blocks.append("<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
-            items.clear()
+        if version is None:
+            return
+        listed = "\n".join(
+            f"<h3>{inline(head)}</h3>\n<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>"
+            for head, items in groups
+            if items
+        )
+        if version in told:
+            blocks.append(told[version])
+            if listed:
+                blocks.append(f'<details class="changes">\n<summary>Every change</summary>\n{listed}\n</details>')
+        elif listed:
+            blocks.append(listed)
 
     for line in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines():
-        version = re.match(r"## \[?([0-9][^\]\s]*)\]?(?:\([^)]*\))? \((\d{4}-\d{2}-\d{2})\)", line)
-        if version:
+        heading = re.match(r"## \[?([0-9][^\]\s]*)\]?(?:\([^)]*\))? \((\d{4}-\d{2}-\d{2})\)", line)
+        if heading:
             flush()
-            v, date = version.groups()
+            v, date = heading.groups()
             if v == FIRST_BEFORE:
+                version = None
                 break
+            if check and version is None and v not in told:
+                sys.exit(f"docs/whats-new.md has no summary for {v}, the newest release: write one on the release PR")
+            version, groups, seen = v, [], set()
             blocks.append(f'<h2 id="{v}">{v} <small>{date}</small></h2>')
         elif line.startswith("### "):
-            flush()
-            blocks.append(f"<h3>{inline(line[4:])}</h3>")
-        elif line.startswith("* ") and not any(w in line.lower() for w in OLD_NAMES):
-            item = re.sub(r"\s*\(\[[0-9a-f]{7,}\]\([^)]*\)\)", "", line[2:])
-            if item not in items:
-                items.append(item)
+            groups.append((line[4:], []))
+        elif line.startswith("* ") and groups:
+            kept = change_line(line)
+            if kept and kept[1] not in seen:
+                seen.add(kept[1])
+                groups[-1][1].append(kept[0])
     flush()
     page = shell("What's new", "What changed in each Mezzotint release.", "whats-new.html", "\n".join(blocks), "What's new")
     return {"whats-new.html": page}
@@ -220,7 +269,7 @@ def broken_links(pages):
 
 def main():
     guide = guide_pages()
-    pages = guide | whats_new()
+    pages = guide | whats_new("--check" in sys.argv)
     problems = broken_links(pages)
     if problems:
         sys.exit("broken links:\n  " + "\n  ".join(problems))

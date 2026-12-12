@@ -889,7 +889,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - Conventional commits; forge hooks (`forge install`) run fmt on commit, tests on push (see Commands).
 - The repo is on GitHub (public). Push only when the user asks. Every workflow starts only by hand
   (`workflow_dispatch`), on purpose: no push, pull-request or schedule trigger (dist's `pr-run-mode = "skip"`).
-  `mise run check` and the pre-push hook are the gate. A release: run Release Please, merge its PR, run it again;
+  `mise run check` and the pre-push hook are the gate. A release: run Release Please, write the version's summary
+  for people in `docs/whats-new.md` on its PR (`tools/site.py --check` fails without one), merge it, run it again;
   that run dispatches `release.yml`, then run Release extras by hand with the tag.
 - Licence GPL-3.0-or-later (`LICENSE`, every crate's `license.workspace`); cargo-deny allows only GPL-3-compatible
   dependency licences.
