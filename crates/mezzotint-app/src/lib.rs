@@ -41,6 +41,7 @@ pub mod find_session;
 pub mod galleries;
 pub mod gestures;
 pub mod grid_layout;
+pub mod hints;
 pub mod history_view;
 pub mod import_view;
 pub mod install;

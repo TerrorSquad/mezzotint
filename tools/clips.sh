@@ -15,9 +15,9 @@ trap 'rm -rf "$work"' EXIT
 cargo build -q -p mezzotint-app --release
 tools/demo-library.sh "$work/data" "$cache"
 mkdir -p "$work/data/mezzotint" docs/clips
-# light, the welcome put away, a Ken Burns slideshow at 3 s a picture
+# light, the welcome and the first-time hints put away, a Ken Burns slideshow at 3 s a picture
 cat >"$work/data/mezzotint/prefs.json" <<'JSON'
-{"welcomed":true,"appearance":{"theme":"light"},"viewer":{"interval":3000,"transition":"kenburns","loop":true}}
+{"welcomed":true,"hintsSeen":["downloads","find","viewer","duplicates","trash"],"appearance":{"theme":"light"},"viewer":{"interval":3000,"transition":"kenburns","loop":true}}
 JSON
 
 lvp=${LVP_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}

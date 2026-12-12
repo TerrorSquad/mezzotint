@@ -1,7 +1,7 @@
 //! The copy lint (M32 decision 7): one list of rules over every word the window shows. It reads the registry's
 //! labels and descriptions, every noted control's label (the control registry joined with each screen's
-//! accessibility snapshot, Galleries' More menu too) and the tours' titles and steps (`tours::TOURS`). The guide
-//! is Markdown on the site (`docs/guide/`), not read here.
+//! accessibility snapshot, Galleries' More menu too), the tours' titles and steps (`tours::TOURS`) and the
+//! first-time hints (`hints::HINTS`). The guide is Markdown on the site (`docs/guide/`), not read here.
 //!
 //! The rules, each a test:
 //! - `copy_sentence_case`: a label or title starts with a capital and the rest is lower case, unless a word is in
@@ -76,12 +76,12 @@ const PROPER: &[&str] = &[
 /// First words that make a button or menu row a verb.
 const VERBS: &[&str] = &[
     "Add", "Apply", "Back", "Blur", "Cancel", "Change", "Check", "Choose", "Clear", "Close", "Collapse", "Compare",
-    "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Export", "Fade", "Fetch", "Find",
-    "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge", "Move",
-    "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove", "Rename", "Repair",
-    "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select", "Send",
-    "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test", "Tick",
-    "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
+    "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Encrypt", "Export", "Fade", "Fetch",
+    "Find", "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge",
+    "Move", "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove", "Rename",
+    "Repair", "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select",
+    "Send", "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test",
+    "Tick", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
 ];
 
 /// Buttons and rows that keep a noun: places the sidebar and menus go to, on/off modes named by the state they turn
@@ -152,6 +152,10 @@ const NOUN_OK: &[(&str, &str)] = &[
     (
         "I saved it",
         "the owner's answer on Encrypt's recovery key step (M34 plan, decision 2)",
+    ),
+    (
+        "Got it",
+        "a first-time hint's acknowledgement (onboarding design 2026-12-11): Dismiss would read as refusing the tip",
     ),
 ];
 
@@ -292,6 +296,11 @@ fn texts(cx: &mut TestAppContext) -> Vec<Text> {
             out.push(text(format!("tour:{}:{}:title", t.id, s.anchor), s.title, true, false));
             out.push(text(format!("tour:{}:{}", t.id, s.anchor), s.body, false, false));
         }
+    }
+
+    // the first-time hints' words, prose like a tour's
+    for h in mezzotint_app::hints::HINTS {
+        out.push(text(format!("hint:{}", h.id), h.text, false, false));
     }
 
     let dir = tempfile::tempdir().unwrap();

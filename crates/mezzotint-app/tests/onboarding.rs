@@ -160,39 +160,38 @@ fn key_needed_leads_with_field(cx: &mut TestAppContext) {
     assert_eq!(screen(&view, cx), Screen::Galleries);
 }
 
-/// The welcome is one sentence (the empty Galleries under it says the rest), with quick-hide's key as a keycap,
-/// and keeps its three buttons (first five minutes, finding 6).
+/// The welcome shows the defaults (onboarding design 2026-12-11): Light or dark, Encrypt this library for a plain
+/// one, how downloads behave and Search by look (off), then quick-hide's key as a keycap and Take the tour and Start.
 #[gpui_kit::test]
-fn welcome_is_one_sentence(cx: &mut TestAppContext) {
+fn welcome_shows_the_defaults(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let data = library(d.path(), None, &[]);
     let (_view, cx) = open(cx, &data, d.path());
     assert!(exists(cx, "welcome"));
-    let said: Vec<String> = cx.update(|window, _| {
-        texts(window)
-            .iter()
-            .filter(|t| t.path().iter().any(|id| *id == gpui_kit::ElementId::from("welcome")))
-            .map(|t| t.text().to_string())
-            .collect()
-    });
-    for (id, words) in [("welcome-tour", "Take the tour"), ("welcome-skip", "Skip")] {
-        assert_eq!(label(cx, id).as_deref(), Some(words));
+    for (id, words) in [
+        ("welcome-tour", "Take the tour"),
+        ("welcome-start", "Start"),
+        ("welcome-encrypt", "Encrypt this library\u{2026}"),
+        ("welcome-downloads", "Change\u{2026}"),
+        ("welcome-theme-light", "Light"),
+        ("welcome-theme-dark", "Dark"),
+    ] {
+        assert_eq!(label(cx, id).as_deref(), Some(words), "{id}");
     }
-    let sentence: Vec<&str> = said
-        .iter()
-        .map(String::as_str)
-        .filter(|t| *t != "Welcome to Mezzotint")
-        .collect();
-    let joined = sentence.join(" ");
-    assert!(joined.starts_with(mezzotint_app::screens::WELCOME_LEAD), "{joined}");
-    assert!(joined.ends_with(mezzotint_app::screens::WELCOME_TAIL), "{joined}");
-    assert_eq!(
-        joined.matches(['.', '!', '?']).count(),
-        1,
-        "one sentence, one full stop: {joined}"
-    );
+    let text = painted(cx);
+    for words in [
+        mezzotint_app::screens::WELCOME_DEFAULTS,
+        "Light or dark",
+        "How downloads behave",
+        "Polite: each site's own pace, any time of day",
+        "Search by look",
+        mezzotint_app::screens::WELCOME_LEAD,
+        mezzotint_app::screens::WELCOME_TAIL,
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    assert!(exists(cx, "welcome-looks"), "Search by look's switch");
     assert!(exists(cx, "welcome-key-0"), "the key as a keycap");
-    // no key bound: still one sentence
     let no_key = mezzotint_app::screens::WELCOME_NO_KEY;
     assert_eq!(no_key.matches(['.', '!', '?']).count(), 1, "{no_key}");
 }
@@ -455,5 +454,223 @@ fn encrypted_library_offers_no_encryption(cx: &mut TestAppContext) {
     frames(cx);
     assert!(exists(cx, "empty-galleries"));
     assert!(!exists(cx, "empty-encrypt"));
+    assert!(
+        exists(cx, "welcome") && !exists(cx, "welcome-encrypt"),
+        "nor does the welcome"
+    );
     assert!(!painted(cx).contains(mezzotint_app::galleries::NOT_ENCRYPTED));
+}
+
+/// The welcome's **Encrypt this library…** is the one Encrypt flow: Settings › Security with its dialog asking for
+/// the passphrase, as the empty Galleries' button opens it. The welcome stays until Start.
+#[gpui_kit::test]
+fn welcome_encrypt_opens_the_flow(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[]);
+    let (view, cx) = open(cx, &data, d.path());
+    click(cx, "welcome-encrypt");
+    for _ in 0..20 {
+        frames(cx);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(screen(&view, cx), Screen::Settings);
+    assert!(
+        exists(cx, "convert-next") && exists(cx, "convert-pass-new"),
+        "Settings' Encrypt dialog is open"
+    );
+    assert!(exists(cx, "welcome"));
+}
+
+/// The welcome's own controls change only prefs: Dark, Search by look on and Change… (Settings › Downloads) make no
+/// request (no model, no job, no read), and Start puts it away for good.
+#[gpui_kit::test]
+fn welcome_changes_and_requests_nothing(cx: &mut TestAppContext) {
+    use mezzotint_core::looks::model::{FILES_FOR_TESTS, ModelFile};
+    // were anything fetched, it would ask a loopback address the private-network guard refuses, never the internet
+    *FILES_FOR_TESTS.write().unwrap() = Some(&[ModelFile {
+        name: "model.onnx",
+        url: "http://127.0.0.1:9/model.onnx",
+        bytes: 1,
+        sha256: "0000000000000000000000000000000000000000000000000000000000000000",
+    }]);
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[]);
+    let (view, cx) = open(cx, &data, d.path());
+    click(cx, "welcome-theme-dark");
+    assert_eq!(
+        view.read_with(cx, |a, _| a.prefs.appearance.theme),
+        mezzotint_app::look::ThemePref::Dark
+    );
+    click(cx, "welcome-looks");
+    assert!(view.read_with(cx, |a, _| a.prefs.looks));
+    click(cx, "welcome-downloads");
+    assert_eq!(screen(&view, cx), Screen::Settings);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.settings_category),
+        mezzotint_app::settings::Category::Downloads
+    );
+    for _ in 0..10 {
+        frames(cx);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let own = data.join("mezzotint");
+    let empty = |dir: &str| std::fs::read_dir(own.join(dir)).map_or(true, |mut d| d.next().is_none());
+    assert!(!own.join("models").exists(), "no model fetched");
+    assert!(empty("jobs") && empty("favourites"), "no download, no read");
+    click(cx, "welcome-start");
+    assert!(!exists(cx, "welcome"));
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(own.join("prefs.json")).unwrap()).unwrap();
+    assert_eq!(saved["welcomed"], serde_json::json!(true));
+    assert_eq!(saved["appearance"]["theme"], serde_json::json!("dark"));
+}
+
+/// A window past the welcome on a plain library with one gallery of three pictures.
+fn past_welcome<'a>(
+    cx: &'a mut TestAppContext,
+    home: &Path,
+) -> (Entity<MezzotintApp>, &'a mut VisualTestContext, std::path::PathBuf) {
+    let data = library(home, None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, home);
+    view.update(cx, MezzotintApp::welcome_done);
+    frames(cx);
+    (view, cx, data)
+}
+
+fn go(view: &Entity<MezzotintApp>, to: Screen, cx: &mut VisualTestContext) {
+    view.update(cx, |a, cx| a.go(to, cx));
+    frames(cx);
+}
+
+fn hint(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<&'static str> {
+    view.read_with(cx, |a, _| a.hint_shown().map(|h| h.id))
+}
+
+/// Each first-time hint shows on its screen until **Got it**, which is saved in `hintsSeen`; the others still show.
+#[gpui_kit::test]
+fn hints_show_once_then_remembered(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data) = past_welcome(cx, d.path());
+    assert!(!exists(cx, "hint"), "none on Galleries");
+    go(&view, Screen::Downloads, cx);
+    assert_eq!(hint(&view, cx), Some("downloads"));
+    assert!(exists(cx, "hint") && exists(cx, "hint-show-me"));
+    assert!(painted(cx).contains("Paste gallery addresses here"), "{}", painted(cx));
+    click(cx, "hint-got-it");
+    assert!(!exists(cx, "hint"), "gone at once");
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data.join("mezzotint/prefs.json")).unwrap()).unwrap();
+    assert_eq!(saved["hintsSeen"], serde_json::json!(["downloads"]));
+    go(&view, Screen::Galleries, cx);
+    go(&view, Screen::Downloads, cx);
+    assert!(!exists(cx, "hint"), "remembered");
+    // each screen has its own, and its Show me control is drawn there
+    for (to, id) in [
+        (Screen::Find, "find"),
+        (Screen::Trash, "trash"),
+        (Screen::Duplicates, "duplicates"),
+    ] {
+        go(&view, to, cx);
+        assert_eq!(hint(&view, cx), Some(id));
+        let anchor = view.read_with(cx, |a, _| a.hint_shown().unwrap().anchor);
+        assert!(
+            cx.update(|_, cx| cx
+                .try_global::<mezzotint_app::showme::Anchors>()
+                .is_some_and(|a| a.placed.contains_key(anchor))),
+            "{anchor} isn't drawn on {id}"
+        );
+    }
+    // the viewer's, over a gallery's picture; its grid has none
+    go(&view, Screen::Gallery("alpha".into()), cx);
+    assert_eq!(hint(&view, cx), None);
+    cx.update(|window, cx| window.click(("picture-tile", 0usize), cx));
+    frames(cx);
+    assert_eq!(hint(&view, cx), Some("viewer"));
+    assert!(exists(cx, "hint"));
+}
+
+/// **Show me** rings the hint's control where it stands; the hint stays until Got it.
+#[gpui_kit::test]
+fn hint_show_me_rings(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _data) = past_welcome(cx, d.path());
+    go(&view, Screen::Downloads, cx);
+    click(cx, "hint-show-me");
+    assert_eq!(view.read_with(cx, |a, _| a.ring.map(|r| r.id)), Some("downloads-box"));
+    assert_eq!(screen(&view, cx), Screen::Downloads);
+    assert!(
+        cx.update(|_, cx| cx
+            .try_global::<mezzotint_app::showme::Anchors>()
+            .is_some_and(|a| a.ring.is_some())),
+        "the ring is painted"
+    );
+    assert!(exists(cx, "hint"), "still there");
+}
+
+/// A hint never shows under the cover, during a tour, or while the welcome is up; the cover coming down brings it
+/// back as it was.
+#[gpui_kit::test]
+fn hints_never_under_the_cover_or_a_tour(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[]);
+    let (view, cx) = open(cx, &data, d.path());
+    go(&view, Screen::Downloads, cx);
+    assert!(exists(cx, "welcome") && !exists(cx, "hint"), "the welcome first");
+    view.update(cx, MezzotintApp::welcome_done);
+    frames(cx);
+    assert!(exists(cx, "hint"));
+    view.update(cx, MezzotintApp::toggle_hidden);
+    frames(cx);
+    assert!(!exists(cx, "hint") && hint(&view, cx).is_none());
+    assert!(!painted(cx).contains("Paste gallery addresses here"));
+    view.update(cx, MezzotintApp::toggle_hidden);
+    frames(cx);
+    assert!(exists(cx, "hint"), "back as it was");
+    cx.update(|window, cx| {
+        window.dispatch_action(
+            Box::new(mezzotint_app::actions::StartTour { id: "download".into() }),
+            cx,
+        );
+    });
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.tour.is_some()));
+    assert!(!exists(cx, "hint"), "not during a tour");
+}
+
+/// Locked, nothing of the library shows, a hint neither; it comes back once the key opens it again.
+#[gpui_kit::test]
+fn hints_never_while_locked(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), Some(K1), &[]);
+    let (view, cx) = start(
+        cx,
+        env(d.path(), &[("DATA_DIR", data.to_str().unwrap()), ("MEZZOTINT_KEY", K1)]),
+    );
+    frames(cx);
+    view.update(cx, MezzotintApp::welcome_done);
+    go(&view, Screen::Downloads, cx);
+    assert!(exists(cx, "hint"));
+    view.update(cx, MezzotintApp::lock);
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.library.is_none()));
+    assert!(!exists(cx, "hint") && hint(&view, cx).is_none());
+}
+
+/// Settings › About's **Show tips again** brings every hint back.
+#[gpui_kit::test]
+fn show_tips_again(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _data) = past_welcome(cx, d.path());
+    go(&view, Screen::Trash, cx);
+    click(cx, "hint-got-it");
+    assert!(!exists(cx, "hint"));
+    view.update(cx, |a, cx| {
+        a.open_settings(mezzotint_app::settings::Category::About, cx);
+    });
+    frames(cx);
+    assert_eq!(label(cx, "about-show-tips").as_deref(), Some("Show tips again"));
+    click(cx, "about-show-tips");
+    assert!(view.read_with(cx, |a, _| a.prefs.hints_seen.is_empty()));
+    go(&view, Screen::Trash, cx);
+    assert!(exists(cx, "hint"), "back");
 }

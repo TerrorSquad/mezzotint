@@ -285,7 +285,36 @@ pub fn page(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElemen
             )),
     )
     .into_any_element();
-    vec![about, updates(app, &install, cx), start_over(cx)]
+    vec![about, updates(app, &install, cx), tips(cx), start_over(cx)]
+}
+
+/// The Tips section: **Show tips again** brings back every screen's first-time hint (`prefs.json` `hintsSeen`).
+fn tips(cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let button = action_button("about-show-tips", "about.show_tips", "Show tips again")
+        .outline()
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShowTips), cx));
+    anchor(
+        "tips-section",
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(chrome::section_title_help("Tips", "getting-started"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .child(div().flex_1().min_w_0().child(chrome::meta(
+                        "Downloads, Find, the viewer, Duplicates and the Trash each show a short tip the first time \
+                         they open, until you press Got it.",
+                        cx,
+                    )))
+                    .child(div().flex_none().child(button)),
+            ),
+    )
+    .into_any_element()
 }
 
 /// The Start over section, last (ADR 0028): one line and the button that opens its dialog.

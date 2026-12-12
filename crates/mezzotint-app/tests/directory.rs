@@ -187,6 +187,8 @@ fn open<'a>(cx: &'a mut TestAppContext, d: &Path, keyed: bool) -> (Entity<Mezzot
     let (view, cx) = start(cx, env(d, &vars));
     frames(cx);
     assert!(view.read_with(cx, |a, _| a.library.is_some()), "opened");
+    // the welcome's rows would take the room the install card needs
+    view.update(cx, |a, _| a.prefs.welcomed = true);
     until(cx, "the engine started", |cx| {
         view.read_with(cx, |a, _| a.downloads.is_some())
     });

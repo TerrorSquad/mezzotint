@@ -5,7 +5,7 @@ Keys are written as they come; on a Mac, Ctrl is Cmd. Press **?** in Mezzotint f
 
 ## Start
 
-- [Getting started](getting-started.md): a library, the sidebar, the welcome and the tours.
+- [Getting started](getting-started.md): a library, the sidebar, the welcome, tips and the tours.
 - [Installing and updating](installing.md)
 - [Keyboard, the palette and screen readers](keyboard.md)
 

@@ -115,6 +115,7 @@ prefs.setdefault("appearance", {})["theme"] = theme
 if len(sys.argv) > 3:
     prefs["appearance"]["layout"] = sys.argv[3]
 prefs["welcomed"] = True  # the first-run welcome would push every shot's clicks down
+prefs["hintsSeen"] = ["downloads", "find", "viewer", "duplicates", "trash"]  # and so would the first-time hints (hints::HINTS)
 os.makedirs(os.path.dirname(path), exist_ok=True)
 json.dump(prefs, open(path, "w"))
 PY

@@ -2,8 +2,8 @@
 open fresh
 note I've just opened Mezzotint for the first time and want to see my pictures.
 shot welcome
-click welcome-skip
-expect-not welcome-skip
+click welcome-start
+expect-not welcome-start
 note Now I want to look inside a gallery.
 click gallery-card-0
 wait picture-tile-0

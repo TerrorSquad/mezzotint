@@ -9,8 +9,8 @@ note It says a library is a folder, and offers to start a new one in the folder 
 click start-new
 wait nav-galleries
 shot new-library
-note A one-line welcome. I'll read it, then get rid of it and see what's here.
-click welcome-skip
+note The welcome lists the defaults. I'll read it, then press Start and see what's here.
+click welcome-start
 shot empty-galleries
 note Can Mezzotint surprise me with something yet?
 key ctrl+k

@@ -169,7 +169,7 @@ actions!(plugins, [InstallPlugin, CancelPlugin]);
 actions!(plugins, [OpenDirectory, DirectoryRefresh]);
 // Settings › About (ADR 0026): the page, Copy details, Check now (handled only while the check is open in this
 // build) and Release notes (only while a newer release is known).
-actions!(about, [OpenAbout, CopyDetails, CheckUpdates, ReleaseNotes]);
+actions!(about, [OpenAbout, CopyDetails, CheckUpdates, ReleaseNotes, ShowTips]);
 
 /// Installs (or updates) a plugin the directory lists (by its id), through the install card.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -669,6 +669,8 @@ table! {
         "Show version and licences", "Shows the version, the build and the licences, in Settings.";
     "about.copy_details" => CopyDetails, Everywhere, None, [], Some(IconName::Copy),
         "Copy details", "Copies the version, build, target and packaging for a bug report; never a path.";
+    "about.show_tips" => ShowTips, Everywhere, None, [], None,
+        "Show tips again", "Shows each screen's first-time tip again the next time you open it.";
     "about.check_updates" => CheckUpdates, Everywhere, None, [], None,
         "Check for updates now", "Asks GitHub for the latest release now; nothing is downloaded.";
     "about.release_notes" => ReleaseNotes, Everywhere, None, [], Some(IconName::ExternalLink),

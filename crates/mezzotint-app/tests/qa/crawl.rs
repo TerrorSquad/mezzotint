@@ -1116,7 +1116,26 @@ pub(super) fn galleries_routes() -> Vec<Route> {
             actions: false,
             behind: None,
         },
+        // the first-run welcome over Galleries: its theme choices, Encrypt…, Change…, Search by look, Take the tour
+        // and Start; the actions are Galleries'
+        Route {
+            name: "welcome",
+            enter: welcome,
+            actions: false,
+            behind: None,
+        },
     ]
+}
+
+/// Galleries with the first-run welcome up again.
+fn welcome(w: &mut World) {
+    w.go(Screen::Galleries);
+    trail("bring the welcome back");
+    w.view.update(w.cx, |a, cx| {
+        a.prefs.welcomed = false;
+        cx.notify();
+    });
+    frames(w.cx);
 }
 
 /// Trash (a short toolbar) with the sidebar folded away.
