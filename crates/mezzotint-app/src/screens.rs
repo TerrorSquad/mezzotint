@@ -4,10 +4,11 @@
 use crate::actions::Help;
 use crate::app::MezzotintApp;
 use crate::chrome;
+use crate::look::ThemePref;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit::{
     AnyElement, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, Keystroke, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, px, relative,
@@ -150,12 +151,131 @@ pub const WELCOME_TAIL: &str = "to cover the window at once.";
 /// The sentence when quick-hide has no key bound.
 pub const WELCOME_NO_KEY: &str = "Download galleries or import your own pictures to begin, and use Hide now in the sidebar to cover the window at once.";
 
+/// The welcome's lead: the rows under it are the defaults as they stand.
+pub const WELCOME_DEFAULTS: &str = "These are the defaults. Change any now, or later in Settings.";
+/// What Search by look's row says: what it is, and that turning it on fetches nothing.
+pub const WELCOME_LOOKS: &str = "Finds pictures by colour or likeness, on this computer. Turning it on downloads \
+nothing; searching by words needs a model you fetch in Settings.";
+
+/// The downloads' defaults in one line, from the engine's part of the prefs: the pace, the hours, a speed limit.
+#[must_use]
+pub fn downloads_summary(d: &crate::prefs::DownloadPrefs) -> String {
+    if d.pause_all {
+        return "Paused: Pause everything is on".into();
+    }
+    let pace = if d.pages_per_minute.is_none() && d.pictures_per_minute.is_none() {
+        "Polite: each site's own pace"
+    } else {
+        "Polite: slower than each site's own pace"
+    };
+    let when = match d.hours {
+        None => "any time of day".to_string(),
+        Some([from, to]) => format!("only from {from:02}:00 to {to:02}:00"),
+    };
+    let limit = if d.max_kbps.is_some() {
+        ", with a speed limit"
+    } else {
+        ""
+    };
+    format!("{pace}, {when}{limit}")
+}
+
+/// One of the welcome's rows: its label, a muted line under it, the control on the right.
+fn welcome_row(
+    id: &'static str,
+    label: &'static str,
+    line: impl Into<SharedString>,
+    control: impl IntoElement,
+    cx: &Context<MezzotintApp>,
+) -> AnyElement {
+    chrome::list_row(id, cx)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(chrome::text(label))
+                .child(chrome::meta(line, cx)),
+        )
+        .child(div().flex_none().child(control))
+        .into_any_element()
+}
+
+/// The welcome's rows: the defaults, each with what changes it.
+fn welcome_rows(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement> {
+    let theme_now = app.prefs.appearance.theme;
+    let modes = div().flex().gap_1().children(
+        [
+            ("welcome-theme-system", "System", ThemePref::System),
+            ("welcome-theme-light", "Light", ThemePref::Light),
+            ("welcome-theme-dark", "Dark", ThemePref::Dark),
+        ]
+        .map(|(id, label, pref)| {
+            chrome::button(id, crate::qa::Kind::Toggle)
+                .label(label)
+                .small()
+                .outline()
+                .selected(theme_now == pref)
+                .on_click(cx.listener(move |app, _, _, cx| {
+                    let look = crate::look::Look {
+                        theme: pref,
+                        ..app.prefs.appearance.clone()
+                    };
+                    app.set_look(look, cx);
+                }))
+        }),
+    );
+    let mut rows = vec![welcome_row(
+        "welcome-row-theme",
+        "Light or dark",
+        "System follows your computer's appearance.",
+        modes,
+        cx,
+    )];
+    if !app.encrypted() {
+        rows.push(welcome_row(
+            "welcome-row-encrypt",
+            "Encryption",
+            "This library isn't encrypted. Now, with little in it, is the quickest time to encrypt it.",
+            chrome::button("welcome-encrypt", crate::qa::Kind::Button)
+                .label("Encrypt this library\u{2026}")
+                .small()
+                .outline()
+                .on_click(cx.listener(|app, _, _, cx| app.open_encrypt_dialog(cx))),
+            cx,
+        ));
+    }
+    rows.push(welcome_row(
+        "welcome-row-downloads",
+        "How downloads behave",
+        downloads_summary(&app.prefs.downloads),
+        chrome::button("welcome-downloads", crate::qa::Kind::Button)
+            .label("Change\u{2026}")
+            .small()
+            .outline()
+            .on_click(cx.listener(|app, _, _, cx| app.open_settings(crate::settings::Category::Downloads, cx))),
+        cx,
+    ));
+    rows.push(welcome_row(
+        "welcome-row-looks",
+        "Search by look",
+        WELCOME_LOOKS,
+        chrome::switch("welcome-looks")
+            .checked(app.prefs.looks)
+            .accessibility_label("Search by look")
+            .on_click(cx.listener(|app, on: &bool, _, cx| app.set_looks(*on, cx))),
+        cx,
+    ));
+    rows
+}
+
 /// The first-run welcome: a card in the notice slot (never a modal, so it blocks no click), drawn only on library
-/// screens, so it can't show before unlock. One sentence (the empty Galleries under it says the rest) with
-/// quick-hide's key as bound now, drawn as a keycap; then Take the tour (the first look) and Skip. No Import
-/// pictures…: the empty Galleries under it and the sidebar offer it (review 2026-12-02).
-pub fn welcome(hide_keys: &[Keystroke], cx: &mut Context<MezzotintApp>) -> AnyElement {
-    let theme = cx.theme();
+/// screens, so it can't show before unlock. The defaults as they stand, each changeable here or in Settings: Light
+/// or dark; Encrypt this library (a plain one), into Settings' one Encrypt flow; how downloads behave, with Change…
+/// into Settings › Downloads; Search by look (off, and fetching nothing when turned on). Then quick-hide's key as
+/// bound now, drawn as a keycap, and Take the tour and Start. Nothing on it requests anything.
+pub fn welcome(app: &MezzotintApp, hide_keys: &[Keystroke], cx: &mut Context<MezzotintApp>) -> AnyElement {
     // the key drawn as a keycap, as the cheat-sheet draws keys: a lone backtick in a sentence reads as a stray mark
     let sentence = if hide_keys.is_empty() {
         div().text_sm().child(chrome::text(WELCOME_NO_KEY)).into_any_element()
@@ -177,13 +297,29 @@ pub fn welcome(hide_keys: &[Keystroke], cx: &mut Context<MezzotintApp>) -> AnyEl
             .test_support()
             .into_any_element()
     };
+    let rows = welcome_rows(app, cx);
+    let theme = cx.theme();
+    let buttons = chrome::button_row(vec![
+        crate::chrome::button("welcome-tour", crate::qa::Kind::Button)
+            .label("Take the tour")
+            .outline()
+            .small()
+            .on_click(cx.listener(|app, _, window, cx| {
+                app.welcome_done(cx);
+                app.start_tour("first-look", window, cx);
+            })),
+        crate::chrome::button("welcome-start", crate::qa::Kind::Button)
+            .label("Start")
+            .primary()
+            .small()
+            .on_click(cx.listener(|app, _, _, cx| app.welcome_done(cx))),
+    ]);
     div()
         .id("welcome")
         .flex()
         .flex_shrink_0()
-        // a short window keeps most of its height for the screen: the card scrolls instead
+        // a short window keeps most of its height for the screen: the rows scroll instead, Start always in sight
         .max_h(relative(0.4))
-        .overflow_y_scroll()
         .gap_3()
         .px_4()
         .py_3()
@@ -194,30 +330,34 @@ pub fn welcome(hide_keys: &[Keystroke], cx: &mut Context<MezzotintApp>) -> AnyEl
         .child(
             div()
                 .flex_1()
+                .min_w_0()
+                .min_h_0()
                 .flex()
                 .flex_col()
-                .gap_1()
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(chrome::text("Welcome to Mezzotint")),
+                        .id("welcome-body")
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(chrome::text("Welcome to Mezzotint")),
+                                )
+                                .child(div().text_sm().child(chrome::text(WELCOME_DEFAULTS))),
+                        )
+                        .child(chrome::boxed_list(None, rows, cx))
+                        .child(sentence),
                 )
-                .child(sentence)
-                .child(div().pt_1().child(chrome::button_row(vec![
-                        crate::chrome::button("welcome-tour", crate::qa::Kind::Button)
-                            .label("Take the tour")
-                            .primary()
-                            .small()
-                            .on_click(cx.listener(|app, _, window, cx| {
-                                app.welcome_done(cx);
-                                app.start_tour("first-look", window, cx);
-                            })),
-                        crate::chrome::button("welcome-skip", crate::qa::Kind::Button)
-                            .label("Skip")
-                            .ghost()
-                            .small()
-                            .on_click(cx.listener(|app, _, _, cx| app.welcome_done(cx))),
-                    ]))),
+                .child(buttons),
         )
         // findable by UI tests (a no-op in the app's own build)
         .test_support()

@@ -856,7 +856,7 @@ fn welcome_skip_remembered(cx: &mut TestAppContext) {
     let (view, cx) = start(cx, env(d.path(), &vars));
     frames(cx);
     assert!(exists(cx, "welcome"));
-    click(cx, "welcome-skip");
+    click(cx, "welcome-start");
     assert!(!exists(cx, "welcome"), "gone at once");
     assert_eq!(screen(&view, cx), Screen::Galleries, "Skip stays put");
     let raw = saved_prefs(&data, Some(K1), cx, |v| v["welcomed"] == json!(true));
@@ -967,7 +967,7 @@ fn welcome_has_one_primary(cx: &mut TestAppContext) {
     assert!(exists(cx, "welcome") && exists(cx, "go-downloads"));
     assert!(!exists(cx, "welcome-import"));
     assert!(cx.update(|_, cx| mezzotint_app::chrome::welcome_up(cx)));
-    click(cx, "welcome-skip");
+    click(cx, "welcome-start");
     frames(cx);
     assert!(view.read_with(cx, |a, _| a.prefs.welcomed));
     assert!(!cx.update(|_, cx| mezzotint_app::chrome::welcome_up(cx)));
@@ -1034,7 +1034,7 @@ fn welcome_before_whats_new(cx: &mut TestAppContext) {
     let data = with_prefs(d.path(), r#"{"lastVersion":"0.0.1"}"#);
     let (view, cx) = open(cx, &data, d.path());
     assert!(exists(cx, "welcome") && !exists(cx, "whats-new-notice"));
-    click(cx, "welcome-skip");
+    click(cx, "welcome-start");
     assert!(!exists(cx, "whats-new-notice"), "waits for the next open");
     let raw = saved_prefs(&data, None, cx, |v| v["welcomed"] == json!(true));
     assert_eq!(raw["lastVersion"], json!("0.0.1"), "not seen yet");

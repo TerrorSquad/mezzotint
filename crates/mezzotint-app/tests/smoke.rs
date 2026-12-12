@@ -73,12 +73,21 @@ fn make_fixture() {
     println!("{}", data.display());
 }
 
-/// The welcome already put away, so it doesn't push the window smoke's click coordinates down.
+/// The welcome and the first-time hints already put away, so they don't push the window smoke's click coordinates
+/// down.
 fn welcomed(data: &Path, key: Option<&str>) {
     let key = key.map(|k| mezzotint_core::key::Key::parse(k).unwrap());
     let lib = OpenLibrary::open(data.to_path_buf(), &|_: &str| None, key).unwrap();
-    lib.save_own_json("prefs.json", &serde_json::json!({ "welcomed": true }))
-        .unwrap();
+    lib.save_own_json(
+        "prefs.json",
+        &serde_json::json!({ "welcomed": true, "hintsSeen": all_hints() }),
+    )
+    .unwrap();
+}
+
+/// Every first-time hint's id: all of them seen.
+fn all_hints() -> Vec<String> {
+    mezzotint_app::hints::HINTS.iter().map(|h| h.id.to_string()).collect()
 }
 
 /// Writes a small keyed library where `SMOKE_FIXTURE` says, sealed with the key in `SMOKE_KEY` (and opened by the
@@ -172,8 +181,12 @@ impl Shot {
             thumb_jobs,
         };
         shot.frames();
-        // the welcome (its own shot, `welcome.png`) would push every screen down
-        shot.act(|app, _| app.prefs.welcomed = true);
+        // the welcome (its own shot, `welcome.png`) and the first-time hints (`hint-downloads.png`) would push
+        // every screen down
+        shot.act(|app, _| {
+            app.prefs.welcomed = true;
+            app.prefs.hints_seen = all_hints();
+        });
         Some(shot)
     }
 
@@ -1243,6 +1256,10 @@ fn downloads_screenshot() {
     let [galleries, _] = shot.twins("galleries");
     shot.act(|app, cx| app.go(Screen::Downloads, cx));
     shot.twins("empty-downloads");
+    // the first-time hint, its own shot: every other shot has them put away
+    shot.act(|app, _| app.prefs.hints_seen.clear());
+    shot.twins("hint-downloads");
+    shot.act(|app, _| app.prefs.hints_seen = all_hints());
     let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
     assert!(dl.add(&[site.url("/g/done-3-800-0")])[0].is_ok());
     assert!(dl.wait_idle(std::time::Duration::from_secs(10)));

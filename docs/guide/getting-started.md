@@ -50,8 +50,15 @@ row it came from highlighted.
 On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button at the foot
 of the sidebar, or F10.
 
-The first time a library opens, a one-line welcome says where to begin: **Take the tour** shows you round and
-**Skip** puts it away.
+The first time a library opens, a welcome shows the defaults, each one changeable there or later in Settings:
+**Light or dark**; for a library that isn't encrypted, **Encrypt this library…**, which opens Settings › Security's
+Encrypt; **How downloads behave**, one line on the pace and hours, with **Change…** for Settings › Downloads; and
+**Search by look**, off, which downloads nothing when you turn it on. **Take the tour** shows you round and
+**Start** puts the welcome away. Nothing on it asks the internet for anything.
+
+The first time you open Downloads, Find, the viewer, Duplicates and the Trash, a short tip shows at the top:
+**Show me** rings the control it is about, and **Got it** puts it away for good. Tips never show under the cover,
+while the library is locked or during a tour. **Show tips again**, in Settings › About, brings them all back.
 
 ## Tours
 

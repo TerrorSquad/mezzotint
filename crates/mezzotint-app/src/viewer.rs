@@ -3613,7 +3613,16 @@ impl Viewer {
                 )
                 .map(|s| div().mr_3().child(s)),
             )
-            .children(self.top_actions(cx));
+            // named for Show me (the viewer's first-time hint); a row of its own, spaced as the bar spaces them
+            .child(crate::showme::anchor(
+                "viewer-actions",
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap_1()
+                    .children(self.top_actions(cx)),
+            ));
         let progress = self.playing.then(|| {
             div()
                 .id("viewer-progress")

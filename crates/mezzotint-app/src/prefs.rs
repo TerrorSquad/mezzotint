@@ -147,6 +147,8 @@ pub struct Prefs {
     pub auto_lock: AutoLock,
     /// The first-run welcome was dismissed.
     pub welcomed: bool,
+    /// The first-time hints put away with **Got it** (`hints::HINTS` ids); **Show tips again** empties it.
+    pub hints_seen: Vec<String>,
     /// The version the library last ran ("0.5.0"): a newer one shows the update card once (`screens::updated`).
     pub last_version: Option<String>,
     /// Settings' Search by look: the indexer looks at pictures only while this is on.
@@ -198,6 +200,7 @@ impl Default for Prefs {
             appearance: Look::default(),
             auto_lock: AutoLock::default(),
             welcomed: false,
+            hints_seen: Vec::new(),
             last_version: None,
             looks: false,
             backup: BackupPrefs::default(),
@@ -372,7 +375,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_string(&Prefs::default()).unwrap(),
-            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0,"gridAnimations":"hover","rotateCovers":false},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"}}"#
+            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0,"gridAnimations":"hover","rotateCovers":false},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"hintsSeen":[],"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"}}"#
         );
     }
 

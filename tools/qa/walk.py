@@ -133,7 +133,8 @@ class Walk:
         if name in ("plain", "copies"):
             os.makedirs(os.path.join(self.data, "mezzotint"), exist_ok=True)
             with open(os.path.join(self.data, "mezzotint", "prefs.json"), "w") as f:
-                json.dump({"welcomed": True}, f)
+                # past the welcome and the first-time hints (hints::HINTS), as an owner who has used it before
+                json.dump({"welcomed": True, "hintsSeen": ["downloads", "find", "viewer", "duplicates", "trash"]}, f)
         if name == "keyed":
             env["MEZZOTINT_KEY"] = KEY
         return env

@@ -47,6 +47,7 @@ viewer.toggle_loop
 viewer.toggle_shuffle
 about.open
 about.copy_details
+about.show_tips
 about.check_updates
 about.release_notes
 app.palette

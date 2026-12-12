@@ -3438,11 +3438,7 @@ impl MezzotintApp {
                     Ok(r) => app.galleries_added("Add", r.made.clone(), crate::galleries::samples_text(r), cx),
                     Err(e) => app.show_toast(e.clone(), false, cx),
                 }),
-                cx.subscribe(&grid, |app, _, EncryptLibrary, cx| {
-                    // Settings' Security draws the dialog: it opens it on its next paint
-                    app.open_encrypt.set(true);
-                    app.open_settings(settings::Category::Security, cx);
-                }),
+                cx.subscribe(&grid, |app, _, EncryptLibrary, cx| app.open_encrypt_dialog(cx)),
                 cx.subscribe(&grid, |app, _, RepairAsk(name), cx| app.repair(name.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &FaceBlurAsk, cx| {
                     app.set_face_blur(ask.clone(), cx);
@@ -4815,6 +4811,11 @@ impl MezzotintApp {
             self.set_settings_category(settings::category_of(id), cx);
         }
         self.go(place.screen(), cx);
+        self.ring_control(id, cx);
+    }
+
+    /// Show me on the screen as it stands: rings the control named `id` (a first-time hint's **Show me**).
+    pub fn ring_control(&mut self, id: &'static str, cx: &mut Context<Self>) {
         // Safe mode's switch lives in the Privacy popover: Show me opens it to ring the switch
         if id == "safe-mode" {
             self.privacy_open = true;
@@ -6829,11 +6830,62 @@ impl MezzotintApp {
         self.library.is_some() && !self.busy && !self.prefs.welcomed
     }
 
-    /// The welcome's Skip or Take the tour: either way it shows no more.
+    /// The welcome's Start or Take the tour: either way it shows no more.
     pub fn welcome_done(&mut self, cx: &mut Context<Self>) {
         self.prefs.welcomed = true;
         self.save_prefs(cx);
         cx.notify();
+    }
+
+    /// The first-time hint drawn now: the screen's own, not put away yet, and only with a library open and showing
+    /// (never under the cover, locked, converting, starting over, during a tour, or while the welcome is up).
+    #[must_use]
+    pub fn hint_shown(&self) -> Option<&'static crate::hints::Hint> {
+        if self.library.is_none()
+            || self.busy
+            || self.hidden
+            || self.locked
+            || self.starting_over
+            || self.tour.is_some()
+            || self.screen == Screen::Converting
+            || self.welcome_shown()
+        {
+            return None;
+        }
+        crate::hints::for_screen(&self.screen, self.viewer.is_some())
+            .filter(|h| !self.prefs.hints_seen.iter().any(|s| s == h.id))
+    }
+
+    /// A hint's **Got it**: it shows no more.
+    pub fn hint_seen(&mut self, id: &str, cx: &mut Context<Self>) {
+        if !self.prefs.hints_seen.iter().any(|s| s == id) {
+            self.prefs.hints_seen.push(id.to_string());
+            self.save_prefs(cx);
+        }
+        cx.notify();
+    }
+
+    /// Settings › About's **Show tips again**: every first-time hint shows again on its screen.
+    pub fn show_tips_again(&mut self, cx: &mut Context<Self>) {
+        self.prefs.hints_seen.clear();
+        self.save_prefs(cx);
+        self.show_toast(
+            "Each screen's tip shows again the next time you open it.".into(),
+            false,
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// **Encrypt this library…** (the empty Galleries', the welcome's): Settings' Security, its Encrypt dialog open,
+    /// the one Encrypt flow (passphrase first, ADR 0016).
+    pub fn open_encrypt_dialog(&mut self, cx: &mut Context<Self>) {
+        if self.encrypted() {
+            return;
+        }
+        // Settings' Security draws the dialog: it opens it on its next paint
+        self.open_encrypt.set(true);
+        self.open_settings(settings::Category::Security, cx);
     }
 
     /// The update card's **What's new** (`open`: this version's notes on the site, in the browser) or **Dismiss**:
@@ -7969,6 +8021,9 @@ impl MezzotintApp {
             .on_action(Self::held(cx, |app, _: &actions::OpenAbout, _, cx| {
                 app.open_settings(settings::Category::About, cx);
             }))
+            .on_action(Self::held(cx, |app, _: &actions::ShowTips, _, cx| {
+                app.show_tips_again(cx);
+            }))
             .on_action(Self::held(cx, |app, _: &actions::CopyDetails, _, cx| {
                 app.copy_details(cx);
             }))
@@ -8925,10 +8980,11 @@ impl MezzotintApp {
         let mut notices = Vec::new();
         if self.welcome_shown() {
             let hide = actions::find("app.quick_hide").map_or_default(|d| actions::keystrokes_now(d, window));
-            notices.push(screens::welcome(&hide, cx));
+            notices.push(screens::welcome(self, &hide, cx));
         } else if self.whats_new && !self.busy {
             notices.push(screens::updated_card(cx));
         }
+        notices.extend(self.hint_shown().map(|h| crate::hints::bar(h, window, cx)));
         notices.extend(self.notice.clone().map(|text| screens::notice(text, cx)));
         notices.extend(self.verify_banner(cx));
         notices.extend(self.update_banner(cx));

@@ -1406,16 +1406,21 @@ impl Render for FindScreen {
             .flex_col()
             .child(toolbar)
             .child(
-                div().flex_1().min_h_0().flex().child(folders).child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(filters)
-                        .child(body)
-                        .child(foot),
-                ),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .child(crate::showme::anchor("find-folders", folders))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .child(filters)
+                            .child(body)
+                            .child(foot),
+                    ),
             )
     }
 }
