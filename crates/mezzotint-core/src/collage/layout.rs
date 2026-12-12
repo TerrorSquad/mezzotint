@@ -118,22 +118,24 @@ fn grid(aspects: &[f32], size: (f32, f32), gap: f32) -> Vec<Place> {
         .collect()
 }
 
-/// Justified rows: pieces join a row until it is as wide as the canvas at the row height aimed at; every row is then
-/// scaled to the canvas's width, and the whole scaled down to fit its height and centred.
+/// Justified rows: as many rows as fill the canvas when each is scaled to its width, the pieces shared out so every
+/// row holds about the same total aspect (no lone piece blown up on a last row); then the whole scaled down to fit
+/// the height and centred.
 fn mosaic(aspects: &[f32], (w, h): (f32, f32), gap: f32) -> Vec<Place> {
     let n = aspects.len();
-    let avg = aspects.iter().sum::<f32>() / n as f32;
-    let target = (w * h / (n as f32 * avg)).sqrt();
-    let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
-    let mut sum = 0.0;
+    let total_aspect: f32 = aspects.iter().sum();
+    // m rows of equal aspect S/m, each W wide, stand W*m/S high: m*W*m/S = H
+    let m = ((h * total_aspect / w).sqrt().round() as usize).clamp(1, n);
+    let share = total_aspect / m as f32;
+    let mut rows: Vec<Vec<usize>> = vec![Vec::new(); m];
+    let mut before = 0.0;
     for (i, a) in aspects.iter().enumerate() {
-        rows.last_mut().expect("a row").push(i);
-        sum += a;
-        if sum * target >= w && i < n - 1 {
-            rows.push(Vec::new());
-            sum = 0.0;
-        }
+        // by the middle of its span along the rows laid end to end
+        let row = (((before + a / 2.0) / share) as usize).min(m - 1);
+        rows[row].push(i);
+        before += a;
     }
+    rows.retain(|r| !r.is_empty());
     let lines: Vec<(Vec<usize>, f32)> = rows
         .into_iter()
         .map(|row| {

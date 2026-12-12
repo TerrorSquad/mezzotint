@@ -30,6 +30,8 @@ zeroize = { version = "1.9.2", features = ["derive"] }
 tempfile = "3"
 # the icon generator (mezzotint-app/examples/make_icon.rs): the version GPUI already brings in, without text or images
 resvg = { version = "=0.46.0", default-features = false }
+# collages drawn in memory (mezzotint-core collage/render.rs): the version GPUI's resvg already brings in, BSD-3-Clause
+tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "simd"] }
 thiserror = "2.0.21"
 tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
 proptest = "1.12.0"
