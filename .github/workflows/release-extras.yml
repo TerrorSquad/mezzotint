@@ -1,6 +1,6 @@
-# What a release carries beside dist's Linux archive (ADR 0026): the AppImage, with its .sha256 and a build
-# attestation, and the release notes. CI builds only Linux; the macOS app and the Homebrew cask come from
-# tools/macos-release.sh, run by hand on a Mac once this has run.
+# What a release carries beside dist's Linux archive (ADR 0026): the AppImage, the macOS app (its zip, from
+# tools/macos-release.sh on a macos-15 runner, and the Homebrew cask pushed to TerrorSquad/homebrew-tap), each with its
+# .sha256 and a build attestation, and the release notes. The script still runs by hand on a Mac as the fallback.
 #
 # Started by hand once the Release workflow (release.yml, dist's) has published a release: Actions > Release extras >
 # Run, with the tag. It packs that release's own binaries: nothing is compiled twice. Not one of dist's custom jobs,
@@ -81,12 +81,44 @@ jobs:
           sha256sum Mezzotint-x86_64.AppImage > Mezzotint-x86_64.AppImage.sha256
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber Mezzotint-*x86_64.AppImage*
 
+  # The macOS app: tools/macos-release.sh, the same path as by hand on a Mac, from this ref's script and cask template
+  # (so a fix to either reaches an existing tag) building the tag in its own worktree. Rerunnable: --clobber uploads,
+  # the notes row only once, the cask committed only when it changed. It fails at the cask, after the uploads, when
+  # the TAP_DEPLOY_KEY secret is missing.
+  macos:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: macos-15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.tag.outputs.tag }}
+      # the approved screenshots (Git LFS) aren't part of a build
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build, upload and push the cask
+        env:
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+        run: tools/macos-release.sh "$TAG"
+      # after the script, so a missing TAP_DEPLOY_KEY still attests the zip it uploaded
+      - uses: actions/attest@v4
+        if: ${{ !cancelled() && hashFiles('target/macos-release/*/out/*.zip') != '' }}
+        with:
+          subject-path: target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip
+
   # The release page: what to download first, each file linked, then GitHub's own notes (every pull request with its
   # author, first-time contributors, the compare link) in place of release-please's commit list, which CHANGELOG.md
   # keeps.
   notes:
-    needs: [tag, appimage]
-    if: needs.tag.outputs.tag != ''
+    # after macos too, finished or failed, so its zip gets its row: the two never write the notes at once
+    needs: [tag, appimage, macos]
+    if: ${{ !cancelled() && needs.tag.outputs.tag != '' && needs.appimage.result == 'success' }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -101,8 +133,8 @@ jobs:
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           link() { echo "[$1]($url/$1)"; }
           generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body)
-          # the Mac build (tools/macos-release.sh, on a Mac) may have run first: its zip on the release gets its row
-          # here, so the two can run in either order (the script skips its row when the notes already hold it)
+          # the macos job, or tools/macos-release.sh by hand on a Mac, may have run first: its zip on the release gets
+          # its row here, so the two can run in either order (the script skips its row when the notes already hold it)
           mac="" unsigned=""
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
               | grep -qx "Mezzotint-$VERSION-macos-aarch64.zip"; then
@@ -117,7 +149,7 @@ jobs:
           $mac}
           | Linux, x86_64 | $(link "Mezzotint-$VERSION-x86_64.AppImage") or $(link mezzotint-app-x86_64-unknown-linux-gnu.tar.xz) |
 
-          ${unsigned}Every file has a \`.sha256\`, and the Linux ones a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
+          ${unsigned}Every file has a \`.sha256\` and a build attestation: [checking a download](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/install.md#checking-a-download).
 
           $generated
           NOTES

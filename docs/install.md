@@ -53,6 +53,8 @@ sha256sum -c Mezzotint-<version>-x86_64.AppImage.sha256   # on macOS: shasum -a 
 gh attestation verify Mezzotint-<version>-x86_64.AppImage --repo TerrorSquad/mezzotint
 ```
 
+The macOS zip is checked the same way (`Mezzotint-<version>-macos-aarch64.zip`), for releases after 0.9.0.
+
 The attestation says the file was built by this repository's release workflow from the tagged commit.
 `mezzotint-app.cdx.xml` is the SBOM: open it in any CycloneDX tool to see what went into the build.
 

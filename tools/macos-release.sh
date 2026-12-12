@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The macOS half of a release, run by hand on a Mac once the Release workflow has published the tag (CI builds only
-# Linux, to spare macOS minutes): builds Mezzotint for Apple silicon from the tag (no Intel build since 0.5.0: ADR 0026,
-# amended 2026-12-10), packs Mezzotint.app (signed ad hoc), uploads Mezzotint-<version>-macos-aarch64.zip and its .sha256 to the release,
-# adds the macOS rows to the release notes and pushes the filled cask to TerrorSquad/homebrew-tap.
+# The macOS half of a release, once the Release workflow has published the tag: builds Mezzotint for Apple silicon
+# from the tag (no Intel build since 0.5.0: ADR 0026, amended 2026-12-10), packs Mezzotint.app (signed ad hoc), uploads
+# Mezzotint-<version>-macos-aarch64.zip and its .sha256 to the release, adds the macOS rows to the release notes and
+# pushes the filled cask to TerrorSquad/homebrew-tap.
 #   tools/macos-release.sh v1.2.3
-# Needs: rustup, gh (signed in, write access here), git with push access to the tap. Builds in a clean worktree of
-# the tag under target/macos-release/, so the checkout you work in is left alone.
+# Release extras' macos job runs it on GitHub's macos-15 runner (ADR 0026, amended 2026-12-12); by hand on a Mac it is
+# the fallback. Needs: rustup, gh (signed in, write access here) and push access to the tap: with TAP_DEPLOY_KEY set (CI's
+# secret, the private half of homebrew-tap's write deploy key), else git's own SSH access. Builds in a clean
+# worktree of the tag under target/macos-release/, so the checkout it runs from is left alone.
 set -euo pipefail
 tag=${1:?usage: tools/macos-release.sh v1.2.3}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "macos-release: '$tag' isn't a release tag" >&2; exit 2; }
@@ -70,7 +72,27 @@ fi
 
 # the cask, from this checkout's template (packaging, not the build: a fix to it reaches an existing tag)
 sha() { cut -d' ' -f1 "$work/out/Mezzotint-$version-macos-$1.zip.sha256"; }
-git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
+tap=git@github.com:TerrorSquad/homebrew-tap.git
+if [ -n "${TAP_DEPLOY_KEY:-}" ]; then
+  # CI: the tap's write deploy key, in a 0600 file only for this push, and only GitHub's published ed25519 host key
+  # (docs.github.com, "GitHub's SSH key fingerprints") trusted
+  sshdir=$(mktemp -d)
+  trap 'rm -rf "$sshdir"; git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true' EXIT
+  (umask 077 && printf '%s\n' "$TAP_DEPLOY_KEY" >"$sshdir/key")
+  echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >"$sshdir/known_hosts"
+  export GIT_SSH_COMMAND="ssh -i $sshdir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$sshdir/known_hosts"
+elif [ "${GITHUB_ACTIONS:-}" = true ]; then
+  echo "macos-release: the zip and notes are on the release, but the cask can't be pushed: no TAP_DEPLOY_KEY secret." >&2
+  echo "Add the private half of homebrew-tap's write deploy key:" >&2
+  echo "  gh secret set TAP_DEPLOY_KEY -R $repo < <key file>" >&2
+  echo "then run Release extras again with $tag." >&2
+  exit 1
+fi
+git clone -q "$tap" "$work/tap"
+if ! git -C "$work/tap" config user.email >/dev/null; then # a fresh runner has no identity
+  git -C "$work/tap" config user.name "github-actions[bot]"
+  git -C "$work/tap" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+fi
 mkdir -p "$work/tap/Casks"
 sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" \
   "$root/packaging/homebrew/mezzotint.rb.in" >"$work/tap/Casks/mezzotint.rb"

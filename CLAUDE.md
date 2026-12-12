@@ -873,13 +873,16 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   through `tools/appimage.sh metainfo`); `mise run package` runs both.
   Checksums, SBOM, auditable binaries, attestations and `MEZZOTINT_BUILD_COMMIT` (`.github/build-setup.yml`) are dist
   settings; `release.yml` stays generated (`tools/check-dist.sh`, `release_yml_generated`). No dist installer and no
-  dist custom jobs (0.34.0 writes their `uses:` as `$/…`). CI builds Linux only (dist's one target; macOS minutes
-  are dear): `release-extras.yml` is started by hand with the tag once the Release workflow is done, packs that
-  release's Linux binaries into the AppImage, uploads it with its `.sha256` and attestation, and writes the release
-  notes. The macOS half is `tools/macos-release.sh <tag>`, run by the owner on a Mac: it builds Apple silicon only (no Intel since 0.5.0)
+  dist custom jobs (0.34.0 writes their `uses:` as `$/…`). dist builds Linux only (its one target):
+  `release-extras.yml` is started by hand with the tag once the Release workflow is done, packs that
+  release's Linux binaries into the AppImage, uploads it with its `.sha256` and attestation, builds the macOS app,
+  and then writes the release notes. Its `macos` job (`macos-15`, Apple silicon; ADR 0026 amended 2026-12-12) runs
+  `tools/macos-release.sh <tag>`, which the owner can still run on a Mac as the fallback: it builds Apple silicon only (no Intel since 0.5.0)
   from the tag with the pinned Rust, packs the `Mezzotint.app` zip (the bundle from `--install-app
-  --to`, the CLI added, signed ad hoc), uploads it with its `.sha256`, adds the macOS row to the notes (either order:
-  Release extras writes that row itself when the zip is already there) and pushes the filled cask to the tap with the owner's own git access (`cask_names_release_files`). Release builds use
+  --to`, the CLI added, signed ad hoc), uploads it with its `.sha256` (the job attests it), adds the macOS row to the notes (either order:
+  Release extras writes that row itself when the zip is already there) and pushes the filled cask to the tap, with
+  the `TAP_DEPLOY_KEY` secret (the tap's write deploy key, over SSH with GitHub's pinned host key) in CI (else it fails there, after the uploads) or the owner's own git access by hand
+  (`cask_names_release_files`, `release_extras_builds_macos`). Release builds use
   the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the metainfo's release (`extra-files`). macOS
   stays unsigned: the cask's caveat and the README say Open Anyway in Privacy & Security, or `xattr -dr
   com.apple.quarantine` (right-click › Open stopped working in macOS 15).

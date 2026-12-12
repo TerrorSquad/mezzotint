@@ -1,5 +1,5 @@
 # The Homebrew cask in TerrorSquad/homebrew-tap (Casks/mezzotint.rb), filled with the version and the Apple-silicon zip's
-# SHA-256 and pushed by tools/macos-release.sh (run on a Mac) on each release, without these top comment lines. The
+# SHA-256 and pushed by tools/macos-release.sh (Release extras' macos job) on each release, without these top comment lines. The
 # zips are that script's Mezzotint-<version>-macos-aarch64.zip (cask_names_release_files); no Intel build since 0.5.0. Mezzotint.app is signed
 # ad hoc only (ADR 0026): the caveat says how to open it the first time.
 cask "mezzotint" do
