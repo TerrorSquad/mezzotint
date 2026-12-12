@@ -5,6 +5,16 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.9.0
+
+- **Make collages…** in a gallery's menu lays its pictures out as new pictures (a grid, a wall of rows, a scatter, a
+  ring or one repeated) in a new gallery beside it; **Make again** and **Edit recipe…** make more.
+- **Overview** in the sidebar shows where your library came from: each site's share, its watched galleries and how
+  downloading from it has gone, then the largest galleries and growth by month.
+- A warmer look: the selected row glows softly in the accent, and dialogs have rounder corners. **Flat look** under
+  Settings › Appearance turns it off.
+- Search by look, face blur and upscaling run faster on computers with several cores.
+
 ## 0.8.0
 
 - The first time a library opens, a welcome shows the defaults, each one changeable there, and the first visit to
