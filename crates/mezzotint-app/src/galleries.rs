@@ -193,6 +193,7 @@ impl EventEmitter<CollectionsAsk> for GalleriesView {}
 impl EventEmitter<ColourAsk> for GalleriesView {}
 impl EventEmitter<RepairAsk> for GalleriesView {}
 impl EventEmitter<crate::faces_view::FaceBlurAsk> for GalleriesView {}
+impl EventEmitter<crate::collage_view::CollageAsk> for GalleriesView {}
 
 impl GalleriesView {
     /// The grid for a library whose first sync has finished: it lists the galleries at once.
@@ -700,6 +701,7 @@ impl GalleriesView {
             // one pick that has a place
             "gallery.continue" => self.continue_pick().is_some(),
             "galleries.rename" => self.selected.len() == 1 && !self.picks_in_use(),
+            "gallery.make_collages" => self.selected.len() == 1,
             // one gallery: its faces blurred, or not yet
             "gallery.blur_faces" | "gallery.unblur_faces" => {
                 self.selected.len() == 1
@@ -802,6 +804,18 @@ impl GalleriesView {
                 gallery: gallery.clone(),
                 on,
             });
+        }
+    }
+
+    /// **Make collages…** of the one picked gallery: the app opens the dialog.
+    pub fn make_collages(&mut self, cx: &mut Context<Self>) {
+        if let Some(gallery) = self.selected.keys().next().filter(|_| self.selected.len() == 1) {
+            let title = self
+                .list
+                .iter()
+                .find(|s| &s.name == gallery)
+                .map_or_else(|| gallery.clone(), |s| s.title.clone());
+            cx.emit(crate::collage_view::CollageAsk::new(gallery.clone(), title));
         }
     }
 
@@ -1965,6 +1979,9 @@ impl Render for GalleriesView {
             })
             .when(self.available("gallery.blur_faces"), |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::BlurGalleryFaces, _, cx| v.face_blur(true, cx)))
+            })
+            .when(self.available("gallery.make_collages"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::MakeCollages, _, cx| v.make_collages(cx)))
             })
             .when(self.available("gallery.unblur_faces"), |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::UnblurGalleryFaces, _, cx| v.face_blur(false, cx)))

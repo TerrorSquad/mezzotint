@@ -628,6 +628,8 @@ pub struct MezzotintApp {
     pub(crate) face_problem: Option<String>,
     /// Upscale's dialog, its run and the model's download (`upscale_view`): let go with the library.
     pub upscale: crate::upscale_view::State,
+    /// Make collages' dialog and its make (`collage_view`): let go with the library.
+    pub collage: crate::collage_view::State,
     /// The picture Copy picture put on the clipboard last, while it may still be there.
     copied: Option<Copied>,
     /// Copies made this session, never reset (a lock or another library's open neither): `Copied::count`.
@@ -1396,6 +1398,7 @@ impl MezzotintApp {
             face_fetch: None,
             face_problem: None,
             upscale: crate::upscale_view::State::default(),
+            collage: crate::collage_view::State::default(),
             copied: None,
             copies: 0,
             clear_drawn: None,
@@ -3340,6 +3343,13 @@ impl MezzotintApp {
                 cx.subscribe_in(
                     &grid,
                     window,
+                    |app, _, ask: &crate::collage_view::CollageAsk, window, cx| {
+                        app.ask_collage(ask.clone(), window, cx);
+                    },
+                ),
+                cx.subscribe_in(
+                    &grid,
+                    window,
                     |app, _, ask: &crate::upscale_view::UpscaleAsk, window, cx| {
                         app.ask_upscale(ask.clone(), window, cx);
                     },
@@ -3442,6 +3452,13 @@ impl MezzotintApp {
                 cx.subscribe(&grid, |app, _, ask: &FaceBlurAsk, cx| {
                     app.set_face_blur(ask.clone(), cx);
                 }),
+                cx.subscribe_in(
+                    &grid,
+                    window,
+                    |app, _, ask: &crate::collage_view::CollageAsk, window, cx| {
+                        app.ask_collage(ask.clone(), window, cx);
+                    },
+                ),
                 cx.subscribe(&grid, |app, _, ShowPicturesEvent(text), cx| {
                     app.go(Screen::Search(text.clone()), cx);
                 }),
@@ -3993,6 +4010,7 @@ impl MezzotintApp {
             || self.tag_editor.is_some()
             || self.regroup.is_some()
             || self.upscale.dialog_open()
+            || self.collage.dialog_open()
             || self.smart_dialog.is_some()
             || self.colour_picker.is_some()
             || self.clear_seen_ask
@@ -6281,6 +6299,7 @@ impl MezzotintApp {
             // what was opened under the wider view may name a gallery now out of sight: it goes (an export stops)
             self.regroup = None;
             self.upscale.drop_work();
+            self.collage.drop_work();
             self.tag_editor = None;
             self.tag_watch = None;
             self.collection_picker = None;
@@ -6506,6 +6525,7 @@ impl MezzotintApp {
             self.continue_at = None;
             self.stop_face_pass();
             self.upscale.drop_work();
+            self.collage.drop_work();
             self.colour_picker = None;
             self.clear_seen_ask = false;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
@@ -7063,6 +7083,7 @@ impl MezzotintApp {
         self.copying = None;
         self.stop_face_pass();
         self.upscale.retire();
+        self.collage.drop_work();
         if let Some((_, stop)) = self.face_fetch.take() {
             stop.stop(mezzotint_core::download::StopWhy::Stop);
         }
@@ -9171,6 +9192,7 @@ impl MezzotintApp {
             (self.smart_dialog.is_some(), "smart-folder"),
             (self.regroup.is_some(), "regroup"),
             (self.upscale.dialog_open(), "upscale"),
+            (self.collage.dialog_open(), "collages"),
             (self.tag_group_naming.is_some(), "tag-group-name"),
             (self.export.is_some(), "export"),
             (self.colour_picker.is_some(), "colour-picker"),
@@ -9437,6 +9459,7 @@ impl MezzotintApp {
             .chain(self.tag_editor.clone().map(IntoElement::into_any_element))
             .chain(self.regroup.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(crate::upscale_view::dialog(self, cx))
+            .chain(crate::collage_view::dialog(self, cx))
             .chain(self.smart_dialog.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))

@@ -2526,6 +2526,8 @@ impl Inner {
         if let Err(StopWhy::BotCheck { url, kind }) = &outcome {
             slow_site(&self.ctx, Some(&run), &site(url), *kind, "showed a bot check").await;
         }
+        // a Remove already settled it as Removed (`act`); the run it stopped ending after mustn't overwrite that
+        let removed = matches!(outcome, Err(StopWhy::Remove));
         let settings = self.settings();
         let snapshot = {
             let mut j = lock(&job);
@@ -2583,7 +2585,9 @@ impl Inner {
                     _ => None,
                 },
             });
-            self.note(|h| h.settle(history::Kind::Gallery, &snapshot.url, snapshot.name.as_deref(), o));
+            if !removed {
+                self.note(|h| h.settle(history::Kind::Gallery, &snapshot.url, snapshot.name.as_deref(), o));
+            }
         }
         let lib = self.ctx.lib.clone();
         let jar = self.jar.clone();

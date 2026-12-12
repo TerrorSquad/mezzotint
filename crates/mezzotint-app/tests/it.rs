@@ -12,6 +12,7 @@ mod background;
 mod backup;
 mod bookmarklet;
 mod clipboard;
+mod collages;
 mod collections;
 mod compare;
 mod convert;

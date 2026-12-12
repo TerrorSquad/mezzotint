@@ -51,7 +51,7 @@ opens the old shape.
   unless the owner asks for parallel work. Fix rounds carry Critical/Important findings and anything touching
   security or data loss; Minor ones go to the final review.
 - `mise run smoke` (`tools/smoke/xvfb.sh`; on a Mac, in `tools/smoke/linux.sh smoke`'s container): the real release window under Xvfb with lavapipe, `x-*.png` (galleries, a
-  gallery, the sidebar folded (`x-folded.png`), the viewer and its next arrow (`x-arrows.png`), its spread and strip (`x-spread.png`, `x-strip.png`), quick-hide, then a slideshow playing and
+  gallery, the sidebar folded (`x-folded.png`), its Make collages dialog (`x-collage.png`), the viewer and its next arrow (`x-arrows.png`), its spread and strip (`x-spread.png`, `x-strip.png`), quick-hide, then a slideshow playing and
   covered and a Ken Burns one moving (`x-kenburns.png`), two tiles picked, set aside and in the Trash,
   the palette, a colour search (`x-colour.png`) and the Duplicates screen (`x-duplicates.png`), then a download from the fake site on the Downloads screen, watched from its row: `x-watching.png`,
   then a Piwigo album through its family, `x-family-done.png`, and the Sites Test of it, `x-sites-test.png`, then
@@ -398,6 +398,13 @@ opens the old shape.
     on needs the models (else the toast says where to get them, the viewer too).
   - Turning blur on or off isn't an `Edit` (like `seen.json`); hand areas (`viewer.add_blur`, `viewer.remove_blur`)
     outlast a look again. Face data is never searchable, grouped, logged, in `Debug` or sent anywhere.
+- Collages (ADR 0039): core `collage/` (`recipe.rs` the recipe and its `layout` version, `layout.rs` the seeded
+  layouts, `render.rs` the drawing through tiny-skia, `make.rs` `sources` / `draw` / `make`, in memory; `mod.rs`
+  `collage.json` and `Edit::Collage`'s apply); app `collage_view.rs` (**Make collages…**'s dialog, its debounced
+  preview, the make, the collage gallery's banner with **Make again** and **Edit recipe…**). Rules: every picture is
+  decoded through `thumbs::decode_oriented` and drawn as face blur shows it (`face_blur::apply`; pictures its pass
+  hasn't looked at are left out of the pick); the collages land only as one `Edit::Collage` after every one is drawn
+  (a stop, the cover, a lock or a close writes nothing); no collage bytes outside the library.
 - Know your pictures (M30, ADR 0024): core `meta_read.rs` (EXIF through `kamadak-exif` (crate `exif`) and PNG text
   chunks through `png` into `PictureMeta`, generation data from A1111, ComfyUI, NovelAI and InvokeAI; pure, bounded,
   never fails), `histogram.rs` (bins and the aspect ratio's name, pure), `jxl.rs` (JPEG XL through `jxl-oxide`:
@@ -605,7 +612,8 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 ## The library format
 
 - The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`,
-  `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
+  `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `deleted.json`, and in a collage gallery
+  `collage.json`: its recipe and source folder, sealed, gallery data, ADR 0039), `thumbs/`, `collections.json`, `key-check` when
   encrypted, and Mezzotint's own `<data>/mezzotint/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
   `favourites/`, `subscriptions.json`, `archive/`, `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
   `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `face-blur.json`, the blurred
@@ -615,7 +623,7 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
-  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too; `history.json`, every address worked with (galleries, folders, organizers,
+  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 3, listing the unfinished downloads and the collage galleries' recipes too; `history.json`, every address worked with (galleries, folders, organizers,
   listings, watched pages) and its outcome, sealed, at most 100,000, kept after its gallery goes, cleared only by
   **Clear history…** or Start over, backed up, not in the rebuild file: ADR 0035, `download/history.rs`; a job file
   under `jobs/` also holds its last 500 log steps, `log`: `download/log.rs`).
@@ -636,7 +644,8 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   no rule), merge and split (`regroup.rs`: pictures hard-linked, or their stored bytes copied,
   through `images/.staging/` (removed after each; Backup, Verify and conversions skip it like `.restoring`),
   `gallery.json` `files` and `sources` rewritten, the source gallery trashed or the moved copies set aside; their
-  undo removes only a link whose twin holds the same picture; refused for a gallery in use), new gallery folders (`mkdir_in_library`)
+  undo removes only a link whose twin holds the same picture; refused for a gallery in use), collages (`Edit::Collage`, ADR 0039: an import of bytes into a new gallery, its `collage.json` and the
+  source's Hidden and Safe marks), new gallery folders (`mkdir_in_library`)
   and pictures (temp file + hard link), `gallery.json`, `<file>.deleted` + `deleted.json` (setting a picture aside,
   from the engine or the window, and restoring it), gallery moves to and from `images/.trash/<ms>-<name>/` and its
   own files (`trash.rs`, ADR 0013), installed plugins (`mezzotint-plugins` `grants.rs`, ADR 0023: `plugins/<id>.wasm`

@@ -347,6 +347,7 @@ actions!(selection, [CopySelected]);
 actions!(pictures, [UpscaleSelected]);
 actions!(gallery, [BlurGalleryFaces, UnblurGalleryFaces]);
 actions!(gallery, [StarGallery, UnstarGallery]);
+actions!(gallery, [MakeCollages]);
 
 /// Opens a smart folder's screen (by its id).
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -795,6 +796,8 @@ table! {
         "Edit note", "Writes the gallery's note, or changes it.";
     "gallery.export" => ExportGallery, Pictures + dialog, P, [], Some(IconName::FolderOutput),
         "Export gallery…", "Copies this gallery out of the library as a folder, a ZIP or a CBZ.";
+    "gallery.make_collages" => MakeCollages, Pictures + dialog in [Gallery, Picking], None, [], Some(IconName::LayoutDashboard),
+        "Make collages…", "Lays this gallery's pictures out as new pictures, in a new gallery beside it.";
     "pictures.set_cover" => SetCoverSelected, Pictures in [Picking], None, [], Some(IconName::Image),
         "Use as cover", "Shows the picked picture on its gallery's card.";
     "viewer.set_cover" => SetCoverShown, Viewer, V, [], Some(IconName::Image),
@@ -1129,6 +1132,7 @@ pub const GALLERY_MENU: &[&str] = &[
     "galleries.rename",
     "galleries.merge",
     "galleries.export",
+    "gallery.make_collages",
     "-",
     "plugins.actions",
     "-",

@@ -345,6 +345,7 @@ mod click_budgets_hold {
         add_to_collection => "add-to-collection",
         undo_trash => "undo-trash",
         blur_gallery => "blur-gallery",
+        make_collages => "make-collages",
         restore_trash => "restore-trash",
         empty_trash => "empty-trash",
         trash_ticks => "trash-ticks",

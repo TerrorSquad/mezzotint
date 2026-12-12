@@ -1,0 +1,6 @@
+# seed 2302902036665728167 (shrunk from 57 steps): a note typed, then New smart folder's dialog takes the keyboard,
+# writing the note; Undo waits while a dialog is open, so the check closes it with Esc before undoing.
+click gallery-card-0
+key n
+key shift-/
+action smart.new

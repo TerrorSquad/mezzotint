@@ -381,12 +381,14 @@ pub fn resume(
         return Err(ConvertError::ThumbsOverlap);
     }
     drop_index(&own_dir)?;
+    let folders = j.galleries.clone();
     let c = Ctx {
         lib: &lib,
         old,
         new,
         kind: j.kind,
         progress,
+        folders: &folders,
     };
     // each gallery's place in the journal names its entries under `.converting`, so no two can collide
     let slots: BTreeMap<String, usize> = j.galleries.keys().cloned().zip(0..).collect();
@@ -576,6 +578,8 @@ struct Ctx<'a> {
     new: &'a Key,
     kind: Kind,
     progress: &'a Progress,
+    /// Every gallery's folder and the one it becomes, for gallery files that name another gallery.
+    folders: &'a BTreeMap<String, String>,
 }
 
 /// A folder's entries reach the disk: after a rename or a new file in it, before anything relies on them.

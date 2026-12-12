@@ -34,8 +34,8 @@ pub const FILE: &str = "rebuild.json";
 /// Format identifiers (ADR 0031): changing either makes older rebuild files unreadable.
 pub const MAGIC: &[u8; 8] = b"MZREBLD1";
 const AAD: &[u8] = b"mezzotint-rebuild-v1";
-/// The plaintext's version this build writes. It reads every version up to it (2 added `downloads`).
-pub const VERSION: u32 = 2;
+/// The plaintext's version this build writes. It reads every version up to it (2 added `downloads`, 3 `collages`).
+pub const VERSION: u32 = 3;
 /// A bigger file isn't read at all.
 pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 /// The newest rebuild files kept in the folder.
@@ -168,7 +168,7 @@ pub fn open(bytes: &[u8], passphrase: &str) -> Result<Zeroizing<Vec<u8>>, Rebuil
 
 // ---- the contents ----
 
-/// What a rebuild file holds (version 2). Unknown keys are ignored on read; a newer version is refused.
+/// What a rebuild file holds (version 3). Unknown keys are ignored on read; a newer version is refused.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Contents {
@@ -185,6 +185,24 @@ pub struct Contents {
     /// Downloads queued, running, paused or failed that haven't made their gallery yet.
     #[serde(default)]
     pub downloads: Vec<Download>,
+    /// Collage galleries (ADR 0039): not in `galleries` (they have no address to fetch); rebuilt empty, holding their
+    /// recipe, for **Make again**.
+    #[serde(default)]
+    pub collages: Vec<Collage>,
+}
+
+/// A collage gallery: its title, marks and recipe, and the gallery it was made from as an index into
+/// `Contents::galleries` (folder names change on a rebuild); `None` when that gallery isn't in the file.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct Collage {
+    pub title: String,
+    #[serde(default)]
+    pub source: Option<usize>,
+    pub recipe: crate::collage::Recipe,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    pub safe: bool,
 }
 
 /// An unfinished download: the address it was added with. (Adding has no choice of gallery: an address already in
@@ -339,7 +357,23 @@ pub fn contents(lib: &OpenLibrary) -> Result<Contents, RebuildError> {
         ..Contents::default()
     };
     let mut at: HashMap<String, usize> = HashMap::new();
+    let mut collages = Vec::new();
     for g in galleries {
+        let m = marks.get(&g.name).copied().unwrap_or_default();
+        // a recipe that won't read leaves the gallery an ordinary one
+        if let Ok(Some((source, recipe))) = crate::collage::read_recipe(lib, &g.name) {
+            collages.push((
+                source,
+                Collage {
+                    title: g.title,
+                    source: None,
+                    recipe,
+                    hidden: m.hide,
+                    safe: m.safe,
+                },
+            ));
+            continue;
+        }
         let meta = read_meta(lib.paths(), lib.key(), &g.name)?;
         let text = |f: &serde_json::Map<String, serde_json::Value>, k: &str| {
             f.get(k)
@@ -356,7 +390,6 @@ pub fn contents(lib: &OpenLibrary) -> Result<Contents, RebuildError> {
             })
             .filter(|f| f.src.is_some())
             .collect();
-        let m = marks.get(&g.name).copied().unwrap_or_default();
         at.insert(g.name.clone(), out.galleries.len());
         out.galleries.push(Gallery {
             title: g.title,
@@ -368,6 +401,13 @@ pub fn contents(lib: &OpenLibrary) -> Result<Contents, RebuildError> {
             safe: m.safe,
         });
     }
+    out.collages = collages
+        .into_iter()
+        .map(|(source, mut c)| {
+            c.source = source.and_then(|s| at.get(&s).copied());
+            c
+        })
+        .collect();
     for c in lib.collections()? {
         out.collections.push(Collection {
             name: c.name,
@@ -589,6 +629,8 @@ pub struct Applied {
     /// The new galleries' folder names, in the file's order: the app queues each one's Repair
     /// (`Downloads::repair`) and records `undo`. Always every gallery made, even when `failed` says it stopped.
     pub made: Vec<String>,
+    /// The collage galleries made, empty with their recipe (no Repair: nothing to fetch).
+    pub collages: Vec<String>,
     /// Titles of the galleries with no address: not made.
     pub without_source: Vec<String>,
     /// Subscriptions added (those already watched are left as they are).
@@ -689,12 +731,32 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
         folder_of.insert(i, name.clone());
         out.made.push(name);
     }
+    if failed.is_none() {
+        for c in &c.collages {
+            match make_collage(lib, c, &folder_of) {
+                Ok(name) => {
+                    if c.hidden {
+                        hide.push((name.clone(), true));
+                    }
+                    if c.safe {
+                        safe.push((name.clone(), true));
+                    }
+                    out.collages.push(name);
+                }
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+        }
+    }
     if out.made.is_empty()
+        && out.collages.is_empty()
         && let Some(e) = failed
     {
         return Err(e);
     }
-    for name in &out.made {
+    for name in out.made.iter().chain(&out.collages) {
         if let Err(e) = lib.sync_gallery(name) {
             failed.get_or_insert(e.into());
         }
@@ -715,7 +777,9 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
             failed.get_or_insert(e);
         }
     }
-    let mut undo = vec![Edit::TrashGalleries(out.made.clone())];
+    let mut undo = vec![Edit::TrashGalleries(
+        out.made.iter().chain(&out.collages).cloned().collect(),
+    )];
     if !parts.is_empty() {
         // a batch that stops part-way still returns the undo of what it did; one that does nothing is an error
         match lib.apply(&Edit::Batch(parts), now_ms) {
@@ -732,13 +796,39 @@ pub fn apply(lib: &OpenLibrary, dl: &Downloads, c: &Contents, now_ms: u64) -> Re
     }
     // the batch's undo first (collections as they were), then the galleries aside
     undo.reverse();
-    out.undo = (!out.made.is_empty()).then_some(Edit::Batch(undo));
+    out.undo = (!out.made.is_empty() || !out.collages.is_empty()).then_some(Edit::Batch(undo));
     out.subscriptions = add_subscriptions(dl, c, now_ms);
     // after the galleries: an address one of them holds goes into it, as any added address does
     let urls: Vec<String> = c.downloads.iter().map(|d| d.url.clone()).collect();
     out.downloads = dl.add(&urls).iter().filter(|r| r.is_ok()).count();
     out.failed = failed.map(|e| sentence(&e.to_string()));
     Ok(out)
+}
+
+/// An empty collage gallery: its folder, `gallery.json` with its title, and `collage.json` with its recipe and the
+/// rebuilt folder of the gallery it was made from. A failure removes what this call made.
+fn make_collage(lib: &OpenLibrary, c: &Collage, folder_of: &HashMap<usize, String>) -> Result<String, RebuildError> {
+    let name = lib.new_folder(&c.title)?;
+    let meta = GalleryMeta {
+        title: Some(crate::organise::clean_title(&c.title)).filter(|t| !t.is_empty()),
+        ..GalleryMeta::default()
+    };
+    let dir = lib.paths().images_dir.join(&name);
+    let written = {
+        let _guard = meta_lock();
+        write_stored(&dir.join("gallery.json"), meta_json(&meta).as_bytes(), lib.key())
+            .map_err(LibraryError::from)
+            .and_then(|()| {
+                let source = c.source.and_then(|i| folder_of.get(&i)).map(String::as_str);
+                crate::collage::write_recipe(&lib.paths().images_dir, lib.key(), &name, source, &c.recipe)
+            })
+    };
+    if let Err(e) = written {
+        let _ = crate::fsio::remove_file(&dir.join("gallery.json"));
+        let _ = crate::fsio::remove_dir(&dir);
+        return Err(e.into());
+    }
+    Ok(name)
 }
 
 /// An error's words as a sentence: a capital first, a full stop last.

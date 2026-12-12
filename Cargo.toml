@@ -16,7 +16,8 @@ repository = "https://github.com/TerrorSquad/mezzotint"
 aes-gcm = { version = "0.11.1", features = ["zeroize"] }
 hkdf = "0.13.0"
 rand = "0.10.4"
-# the monkey's seeded walks (mezzotint-app tests): a stream fixed by its algorithm, not by rand's StdRng choice
+# seeded streams fixed by their algorithm, not by rand's StdRng choice: the monkey's walks (mezzotint-app tests) and
+# collages' layouts (mezzotint-core collage/layout.rs)
 rand_chacha = "0.9.0"
 sha2 = "0.11.2"
 # the update check's version comparison (update.rs)
@@ -29,6 +30,8 @@ zeroize = { version = "1.9.2", features = ["derive"] }
 tempfile = "3"
 # the icon generator (mezzotint-app/examples/make_icon.rs): the version GPUI already brings in, without text or images
 resvg = { version = "=0.46.0", default-features = false }
+# collages drawn in memory (mezzotint-core collage/render.rs): the version GPUI's resvg already brings in, BSD-3-Clause
+tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "simd"] }
 thiserror = "2.0.21"
 tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
 proptest = "1.12.0"
@@ -131,6 +134,13 @@ opt-level = 3
 [profile.dev.package.gif]
 opt-level = 3
 [profile.dev.package.weezl]
+opt-level = 3
+# collages draw 4K canvases (the crawl, the walks, the collage tests)
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+[profile.dev.package.fast_image_resize]
 opt-level = 3
 # the passphrase tests run Argon2id at its real cost (64 MiB, 3 passes)
 [profile.dev.package.argon2]

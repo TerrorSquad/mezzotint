@@ -24,6 +24,7 @@ Keys are written as they come; on a Mac, Ctrl is Cmd. Press **?** in Mezzotint f
 - [Undo and the Trash](trash-and-undo.md)
 - [Duplicates](duplicates.md)
 - [Rules](rules.md)
+- [Collages](collages.md): new pictures laid out from a gallery's.
 
 ## Get more
 

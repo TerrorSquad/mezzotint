@@ -12,6 +12,7 @@ pub const PREFIX: &str = "https://terrorsquad.github.io/mezzotint/";
 pub const GUIDE: &[&str] = &[
     "appearance",
     "backup",
+    "collages",
     "desktop",
     "download-settings",
     "downloading",

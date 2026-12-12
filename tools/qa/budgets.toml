@@ -16,6 +16,11 @@ keys = 0
 clicks = 2
 keys = 0
 
+# make-collages: a gallery's right-click menu on Galleries, Make collages…, then Make with the defaults.
+[make-collages]
+clicks = 3
+keys = 0
+
 [close-dialogs]
 clicks = 3
 keys = 5

@@ -36,6 +36,7 @@ pub fn place(app: &MezzotintApp, cx: &App) -> Place {
     on(app.palette.is_some(), "palette");
     on(app.tag_editor.is_some(), "tag-editor");
     on(app.regroup.is_some(), "regroup");
+    on(app.collage.dialog_open(), "collages");
     on(app.smart_dialog.is_some(), "smart-dialog");
     on(app.colour_picker.is_some(), "colour-picker");
     on(app.clear_seen_ask, "clear-seen");

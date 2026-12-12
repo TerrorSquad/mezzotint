@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The real window under Xvfb, drawn by lavapipe (Mesa's software Vulkan): opens the smoke fixture, takes four
-# screenshots into target/smoke/ (galleries, a gallery, the viewer, a spread and a strip, its details, quick-hide, the slideshow
+# screenshots into target/smoke/ (galleries, a gallery, its Make collages dialog (x-collage.png), the viewer, a spread and a strip, its details, quick-hide, the slideshow
 # with Ken Burns), downloads a gallery
 # from the local fake site on the Downloads screen (x-downloads.png), finds an organizer's galleries on the Find screen (x-find.png) and
 # checks the window's title, then downloads an album from a second fake site answering as Piwigo
@@ -183,6 +183,12 @@ xdotool mousemove "${card[@]}" click 1
 shot x-gallery.png 4
 name=$(xdotool getwindowname "$wid")
 [ "$name" = Mezzotint ] || { echo "xvfb: the window is named '$name', not Mezzotint" >&2; exit 1; }
+# Make collages… on the gallery, from the palette (so no coordinate moves with its More menu): the dialog with its
+# preview drawn (x-collage.png), then Esc closes it with nothing made
+palette "make collages"
+shot x-collage.png 4
+xdotool key Escape
+sleep 1
 xdotool mousemove "${tile[@]}" click 1
 shot x-viewer.png
 # M33: the pointer on the side arrow to the next picture (the first picture has none back), x-arrows.png

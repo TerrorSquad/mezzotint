@@ -134,6 +134,11 @@ pub fn now_ms() -> u64 {
 /// "Star 3 pictures", "Moved 1 gallery to the Trash", "Restore 12 pictures": the toast's words.
 #[must_use]
 pub fn describe(edit: &Edit) -> String {
+    // one edit, many pictures: the toast counts the collages made
+    if let Edit::Collage { pictures, .. } = edit {
+        let n = pictures.len();
+        return format!("Made {n} {}", if n == 1 { "collage" } else { "collages" });
+    }
     let (verb, noun) = match edit {
         Edit::Stars(v) if v.iter().all(|(_, _, on)| *on) => ("Star", "picture"),
         Edit::Stars(v) if v.iter().all(|(_, _, on)| !*on) => ("Unstar", "picture"),
@@ -179,6 +184,7 @@ pub fn describe(edit: &Edit) -> String {
         Edit::GalleryStars(_) => ("Starred", "gallery"),
         Edit::AddPictures { .. } => ("Added", "picture"),
         Edit::Imported { .. } => ("Imported", "gallery"),
+        Edit::Collage { .. } => ("Made", "collage"),
         // Restore all and its undo: the parts share a verb
         Edit::Batch(parts) => match parts.first() {
             Some(Edit::Restore(_) | Edit::RestoreGalleries(_)) => ("Restore", "item"),
