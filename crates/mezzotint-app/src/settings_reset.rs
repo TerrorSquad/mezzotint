@@ -5,7 +5,7 @@
 //!
 //! Only the page's own preferences: never a downloaded model, an imported theme, a key override, a gallery's own view,
 //! the passphrase, the jar or a site definition. Keyboard keeps its **Reset all keys**; Security, Backup and Sign-ins
-//! hold data rather than preferences, and Statistics and About hold none.
+//! hold data rather than preferences, and About holds none.
 
 use crate::app::MezzotintApp;
 use crate::background::DesktopPrefs;
@@ -158,12 +158,7 @@ pub fn copy(page: Category, from: &Values, to: &mut Values) {
             };
             to.start_screen = from.start_screen.clone();
         }
-        Category::Security
-        | Category::Backup
-        | Category::SignIns
-        | Category::Keyboard
-        | Category::Statistics
-        | Category::About => {}
+        Category::Security | Category::Backup | Category::SignIns | Category::Keyboard | Category::About => {}
     }
 }
 

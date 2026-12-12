@@ -85,6 +85,7 @@ fn sections_table() {
     assert_eq!(
         sections(&s),
         [
+            "nav.overview",
             "nav.downloads",
             "nav.sites",
             "nav.import",
@@ -537,6 +538,7 @@ fn sidebar_flow(cx: &mut TestAppContext) {
         view.read_with(cx, |a, _| sections(&a.prefs.sidebar)),
         [
             "nav.starred",
+            "nav.overview",
             "nav.duplicates",
             "nav.downloads",
             "nav.sites",
@@ -550,7 +552,7 @@ fn sidebar_flow(cx: &mut TestAppContext) {
     wait_saved(&data, cx, |p| {
         p["sidebar"]["hidden"] == json!(["nav.trash"])
             && p["sidebar"]["order"][0] == json!("nav.starred")
-            && p["sidebar"]["order"][1] == json!("nav.duplicates")
+            && p["sidebar"]["order"][2] == json!("nav.duplicates")
     });
 }
 
@@ -770,6 +772,7 @@ fn group_labels_follow_the_order() {
         group_labels(&default),
         Some(vec![
             None,
+            None,
             Some("Get"),
             None,
             None,
@@ -780,7 +783,7 @@ fn group_labels_follow_the_order() {
             None,
             None
         ]),
-        "Starred under Library, which is drawn over Galleries"
+        "Starred and Overview under Library, which is drawn over Galleries"
     );
     // Trash above Duplicates and Starred hidden: still whole groups
     assert_eq!(
@@ -1314,13 +1317,13 @@ fn back_and_you_are_here(cx: &mut TestAppContext) {
     go(&view, cx, Screen::Gallery("alpha".into()));
     assert!(current(cx, "nav-galleries"));
     assert!(!has(cx, "toolbar-back"), "a gallery's bar has no room for it");
-    // Statistics from the palette, away from Settings
+    // Library overview from the palette: a screen of its own, its sidebar row current, no Back
     go(&view, cx, Screen::Starred);
     cx.update(|window, cx| mezzotint_app::actions::run("library.statistics", window, cx));
     frames(cx);
-    assert_eq!(screen(&view, cx), Screen::Settings);
-    click(cx, "toolbar-back");
-    assert_eq!(screen(&view, cx), Screen::Starred);
+    assert_eq!(screen(&view, cx), Screen::Overview);
+    assert!(current(cx, "nav-overview"));
+    assert!(!has(cx, "toolbar-back"));
     // the rule editor goes back to the rules
     go(&view, cx, Screen::Rules);
     assert!(!has(cx, "toolbar-back"));

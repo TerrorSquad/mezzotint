@@ -318,9 +318,9 @@ fn rows() -> Vec<Row> {
                 "counts too"
             );
             let sites: Names = s
-                .by_site
+                .sources
                 .iter()
-                .map(|(s, _, _)| s.trim_end_matches(".org").to_string())
+                .filter_map(|s| Some(s.site.as_ref()?.trim_end_matches(".org").to_string()))
                 .collect();
             assert_eq!(sites, names, "sites too");
             assert_eq!(s.by_type, vec![("png".to_string(), 2 * n)], "types too");

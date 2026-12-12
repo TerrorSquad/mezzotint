@@ -210,7 +210,7 @@ fn diary_records_no_text(cx: &mut TestAppContext) {
         "import",
         "collection",
         "smart-folder",
-        "statistics",
+        "overview",
         "rules",
         "plugins",
         "site-editor",

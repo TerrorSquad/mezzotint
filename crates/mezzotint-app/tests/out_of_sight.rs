@@ -188,12 +188,12 @@ fn hide_and_reveal_flow(cx: &mut TestAppContext) {
     assert!(g.read_with(cx, |g, _| g.shown.is_empty()), "a search finds nothing");
     g.update_in(cx, GalleriesView::clear_search);
     view.update(cx, |a, cx| {
-        a.open_settings(mezzotint_app::settings::Category::Statistics, cx);
+        a.go(Screen::Overview, cx);
     });
     frames(cx);
     let stats = view.read_with(cx, |a, _| a.stats.clone()).unwrap();
     let count = stats.read_with(cx, |s, _| s.stats.as_ref().unwrap().as_ref().unwrap().galleries);
-    assert_eq!(count, 1, "Statistics count only what shows");
+    assert_eq!(count, 1, "Library overview counts only what shows");
     // the palette lists what the grid lists
     view.update_in(cx, MezzotintApp::toggle_palette);
     frames(cx);
@@ -556,7 +556,7 @@ fn late_and_looked_up_name_nothing(cx: &mut TestAppContext) {
 
     // Statistics: a read the view changed under is dropped
     view.update(cx, |a, cx| {
-        a.open_settings(mezzotint_app::settings::Category::Statistics, cx);
+        a.go(Screen::Overview, cx);
     });
     frames(cx);
     let stats = view.read_with(cx, |a, _| a.stats.clone()).unwrap();

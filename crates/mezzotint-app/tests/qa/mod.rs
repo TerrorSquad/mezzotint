@@ -52,6 +52,7 @@ fn needs(screen: &Screen) -> Needs {
         Screen::Galleries
         | Screen::Gallery(_)
         | Screen::Starred
+        | Screen::Overview
         | Screen::Play(_)
         | Screen::Search(_)
         | Screen::Downloads
@@ -76,6 +77,7 @@ fn library_routes() -> Vec<Screen> {
         Screen::Galleries,
         Screen::Gallery("alpha".into()),
         Screen::Starred,
+        Screen::Overview,
         Screen::Play(PlaySource::All),
         Screen::Search("alpha".into()),
         Screen::Downloads,

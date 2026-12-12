@@ -45,7 +45,7 @@ use crate::sites::EditSite;
 use crate::slideshow::SlidePrefs;
 use crate::smart_view::{self, SmartClosed, SmartDialog};
 use crate::startup::{self, DataDir, KEYCHAIN_URL, KEYCHAIN_USER};
-use crate::stats_screen::{OpenGallery, SearchSite, StatsView};
+use crate::stats_screen::{OpenGallery, SearchGalleries, StatsView};
 use crate::tag_editor::{TagAsk, TagEditor, TagTarget, TagsClosed, tag_query};
 use crate::trash_screen::TrashView;
 use crate::tray::{self, Tray, TrayState};
@@ -152,6 +152,8 @@ pub enum Screen {
     Galleries,
     Gallery(String),
     Starred,
+    /// Library overview: where the library came from, and its numbers (`stats_screen.rs`).
+    Overview,
     /// A mix of galleries to play (Play all, or picked galleries).
     Play(PlaySource),
     /// Every picture in the library a search matches (**Show pictures**), from its text.
@@ -235,8 +237,6 @@ pub struct MezzotintApp {
     /// The list (Galleries, Starred, a collection or smart folder) that `back_to`'s trail began on: its sidebar row
     /// stays the current one under the screens opened from it (`here`).
     from_root: Option<Screen>,
-    /// Statistics opened from the palette or a menu, away from Settings: where its **Back** goes.
-    settings_from: Option<Screen>,
     pub library: Option<Arc<OpenLibrary>>,
     pub prefs: Prefs,
     /// Quick-hide is on: the window shows only the cover.
@@ -435,7 +435,7 @@ pub struct MezzotintApp {
     log_for: Option<(String, String)>,
     show_log_watch: Option<Subscription>,
     trash_watch: Option<Subscription>,
-    /// Settings › Statistics' view, made when the page opens and let go (its read stopped) when it closes.
+    /// Library overview's view, made when the screen opens and let go (its read stopped) when it closes.
     pub stats: Option<Entity<StatsView>>,
     stats_watch: Vec<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
@@ -1269,7 +1269,6 @@ impl MezzotintApp {
             settings_category: settings::Category::default(),
             back_to: None,
             from_root: None,
-            settings_from: None,
             open_encrypt: Cell::new(false),
             system,
             last_input: cx.background_executor().now(),
@@ -2586,7 +2585,7 @@ impl MezzotintApp {
         Some(screens::plugin_running(&run.label, cx))
     }
 
-    /// Settings › Statistics' view while that page shows, made once the library is synced.
+    /// Library overview's view while it shows, made once the library is synced.
     fn stats_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.stats_shown() {
             self.stats_watch.clear();
@@ -2602,18 +2601,18 @@ impl MezzotintApp {
                 cx.subscribe(&view, |app, _, OpenGallery(name), cx| {
                     app.go(Screen::Gallery(name.clone()), cx);
                 }),
-                // the site's galleries, by the same search a person would type
-                cx.subscribe_in(&view, window, |app, _, SearchSite(site), window, cx| {
-                    app.search_galleries(&format!("site:{site}"), window, cx);
+                // a site's or a month's galleries, by the same search a person would type
+                cx.subscribe_in(&view, window, |app, _, SearchGalleries(query), window, cx| {
+                    app.search_galleries(query, window, cx);
                 }),
             ];
             self.stats = Some(view);
         }
     }
 
-    /// Settings is up at its Statistics page.
+    /// Library overview shows.
     fn stats_shown(&self) -> bool {
-        self.screen == Screen::Settings && settings::page(self) == settings::Category::Statistics
+        self.screen == Screen::Overview
     }
 
     /// The Rules screen while it shows, made once the library is synced; given the rules and the plugin actions on
@@ -3880,7 +3879,6 @@ impl MezzotintApp {
         if *to == self.screen {
             return;
         }
-        self.settings_from = None;
         let list = |s: &Screen| {
             matches!(
                 s,
@@ -3900,8 +3898,8 @@ impl MezzotintApp {
     }
 
     /// The screen above this one, where **Back** goes: Downloads over History, Log and Find, Sites over the
-    /// definition editor, Galleries over a collection or smart folder, the list a gallery's search came from, and
-    /// where Statistics was opened from. None on a top-level screen and in a gallery (its bar has no room; Esc and
+    /// definition editor, Galleries over a collection or smart folder, and the list a gallery's search came from.
+    /// None on a top-level screen and in a gallery (its bar has no room; Esc and
     /// the sidebar's highlighted row lead back).
     #[must_use]
     pub fn parent(&self) -> Option<Screen> {
@@ -3910,7 +3908,6 @@ impl MezzotintApp {
             Screen::SiteEditor(_) => Some(Screen::Sites),
             Screen::Collection(_) | Screen::SmartFolder(_) => Some(Screen::Galleries),
             Screen::Search(_) | Screen::Looks(_) => self.back_to.clone(),
-            Screen::Settings if settings::page(self) == settings::Category::Statistics => self.settings_from.clone(),
             _ => None,
         }
     }
@@ -4740,7 +4737,7 @@ impl MezzotintApp {
         }
     }
 
-    /// Galleries, searched by `query` (a Statistics site row).
+    /// Galleries, searched by `query` (a Library overview's site or month row).
     pub fn search_galleries(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.go(Screen::Galleries, cx);
         if let Some(grid) = &self.galleries {
@@ -7601,6 +7598,17 @@ impl MezzotintApp {
                 "nav.starred" => Some(
                     entry("nav-starred", "app.go_starred", "Starred", Screen::Starred, window, cx).into_any_element(),
                 ),
+                "nav.overview" => Some(
+                    entry(
+                        "nav-overview",
+                        "library.statistics",
+                        "Overview",
+                        Screen::Overview,
+                        window,
+                        cx,
+                    )
+                    .into_any_element(),
+                ),
                 "nav.downloads" => downloads.take().map(IntoElement::into_any_element),
                 "nav.sites" => Some(
                     crate::showme::anchor(
@@ -8075,11 +8083,7 @@ impl MezzotintApp {
                 app.go(Screen::Duplicates, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::ShowStatistics, _, cx| {
-                let from = app.screen.clone();
-                app.open_settings(settings::Category::Statistics, cx);
-                if from != Screen::Settings && app.screen == Screen::Settings {
-                    app.settings_from = Some(from);
-                }
+                app.go(Screen::Overview, cx);
             }))
             .on_action(Self::held(cx, |app, _: &actions::OpenRules, _, cx| {
                 app.go(Screen::Rules, cx);
@@ -9391,6 +9395,10 @@ impl MezzotintApp {
             },
             Screen::Settings => settings::render(self, window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
+            Screen::Overview => self
+                .stats
+                .clone()
+                .map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::History => match (history, &self.downloads_problem) {
                 (Some(view), _) => view.into_any_element(),
                 (None, Some(problem)) => screens::message(problem.clone()),

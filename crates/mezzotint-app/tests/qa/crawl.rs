@@ -1104,6 +1104,7 @@ pub(super) fn galleries_routes() -> Vec<Route> {
         route("galleries picking", picking_galleries),
         route("collection", |w| w.go(Screen::Collection("trips000".into()))),
         route("smart folder", |w| w.go(Screen::SmartFolder("smart000".into()))),
+        route("overview", |w| w.go(Screen::Overview)),
         route("trash", |w| w.go(Screen::Trash)),
         route("trash picked", trash_picked),
         route("duplicates", duplicates),
@@ -1312,7 +1313,7 @@ macro_rules! settings_route {
 pub(super) fn settings_routes() -> Vec<Route> {
     assert_eq!(
         mezzotint_app::settings::Category::ALL.len(),
-        14,
+        13,
         "a new Settings page needs its route"
     );
     vec![
@@ -1328,8 +1329,7 @@ pub(super) fn settings_routes() -> Vec<Route> {
         settings_route!("settings desktop", 9),
         settings_route!("settings keyboard", 10),
         settings_route!("settings customise", 11),
-        settings_route!("settings statistics", 12),
-        settings_route!("settings about", 13),
+        settings_route!("settings about", 12),
     ]
 }
 
@@ -1610,6 +1610,7 @@ fn routes_cover_every_screen() {
             Screen::Galleries => "galleries",
             Screen::Gallery(_) => "gallery",
             Screen::Starred => "starred",
+            Screen::Overview => "overview",
             Screen::Play(_) => "play",
             Screen::Search(_) => "search",
             Screen::Downloads => "downloads",
@@ -1643,6 +1644,7 @@ fn routes_cover_every_screen() {
         Screen::Galleries,
         Screen::Gallery(String::new()),
         Screen::Starred,
+        Screen::Overview,
         Screen::Play(PlaySource::All),
         Screen::Search(String::new()),
         Screen::Downloads,

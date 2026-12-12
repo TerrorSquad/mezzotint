@@ -867,7 +867,8 @@ table! {
     "smart.delete" => DeleteSmartFolder::default(), Everywhere, S, ["delete"], Some(IconName::Trash),
         "Delete", "Deletes a smart folder (the one the keyboard is on in the sidebar), not its galleries (it undoes).";
     "library.statistics" => ShowStatistics, Everywhere, None, [], Some(IconName::ChartPie),
-        "Statistics", "Shows the library's numbers in Settings: sizes, sites, the largest galleries and how it grew.";
+        "Library overview",
+        "Shows where the library came from, site by site, with its numbers, largest galleries and growth.";
     "rules.open" => OpenRules, Everywhere, None, [], Some(IconName::Repeat),
         "Rules", "Shows the rules that tag, rate, label or file galleries as they arrive.";
     "rules.new" => NewRule, Everywhere + dialog, None, [], Some(IconName::Plus),
@@ -1426,8 +1427,6 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
             "viewer.details",
             "viewer.fullscreen",
             "-",
-            "library.statistics",
-            "-",
             "app.zoom_in",
             "app.zoom_out",
             "app.zoom_reset",
@@ -1438,6 +1437,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
         &[
             "app.go_galleries",
             "app.go_starred",
+            "library.statistics",
             "app.go_downloads",
             "app.go_sites",
             "app.go_trash",

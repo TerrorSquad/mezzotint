@@ -97,7 +97,7 @@ const NOUN_OK: &[(&str, &str)] = &[
     ("Log", "a place"),
     ("Sites", "a place"),
     ("Duplicates", "a place"),
-    ("Statistics", "a place"),
+    ("Library overview", "a place"),
     ("Rules", "a place"),
     ("Plugins", "a place"),
     ("Plugin directory", "a place: the Plugins screen's tab"),
@@ -320,11 +320,17 @@ fn texts(cx: &mut TestAppContext) -> Vec<Text> {
             if matches!(c.kind, Kind::Anchor | Kind::Field) {
                 continue;
             }
-            // named by what they hold (a gallery's title, a picture's place), not copy of ours
+            // named by what they hold (a gallery's title, a picture's place, a site), not copy of ours
             let id = format!("{}", c.id);
-            if ["gallery-card", "picture-tile", "picture-star"]
-                .iter()
-                .any(|p| id.contains(p))
+            if [
+                "gallery-card",
+                "picture-tile",
+                "picture-star",
+                "stats-largest-",
+                "overview-site-",
+            ]
+            .iter()
+            .any(|p| id.contains(p))
             {
                 continue;
             }

@@ -209,6 +209,8 @@ pub fn drawn_width(saved: f32, window_rem: f32) -> f32 {
 /// a privacy state is never out of sight.
 pub const SECTIONS: &[&str] = &[
     "nav.starred",
+    // Library overview (2026-12-12): Statistics, out of Settings
+    "nav.overview",
     "nav.downloads",
     // its own screen since the review of 2026-12-11 (L1): a section of Downloads before
     "nav.sites",
@@ -280,12 +282,12 @@ pub fn sections(s: &SidebarPrefs) -> Vec<&'static str> {
     all_sections(s).into_iter().filter(|id| s.shows(id)).collect()
 }
 
-/// The small label a sidebar row is grouped under: Library (Galleries, Starred), Get (Downloads, Sites, Import), Tidy
+/// The small label a sidebar row is grouped under: Library (Galleries, Starred, Overview), Get (Downloads, Sites, Import), Tidy
 /// (Duplicates, Trash), Automate (Rules, Plugins). The lists below them have headings of their own.
 #[must_use]
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
-        "nav.starred" => Some("Library"),
+        "nav.starred" | "nav.overview" => Some("Library"),
         "nav.downloads" | "nav.sites" | "nav.import" => Some("Get"),
         "nav.duplicates" | "nav.trash" => Some("Tidy"),
         "nav.rules" | "nav.plugins" => Some("Automate"),
@@ -676,6 +678,7 @@ fn toolbars_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEl
 fn section_label(id: &str) -> &'static str {
     match id {
         "nav.starred" => "Starred",
+        "nav.overview" => "Overview",
         "nav.downloads" => "Downloads",
         "nav.sites" => "Sites",
         "nav.import" => "Import",

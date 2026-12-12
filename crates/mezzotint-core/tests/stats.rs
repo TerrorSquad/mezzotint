@@ -7,6 +7,7 @@ use mezzotint_core::edits::Edit;
 use mezzotint_core::labels::Rated;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::seen::SeenWriter;
+use mezzotint_core::stats::Source;
 use std::path::Path;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -59,6 +60,11 @@ fn stats_counts() {
         0,
     )
     .unwrap();
+    // alps's address is watched; example.com last worked at 5 ms
+    let sub = r#"[{"id":"s1","url":"https://example.com/a","kind":"gallery","everyHours":24,"nightOnly":false,
+        "paused":false,"createdAt":"2026-03-01T00:00:00Z"}]"#;
+    std::fs::write(dir.path().join("data/mezzotint/subscriptions.json"), sub).unwrap();
+    mezzotint_core::download::health::record(&lib, "example.com", Ok(()), 5).unwrap();
     let seen = SeenWriter::default();
     seen.gallery("alps");
     seen.gallery("gone");
@@ -69,10 +75,19 @@ fn stats_counts() {
     let c_bytes = c_json.len() as u64;
     assert_eq!((got.galleries, got.pictures), (3, 3));
     assert_eq!(got.bytes, a_bytes + 300 + c_bytes);
+    let site = |s: &Source| (s.site.clone(), s.galleries, s.bytes, s.watched, s.last);
     assert_eq!(
-        got.by_site,
-        vec![("example.com".into(), 1, a_bytes), ("other.org".into(), 1, c_bytes)]
+        got.sources.iter().map(site).collect::<Vec<_>>(),
+        vec![
+            (Some("example.com".into()), 1, a_bytes, 1, Some(date("2026-03-02"))),
+            (Some("other.org".into()), 1, c_bytes, 0, None),
+            (None, 1, 300, 0, None),
+        ],
+        "most galleries first (then bytes), Imported (beach, no address) last"
     );
+    assert_eq!(got.sources[0].health.as_ref().and_then(|h| h.ok), Some(5));
+    assert_eq!(got.sources[1].health, None, "other.org never tried");
+    assert_eq!(got.more_sites, (0, 0, 0));
     assert_eq!(
         got.largest,
         vec![
