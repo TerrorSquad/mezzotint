@@ -574,6 +574,11 @@ const WINDOW_FILTERS: &[(&str, &str)] = &[
         "collections.rs:collections",
         "the source of Edit::Collections; a collection's galleries show through the filtered grid",
     ),
+    (
+        "collage/mod.rs:read_recipe",
+        "a collage's source is named only when the filtered `galleries()` lists it, else \"Made from a hidden \
+         gallery\" (`collage_view::made_from`, `hidden_source_banner_says_hidden`); the rebuild file reads it too",
+    ),
 ];
 /// A plugin's listings (ADR 0023) and a rule's matches (ADR 0025, the same view): filtered like the window's, but
 /// never revealed (`plugin_listings_never_reveal`, rules' `hidden_gallery_never_matched`).
