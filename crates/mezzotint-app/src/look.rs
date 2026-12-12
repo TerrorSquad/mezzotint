@@ -463,13 +463,14 @@ pub fn field_border(border: Rgba, surfaces: &[Rgba], toward: Rgba) -> Rgba {
 }
 
 /// The keyboard focus's 1 px line: the accent `fill` moved toward `toward` (the theme's text colour) in 5 % steps until
-/// it holds 3:1 on every one of `surfaces` and on `edge`, a field's edge as drawn. gpui-kit shows a bordered control's
-/// focus by turning its edge to the ring colour, so the ring has to stand 3:1 apart from that edge, not only from the
-/// page (WCAG 1.4.11, `focus_visible`): a mid-tone accent beside a 3:1 field edge (ADR 0028) does not, and goes a
-/// deeper shade in light, a paler one in dark. An accent that already holds (Graphite) is left as it is.
+/// it holds 3:1 on every one of `surfaces` and `edges`. gpui-kit shows a bordered control's focus by turning its edge
+/// to the ring colour, so the ring has to stand 3:1 apart from what that edge showed before, not only from the page
+/// (WCAG 1.4.11, `focus_visible`): a field's edge as drawn, and an off switch's track, which shows through the
+/// track's clear edge. A mid-tone accent beside a 3:1 field edge (ADR 0028) does not, and goes a deeper shade in
+/// light, a paler one in dark. An accent that already holds (Graphite) is left as it is.
 #[must_use]
-pub fn focus_line(fill: Rgba, edge: Rgba, surfaces: &[Rgba], toward: Rgba) -> Rgba {
-    let against: Vec<Rgba> = surfaces.iter().copied().chain([edge]).collect();
+pub fn focus_line(fill: Rgba, edges: &[Rgba], surfaces: &[Rgba], toward: Rgba) -> Rgba {
+    let against: Vec<Rgba> = surfaces.iter().chain(edges).copied().collect();
     field_border(fill, &against, toward)
 }
 
@@ -759,8 +760,16 @@ pub fn apply(look: Look, system: WindowAppearance, cx: &mut App) {
         // a field's edge holds 3:1 on every surface a field sits on, whatever theme was imported (ADR 0028)
         let surfaces = [t.background, t.secondary, t.popover, t.muted].map(Hsla::to_rgb);
         t.input = field_border(t.input.to_rgb(), &surfaces, t.foreground.to_rgb()).into();
-        // the focus line, set above in the accent, stands 3:1 apart from that edge too (`focus_line`)
-        t.ring = focus_line(fill.to_rgb(), t.input.to_rgb(), &surfaces, t.foreground.to_rgb()).into();
+        // the focus line, set above in the accent, stands 3:1 apart from that edge and an off switch's track too
+        // (`focus_line`); a see-through track as it lands on the page
+        let track = t.background.blend(t.switch).to_rgb();
+        t.ring = focus_line(
+            fill.to_rgb(),
+            &[t.input.to_rgb(), track],
+            &surfaces,
+            t.foreground.to_rgb(),
+        )
+        .into();
         // set every time, so going back to the system font undoes a family set before (gpui-kit then names the
         // installed family the system font lands on)
         t.font_family = font;
@@ -1106,22 +1115,26 @@ mod tests {
         }
     }
 
-    /// Every accent's focus line, in both own themes, holds 3:1 on the field edge it replaces and on every surface, and
-    /// keeps the accent's hue: Blue's deepens in light and pales in dark, Graphite's light one holds already.
+    /// Every accent's focus line, in both own themes, holds 3:1 on the field edge and the off switch track it replaces
+    /// and on every surface, and keeps the accent's hue: Blue's deepens in light and pales in dark, Graphite's light
+    /// one holds already.
     #[test]
     fn focus_line_shows_on_field_edges() {
         use super::{Accent, accent, contrast, focus_line};
         let hex = |v: u32| rgb(v);
-        for (mode, edge, surfaces, text) in [
+        // (mode, the field edge, the off switch track, the surfaces, the text)
+        for (mode, edge, track, surfaces, text) in [
             (
                 ThemeMode::Light,
                 0x8a8a93,
+                0x8d8d90,
                 [0xffffff, 0xffffff, 0xffffff, 0xf4f4f5],
                 0x18181b,
             ),
             (
                 ThemeMode::Dark,
                 0x76767f,
+                0x7c7c85,
                 [0x18181b, 0x222226, 0x2c2c31, 0x26262b],
                 0xececf1,
             ),
@@ -1129,14 +1142,20 @@ mod tests {
             let surfaces = surfaces.map(hex);
             for a in Accent::ALL {
                 let fill = accent(a, mode).0.to_rgb();
-                let line = focus_line(fill, hex(edge), &surfaces, hex(text));
+                let line = focus_line(fill, &[hex(edge), hex(track)], &surfaces, hex(text));
                 assert!(contrast(line, hex(edge)) >= 3., "{a:?} {mode:?} on the field edge");
+                assert!(
+                    contrast(line, hex(track)) >= 3.,
+                    "{a:?} {mode:?} on an off switch's track"
+                );
                 for s in surfaces {
                     assert!(contrast(line, s) >= 3., "{a:?} {mode:?} on {s:?}");
                 }
+                // dark leaves little room: 3:1 above an off track that is itself 3:1 above the popover is within a
+                // step of the text's own lightness, so this only says it isn't the text
                 if a != Accent::Graphite {
                     assert!(
-                        contrast(line, hex(text)) > 1.2,
+                        contrast(line, hex(text)) > 1.1,
                         "{a:?} {mode:?}: a shade of the accent, not the text"
                     );
                 }
@@ -1144,7 +1163,10 @@ mod tests {
         }
         let graphite = accent(Accent::Graphite, ThemeMode::Light).0.to_rgb();
         let surfaces = [0xffffff, 0xf4f4f5].map(hex);
-        assert_eq!(focus_line(graphite, hex(0x8a8a93), &surfaces, hex(0x18181b)), graphite);
+        assert_eq!(
+            focus_line(graphite, &[hex(0x8a8a93)], &surfaces, hex(0x18181b)),
+            graphite
+        );
     }
 
     /// The thumbnail follows the card's drawn width: two stretched columns get taller thumbnails than the table's.

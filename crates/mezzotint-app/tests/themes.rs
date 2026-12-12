@@ -1015,8 +1015,8 @@ fn glow_contrast() {
         for accent in Accent::ALL {
             let (fill, _) = look::accent(accent, *mode);
             // a dialog's title on the band across its top
-            let band = tint(get("popover.background"), fill, BAND);
-            let r = look::contrast(get("popover.foreground").to_rgb(), band.to_rgb());
+            let banded = tint(get("popover.background"), fill, BAND);
+            let r = look::contrast(get("popover.foreground").to_rgb(), banded.to_rgb());
             if r < TEXT_CONTRAST {
                 bad.push(format!("{name} {accent:?} a dialog's title on its band: {r:.2}"));
             }

@@ -221,7 +221,7 @@ fn accent_applies(cx: &mut TestAppContext) {
             // the focus line is the accent, deepened until it stands 3:1 apart from a field's edge (`focus_line`)
             let line = look::focus_line(
                 rgb(want),
-                theme.input.to_rgb(),
+                &[theme.input.to_rgb(), theme.background.blend(theme.switch).to_rgb()],
                 &[theme.background, theme.secondary, theme.popover, theme.muted].map(Hsla::to_rgb),
                 theme.foreground.to_rgb(),
             );
