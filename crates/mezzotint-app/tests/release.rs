@@ -1,5 +1,5 @@
 //! The release's own files (ADR 0026): release.yml stays dist's output, and the Homebrew cask names exactly the zips
-//! tools/macos-release.sh uploads.
+//! tools/macos-release.sh uploads, from Release extras' macos job.
 
 use std::path::Path;
 
@@ -22,7 +22,7 @@ fn release_yml_generated() {
 }
 
 /// The cask's address is the Apple-silicon zip (no Intel build since 0.5.0, ADR 0026) tools/macos-release.sh makes and uploads, and the binaries it links
-/// are the two the script puts in the bundle. CI builds no macOS: release.yml and release-extras.yml name none.
+/// are the two the script puts in the bundle. dist's release.yml builds no macOS; Release extras' macos job runs the script.
 #[test]
 fn cask_names_release_files() {
     let cask = repo_file("packaging/homebrew/mezzotint.rb.in");
@@ -44,7 +44,30 @@ fn cask_names_release_files() {
     }
     // Release extras writes the macOS row itself when the script ran first: the same zip name
     assert!(repo_file(".github/workflows/release-extras.yml").contains("Mezzotint-$VERSION-macos-aarch64.zip"));
-    for ci in [".github/workflows/release.yml", ".github/workflows/release-extras.yml"] {
-        assert!(!repo_file(ci).contains("apple-darwin"), "{ci} builds macOS");
-    }
+    assert!(
+        !repo_file(".github/workflows/release.yml").contains("apple-darwin"),
+        "dist builds macOS"
+    );
+}
+
+/// Release extras builds the macOS app through the script by hand runs (one code path) on Apple silicon, attests its
+/// zip, writes the notes only after it, and the script pushes the cask with TAP_TOKEN, failing only there without it.
+#[test]
+fn release_extras_builds_macos() {
+    let yml = repo_file(".github/workflows/release-extras.yml");
+    let script = repo_file("tools/macos-release.sh");
+    assert!(yml.contains("runs-on: macos-15"));
+    assert!(yml.contains("run: tools/macos-release.sh \"$TAG\""));
+    assert!(yml.contains("TAP_TOKEN: ${{ secrets.TAP_TOKEN }}"));
+    assert!(yml.contains("subject-path: target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip"));
+    assert!(
+        yml.contains("needs: [tag, appimage, macos]"),
+        "the notes wait for the macos job"
+    );
+    let at = |needle: &str| script.find(needle).unwrap_or_else(|| panic!("{needle}"));
+    assert!(at("gh release upload") < at("gh release edit"));
+    assert!(
+        at("gh release edit") < at("no TAP_TOKEN secret"),
+        "a missing token fails after the uploads"
+    );
 }

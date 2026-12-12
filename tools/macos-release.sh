@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The macOS half of a release, run by hand on a Mac once the Release workflow has published the tag (CI builds only
-# Linux, to spare macOS minutes): builds Mezzotint for Apple silicon from the tag (no Intel build since 0.5.0: ADR 0026,
-# amended 2026-12-10), packs Mezzotint.app (signed ad hoc), uploads Mezzotint-<version>-macos-aarch64.zip and its .sha256 to the release,
-# adds the macOS rows to the release notes and pushes the filled cask to TerrorSquad/homebrew-tap.
+# The macOS half of a release, once the Release workflow has published the tag: builds Mezzotint for Apple silicon
+# from the tag (no Intel build since 0.5.0: ADR 0026, amended 2026-12-10), packs Mezzotint.app (signed ad hoc), uploads
+# Mezzotint-<version>-macos-aarch64.zip and its .sha256 to the release, adds the macOS rows to the release notes and
+# pushes the filled cask to TerrorSquad/homebrew-tap.
 #   tools/macos-release.sh v1.2.3
-# Needs: rustup, gh (signed in, write access here), git with push access to the tap. Builds in a clean worktree of
-# the tag under target/macos-release/, so the checkout you work in is left alone.
+# Release extras' macos job runs it on GitHub's macos-15 runner (ADR 0026, amended 2026-12-12); by hand on a Mac it is
+# the fallback. Needs: rustup, gh (signed in, write access here) and push access to the tap: with TAP_TOKEN set (CI's
+# secret, a token that may write to homebrew-tap only) over HTTPS, else git's own SSH access. Builds in a clean
+# worktree of the tag under target/macos-release/, so the checkout it runs from is left alone.
 set -euo pipefail
 tag=${1:?usage: tools/macos-release.sh v1.2.3}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "macos-release: '$tag' isn't a release tag" >&2; exit 2; }
@@ -70,7 +72,25 @@ fi
 
 # the cask, from this checkout's template (packaging, not the build: a fix to it reaches an existing tag)
 sha() { cut -d' ' -f1 "$work/out/Mezzotint-$version-macos-$1.zip.sha256"; }
-git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
+if [ -n "${TAP_TOKEN:-}" ]; then
+  # the helper reads the token from the environment when git asks, so it is never in an argument or .git/config
+  # shellcheck disable=SC2016
+  helper='!f() { echo username=x-access-token; echo "password=$TAP_TOKEN"; }; f'
+  git -c credential.helper="$helper" clone -q https://github.com/TerrorSquad/homebrew-tap.git "$work/tap"
+  git -C "$work/tap" config credential.helper "$helper"
+  if ! git -C "$work/tap" config user.email >/dev/null; then # a fresh runner has no identity
+    git -C "$work/tap" config user.name "github-actions[bot]"
+    git -C "$work/tap" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  fi
+elif [ "${GITHUB_ACTIONS:-}" = true ]; then
+  echo "macos-release: the zip and notes are on the release, but the cask can't be pushed: no TAP_TOKEN secret." >&2
+  echo "Add one (a fine-grained token with Contents read and write on TerrorSquad/homebrew-tap only):" >&2
+  echo "  gh secret set TAP_TOKEN -R $repo" >&2
+  echo "then run Release extras again with $tag." >&2
+  exit 1
+else
+  git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
+fi
 mkdir -p "$work/tap/Casks"
 sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" \
   "$root/packaging/homebrew/mezzotint.rb.in" >"$work/tap/Casks/mezzotint.rb"
