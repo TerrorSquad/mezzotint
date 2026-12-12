@@ -881,7 +881,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   from the tag with the pinned Rust, packs the `Mezzotint.app` zip (the bundle from `--install-app
   --to`, the CLI added, signed ad hoc), uploads it with its `.sha256` (the job attests it), adds the macOS row to the notes (either order:
   Release extras writes that row itself when the zip is already there) and pushes the filled cask to the tap, with
-  the `TAP_TOKEN` secret in CI (else it fails there, after the uploads) or the owner's own git access by hand
+  the `TAP_DEPLOY_KEY` secret (the tap's write deploy key, over SSH with GitHub's pinned host key) in CI (else it fails there, after the uploads) or the owner's own git access by hand
   (`cask_names_release_files`, `release_extras_builds_macos`). Release builds use
   the Rust `mise.toml` pins (`.github/build-setup.yml`), never the runner image's. release-please bumps the metainfo's release (`extra-files`). macOS
   stays unsigned: the cask's caveat and the README say Open Anyway in Privacy & Security, or `xattr -dr

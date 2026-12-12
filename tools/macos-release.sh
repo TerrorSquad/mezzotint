@@ -5,8 +5,8 @@
 # pushes the filled cask to TerrorSquad/homebrew-tap.
 #   tools/macos-release.sh v1.2.3
 # Release extras' macos job runs it on GitHub's macos-15 runner (ADR 0026, amended 2026-12-12); by hand on a Mac it is
-# the fallback. Needs: rustup, gh (signed in, write access here) and push access to the tap: with TAP_TOKEN set (CI's
-# secret, a token that may write to homebrew-tap only) over HTTPS, else git's own SSH access. Builds in a clean
+# the fallback. Needs: rustup, gh (signed in, write access here) and push access to the tap: with TAP_DEPLOY_KEY set (CI's
+# secret, the private half of homebrew-tap's write deploy key), else git's own SSH access. Builds in a clean
 # worktree of the tag under target/macos-release/, so the checkout it runs from is left alone.
 set -euo pipefail
 tag=${1:?usage: tools/macos-release.sh v1.2.3}
@@ -72,24 +72,26 @@ fi
 
 # the cask, from this checkout's template (packaging, not the build: a fix to it reaches an existing tag)
 sha() { cut -d' ' -f1 "$work/out/Mezzotint-$version-macos-$1.zip.sha256"; }
-if [ -n "${TAP_TOKEN:-}" ]; then
-  # the helper reads the token from the environment when git asks, so it is never in an argument or .git/config
-  # shellcheck disable=SC2016
-  helper='!f() { echo username=x-access-token; echo "password=$TAP_TOKEN"; }; f'
-  git -c credential.helper="$helper" clone -q https://github.com/TerrorSquad/homebrew-tap.git "$work/tap"
-  git -C "$work/tap" config credential.helper "$helper"
-  if ! git -C "$work/tap" config user.email >/dev/null; then # a fresh runner has no identity
-    git -C "$work/tap" config user.name "github-actions[bot]"
-    git -C "$work/tap" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  fi
+tap=git@github.com:TerrorSquad/homebrew-tap.git
+if [ -n "${TAP_DEPLOY_KEY:-}" ]; then
+  # CI: the tap's write deploy key, in a 0600 file only for this push, and only GitHub's published ed25519 host key
+  # (docs.github.com, "GitHub's SSH key fingerprints") trusted
+  sshdir=$(mktemp -d)
+  trap 'rm -rf "$sshdir"; git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true' EXIT
+  (umask 077 && printf '%s\n' "$TAP_DEPLOY_KEY" >"$sshdir/key")
+  echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >"$sshdir/known_hosts"
+  export GIT_SSH_COMMAND="ssh -i $sshdir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$sshdir/known_hosts"
 elif [ "${GITHUB_ACTIONS:-}" = true ]; then
-  echo "macos-release: the zip and notes are on the release, but the cask can't be pushed: no TAP_TOKEN secret." >&2
-  echo "Add one (a fine-grained token with Contents read and write on TerrorSquad/homebrew-tap only):" >&2
-  echo "  gh secret set TAP_TOKEN -R $repo" >&2
+  echo "macos-release: the zip and notes are on the release, but the cask can't be pushed: no TAP_DEPLOY_KEY secret." >&2
+  echo "Add the private half of homebrew-tap's write deploy key:" >&2
+  echo "  gh secret set TAP_DEPLOY_KEY -R $repo < <key file>" >&2
   echo "then run Release extras again with $tag." >&2
   exit 1
-else
-  git clone -q git@github.com:TerrorSquad/homebrew-tap.git "$work/tap"
+fi
+git clone -q "$tap" "$work/tap"
+if ! git -C "$work/tap" config user.email >/dev/null; then # a fresh runner has no identity
+  git -C "$work/tap" config user.name "github-actions[bot]"
+  git -C "$work/tap" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 fi
 mkdir -p "$work/tap/Casks"
 sed -e '/^#/d' -e "s/@VERSION@/$version/" -e "s/@SHA256_AARCH64@/$(sha aarch64)/" \

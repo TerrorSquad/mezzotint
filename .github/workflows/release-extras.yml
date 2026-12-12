@@ -84,7 +84,7 @@ jobs:
   # The macOS app: tools/macos-release.sh, the same path as by hand on a Mac, from this ref's script and cask template
   # (so a fix to either reaches an existing tag) building the tag in its own worktree. Rerunnable: --clobber uploads,
   # the notes row only once, the cask committed only when it changed. It fails at the cask, after the uploads, when
-  # the TAP_TOKEN secret is missing.
+  # the TAP_DEPLOY_KEY secret is missing.
   macos:
     needs: tag
     if: needs.tag.outputs.tag != ''
@@ -104,9 +104,9 @@ jobs:
           persist-credentials: false
       - name: Build, upload and push the cask
         env:
-          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
         run: tools/macos-release.sh "$TAG"
-      # after the script, so a missing TAP_TOKEN still attests the zip it uploaded
+      # after the script, so a missing TAP_DEPLOY_KEY still attests the zip it uploaded
       - uses: actions/attest@v4
         if: ${{ !cancelled() && hashFiles('target/macos-release/*/out/*.zip') != '' }}
         with:

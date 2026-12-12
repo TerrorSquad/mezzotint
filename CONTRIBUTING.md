@@ -56,7 +56,7 @@ Every workflow starts only by hand. A release: run **Release Please** (Actions),
 run it again; that run tags the version and starts `release.yml`, in which
 [dist](https://opensource.axo.dev/cargo-dist/) builds the Linux archive with its sums, the SBOM and attestations.
 Once that release is out, run Release extras by hand (Actions, with the tag): `release-extras.yml` adds the AppImage, the macOS app (built on a macOS runner by `tools/macos-release.sh`,
-which uploads its zip and pushes the cask to the Homebrew tap with the `TAP_TOKEN` secret) and the release notes.
+which uploads its zip and pushes the cask to the Homebrew tap with the `TAP_DEPLOY_KEY` deploy key) and the release notes.
 If that job can't run, `tools/macos-release.sh <tag>` does the same by hand on a Mac. `release.yml` is generated from `dist-workspace.toml`: run `dist generate` after changing
 it (`mise run check` runs `tools/check-dist.sh`, which fails when they disagree).
 

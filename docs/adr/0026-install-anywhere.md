@@ -11,8 +11,10 @@
   gains a `macos` job on `macos-15` (Apple silicon), started by the same hand dispatch with the tag. It runs
   `tools/macos-release.sh`, the script the owner ran, so CI and a Mac share one code path and the script stays the
   fallback by hand. The job attests the zip like the AppImage (a zip made by hand still has none). The cask is pushed
-  to `TerrorSquad/homebrew-tap` over HTTPS with the `TAP_TOKEN` secret, a fine-grained token with Contents write on
-  that repository only; without it the job fails at the cask, after the zip and the notes. The notes job waits for
+  to `TerrorSquad/homebrew-tap` over SSH with a write deploy key on that repository only (the 2026-12-09 amendment
+  removed the earlier one), its private half the `TAP_DEPLOY_KEY` secret, written to a 0600 file in a temporary
+  folder for the push and removed after, with only GitHub's published ed25519 host key trusted; without it the job
+  fails at the cask, after the zip and the notes. The notes job waits for
   the `macos` job (finished or failed) so the two never write the release notes at once.
 
 ## Amended 2026-12-09

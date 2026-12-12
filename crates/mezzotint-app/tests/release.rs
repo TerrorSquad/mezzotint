@@ -51,23 +51,29 @@ fn cask_names_release_files() {
 }
 
 /// Release extras builds the macOS app through the script by hand runs (one code path) on Apple silicon, attests its
-/// zip, writes the notes only after it, and the script pushes the cask with TAP_TOKEN, failing only there without it.
+/// zip, writes the notes only after it, and the script pushes the cask with the TAP_DEPLOY_KEY deploy key, failing
+/// only there without it.
 #[test]
 fn release_extras_builds_macos() {
     let yml = repo_file(".github/workflows/release-extras.yml");
     let script = repo_file("tools/macos-release.sh");
     assert!(yml.contains("runs-on: macos-15"));
     assert!(yml.contains("run: tools/macos-release.sh \"$TAG\""));
-    assert!(yml.contains("TAP_TOKEN: ${{ secrets.TAP_TOKEN }}"));
+    assert!(yml.contains("TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}"));
     assert!(yml.contains("subject-path: target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip"));
     assert!(
         yml.contains("needs: [tag, appimage, macos]"),
         "the notes wait for the macos job"
     );
+    assert!(
+        script.contains("StrictHostKeyChecking=yes"),
+        "only GitHub's pinned host key"
+    );
+    assert!(script.contains("AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"));
     let at = |needle: &str| script.find(needle).unwrap_or_else(|| panic!("{needle}"));
     assert!(at("gh release upload") < at("gh release edit"));
     assert!(
-        at("gh release edit") < at("no TAP_TOKEN secret"),
+        at("gh release edit") < at("no TAP_DEPLOY_KEY secret"),
         "a missing token fails after the uploads"
     );
 }
