@@ -12,9 +12,7 @@
 * **collage:** the collage edit, its recipe and the rebuild file ([d7652c0](https://github.com/TerrorSquad/mezzotint/commit/d7652c0b57a317c12240c288caf2a6b0ef805375))
 * **collage:** the Make collages dialog ([b482d15](https://github.com/TerrorSquad/mezzotint/commit/b482d152d4daf654f04b0afc693c67ba699bf7e7))
 * **collage:** the recipe ([92b6cdf](https://github.com/TerrorSquad/mezzotint/commit/92b6cdf6ccedfd4d1690206012c6f32b003ce315))
-* **look:** a warmer look by default, and a Flat look switch ([75ee2ef](https://github.com/TerrorSquad/mezzotint/commit/75ee2eff7bd6ef541fd5786996bf49cc58a39991))
 * **look:** a warmer look by default, and a Flat look switch ([0f78441](https://github.com/TerrorSquad/mezzotint/commit/0f78441bbc48dddb570d9722b947b8e7384d4020))
-* **overview:** Library overview, where the library came from ([52655d0](https://github.com/TerrorSquad/mezzotint/commit/52655d09d93d7aef58da7d0a5b3957fb9e198703))
 * **overview:** Library overview, where the library came from ([79b3b9e](https://github.com/TerrorSquad/mezzotint/commit/79b3b9e56c5115702a8ba70229f046aecb9f5b0e))
 
 
@@ -27,7 +25,6 @@
 
 ### Performance Improvements
 
-* **looks:** tract's matrix maths on a small thread pool ([ae834ea](https://github.com/TerrorSquad/mezzotint/commit/ae834ea29d3a12010aa98d70324149907a03a0df))
 * **looks:** tract's matrix maths on a small thread pool ([89797bf](https://github.com/TerrorSquad/mezzotint/commit/89797bfec97d834d5a0e36aacb396fb2e250c94f))
 
 ## [0.8.0](https://github.com/TerrorSquad/mezzotint/compare/v0.7.0...v0.8.0) (2026-12-12)
