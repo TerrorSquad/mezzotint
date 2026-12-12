@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.9.0](https://github.com/TerrorSquad/mezzotint/compare/v0.8.0...v0.9.0) (2026-12-12)
+
+
+### Features
+
+* **collage:** draw a collage ([40d077d](https://github.com/TerrorSquad/mezzotint/commit/40d077dc1a904be81a4dfa0df5e337d87a7b29c2))
+* **collage:** make collages and make them again ([bb8de2e](https://github.com/TerrorSquad/mezzotint/commit/bb8de2e3a5c8ec314c3d69be4bdaf8786e0b7bf3))
+* **collage:** make collages of a gallery's pictures ([735c915](https://github.com/TerrorSquad/mezzotint/commit/735c915619c9ea65e0d51a2cb10f56575c5d05f2))
+* **collage:** seeded layouts ([13cfafe](https://github.com/TerrorSquad/mezzotint/commit/13cfafeb92c8fa2576a51abe04ebfccd011917ec))
+* **collage:** the collage edit, its recipe and the rebuild file ([d7652c0](https://github.com/TerrorSquad/mezzotint/commit/d7652c0b57a317c12240c288caf2a6b0ef805375))
+* **collage:** the Make collages dialog ([b482d15](https://github.com/TerrorSquad/mezzotint/commit/b482d152d4daf654f04b0afc693c67ba699bf7e7))
+* **collage:** the recipe ([92b6cdf](https://github.com/TerrorSquad/mezzotint/commit/92b6cdf6ccedfd4d1690206012c6f32b003ce315))
+* **look:** a warmer look by default, and a Flat look switch ([75ee2ef](https://github.com/TerrorSquad/mezzotint/commit/75ee2eff7bd6ef541fd5786996bf49cc58a39991))
+* **look:** a warmer look by default, and a Flat look switch ([0f78441](https://github.com/TerrorSquad/mezzotint/commit/0f78441bbc48dddb570d9722b947b8e7384d4020))
+* **overview:** Library overview, where the library came from ([52655d0](https://github.com/TerrorSquad/mezzotint/commit/52655d09d93d7aef58da7d0a5b3957fb9e198703))
+* **overview:** Library overview, where the library came from ([79b3b9e](https://github.com/TerrorSquad/mezzotint/commit/79b3b9e56c5115702a8ba70229f046aecb9f5b0e))
+
+
+### Bug Fixes
+
+* **chrome:** a toolbar's count shows whole or not at all ([1969a4d](https://github.com/TerrorSquad/mezzotint/commit/1969a4ddaf5f5eef1defe84f0d44e9b8386d4bd9))
+* **download:** a download removed mid-run stays Removed on the history ([5779b2d](https://github.com/TerrorSquad/mezzotint/commit/5779b2d18c32a60f20d6829df8e8cfd1943f3578))
+* **look:** the focus line stands 3:1 apart from an off switch's track ([a79ab63](https://github.com/TerrorSquad/mezzotint/commit/a79ab63e6261e5a9d6e16703ddde1a62464e5325))
+
+
+### Performance Improvements
+
+* **looks:** tract's matrix maths on a small thread pool ([ae834ea](https://github.com/TerrorSquad/mezzotint/commit/ae834ea29d3a12010aa98d70324149907a03a0df))
+* **looks:** tract's matrix maths on a small thread pool ([89797bf](https://github.com/TerrorSquad/mezzotint/commit/89797bfec97d834d5a0e36aacb396fb2e250c94f))
+
 ## [0.8.0](https://github.com/TerrorSquad/mezzotint/compare/v0.7.0...v0.8.0) (2026-12-12)
 
 
