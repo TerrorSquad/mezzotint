@@ -59,10 +59,10 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, FocusHandle, FontWeight, InteractiveElement as _,
-    IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, PathPromptOptions, Render,
-    RenderImage, Role, ScrollEvent, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Task, TestSupportExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowOptions, anchored, canvas,
+    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, PathPromptOptions, Render, RenderImage, Role,
+    ScrollEvent, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    TestSupportExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowOptions, anchored, canvas,
     deferred, div, px, rems,
 };
 use mezzotint_core::download::Stop;
@@ -7527,15 +7527,9 @@ impl MezzotintApp {
     #[allow(clippy::too_many_lines)] // one row per screen, in order
     fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (active, hover, bg, edge, ring) = (
-            theme.list_active,
-            theme.sidebar_accent,
-            theme.sidebar,
-            theme.sidebar_border,
-            theme.ring,
-        );
+        let (hover, bg, edge, ring) = (theme.sidebar_accent, theme.sidebar, theme.sidebar_border, theme.ring);
         let height = look::current(cx).metrics().nav_row;
-        // the libadwaita navigation row: icon and label, a neutral fill on the current one, a tint on hover
+        // the libadwaita navigation row: icon and label, the current one filled (`warmth::nav_row`), a tint on hover
         // each row is a tab stop that Enter and Space click, ringed in the accent while it has the keyboard
         // a click runs the row's registry action, the same path as its key
         let entry = |id: &'static str,
@@ -7567,8 +7561,7 @@ impl MezzotintApp {
                 .px_2()
                 .h(height)
                 .rounded(chrome::NAV_RADIUS)
-                .when(current, |d| d.bg(active).font_weight(FontWeight::MEDIUM))
-                .when(!current, |d| d.hover(move |s| s.bg(hover)))
+                .map(|d| crate::warmth::nav_row(d, current, bg, cx))
                 .on_click(move |_, window, cx| window.dispatch_action((def.make)(), cx))
                 .children(def.icon.map(Icon::from))
                 .child(div().flex_1().child(label))

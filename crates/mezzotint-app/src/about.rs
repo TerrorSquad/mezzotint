@@ -520,10 +520,7 @@ pub fn dialog(
                 .flex()
                 .flex_col()
                 .gap_3()
-                .rounded(theme.radius_lg)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(chrome::section_title(shown.title()))
                 .child(
                     div()

@@ -137,6 +137,31 @@ fn blur_switch_matches_prefs(cx: &mut TestAppContext) {
     }
 }
 
+/// **Flat look** is off by default (the warmer look), and its switch sets the look in force at once and saves it.
+#[gpui_kit::test]
+fn flat_look_switch(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    assert!(!cx.update(|_, cx| look::current(cx).flat), "warm by default");
+    for on in [true, false] {
+        common::settings_into_view(cx, "flat-look-toggle");
+        click(cx, "flat-look-toggle");
+        frames(cx);
+        assert_eq!(view.read_with(cx, |app, _| app.prefs.appearance.flat), on);
+        assert_eq!(
+            cx.update(|_, cx| look::current(cx).flat),
+            on,
+            "the look in force follows"
+        );
+        assert_eq!(
+            cx.update(|window, _| window.find("flat-look-toggle").checked()),
+            Some(on)
+        );
+        wait_for_prefs(&data, cx, |p| p.appearance.flat == on);
+    }
+}
+
 #[gpui_kit::test]
 fn hide_key_segmented(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();

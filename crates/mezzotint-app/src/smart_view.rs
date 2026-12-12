@@ -18,9 +18,9 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, EventEmitter, FocusHandle, FontWeight, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, Window, div, rems,
+    AnyElement, AppContext as _, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, TestSupportExt as _, Window, div, rems,
 };
 use mezzotint_core::collections::MAX_NAME;
 use mezzotint_core::query::{Clause, Cmp, Term, colour_word, parse};
@@ -751,10 +751,7 @@ impl Render for SmartDialog {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .rounded(theme.radius_lg)
-                    .bg(theme.popover)
-                    .text_color(theme.popover_foreground)
-                    .shadow_lg()
+                    .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(chrome::section_title(heading))
                     .child(div().id("smart-name").child(Input::new(&self.name)).test_support())
                     .when(!self.rename_only, |d| d.child(matching).child(rules))
@@ -788,7 +785,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     app.library.as_ref()?;
     let list = app.smart_folders.as_deref()?;
     let theme = cx.theme();
-    let (hover, ring, active) = (theme.sidebar_accent, theme.ring, theme.list_active);
+    let (base, ring) = (theme.sidebar, theme.ring);
     let height = look::current(cx).metrics().nav_row;
     let folded = app.prefs.sidebar.is_collapsed("smart");
     let mut rows = Vec::new();
@@ -831,8 +828,7 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
                 .px_2()
                 .h(height)
                 .rounded(chrome::NAV_RADIUS)
-                .when(current, |d| d.bg(active).font_weight(FontWeight::MEDIUM))
-                .when(!current, |d| d.hover(move |st| st.bg(hover)))
+                .map(|d| crate::warmth::nav_row(d, current, base, cx))
                 .on_click(move |_, window, cx| {
                     window.dispatch_action(Box::new(OpenSmartFolder { id: open.clone() }), cx);
                 })

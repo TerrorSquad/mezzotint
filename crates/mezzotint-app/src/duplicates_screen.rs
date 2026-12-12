@@ -1302,12 +1302,9 @@ pub fn keep_bigger_dialog<V: 'static>(
                 .flex()
                 .flex_col()
                 .gap_3()
-                .rounded(theme.radius_lg)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(chrome::section_title("Keep the bigger picture of each pair?"))
                 .child(chrome::text(
                     "Choose how alike a pair must be: every pair that alike in the library counts. The smaller picture of each goes to the Trash, where it \

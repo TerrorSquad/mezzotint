@@ -555,12 +555,9 @@ pub fn delete_now_dialog<V: 'static>(
                 .flex()
                 .flex_col()
                 .gap_3()
-                .rounded(theme.radius_lg)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .shadow_lg()
+                .map(|d| crate::chrome::dialog_card(d, cx))
                 .child(chrome::section_title(delete_now_title(pick)))
                 .child(chrome::text(body))
                 .child(

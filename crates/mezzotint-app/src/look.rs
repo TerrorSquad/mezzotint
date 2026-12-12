@@ -125,6 +125,8 @@ pub struct Look {
     pub grid_animations: crate::moving::GridPlay,
     /// **Rotate covers**: each gallery on screen shows its pictures in turn, memory only (`moving`).
     pub rotate_covers: bool,
+    /// **Flat look**: the chrome without the warmer look's accent glow, dialog band and rounder lists (`warmth`).
+    pub flat: bool,
 }
 
 /// The window's zoom in whole percent, 50 to 200 in steps of 10. Saved as a factor (`1.1`); a value that is missing,
