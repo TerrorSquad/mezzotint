@@ -6824,10 +6824,11 @@ impl MezzotintApp {
     }
 
     /// The welcome is drawn: a library is open (so never on Choose folder, Key needed or Locked) and it wasn't
-    /// dismissed. The cover takes it away with everything else.
+    /// dismissed, and the viewer isn't up. The cover takes it away with everything else.
     #[must_use]
     pub fn welcome_shown(&self) -> bool {
-        self.library.is_some() && !self.busy && !self.prefs.welcomed
+        // not over the viewer: it would take a third of the picture, and the viewer has its own tip
+        self.library.is_some() && !self.busy && !self.prefs.welcomed && self.viewer.is_none()
     }
 
     /// The welcome's Start or Take the tour: either way it shows no more.
