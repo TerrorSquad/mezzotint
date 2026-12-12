@@ -1,6 +1,8 @@
 # The Mezzotint website
 
-Plain HTML, one stylesheet (`style.css`), no scripts. Everything the pages load is in this folder.
+Plain HTML, one stylesheet (`style.css`). The only script is the landing page's inline theme switch (System, Light or
+Dark, kept in `localStorage`); with scripts off the page follows the system and the switch is hidden. Everything the
+pages load is in this folder.
 
 `guide/*.html` and `whats-new.html` are made by `tools/site.py` (`mise run site`, Python's standard library only)
 from `docs/guide/*.md` and `CHANGELOG.md`. The guide's pages are committed (edit the Markdown, run it, commit both;
@@ -52,10 +54,16 @@ sed -i 's#https://mezzotint.goranninkovic.com/#https://example.org/#g' site/*.ht
 | Screen | Files | Used for |
 |---|---|---|
 | Galleries grid | `img/galleries-{light,dark}.webp`, `img/galleries-{light,dark}@2x.webp` | hero (cropped at the bottom with a fade) |
-| Viewer | `img/viewer-{light,dark}[@2x].webp` | feature card |
-| A gallery's pictures | `img/gallery-{light,dark}[@2x].webp` | feature card |
-| Slideshow | `img/slideshow-{light,dark}[@2x].webp` | feature card |
-| Settings | `img/settings-{light,dark}[@2x].webp` | feature card |
+| A gallery's pictures | `img/gallery-{light,dark}[@2x].webp` | Browse |
+| Viewer | `img/viewer-{light,dark}[@2x].webp` | View and play slideshows |
+| Downloads | `img/downloads-{light,dark}[@2x].webp` | Download and watch |
+| Find galleries | `img/find-{light,dark}[@2x].webp` | Find a page's galleries |
+| Trash | `img/trash-{light,dark}[@2x].webp` | Tidy up |
+| Galleries filtered | `img/filter-{light,dark}[@2x].webp` | Organise and find again |
+| Library overview | `img/overview-{light,dark}[@2x].webp` | See where your library came from |
+| Collages | `img/collages-{light,dark}[@2x].webp` | Make collages |
+| Settings › Security | `img/security-{light,dark}[@2x].webp` | Keep it private |
+| Slideshow, Settings | `img/slideshow-…`, `img/settings-…` | made, not on the landing page now |
 
 - Size: the 1x file is 1280x875 and the `@2x` file 2560x1750 (the window at 1280x875, shot at scale 2). Another
   aspect ratio works too: then update the `width`/`height` attributes on that `<img>`.
@@ -64,4 +72,4 @@ sed -i 's#https://mezzotint.goranninkovic.com/#https://example.org/#g' site/*.ht
 - `-light` is the app in the Light theme and `-dark` in Dark; visitors get the one matching their system. The
   viewer and slideshow are always dark, so their two files may be the same picture.
 - Use the same demo library in every shot, real pictures rather than test patterns, and no titles that identify
-  anyone. Downloads, Watching and Find shots are in `docs/screenshots/`, not on the site yet.
+  anyone.

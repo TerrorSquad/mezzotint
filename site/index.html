@@ -9,9 +9,22 @@
       content="Mezzotint downloads image galleries at full size, keeps them as a private library on your own disk, supports encrypted libraries, and shows them fast in a native window. Free software for Linux and macOS."
     />
     <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0e131b" data-dark media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
+    <script>
+      // The theme switch: System (no attribute), Light or Dark, kept in localStorage. Without this script the page
+      // follows the system. A chosen theme also picks the matching screenshots.
+      function setTheme(t) {
+        var d = document.documentElement;
+        if (t === 'light' || t === 'dark') d.dataset.theme = t;
+        else delete d.dataset.theme;
+        document.querySelectorAll('source[data-dark]').forEach(function (s) {
+          s.media = t === 'dark' ? 'all' : t === 'light' ? 'not all' : '(prefers-color-scheme: dark)';
+        });
+      }
+      try { setTheme(localStorage.getItem('theme')); } catch (e) {}
+    </script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mezzotint" />
@@ -43,6 +56,12 @@
             <li><a href="#install">Install</a></li>
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
@@ -69,7 +88,7 @@
             <picture>
               <source
                 srcset="img/galleries-dark.webp 1x, img/galleries-dark@2x.webp 2x"
-                media="(prefers-color-scheme: dark)"
+                data-dark media="(prefers-color-scheme: dark)"
               />
               <img
                 src="img/galleries-light.webp"
@@ -119,210 +138,242 @@
             <h2 id="features-title">What it does today</h2>
             <p>Everything here ships in the current release, except what says it is coming in the next.</p>
           </div>
+          <nav class="jump" aria-label="Features">
+            <ul>
+              <li><a href="#browse">Browse a big library</a></li>
+              <li><a href="#view">View and play slideshows</a></li>
+              <li><a href="#download">Download and watch</a></li>
+              <li><a href="#find">Find a page&rsquo;s galleries</a></li>
+              <li><a href="#tidy">Tidy up</a></li>
+              <li><a href="#organise">Organise and find again</a></li>
+              <li><a href="#overview">See where your library came from</a></li>
+              <li><a href="#collages">Make collages</a></li>
+              <li><a href="#private">Keep it private</a></li>
+              <li><a href="#more">And more</a></li>
+            </ul>
+          </nav>
 
-          <figure class="frame clip">
-            <picture>
-              <!-- reduced motion: the still Galleries screen instead of the clip -->
-              <source srcset="img/galleries-light.webp" media="(prefers-reduced-motion: reduce)" />
-              <img
-                src="img/browse.webp"
-                width="960"
-                height="600"
-                loading="lazy"
-                alt="A short clip: the Galleries grid, a gallery of Hokusai prints opened, and one picture in the viewer, stepping to the next."
-              />
-            </picture>
-          </figure>
+          <article class="task" id="browse" aria-labelledby="browse-title">
+            <div class="task-text">
+              <h3 id="browse-title">Browse a big library</h3>
+              <p>Grids stay smooth past 50,000 pictures: only the rows you see are built, and thumbnails decode off the main thread, nearest first.</p>
+              <p>Sort, star, and show only the starred.</p>
+              <ul class="learn"><li><a href="guide/getting-started.html">Getting started<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/gallery-dark.webp 1x, img/gallery-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/gallery-light.webp"
+                  srcset="img/gallery-light.webp 1x, img/gallery-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="A gallery of 20 Hokusai prints in a grid, a few of them starred, with its search, Filter, Play, the sort and View in the toolbar."
+                />
+              </picture>
+            </figure>
+          </article>
 
-          <div class="showcase">
-            <article class="show">
-              <figure class="frame">
-                <picture>
-                  <source srcset="img/viewer-dark.webp 1x, img/viewer-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
-                  <img
-                    src="img/viewer-light.webp"
-                    srcset="img/viewer-light.webp 1x, img/viewer-light@2x.webp 2x"
-                    width="1280"
-                    height="875"
-                    loading="lazy"
-                    alt="The viewer: a Hokusai print filling a dark stage, with Back, a 1 of 20 counter, play, timer, star and details controls at the top and a filmstrip of thumbnails below."
-                  />
-                </picture>
-              </figure>
-              <h3>A viewer that keeps up</h3>
-              <p>
-                Fit, fill or 1:1, zoom at the cursor, pan, a filmstrip and details. <kbd>←</kbd> <kbd>→</kbd> move
-                through a gallery, <kbd>Space</kbd> plays, <kbd>P</kbd> stars, <kbd>?</kbd> lists every key.
-              </p>
-            </article>
-            <article class="show">
-              <figure class="frame">
-                <picture>
-                  <source srcset="img/gallery-dark.webp 1x, img/gallery-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
-                  <img
-                    src="img/gallery-light.webp"
-                    srcset="img/gallery-light.webp 1x, img/gallery-light@2x.webp 2x"
-                    width="1280"
-                    height="875"
-                    loading="lazy"
-                    alt="A gallery of 20 Hokusai prints in a grid, a few of them starred, with its search, Filter, Play, the sort and View in the toolbar."
-                  />
-                </picture>
-              </figure>
-              <h3>Built for big libraries</h3>
-              <p>
-                Grids stay smooth past 50,000 pictures: only visible rows are built, and thumbnails decode off the main
-                thread, nearest first. Sort, star, and show only the starred.
-              </p>
-            </article>
-            <article class="show">
-              <figure class="frame">
-                <picture>
-                  <source srcset="img/slideshow-dark.webp 1x, img/slideshow-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
-                  <img
-                    src="img/slideshow-light.webp"
-                    srcset="img/slideshow-light.webp 1x, img/slideshow-light@2x.webp 2x"
-                    width="1280"
-                    height="875"
-                    loading="lazy"
-                    alt="A slideshow playing on a dark stage, with a progress line at the top, pause and timer controls, and a filmstrip below."
-                  />
-                </picture>
-              </figure>
-              <h3>Slideshows</h3>
-              <p>
-                One gallery, several, the whole library or just your starred pictures, with a choice of speed, shuffle,
-                loop and fade.
-              </p>
-            </article>
-            <article class="show">
-              <figure class="frame">
-                <picture>
-                  <source srcset="img/settings-dark.webp 1x, img/settings-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
-                  <img
-                    src="img/settings-light.webp"
-                    srcset="img/settings-light.webp 1x, img/settings-light@2x.webp 2x"
-                    width="1280"
-                    height="875"
-                    loading="lazy"
-                    alt="Settings at Appearance: theme, light or dark, accent colours, text size and font, with the list of Settings pages on the left."
-                  />
-                </picture>
-              </figure>
-              <h3>Settings that apply at once</h3>
-              <p>
-                Light, dark or follow the system, ten accents, text size, density, thumbnail size and font. There is no
-                OK button: changes take effect as you make them.
-              </p>
-            </article>
-            <article class="show">
-              <figure class="frame">
-                <picture>
-                  <source srcset="img/overview-dark.webp 1x, img/overview-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
-                  <img
-                    src="img/overview-light.webp"
-                    srcset="img/overview-light.webp 1x, img/overview-light@2x.webp 2x"
-                    width="1280"
-                    height="875"
-                    loading="lazy"
-                    alt="Library overview: a bar split by where the galleries came from, a row per site with its galleries, size and share, then the library's numbers."
-                  />
-                </picture>
-              </figure>
-              <h3>Where your library came from</h3>
-              <p>
-                Library overview splits the library by site, with each one's share, watched galleries and how
-                downloading from it has gone, then the largest galleries and growth by month. Coming in the next
-                release.
-              </p>
-            </article>
-            <article class="show">
-              <figure class="frame">
-                <picture>
-                  <source srcset="img/collages-dark.webp 1x, img/collages-dark@2x.webp 2x" media="(prefers-color-scheme: dark)" />
-                  <img
-                    src="img/collages-light.webp"
-                    srcset="img/collages-light.webp 1x, img/collages-light@2x.webp 2x"
-                    width="1280"
-                    height="875"
-                    loading="lazy"
-                    alt="The Make collages dialog over a gallery: layout, canvas, look and picture options on the left, a preview of the first collage on the right."
-                  />
-                </picture>
-              </figure>
-              <h3>Collages</h3>
-              <p>
-                Lay a gallery's pictures out as new pictures: a grid, a mosaic, a scatter, a ring or one repeated. They
-                are drawn on your computer into a new gallery beside it. Coming in the next release.
-              </p>
-            </article>
+          <article class="task" id="view" aria-labelledby="view-title">
+            <div class="task-text">
+              <h3 id="view-title">View and play slideshows</h3>
+              <p>Fit, fill or 1:1, zoom at the cursor, pan, a filmstrip and details. <kbd>←</kbd> <kbd>→</kbd> move through a gallery, <kbd>Space</kbd> plays, <kbd>P</kbd> stars, <kbd>?</kbd> lists every key.</p>
+              <p>Slideshows of one gallery, several, the whole library or your starred pictures, with speed, shuffle, loop and fade.</p>
+              <ul class="learn"><li><a href="guide/viewer.html">The viewer<span class="vh"> in the guide</span></a></li> <li><a href="guide/slideshow.html">Slideshows<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/viewer-dark.webp 1x, img/viewer-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/viewer-light.webp"
+                  srcset="img/viewer-light.webp 1x, img/viewer-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="The viewer: a Hokusai print filling a dark stage, with Back, a 1 of 20 counter, play, timer, star and details controls at the top and a filmstrip of thumbnails below."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="download" aria-labelledby="download-title">
+            <div class="task-text">
+              <h3 id="download-title">Download and watch</h3>
+              <p>Paste addresses: each is a job you can stop, resume and retry, even after a restart. Full size only, never a thumbnail in place of a picture.</p>
+              <p>Watch a gallery or a listing, checked every 6 hours to once a week while the app is open.</p>
+              <ul class="learn"><li><a href="guide/downloading.html">Downloading<span class="vh"> in the guide</span></a></li> <li><a href="guide/watching.html">Watching<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/downloads-dark.webp 1x, img/downloads-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/downloads-light.webp"
+                  srcset="img/downloads-light.webp 1x, img/downloads-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="The Downloads screen: the address box with its Download button, recent jobs with Resume, Open, Watch and Show log, and two watched pages below, each with how often it is checked."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="find" aria-labelledby="find-title">
+            <div class="task-text">
+              <h3 id="find-title">Find a page&rsquo;s galleries</h3>
+              <p>Lists every gallery in favourites folders or organizers, several at once, read in the background.</p>
+              <p>Tick the ones you want, then download them together.</p>
+              <ul class="learn"><li><a href="guide/find-galleries.html">Favourites folders and lists<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/find-dark.webp 1x, img/find-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/find-light.webp"
+                  srcset="img/find-light.webp 1x, img/find-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="Find galleries over an organizer: six of its galleries listed and ticked, each with its address and favourites count, and Download 6 galleries at the foot."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="tidy" aria-labelledby="tidy-title">
+            <div class="task-text">
+              <h3 id="tidy-title">Tidy up</h3>
+              <p>Find near-copies and keep the bigger of every pair at once.</p>
+              <p>What you set aside waits in the Trash for 30 days, and undo takes back what you change.</p>
+              <ul class="learn"><li><a href="guide/duplicates.html">Duplicates<span class="vh"> in the guide</span></a></li> <li><a href="guide/trash-and-undo.html">Undo and the Trash<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/trash-dark.webp 1x, img/trash-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/trash-light.webp"
+                  srcset="img/trash-light.webp 1x, img/trash-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="The Trash: the gallery Hokusai prints set aside, removed for good in 30 days, with Delete now and Restore, and a toast saying Moved 1 gallery to the Trash with Undo."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="organise" aria-labelledby="organise-title">
+            <div class="task-text">
+              <h3 id="organise-title">Organise and find again</h3>
+              <p>Stars, tags, notes, ratings, colour labels and collections, kept in the library&rsquo;s own files.</p>
+              <p>Search, filter, and save a search as a smart folder in the sidebar.</p>
+              <ul class="learn"><li><a href="guide/organising.html">Organising<span class="vh"> in the guide</span></a></li> <li><a href="guide/searching.html">Searching<span class="vh"> in the guide</span></a></li> <li><a href="guide/smart-folders.html">Smart folders<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/filter-dark.webp 1x, img/filter-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/filter-light.webp"
+                  srcset="img/filter-light.webp 1x, img/filter-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="Galleries narrowed by filter chips for shape, type, width and starred only: six covers with their star ratings, picture counts and sizes."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="overview" aria-labelledby="overview-title">
+            <div class="task-text">
+              <h3 id="overview-title">See where your library came from</h3>
+              <p class="soon">Coming in the next release</p>
+              <p>Library overview splits the library by site, with each one&rsquo;s share, watched galleries and how downloading from it has gone.</p>
+              <p>Then the largest galleries and growth by month.</p>
+              <ul class="learn"><li><a href="guide/library-overview.html">Library overview<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/overview-dark.webp 1x, img/overview-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/overview-light.webp"
+                  srcset="img/overview-light.webp 1x, img/overview-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="Library overview: a bar split by where the galleries came from, a row per site with its galleries, size and share, then the library&rsquo;s numbers."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="collages" aria-labelledby="collages-title">
+            <div class="task-text">
+              <h3 id="collages-title">Make collages</h3>
+              <p class="soon">Coming in the next release</p>
+              <p>Lay a gallery&rsquo;s pictures out as new pictures: a grid, a mosaic, a scatter, a ring or one repeated.</p>
+              <p>They are drawn on your computer into a new gallery beside it.</p>
+              <ul class="learn"><li><a href="guide/collages.html">Collages<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/collages-dark.webp 1x, img/collages-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/collages-light.webp"
+                  srcset="img/collages-light.webp 1x, img/collages-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="The Make collages dialog over a gallery: layout, canvas, look and picture options on the left, a preview of the first collage on the right."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <article class="task" id="private" aria-labelledby="private-title">
+            <div class="task-text">
+              <h3 id="private-title">Keep it private</h3>
+              <p>Encrypt a plain library in place: everything on disk stays sealed (AES-256-GCM, SQLCipher), opened with a passphrase.</p>
+              <p>It locks after idle minutes or when the computer sleeps. Hidden galleries, Safe mode and a panic key keep it out of sight.</p>
+              <ul class="learn"><li><a href="guide/encryption.html">Encryption<span class="vh"> in the guide</span></a></li> <li><a href="guide/privacy.html">Privacy<span class="vh"> in the guide</span></a></li></ul>
+            </div>
+            <figure class="frame">
+              <picture>
+                <source srcset="img/security-dark.webp 1x, img/security-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <img
+                  src="img/security-light.webp"
+                  srcset="img/security-light.webp 1x, img/security-light@2x.webp 2x"
+                  width="1280"
+                  height="875"
+                  loading="lazy"
+                  alt="Settings at Security: set a passphrase, Encrypt the library, Verify the library, and Lock when the screen locks."
+                />
+              </picture>
+            </figure>
+          </article>
+
+          <div class="more" id="more">
+            <h3 class="more-title">And more</h3>
+            <ul class="compact">
+              <li><h4><a href="guide/sign-ins.html">Sign-ins from your browser</a></h4><p>Import a cookies.txt your browser exports; Mezzotint never signs in itself.</p></li>
+              <li><h4><a href="guide/downloading.html">Polite to sites</a></h4><p>One page at a time per site, with gaps; follows robots.txt, Crawl-delay and Retry-After.</p></li>
+              <li><h4><a href="guide/downloading.html">Send to Mezzotint</a></h4><p>A bookmarklet hands over the page you&rsquo;re on; nothing is requested until you choose Download.</p></li>
+              <li><h4><a href="guide/sites.html">Site families and definitions</a></h4><p>Knows the gallery software many sites run, and learns a new site from a small file you can read.</p></li>
+              <li><h4><a href="guide/history-and-log.html">History, Log and archive</a></h4><p>Every address and what came of it, with Retry all; a picture deleted since is never fetched again.</p></li>
+              <li><h4><a href="guide/getting-started.html">Your files, your folder</a></h4><p>Galleries are plain folders of pictures; the index is a cache rebuilt from them.</p></li>
+              <li><h4><a href="guide/search-by-look.html">Find by look, offline</a></h4><p>Search by colour, plain words or a picture you drop in. Nothing leaves your computer.</p></li>
+              <li><h4><a href="guide/search-by-look.html">Blur faces</a></h4><p>Faces found on your computer and blurred in thumbnails, the viewer and slideshows; the pictures never change.</p></li>
+              <li><h4><a href="guide/search-by-look.html">Upscale</a></h4><p>A copy two or four times as big, made on your computer on several threads; models fetched only when you ask.</p></li>
+              <li><h4><a href="guide/viewer.html">Know your pictures</a></h4><p>Camera, exposure, AI generation settings and a histogram; GPS only when you ask.</p></li>
+              <li><h4><a href="guide/viewer.html">More ways to read</a></h4><p>Spreads, a vertical strip, animated GIF, WebP and APNG, JPEG XL, Ken Burns slideshows.</p></li>
+              <li><h4><a href="guide/appearance.html">Make it yours</a></h4><p>Light, dark or system, ten accents, text size, density, fonts, themes (Zed&rsquo;s too), any key; no OK button.</p></li>
+              <li><h4><a href="guide/keyboard.html">Help where you are</a></h4><p>F1 opens the guide; tours with Show me, a command palette, and undo for what you change.</p></li>
+              <li><h4><a href="guide/plugins.html">Plugins and rules</a></h4><p>Sandboxed plugins add sites, formats, importers and exporters, each permission yours to grant; rules sort arrivals.</p></li>
+              <li><h4><a href="guide/getting-started.html">Several libraries</a></h4><p>Recent libraries on the start screen; a moved one is found again with Find it&hellip;, an unplugged drive told apart.</p></li>
+              <li><h4><a href="guide/backup.html">Backups and a rebuild file</a></h4><p>Sealed backups on another drive, and a small list to download a lost library again.</p></li>
+            </ul>
           </div>
-
-          <ul class="compact">
-            <li>
-              <h3>Full-size downloads</h3>
-              <p>Paste addresses; each is a job you can stop, resume and retry, even after a restart. Never a thumbnail in place of a picture.</p>
-            </li>
-            <li>
-              <h3>Sign-ins from your browser</h3>
-              <p>Import a cookies.txt your browser exports, and galleries shown only to signed-in people download too. Mezzotint never signs in itself.</p>
-            </li>
-            <li>
-              <h3>Polite to sites</h3>
-              <p>One page at a time per site, with gaps. Follows robots.txt, Crawl-delay and Retry-After.</p>
-            </li>
-            <li>
-              <h3>Find a page's galleries</h3>
-              <p>Lists every gallery in favourites folders or organizers, several at once, read in the background. Tick the ones you want.</p>
-            </li>
-            <li>
-              <h3>Send to Mezzotint</h3>
-              <p>A bookmarklet hands the page you're on to the app. Nothing is requested until you choose Download.</p>
-            </li>
-            <li>
-              <h3>Watching</h3>
-              <p>A gallery or listing checked on a schedule, every 6 hours to once a week, while the app is open.</p>
-            </li>
-            <li>
-              <h3>Site families and definitions</h3>
-              <p>Knows the gallery software many sites run, and learns a new site from a small file you can read and fix. The Sites screen shows how each site is read.</p>
-            </li>
-            <li>
-              <h3>History and Log</h3>
-              <p>Every address you worked with and what came of it, and each download's requests step by step. Retry all in one click.</p>
-            </li>
-            <li>
-              <h3>Download archive</h3>
-              <p>A picture you saved once and deleted since is never fetched again.</p>
-            </li>
-            <li>
-              <h3>Encrypted libraries</h3>
-              <p>
-                Everything on disk stays sealed (AES-256-GCM, SQLCipher). Encrypt a plain library in place, unlock
-                with a passphrase, and keep sealed backups on another drive.
-              </p>
-            </li>
-            <li>
-              <h3>Auto-lock</h3>
-              <p>An encrypted library locks after idle minutes or when the computer sleeps, and the key is forgotten.</p>
-            </li>
-            <li>
-              <h3>Your files, your folder</h3>
-              <p>Galleries are plain folders of pictures. The index is a cache Mezzotint rebuilds from them.</p>
-            </li>
-            <li><h3>Tags, notes and collections</h3><p>Organise in the library's own files: stars on galleries and pictures, tags, notes, ratings, colour labels, collections and smart folders.</p></li>
-            <li><h3>Find by look, offline</h3><p>Search by colour, plain words or a picture you drop in, and find near-copies, then keep the bigger of every pair at once. Nothing leaves your computer.</p></li>
-            <li><h3>Blur faces</h3><p>Turn it on for a gallery and its faces are found on your computer and blurred in thumbnails, the viewer and slideshows. The pictures never change.</p></li>
-            <li><h3>Upscale</h3><p>A copy of a picture two or four times as big, made on your computer. The models download only when you ask, and run on several threads.</p></li>
-            <li><h3>Know your pictures</h3><p>Camera, exposure and AI generation settings read from the file, and a histogram. GPS only when you ask.</p></li>
-            <li><h3>Help where you are</h3><p>F1 opens the guide; a welcome with the defaults, first-time tips and tours that point at controls with Show me, a command palette, and undo for what you change.</p></li>
-            <li><h3>Deeper privacy</h3><p>Hidden galleries, Safe mode, a panic key, and locking along with your screen.</p></li>
-            <li><h3>Plugins and rules</h3><p>Sandboxed plugins add sites, formats, importers and exporters, each permission granted by you. Rules sort what arrives.</p></li>
-            <li><h3>Make it yours</h3><p>Built-in and imported themes (Zed's too), any key, your own toolbar buttons and start screen.</p></li>
-            <li><h3>More ways to read</h3><p>Two-page spreads, a vertical strip, animated GIF, WebP and APNG (in the grids too), JPEG XL, Ken Burns slideshows.</p></li>
-            <li><h3>Several libraries</h3><p>Recent libraries on the start screen. A library that moved is found again with Find it…, and an unplugged drive is told apart.</p></li>
-            <li><h3>A rebuild file</h3><p>A small sealed list of every gallery and where its pictures came from, written to a folder you choose, to download a lost library again.</p></li>
-          </ul>
         </div>
       </section>
 
@@ -397,5 +448,18 @@ mezzotint --install-app</code></pre>
         </ul>
       </div>
     </footer>
+    <script>
+      (function () {
+        var box = document.querySelector('.theme'), t = 'system';
+        try { t = localStorage.getItem('theme') || 'system'; } catch (e) {}
+        setTheme(t);
+        box.querySelector('[value="' + t + '"]').checked = true;
+        box.hidden = false;
+        box.addEventListener('change', function (e) {
+          try { localStorage.setItem('theme', e.target.value); } catch (err) {}
+          setTheme(e.target.value);
+        });
+      })();
+    </script>
   </body>
 </html>

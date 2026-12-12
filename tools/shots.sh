@@ -356,7 +356,7 @@ for f in "$out"/*-light.png "$out"/*-dark.png; do
   convert "$f" -strip -dither FloydSteinberg -colors 256 "PNG8:docs/screenshots/${name%-light}.png"
 done
 # site/img: the screens the site shows, WebP
-for name in galleries gallery viewer slideshow settings overview collages; do
+for name in galleries gallery viewer slideshow settings overview collages downloads find trash filter security; do
   for t in light dark; do
     for s in "" @2x; do
       # quality 82, lower in steps until the file is under 250 KB (the site's budget per picture)
