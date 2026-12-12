@@ -852,6 +852,45 @@ section {
   padding-bottom: 0.75rem;
 }
 
+/* --- What's new: a release's summary, then its every change folded --- */
+
+.page h2 small {
+  margin-left: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.changes {
+  margin: 0.5rem 0 0;
+}
+
+.changes summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--link);
+  font-size: 0.95rem;
+}
+
+.changes h3 {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.changes ul {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+
+.page .changes li {
+  margin-bottom: 0.3rem;
+}
+
 /* --- the guide: every page in a side list on a wide screen, folded above the text on a narrow one --- */
 
 .guide {
