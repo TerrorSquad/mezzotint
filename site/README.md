@@ -1,8 +1,10 @@
 # The Mezzotint website
 
-Plain HTML, one stylesheet (`style.css`). The only script is the landing page's inline theme switch (System, Light or
-Dark, kept in `localStorage`); with scripts off the page follows the system and the switch is hidden. Everything the
-pages load is in this folder.
+Plain HTML, one stylesheet (`style.css`). The only script is `theme.js`, the theme switch in every page's header
+(System, Light or Dark, kept in `localStorage`, set before the page paints, the screenshots following it); with
+scripts off a page follows the system and the switch is hidden. A hand-written page loads it in its `<head>` and
+copies the header's `<fieldset class="theme">` (`tools/site.py`'s `shell` has both). Everything the pages load is in
+this folder.
 
 `guide/*.html` and `whats-new.html` are made by `tools/site.py` (`mise run site`, Python's standard library only)
 from `docs/guide/*.md` and `CHANGELOG.md`. The guide's pages are committed (edit the Markdown, run it, commit both;

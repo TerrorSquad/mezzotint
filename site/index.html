@@ -12,19 +12,7 @@
     <meta name="theme-color" content="#0e131b" data-dark media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
-    <script>
-      // The theme switch: System (no attribute), Light or Dark, kept in localStorage. Without this script the page
-      // follows the system. A chosen theme also picks the matching screenshots.
-      function setTheme(t) {
-        var d = document.documentElement;
-        if (t === 'light' || t === 'dark') d.dataset.theme = t;
-        else delete d.dataset.theme;
-        document.querySelectorAll('source[data-dark]').forEach(function (s) {
-          s.media = t === 'dark' ? 'all' : t === 'light' ? 'not all' : '(prefers-color-scheme: dark)';
-        });
-      }
-      try { setTheme(localStorage.getItem('theme')); } catch (e) {}
-    </script>
+    <script src="theme.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mezzotint" />
@@ -448,18 +436,5 @@ mezzotint --install-app</code></pre>
         </ul>
       </div>
     </footer>
-    <script>
-      (function () {
-        var box = document.querySelector('.theme'), t = 'system';
-        try { t = localStorage.getItem('theme') || 'system'; } catch (e) {}
-        setTheme(t);
-        box.querySelector('[value="' + t + '"]').checked = true;
-        box.hidden = false;
-        box.addEventListener('change', function (e) {
-          try { localStorage.setItem('theme', e.target.value); } catch (err) {}
-          setTheme(e.target.value);
-        });
-      })();
-    </script>
   </body>
 </html>

@@ -115,6 +115,7 @@ def shell(title, description, path, body, current=None, wrap="wrap narrow"):
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="{up}icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="{up}style.css" />
+    <script src="{up}theme.js"></script>
     <link rel="canonical" href="{BASE}{path}" />
   </head>
   <body>
@@ -127,6 +128,12 @@ def shell(title, description, path, body, current=None, wrap="wrap narrow"):
 {links}
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
