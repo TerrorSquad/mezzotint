@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../theme.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/guide/duplicates.html" />
   </head>
   <body>
@@ -26,11 +27,50 @@
             <li><a href=".././#install">Install</a></li>
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
     <main id="main" class="page">
-      <div class="wrap narrow">
+      <div class="wrap guide">
+<nav class="guide-nav" aria-label="Guide pages">
+<p class="guide-home"><a href="./">The guide</a></p>
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html" aria-current="page">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+<div class="guide-main">
+<details class="guide-toc">
+<summary>All guide pages</summary>
+<nav aria-label="Guide pages">
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html" aria-current="page">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+</details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>Duplicates</h1>
 <p><strong>Duplicates</strong> in the sidebar finds near copies: the same picture resized, saved again or kept in two galleries. Press <strong>Find duplicates</strong>; <strong>Stop</strong> ends it early. The pairs are listed on the left with how alike they are; the picked one shows large beside it, the bigger picture always on the left and marked, with each picture's gallery, size and type. Up and Down move between pairs. Click a gallery's name under a picture to go to that gallery with the picture in view.</p>
@@ -40,6 +80,11 @@
 <p>The toolbar's <strong>More</strong> menu holds <strong>Compare</strong> and <strong>Keep all the bigger ones…</strong>:</p>
 <ul><li><strong>Compare</strong> (C) opens the pair at full size on a dark stage: <strong>Side by side</strong>, or <strong>Overlay</strong> (O switches), where <strong>Split</strong> shows each side of a line you drag and <strong>Fade</strong> blends them (<code>[</code> and <code>]</code> step it). Hold Space to see the other picture whole. Zoom and pan move both together. Esc goes back.</li><li><strong>Keep all the bigger ones…</strong> asks how alike a pair must be (95 % at first), counts how many smaller pictures that moves to the Trash, and on <strong>Move to Trash</strong> sets aside the smaller picture of every pair that alike in the whole library, not only the listed ones, as one step Ctrl+Z takes back. The closest pairs go first, so a lower level only adds to what a higher one moves. Pairs the same size, and pairs already decided, are left for you; a picture two pairs share is never kept by one and set aside by the other.</li></ul>
 <p>Only the closest pairs are listed at once: choose, then find again for more. It works without Search by look.</p>
+<nav class="pager" aria-label="Previous and next">
+<a rel="prev" href="trash-and-undo.html"><small>Previous</small>Undo and the Trash</a>
+<a rel="next" href="rules.html"><small>Next</small>Rules</a>
+</nav>
+</div>
       </div>
     </main>
 

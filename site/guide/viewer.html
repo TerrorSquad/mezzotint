@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../theme.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/guide/viewer.html" />
   </head>
   <body>
@@ -26,14 +27,59 @@
             <li><a href=".././#install">Install</a></li>
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
     <main id="main" class="page">
-      <div class="wrap narrow">
+      <div class="wrap guide">
+<nav class="guide-nav" aria-label="Guide pages">
+<p class="guide-home"><a href="./">The guide</a></p>
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html" aria-current="page">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+<div class="guide-main">
+<details class="guide-toc">
+<summary>All guide pages</summary>
+<nav aria-label="Guide pages">
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html" aria-current="page">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+</details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>The viewer</h1>
 <p>Click a picture in a gallery to open it. The viewer is always dark, whatever the theme, and the sidebar folds away while it shows (B brings it back).</p>
+<figure class="frame guide-shot">
+  <picture>
+    <source srcset="../img/viewer-dark.webp 1x, ../img/viewer-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+    <img src="../img/viewer-light.webp" srcset="../img/viewer-light.webp 1x, ../img/viewer-light@2x.webp 2x" width="1280" height="875" alt="The viewer: a Hokusai print filling a dark stage, with Back, a 1 of 20 counter, play, timer, star and details controls at the top and a filmstrip of thumbnails below." />
+  </picture>
+</figure>
 <ul><li>Left and Right show the previous and next picture, Home and End the first and last; Shift with an arrow goes to the previous or next gallery. Pointing at a side shows an arrow for the same step.</li><li>Scroll to zoom and drag to move round. F switches between fitting, filling and the picture's own size.</li><li>I shows the details, Shift+F full screen, H hides the controls, Esc closes a panel, zooms out or leaves.</li><li>Right-click for the star, the details, tags, <strong>Copy picture</strong>, <strong>Open the source page</strong>, setting aside and more.</li><li>R and Shift+R turn the picture, X mirrors it: only what you see, never the file, and the next picture opens upright.</li></ul>
 <p>Press <strong>?</strong> in the viewer for every key.</p>
 <h2 id="details">Details</h2>
@@ -50,6 +96,11 @@
 <p>From a picture listed outside its gallery (Starred, a picture search, a smart folder of pictures, a slideshow of many galleries or a look search), right-click it and choose <strong>Go to gallery</strong>, in the grid or the viewer: its gallery opens with that picture in view and the keyboard on it. A gallery's own pictures don't offer it.</p>
 <h2 id="the-source-page">The source page</h2>
 <p><strong>Open the source page</strong> opens the web page a picture or gallery was downloaded from in your browser: only web pages, one per click, never under the cover. In the details panel, right-click the <strong>Source</strong> address for <strong>Open in browser</strong> and <strong>Copy address</strong>.</p>
+<nav class="pager" aria-label="Previous and next">
+<a rel="prev" href="searching.html"><small>Previous</small>Finding and searching</a>
+<a rel="next" href="slideshow.html"><small>Next</small>Slideshows</a>
+</nav>
+</div>
       </div>
     </main>
 

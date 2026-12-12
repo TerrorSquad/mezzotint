@@ -1,3 +1,6 @@
+<!-- shot: overview | Library overview: a bar split by where the galleries came from, a row per site with its
+galleries, size and share, then the library's numbers. -->
+
 # Library overview
 
 **Overview** in the sidebar, under Library (also **Library overview** in **Find anything**), shows where your library

@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../theme.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/guide/download-settings.html" />
   </head>
   <body>
@@ -26,15 +27,59 @@
             <li><a href=".././#install">Install</a></li>
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
     <main id="main" class="page">
-      <div class="wrap narrow">
+      <div class="wrap guide">
+<nav class="guide-nav" aria-label="Guide pages">
+<p class="guide-home"><a href="./">The guide</a></p>
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html" aria-current="page">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+<div class="guide-main">
+<details class="guide-toc">
+<summary>All guide pages</summary>
+<nav aria-label="Guide pages">
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html" aria-current="page">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+</details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>Download settings</h1>
 <p>The Downloads page of Settings. None of these ever makes Mezzotint faster than a site's <a href="downloading.html#the-pace">pace</a>: each only slows it down or holds it.</p>
 <ul><li><strong>Speed limit</strong> caps how fast everything downloads together, in KB/s; empty is no limit.</li><li><strong>Pages a minute</strong> and <strong>Pictures a minute</strong> cap the requests to each site.</li><li><strong>Download only between</strong> keeps downloads and watched checks to those hours, by your computer's clock. Outside them waiting rows say "Waiting for download hours". Find and a definition Test still run when you ask.</li><li><strong>Smallest picture</strong> (<strong>Long side</strong>, <strong>Width</strong>, <strong>Height</strong>) keeps small pictures out; Mezzotint stops reading one as soon as its first bytes tell its size.</li><li><strong>Pace</strong>: <strong>Galleries at once</strong>, <strong>From one site at once</strong>, and <strong>Slow down when a site refuses</strong>, which waits longer on a site after a check or a refused picture.</li><li><strong>Saving</strong>: <strong>Convert to WebP</strong>, <strong>Remove camera and location data</strong>, <strong>Skip similar pictures</strong> (a bigger new one is kept and the smaller goes to the Trash), <strong>Largest video</strong> and <strong>Keep free on the disk</strong>.</li><li><strong>Ask first</strong>: a download with <strong>More pictures than</strong> or <strong>Bigger than</strong> your choice waits for your yes.</li><li><strong>Retries</strong>: <strong>Try failed downloads again</strong> at night, any time or off, how often and how many times.</li><li><strong>Found galleries</strong>: <strong>Skip titles with</strong> and <strong>Only titles with</strong>, words separated by commas, untick galleries that Find and a watched folder find.</li></ul>
+<nav class="pager" aria-label="Previous and next">
+<a rel="prev" href="sign-ins.html"><small>Previous</small>Sign-ins</a>
+<a rel="next" href="history-and-log.html"><small>Next</small>History and the log</a>
+</nav>
+</div>
       </div>
     </main>
 

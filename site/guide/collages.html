@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../theme.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/guide/collages.html" />
   </head>
   <body>
@@ -26,14 +27,59 @@
             <li><a href=".././#install">Install</a></li>
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
     <main id="main" class="page">
-      <div class="wrap narrow">
+      <div class="wrap guide">
+<nav class="guide-nav" aria-label="Guide pages">
+<p class="guide-home"><a href="./">The guide</a></p>
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html" aria-current="page">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+<div class="guide-main">
+<details class="guide-toc">
+<summary>All guide pages</summary>
+<nav aria-label="Guide pages">
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html" aria-current="page">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+</details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>Collages</h1>
 <p><strong>Make collages…</strong> lays a gallery's pictures out as new pictures: a grid, a wall of rows, a scatter, a ring or one picture repeated. Find it in a gallery's <strong>More</strong> menu, or right-click a gallery's card on Galleries. The collages are made on this computer and land in a new gallery beside the one they came from, its name the gallery's with "collages" after it; nothing is sent anywhere, and the pictures they came from stay as they are.</p>
+<figure class="frame guide-shot">
+  <picture>
+    <source srcset="../img/collages-dark.webp 1x, ../img/collages-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+    <img src="../img/collages-light.webp" srcset="../img/collages-light.webp 1x, ../img/collages-light@2x.webp 2x" width="1280" height="875" alt="The Make collages dialog over a gallery: layout, canvas, look and picture options on the left, a preview of the first collage on the right." />
+  </picture>
+</figure>
 <p>The dialog's options are on the left and a small preview of the first collage on the right, drawn again a moment after each change:</p>
 <ul><li><strong>Pieces</strong>: whole pictures.</li><li><strong>Layout</strong>: <strong>Grid</strong> (each picture cropped to fill its cell), <strong>Mosaic</strong> (rows, nothing cropped), <strong>Scatter</strong> (random places and angles, overlapping), <strong>Ring</strong> (round a circle, with one picture in the middle or none) or <strong>Repeat</strong> (one picture tiled). <strong>Canvas</strong> is the size of each collage: a phone, a 4K desktop, a square or a portrait.</li><li><strong>Look</strong>: the background (<strong>Dark</strong>, <strong>Light</strong>, or <strong>Blurred</strong>: the collage's first picture blurred and darkened), the gap between pictures, a border, <strong>Rounded</strong> corners or <strong>Circles</strong>, a shadow, and for Scatter and Ring how far the pictures turn (and for Scatter how much their sizes differ).</li><li><strong>Pictures</strong>: <strong>All</strong> or only the <strong>Starred</strong> ones, <strong>Random</strong> or <strong>Gallery order</strong> (each collage takes up where the last one ended), and the seed: the same seed makes the same collages again, and <strong>Shuffle</strong> picks a new one.</li><li><strong>How many</strong>: up to 50 collages of up to 60 pictures each.</li></ul>
 <p><strong>Make</strong> draws them, with the count and a <strong>Stop</strong> on the dialog's last row; nothing is added until every one is drawn, and Stop, quick-hide or a lock adds nothing. The new gallery is one step Ctrl+Z (or the notice's <strong>Undo</strong>) moves to the <a href="trash-and-undo.html">Trash</a>. It is hidden when its gallery is hidden, and marked safe when that one is.</p>
@@ -41,6 +87,11 @@
 <p>A gallery of collages says over its pictures which gallery it was made from, with two buttons:</p>
 <ul><li><strong>Make again</strong> makes new collages from the same recipe with a new seed, in a new gallery beside it (the same seed would make the same pictures). A gallery of collages with no pictures, as one comes back from the <a href="backup.html">rebuild file</a>, is filled with its own recipe instead.</li><li><strong>Edit recipe…</strong> opens the dialog with the recipe as it was, to change it and make a new gallery.</li></ul>
 <p>Both are off when the gallery it came from is gone, or hidden ("Made from a hidden gallery").</p>
+<nav class="pager" aria-label="Previous and next">
+<a rel="prev" href="rules.html"><small>Previous</small>Rules</a>
+<a rel="next" href="downloading.html"><small>Next</small>Downloading</a>
+</nav>
+</div>
       </div>
     </main>
 

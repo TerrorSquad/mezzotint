@@ -1,0 +1,71 @@
+# What's new, in plain words
+
+Each release's summary for people, shown first on the site's What's new above the release's full list of changes
+(`tools/site.py`). Write the new version's summary here on the release pull request, before it merges: `python3
+tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
+saying what you can do now; labels in **bold** as the guide writes them.
+
+## 0.8.0
+
+- The first time a library opens, a welcome shows the defaults, each one changeable there, and the first visit to
+  Downloads, Find, the viewer, Duplicates or the Trash shows a short tip.
+- Grids can play animated pictures (**Play animations in grids**), and **Rotate covers** shows more of each gallery
+  by moving its cover to its next picture now and then.
+- The **Locked** screen has **Lost the key?**, and **Remember on this computer** saves the key in the keychain as the
+  library opens.
+- Every screen under another has a **Back** arrow, and the sidebar keeps the row you came from highlighted.
+- **Sites** has its own screen, and **Rules** and **Plugins** have rows in the sidebar under Automate.
+
+## 0.7.0
+
+- Star a whole gallery from its card or its menu; **Starred** lists the starred galleries first.
+- Blur faces while you browse: turn it on for a gallery from its menu, and add or remove a blurred area by hand in
+  the viewer. Faces are found on your computer only.
+- The Find screen: read several favourites folders and decide gallery by gallery what to download.
+- Right-click any row that shows a web address for **Open in browser** and **Copy address**.
+- **Forget all expired** clears old cookies at once, and each Settings page has **Reset to defaults**.
+- Every downloaded gallery gets a title, never a made-up folder name.
+
+## 0.6.0
+
+- Help opens this guide on the website; after an update, Mezzotint says once which version it is now.
+- A start screen tells a moved library from an unplugged drive, finds it again with **Find it…** and lists your
+  **Recent libraries**.
+- **Go to gallery** opens a picture's gallery from Starred, a search, the viewer or Duplicates.
+- Duplicates remember **Keep both**, show the bigger picture on the left, and **Keep all the bigger ones…** settles
+  many pairs at once.
+- The quick-hide cover shows the time and nothing else.
+
+## 0.5.0
+
+- **History** lists every address you worked with and how it went, kept sealed in an encrypted library.
+- The log shows what each download did: **Show log** on a download's row, and **Copy for a bug report** with every
+  address replaced.
+- Settings › Downloads holds the download engine's settings: pace, saving, **Ask first**, retries and
+  **Found galleries**.
+- On a Mac, Mezzotint now runs on Apple silicon only.
+
+## 0.4.0
+
+- A library made by an earlier version doesn't open in this one.
+- Failed downloads gather in one place, with **Retry all** and a count on the sidebar's Downloads row.
+- **Smallest picture** keeps small pictures out of a download.
+- Find reads several favourites folders at once, their galleries in one list with one Download.
+- Settings › Sign-ins lists each site's cookies, with **Import cookies.txt…** and **Forget**.
+- The rebuild file also lists your unfinished downloads, and a rebuild adds them again.
+
+## 0.3.0
+
+- The rebuild file: a small sealed list of your galleries' addresses, written daily, from which **Rebuild from a
+  file…** makes a library again.
+- **Repair** downloads what a gallery is missing from the pages it came from.
+- **Pages a minute** and **Pictures a minute** cap how often Mezzotint asks each site.
+- **Upscale…** adds a sharper copy of a picture, two or four times as big, and Ken Burns moves toward what stands
+  out in each picture.
+- A search can be saved as a smart folder, and the viewer's bars fade while the mouse rests; a click
+  on the picture hides or shows them.
+- Duplicates show the pairs in a strip, with the choices on the toolbar.
+
+## 0.2.0
+
+- The app has its new name, Mezzotint.

@@ -1,3 +1,6 @@
+<!-- shot: viewer | The viewer: a Hokusai print filling a dark stage, with Back, a 1 of 20 counter, play, timer, star
+and details controls at the top and a filmstrip of thumbnails below. -->
+
 # The viewer
 
 Click a picture in a gallery to open it. The viewer is always dark, whatever the theme, and the sidebar folds away

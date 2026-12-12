@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#0e131b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../theme.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/guide/find-galleries.html" />
   </head>
   <body>
@@ -26,14 +27,59 @@
             <li><a href=".././#install">Install</a></li>
           </ul>
         </nav>
+        <fieldset class="theme" hidden>
+          <legend class="vh">Theme</legend>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
     <main id="main" class="page">
-      <div class="wrap narrow">
+      <div class="wrap guide">
+<nav class="guide-nav" aria-label="Guide pages">
+<p class="guide-home"><a href="./">The guide</a></p>
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html" aria-current="page">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+<div class="guide-main">
+<details class="guide-toc">
+<summary>All guide pages</summary>
+<nav aria-label="Guide pages">
+<p class="guide-group">Start</p>
+<ul><li><a href="getting-started.html">Getting started</a></li><li><a href="installing.html">Installing and updating</a></li><li><a href="keyboard.html">Keyboard, the palette and screen readers</a></li></ul>
+<p class="guide-group">Look at your pictures</p>
+<ul><li><a href="searching.html">Finding and searching</a></li><li><a href="viewer.html">The viewer</a></li><li><a href="slideshow.html">Slideshows</a></li><li><a href="search-by-look.html">Search by look</a></li></ul>
+<p class="guide-group">Keep them in order</p>
+<ul><li><a href="organising.html">Organising</a></li><li><a href="smart-folders.html">Smart folders</a></li><li><a href="library-overview.html">Library overview</a></li><li><a href="trash-and-undo.html">Undo and the Trash</a></li><li><a href="duplicates.html">Duplicates</a></li><li><a href="rules.html">Rules</a></li><li><a href="collages.html">Collages</a></li></ul>
+<p class="guide-group">Get more</p>
+<ul><li><a href="downloading.html">Downloading</a></li><li><a href="find-galleries.html" aria-current="page">Favourites folders and lists</a></li><li><a href="watching.html">Watching for new pictures</a></li><li><a href="sites.html">Sites and site definitions</a></li><li><a href="sign-ins.html">Sign-ins</a></li><li><a href="download-settings.html">Download settings</a></li><li><a href="history-and-log.html">History and the log</a></li><li><a href="import-export.html">Importing and exporting</a></li><li><a href="plugins.html">Plugins</a></li></ul>
+<p class="guide-group">Keep it private and safe</p>
+<ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
+<p class="guide-group">Make it yours</p>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+</nav>
+</details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>Favourites folders and lists</h1>
 <p>Paste the address of a favourites folder, an organizer or a page listing galleries in the box on Downloads and press <strong>Find its galleries</strong> (for a folder, <strong>Download</strong> itself says so). Several addresses, one per line, read several folders at once; up to 20 are read each press, and folders on one site take turns at its pace.</p>
+<figure class="frame guide-shot">
+  <picture>
+    <source srcset="../img/find-dark.webp 1x, ../img/find-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+    <img src="../img/find-light.webp" srcset="../img/find-light.webp 1x, ../img/find-light@2x.webp 2x" width="1280" height="875" alt="Find galleries over an organizer: six of its galleries listed and ticked, each with its address and favourites count, and Download 6 galleries at the foot." />
+  </picture>
+</figure>
 <p>The <strong>Find galleries</strong> screen opens. Mezzotint reads each folder page by page and lists every gallery it finds, one row each, ticked when it's new: not in your library yet and not skipped by a word. Nothing downloads while it reads, and the reads carry on when you go to another screen; Downloads shows how far they are, with <strong>Open</strong> to come back. <strong>Find galleries</strong> in the Downloads toolbar (or the palette) opens the screen too.</p>
 <h2 id="folders">Folders</h2>
 <p>On the left, <strong>All folders</strong> shows every folder's galleries; click a folder to see only its galleries, or Ctrl-click (Cmd-click on a Mac) to add one to what shows. Each folder says how many galleries are new, in your library and skipped, and how its read is going. When a site's check or <strong>Stop</strong> stopped a read, <strong>Carry on</strong> reads on from there; what was read before stays listed.</p>
@@ -43,6 +89,11 @@
 <ul><li><strong>New</strong>, <strong>All</strong>, <strong>In the library</strong> and <strong>Skipped</strong> choose which galleries show; the box beside them filters by title.</li><li><strong>Skip titles with</strong> and <strong>Only titles with</strong> start as your <a href="download-settings.html">Download settings</a> words and apply to this screen only: changing them skips or unskips every gallery you haven't ticked or unticked yourself. <strong>Save to Settings</strong> keeps them for next time.</li><li>↑ and ↓ move through the list, Space ticks or unticks, Shift with ↑ or ↓ marks a range and Shift+Space ticks it. <strong>Tick all shown</strong> (Ctrl+A) and <strong>Untick all shown</strong> (Ctrl+Shift+A) act on what the filters show.</li><li>A gallery in your library inside a hidden gallery reads "Hidden gallery", with no title or address.</li></ul>
 <p>The foot counts what is ticked across all folders, shown or not, and <strong>Download</strong> (Ctrl+Enter) queues exactly those; reads still going carry on. A gallery two folders list is one row and downloads once.</p>
 <p>Everything on this screen lasts until the library locks or closes, or Mezzotint quits.</p>
+<nav class="pager" aria-label="Previous and next">
+<a rel="prev" href="downloading.html"><small>Previous</small>Downloading</a>
+<a rel="next" href="watching.html"><small>Next</small>Watching for new pictures</a>
+</nav>
+</div>
       </div>
     </main>
 

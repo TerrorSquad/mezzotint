@@ -2,43 +2,35 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f6f3ec;
-  --bg-raised: #fffdf8;
-  --bg-sunk: #ece7dc;
-  --text: #1a2130;
-  --muted: #4c5566;
-  --line: #ddd6c8;
-  --line-strong: #b9b0a0;
-  --accent: #2d4a73;
-  --accent-text: #f4efe4;
-  --link: #24467a;
-  --soon: #7a4a12;
-  --focus: #c2410c;
-  --glow: rgb(45 74 115 / 18%);
-  --shadow: 0 1px 2px rgb(26 33 48 / 6%), 0 18px 50px -18px rgb(26 33 48 / 28%);
+  /* light-dark() picks by color-scheme: the system's, or the one the theme switch sets below */
+  --bg: light-dark(#f6f3ec, #0e131b);
+  --bg-raised: light-dark(#fffdf8, #151c27);
+  --bg-sunk: light-dark(#ece7dc, #121924);
+  --text: light-dark(#1a2130, #ebe6dc);
+  --muted: light-dark(#4c5566, #a6aebb);
+  --line: light-dark(#ddd6c8, #253043);
+  --line-strong: light-dark(#b9b0a0, #3d4c64);
+  --accent: light-dark(#2d4a73, #9cbcec);
+  --accent-text: light-dark(#f4efe4, #0e131b);
+  --link: light-dark(#24467a, #a9c5f0);
+  --soon: light-dark(#7a4a12, #f0c27a);
+  --focus: light-dark(#c2410c, #fb923c);
+  --glow: light-dark(rgb(45 74 115 / 18%), rgb(110 150 220 / 22%));
+  --shadow:
+    0 1px 2px light-dark(rgb(26 33 48 / 6%), rgb(0 0 0 / 30%)),
+    0 18px 50px -18px light-dark(rgb(26 33 48 / 28%), rgb(0 0 0 / 80%));
   --radius: 14px;
   --sans: system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Ubuntu, Cantarell, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace;
   --wide: 72rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e131b;
-    --bg-raised: #151c27;
-    --bg-sunk: #121924;
-    --text: #ebe6dc;
-    --muted: #a6aebb;
-    --line: #253043;
-    --line-strong: #3d4c64;
-    --accent: #9cbcec;
-    --accent-text: #0e131b;
-    --link: #a9c5f0;
-    --soon: #f0c27a;
-    --focus: #fb923c;
-    --glow: rgb(110 150 220 / 22%);
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 24px 70px -24px rgb(0 0 0 / 80%);
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 *,
@@ -49,7 +41,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 6.5rem;
 }
 
 body {
@@ -474,90 +466,231 @@ section {
     center / contain no-repeat;
 }
 
-/* --- features: big screenshot cards, then a compact text grid --- */
+/* --- features: one section per task, screenshot and text side by side, then a compact grid --- */
 
-.showcase {
-  display: grid;
-  gap: 1.25rem;
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-@media (min-width: 48rem) {
-  .showcase {
-    grid-template-columns: 1fr 1fr;
+.jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.jump a {
+  display: block;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.jump a:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.task {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  padding: clamp(2.5rem, 6vw, 4.5rem) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.task-text {
+  max-width: 34rem;
+}
+
+.task h3 {
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.75rem;
+}
+
+.task p {
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+.task .soon {
+  display: inline-block;
+  color: var(--soon);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0.1rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.learn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  font-weight: 600;
+}
+
+.learn li:first-child::before {
+  content: 'Learn more: ';
+  font-weight: 400;
+  color: var(--muted);
+}
+
+@media (min-width: 52rem) {
+  .task {
+    grid-template-columns: 2fr 3fr;
+    gap: 3.5rem;
+  }
+
+  /* every second section puts its picture on the left */
+  .task:nth-of-type(even) {
+    grid-template-columns: 3fr 2fr;
+  }
+
+  .task:nth-of-type(even) .task-text {
+    order: 1;
   }
 }
 
-.show {
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius) + 4px);
-  padding: 1rem 1rem 1.4rem;
+.more {
+  padding-top: clamp(2.5rem, 6vw, 4rem);
 }
 
-.show .frame {
-  box-shadow: none;
-  margin-bottom: 1.2rem;
-}
-
-.show h3,
-.show p {
-  padding-inline: 0.4rem;
-}
-
-.show h3 {
-  font-size: 1.25rem;
-}
-
-.show p {
-  color: var(--muted);
-  margin: 0;
-  max-width: 62ch;
+.more-title {
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  letter-spacing: -0.02em;
 }
 
 .compact {
   display: grid;
-  gap: 1.5rem 2rem;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   list-style: none;
-  margin: 3rem 0 0;
+  margin: 1.25rem 0 0;
   padding: 0;
 }
 
-.compact h3 {
+.compact li {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+}
+
+.compact h4 {
   font-size: 1rem;
-  margin-bottom: 0.3em;
+  margin: 0 0 0.25rem;
+}
+
+.compact h4 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.compact h4 a:hover {
+  color: var(--link);
+  text-decoration: underline;
 }
 
 .compact p {
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.93rem;
+  line-height: 1.5;
   margin: 0;
 }
 
-@media (min-width: 52rem) {
-  .compact {
-    grid-template-columns: repeat(3, 1fr);
+/* --- the theme switch in the header --- */
+
+.theme {
+  display: flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-sunk);
+}
+
+.theme[hidden] {
+  display: none;
+}
+
+.theme label {
+  position: relative;
+}
+
+.theme input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.theme span {
+  display: block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.theme input:checked + span {
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+}
+
+.theme input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* narrow: brand and switch on one line, the links scrolled sideways under them */
+@media (max-width: 44rem) {
+  .site-header .wrap {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 0.5rem;
+    row-gap: 0.25rem;
   }
 
+  .site-header nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .site-header nav a {
+    white-space: nowrap;
+  }
+
+  .theme {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 52rem) {
   .install {
     grid-template-columns: 1fr 1fr;
   }
-}
-
-@media (max-width: 34rem) {
-  .compact {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem 1rem;
-  }
-
-  .compact p {
-    font-size: 0.88rem;
-  }
-}
-
-.clip {
-  max-width: 960px;
-  margin: 0 auto 3rem;
 }
 
 /* --- install, the closing call to action --- */
@@ -719,6 +852,189 @@ section {
   padding-bottom: 0.75rem;
 }
 
+/* --- What's new: a release's summary, then its every change folded --- */
+
+.page h2 small {
+  margin-left: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.changes {
+  margin: 0.5rem 0 0;
+}
+
+.changes summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--link);
+  font-size: 0.95rem;
+}
+
+.changes h3 {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.changes ul {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+
+.page .changes li {
+  margin-bottom: 0.3rem;
+}
+
+/* --- the guide: every page in a side list on a wide screen, folded above the text on a narrow one --- */
+
+.guide {
+  max-width: 46rem;
+}
+
+.guide-nav {
+  display: none;
+}
+
+@media (min-width: 62rem) {
+  .guide {
+    max-width: 66rem;
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 46rem);
+    gap: 4rem;
+  }
+
+  .guide-nav {
+    display: block;
+    position: sticky;
+    top: 5.25rem;
+    align-self: start;
+    max-height: calc(100vh - 6.5rem);
+    overflow-y: auto;
+    padding: 0.25rem 0.5rem 1rem 0;
+  }
+
+  /* the side list starts with the guide's own link, so the one above the title goes */
+  .guide-toc,
+  .guide-main > .lede {
+    display: none;
+  }
+}
+
+.guide-nav,
+.guide-toc {
+  font-size: 0.92rem;
+}
+
+.page .guide-nav ul,
+.page .guide-toc ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+
+.page .guide-nav li,
+.page .guide-toc li {
+  margin: 0;
+}
+
+.guide-nav a,
+.guide-toc a {
+  display: block;
+  padding: 0.22rem 0.6rem;
+  border-radius: 7px;
+  color: var(--muted);
+  text-decoration: none;
+  line-height: 1.4;
+}
+
+.guide-nav a:hover,
+.guide-toc a:hover {
+  color: var(--text);
+  background: var(--bg-sunk);
+}
+
+.guide-nav a[aria-current='page'],
+.guide-toc a[aria-current='page'] {
+  color: var(--text);
+  background: var(--bg-sunk);
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.guide-home {
+  margin: 0 0 0.5rem;
+  font-weight: 650;
+}
+
+.guide-home a {
+  color: var(--text);
+}
+
+.guide-group {
+  margin: 1rem 0 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.guide-toc {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  padding: 0 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+.guide-toc summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0.7rem 0;
+}
+
+.guide-shot {
+  margin: 1.75rem 0 2.25rem;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.pager a {
+  display: flex;
+  flex-direction: column;
+  max-width: 48%;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pager a:hover {
+  text-decoration: underline;
+}
+
+.pager a[rel='next'] {
+  margin-left: auto;
+  text-align: right;
+}
+
+.pager small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
 /* --- footer --- */
 
 .site-footer {
@@ -789,18 +1105,12 @@ section {
   }
 
   .button,
-  .site-header nav a,
-  .show {
+  .site-header nav a {
     transition:
       filter 0.15s,
       background-color 0.15s,
       border-color 0.15s,
       color 0.15s,
       transform 0.15s;
-  }
-
-  .show:hover {
-    transform: translateY(-2px);
-    border-color: var(--line-strong);
   }
 }

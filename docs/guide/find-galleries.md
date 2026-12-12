@@ -1,3 +1,6 @@
+<!-- shot: find | Find galleries over an organizer: six of its galleries listed and ticked, each with its address and
+favourites count, and Download 6 galleries at the foot. -->
+
 # Favourites folders and lists
 
 Paste the address of a favourites folder, an organizer or a page listing galleries in the box on Downloads and

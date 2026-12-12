@@ -1,3 +1,6 @@
+<!-- shot: trash | The Trash: the gallery Hokusai prints set aside, removed for good in 30 days, with Delete now and
+Restore, and a toast saying Moved 1 gallery to the Trash with Undo. -->
+
 # Undo and the Trash
 
 ## Undo
