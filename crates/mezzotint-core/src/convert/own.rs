@@ -41,6 +41,10 @@ pub const FOLDER_REFS: &[(&str, &[&str])] = &[
     // `{"galleries":{"<folder>":{"pictures":{…}}}}`: each blurred gallery's faces (ADR 0038); the pictures follow by
     // their renames
     ("mezzotint/face-blur.json", &["galleries", "*key"]),
+    // a collage gallery's `{"source":"<folder>","recipe":…}` (ADR 0039), in the gallery or in the Trash: renamed as
+    // its gallery is converted (`gallery::copy_rest`)
+    ("images/*/collage.json", &["source"]),
+    ("images/.trash/*/collage.json", &["source"]),
 ];
 
 /// Files under `<data>/mezzotint/` left as they are: the index (dropped), the models, partial downloads (emptied),
@@ -138,7 +142,7 @@ fn glob(pattern: &str, rel: &str) -> bool {
 }
 
 /// Renames the folders `FOLDER_REFS` names in a file's JSON.
-fn map_folders(rel_to_data: &str, v: &mut Value, folders: &BTreeMap<String, String>) {
+pub(super) fn map_folders(rel_to_data: &str, v: &mut Value, folders: &BTreeMap<String, String>) {
     fn walk(v: &mut Value, path: &[&str], folders: &BTreeMap<String, String>) {
         let Some((head, rest)) = path.split_first() else {
             if let Value::String(s) = v

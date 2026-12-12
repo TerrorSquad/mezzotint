@@ -34,25 +34,37 @@ pub fn per_collage(r: &Recipe) -> usize {
     if r.kind == Layout::Repeat { 1 } else { r.pieces as usize }
 }
 
-/// Which of `n` pictures (in the gallery's order) collage `index` is made of. Random shuffles the whole gallery once
-/// by the seed; both orders then walk on from where the previous collage ended, so a count uses every picture before
-/// any comes again, and a gallery with fewer pictures than pieces goes round again.
+/// Which of `n` pictures (in the gallery's order) collage `index` is made of. Both orders walk on from where the
+/// previous collage ended, so a count uses every picture before any comes again, and a gallery with fewer pictures
+/// than pieces goes round again; Random walks a fresh shuffle each time round, so the rounds differ.
 #[must_use]
 pub fn pick(r: &Recipe, n: usize, index: u32) -> Vec<usize> {
     if n == 0 {
         return Vec::new();
     }
-    let mut order: Vec<usize> = (0..n).collect();
-    if r.order == Order::Random {
-        let mut rng = ChaCha8Rng::seed_from_u64(r.seed);
-        for i in (1..n).rev() {
-            let j = (rng.next_u64() % (i as u64 + 1)) as usize;
-            order.swap(i, j);
+    let round_order = |round: usize| -> Vec<usize> {
+        let mut order: Vec<usize> = (0..n).collect();
+        if r.order == Order::Random {
+            let mut rng = ChaCha8Rng::seed_from_u64(r.seed ^ (round as u64).wrapping_mul(0xD1B5_4A32_D192_ED03));
+            for i in (1..n).rev() {
+                let j = (rng.next_u64() % (i as u64 + 1)) as usize;
+                order.swap(i, j);
+            }
         }
-    }
+        order
+    };
     let per = per_collage(r);
     let start = index as usize * per;
-    (0..per).map(|k| order[(start + k) % n]).collect()
+    let mut current: Option<(usize, Vec<usize>)> = None;
+    (start..start + per)
+        .map(|p| {
+            let round = p / n;
+            if current.as_ref().is_none_or(|(at, _)| *at != round) {
+                current = Some((round, round_order(round)));
+            }
+            current.as_ref().expect("just set").1[p % n]
+        })
+        .collect()
 }
 
 /// A number from 0 to 1.

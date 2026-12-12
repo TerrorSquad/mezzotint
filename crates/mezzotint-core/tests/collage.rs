@@ -3,8 +3,9 @@
     clippy::unwrap_used,
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)] // small pixel sizes
+    clippy::cast_sign_loss,
+    clippy::many_single_char_names
+)] // small pixel sizes; short names in the tests' steps
 
 use mezzotint_core::collage::{self, Canvas, CollageError, Corners, LAYOUT_VERSION, Recipe};
 
@@ -417,4 +418,220 @@ fn make_makes_count_jpegs() {
         collage::sources(&lib, &g, &starred),
         Err(CollageError::NoStarred)
     ));
+}
+
+// ---- the edit and the recipe file ----
+
+use mezzotint_core::key::Key;
+
+const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+const K2: &str = "HyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4=";
+
+fn small() -> Recipe {
+    Recipe {
+        count: 2,
+        pieces: 2,
+        canvas: Canvas::Custom { w: 640, h: 640 },
+        ..Recipe::default()
+    }
+}
+
+fn collage_edit(lib: &OpenLibrary, g: &str, r: &Recipe) -> Edit {
+    Edit::Collage {
+        source: g.to_string(),
+        title: "Shore collages".into(),
+        recipe: Box::new(r.clone()),
+        pictures: collage::make(lib, g, r, ALL, &|_| {}, &|| false).unwrap(),
+        into: None,
+    }
+}
+
+fn made(undo: &Edit) -> String {
+    let Edit::TrashGalleries(made) = undo else {
+        panic!("the undo trashes the gallery: {undo:?}")
+    };
+    made[0].clone()
+}
+
+#[test]
+fn collage_edit_makes_gallery_with_recipe() {
+    let (_d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0]), (50, 50, [30, 0, 0])]);
+    let r = small();
+    let a = lib.apply(&collage_edit(&lib, &g, &r), 0).unwrap();
+    assert_eq!((a.done, a.skipped, a.stopped.is_none()), (1, 0, true));
+    let c = made(&a.undo);
+    let shown = lib.galleries().unwrap().into_iter().find(|x| x.name == c).unwrap();
+    assert_eq!((shown.title.as_str(), shown.count), ("Shore collages", 2));
+    assert_eq!(collage::read_recipe(&lib, &c).unwrap(), Some((Some(g.clone()), r)));
+    assert_eq!(
+        collage::read_recipe(&lib, &g).unwrap(),
+        None,
+        "the source is no collage gallery"
+    );
+    // the same collages again are pictures the library holds: nothing made
+    let again = lib.apply(&collage_edit(&lib, &g, &small()), 0).unwrap();
+    assert_eq!((again.done, again.undo), (0, Edit::TrashGalleries(Vec::new())));
+}
+
+#[test]
+fn collage_copies_hidden_and_safe() {
+    let (_d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0])]);
+    lib.apply(&Edit::Hide(vec![(g.clone(), true)]), 0).unwrap();
+    lib.apply(&Edit::Safe(vec![(g.clone(), true)]), 0).unwrap();
+    // made while the source is revealed, as the window's dialog would
+    lib.set_shown(mezzotint_core::shown::Shown {
+        reveal: true,
+        safe_only: false,
+    });
+    let a = lib.apply(&collage_edit(&lib, &g, &small()), 0).unwrap();
+    let c = made(&a.undo);
+    let marks = lib.gallery_marks().unwrap();
+    assert_eq!((marks[&c].hide, marks[&c].safe), (true, true));
+    let (_d2, plain, g2, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0])]);
+    let a = plain.apply(&collage_edit(&plain, &g2, &small()), 0).unwrap();
+    assert!(
+        !plain.gallery_marks().unwrap().contains_key(&made(&a.undo)),
+        "nothing to copy"
+    );
+}
+
+#[test]
+fn collage_undo_trashes() {
+    let (d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0])]);
+    let before = lib.galleries().unwrap().len();
+    let a = lib.apply(&collage_edit(&lib, &g, &small()), 0).unwrap();
+    let c = made(&a.undo);
+    assert_eq!(lib.galleries().unwrap().len(), before + 1);
+    lib.apply(&a.undo, 0).unwrap();
+    assert_eq!(lib.galleries().unwrap().len(), before);
+    let trash: Vec<String> = std::fs::read_dir(d.path().join("data/images/.trash"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().into_string().unwrap())
+        .collect();
+    assert!(trash.iter().any(|t| t.ends_with(&c)), "{trash:?}");
+}
+
+#[test]
+fn collage_into_fills_and_undo_sets_aside() {
+    let (_d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0])]);
+    let (_d2, other, g2, _) = gallery(&[(41, 30, [10, 0, 0]), (31, 40, [20, 0, 0]), (32, 40, [20, 0, 0])]);
+    // an empty gallery, as a rebuild leaves one: filled where it is
+    let pictures = collage::make(&other, &g2, &small(), ALL, &|_| {}, &|| false).unwrap();
+    let a = lib
+        .apply(
+            &Edit::Collage {
+                source: g.clone(),
+                title: "Shore collages".into(),
+                recipe: Box::new(small()),
+                pictures,
+                into: Some(g.clone()),
+            },
+            0,
+        )
+        .unwrap();
+    assert_eq!(lib.pictures(&g).unwrap().len(), 4);
+    let Edit::SetAside(aside) = &a.undo else {
+        panic!("{:?}", a.undo)
+    };
+    assert_eq!(aside.len(), 2);
+    lib.apply(&a.undo, 0).unwrap();
+    assert_eq!(lib.pictures(&g).unwrap().len(), 2);
+}
+
+#[test]
+fn collage_names_refused_before_anything() {
+    let (_d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0])]);
+    for e in [
+        Edit::Collage {
+            source: "../x".into(),
+            title: "t".into(),
+            recipe: Box::default(),
+            pictures: Vec::new(),
+            into: None,
+        },
+        Edit::Collage {
+            source: g.clone(),
+            title: " ".into(),
+            recipe: Box::default(),
+            pictures: Vec::new(),
+            into: None,
+        },
+        Edit::Collage {
+            source: g.clone(),
+            title: "t".into(),
+            recipe: Box::default(),
+            pictures: Vec::new(),
+            into: Some("A/b".into()),
+        },
+    ] {
+        assert!(lib.apply(&e, 0).is_err());
+    }
+}
+
+#[test]
+fn encrypted_collage_json_sealed() {
+    let d = tempfile::tempdir().unwrap();
+    let data = d.path().join("data");
+    crate::common::fixture_library("keyed", &data);
+    let lib = OpenLibrary::open(data.clone(), &|_| None, Some(Key::parse(K1).unwrap())).unwrap();
+    lib.sync().unwrap();
+    let source = lib
+        .galleries()
+        .unwrap()
+        .into_iter()
+        .find(|g| g.count >= 2)
+        .unwrap()
+        .name;
+    let a = lib.apply(&collage_edit(&lib, &source, &small()), 0).unwrap();
+    let c = made(&a.undo);
+    assert_eq!(c.len(), 10, "a random id with a key");
+    let raw = std::fs::read(data.join("images").join(&c).join(collage::FILE)).unwrap();
+    assert!(raw.starts_with(mezzotint_core::sealed::SEALED_MAGIC));
+    assert_eq!(collage::read_recipe(&lib, &c).unwrap().unwrap().0, Some(source));
+}
+
+#[test]
+fn collage_source_follows_encrypt() {
+    use mezzotint_core::convert::{Done, Kind, Progress, begin, finish_commit, resume};
+    let (d, lib, g, _) = gallery(&[(40, 30, [10, 0, 0]), (30, 40, [20, 0, 0])]);
+    let a = lib.apply(&collage_edit(&lib, &g, &small()), 0).unwrap();
+    let c = made(&a.undo);
+    lib.apply(&a.undo, 0).unwrap();
+    // one collage gallery in the Trash too: its source follows as well
+    let b = lib
+        .apply(&collage_edit(&lib, &g, &Recipe { seed: 9, ..small() }), 0)
+        .unwrap();
+    let live = made(&b.undo);
+    drop(lib);
+    let data = d.path().join("data");
+    let new = Key::parse(K2).unwrap();
+    let env = |_: &str| None;
+    begin(&data, &env, Kind::Encrypt, None, &new).unwrap();
+    assert_eq!(
+        resume(&data, &env, None, &new, &Progress::default()).unwrap(),
+        Done::Finished
+    );
+    finish_commit(&data, &new).unwrap();
+    let lib = OpenLibrary::open(data.clone(), &|_| None, Some(Key::parse(K2).unwrap())).unwrap();
+    lib.sync().unwrap();
+    let galleries = lib.galleries().unwrap();
+    let by_title = |t: &str| galleries.iter().find(|x| x.title == t).unwrap().name.clone();
+    let source = by_title("Shore");
+    let collage_gallery = by_title("Shore collages");
+    assert_ne!((source.as_str(), collage_gallery.as_str()), (g.as_str(), live.as_str()));
+    assert_eq!(
+        collage::read_recipe(&lib, &collage_gallery).unwrap().unwrap().0,
+        Some(source.clone())
+    );
+    let trashed = std::fs::read_dir(data.join("images/.trash"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.is_dir())
+        .unwrap();
+    assert!(!trashed.to_string_lossy().ends_with(&c), "renamed to an id");
+    let raw = mezzotint_core::stored::read_stored(&trashed.join(collage::FILE), Some(&new)).unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(v["source"], serde_json::json!(source), "the trashed one's too");
 }

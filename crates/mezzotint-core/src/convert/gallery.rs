@@ -383,6 +383,10 @@ fn copy_rest(
         };
         if let Some(mut v) = json {
             map_json(&mut v, names);
+            if top {
+                // a gallery file that names another gallery (`FOLDER_REFS`'s `images/` rows)
+                super::own::map_folders(&format!("images/{rel}/{name}"), &mut v, c.folders);
+            }
             if top
                 && name == "gallery.json"
                 && let Some(t) = title.take()

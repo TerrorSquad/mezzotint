@@ -549,3 +549,126 @@ fn unfinished_downloads_queued_again() {
     a.dl.shutdown();
     b.dl.shutdown();
 }
+
+// ---- collages (ADR 0039) ----
+
+/// A collage of `source` made into `lib`; its gallery's folder.
+fn collage_of(lib: &OpenLibrary, source: &str, recipe: &mezzotint_core::collage::Recipe) -> String {
+    let all: &dyn Fn(&str, &str, &mut image::RgbaImage) -> bool = &|_, _, _| true;
+    let pictures = mezzotint_core::collage::make(lib, source, recipe, all, &|_| {}, &|| false).unwrap();
+    let a = lib
+        .apply(
+            &Edit::Collage {
+                source: source.into(),
+                title: "Beta collages".into(),
+                recipe: Box::new(recipe.clone()),
+                pictures,
+                into: None,
+            },
+            NOW,
+        )
+        .unwrap();
+    let Edit::TrashGalleries(made) = a.undo else { panic!() };
+    made[0].clone()
+}
+
+fn small_recipe() -> mezzotint_core::collage::Recipe {
+    mezzotint_core::collage::Recipe {
+        count: 1,
+        pieces: 2,
+        seed: 5,
+        canvas: mezzotint_core::collage::Canvas::Custom { w: 640, h: 640 },
+        ..Default::default()
+    }
+}
+
+#[test]
+fn rebuild_v3_round_trips_collages() {
+    let (_d, lib) = library("plain");
+    lib.apply(&Edit::Hide(vec![("beta".into(), true)]), NOW).unwrap();
+    lib.set_shown(mezzotint_core::shown::Shown {
+        reveal: true,
+        safe_only: false,
+    });
+    let r = small_recipe();
+    collage_of(&lib, "beta", &r);
+    let c = contents(&lib).unwrap();
+    assert_eq!(c.version, 3);
+    assert!(
+        c.galleries.iter().all(|g| g.title != "Beta collages"),
+        "a collage gallery has nothing to fetch: not a gallery here"
+    );
+    let beta = c.galleries.iter().position(|g| g.title == "Beta Gallery").unwrap();
+    assert_eq!(
+        c.collages,
+        vec![rebuild::Collage {
+            title: "Beta collages".into(),
+            source: Some(beta),
+            recipe: r,
+            hidden: true,
+            safe: false,
+        }]
+    );
+    assert_eq!(read(&sealed(&c), PASS).unwrap(), c);
+}
+
+#[test]
+fn rebuild_v2_still_reads() {
+    cheap();
+    let mut v = serde_json::to_value(one_gallery()).unwrap();
+    v["version"] = json!(2);
+    v.as_object_mut().unwrap().remove("collages");
+    let bytes = seal(&serde_json::to_vec(&v).unwrap(), &RebuildKey::new(PASS).unwrap());
+    let c = read(&bytes, PASS).unwrap();
+    assert_eq!((c.version, c.collages.len(), c.galleries.len()), (2, 0, 1));
+}
+
+#[test]
+fn rebuilt_collage_is_empty_with_recipe() {
+    cheap();
+    let d = tempfile::tempdir().unwrap();
+    let b = engine(d.path());
+    b.dl.set_paused_all(true);
+    let mut c = one_gallery();
+    let r = small_recipe();
+    c.collages = vec![
+        rebuild::Collage {
+            title: "Sea collages".into(),
+            source: Some(0),
+            recipe: r.clone(),
+            hidden: true,
+            safe: true,
+        },
+        rebuild::Collage {
+            title: "Lost collages".into(),
+            source: Some(7),
+            recipe: r.clone(),
+            hidden: false,
+            safe: false,
+        },
+    ];
+    let applied = rebuild::apply(&b.lib, &b.dl, &c, NOW).unwrap();
+    assert_eq!(
+        (applied.made.len(), applied.collages.len(), applied.failed.as_deref()),
+        (1, 2, None)
+    );
+    b.lib.sync().unwrap();
+    let all = b.lib.every_gallery().unwrap();
+    let sea = all.iter().find(|g| g.title == "Sea collages").unwrap();
+    assert_eq!(sea.count, 0, "empty, for Make again");
+    assert_eq!(
+        mezzotint_core::collage::read_recipe(&b.lib, &sea.name).unwrap(),
+        Some((Some(applied.made[0].clone()), r.clone()))
+    );
+    let lost = all.iter().find(|g| g.title == "Lost collages").unwrap();
+    assert_eq!(
+        mezzotint_core::collage::read_recipe(&b.lib, &lost.name).unwrap(),
+        Some((None, r))
+    );
+    let marks = b.lib.gallery_marks().unwrap();
+    assert_eq!((marks[&sea.name].hide, marks[&sea.name].safe), (true, true));
+    // the undo takes the collage galleries too
+    b.lib.apply(&applied.undo.unwrap(), NOW).unwrap();
+    b.lib.sync().unwrap();
+    assert_eq!(b.lib.every_gallery().unwrap().len(), 0);
+}

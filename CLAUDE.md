@@ -605,7 +605,8 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 ## The library format
 
 - The data folder: `images/<gallery>/` (pictures named by content id with their format's extension, `.jxl` included, `gallery.json`, `starred.json`,
-  `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `deleted.json`), `thumbs/`, `collections.json`, `key-check` when
+  `order.json`, `cover.json`, `tags.json`, `picture-tags.json`, `note.txt`, `deleted.json`, and in a collage gallery
+  `collage.json`: its recipe and source folder, sealed, gallery data, ADR 0039), `thumbs/`, `collections.json`, `key-check` when
   encrypted, and Mezzotint's own `<data>/mezzotint/` (index, `prefs.json`, `jobs/`, `partial/`, `cookies.json`,
   `favourites/`, `subscriptions.json`, `archive/`, `not-same.json`, `site-health.json`, `library-id.json`, `places.json`, `labels.json`,
   `tag-groups.json`, `seen.json` (left out of backups), `smart-folders.json`: ADR 0017; `face-blur.json`, the blurred
@@ -615,7 +616,7 @@ triage rules. Plan: `drafting-table/mezzotint/plans/2026-12-17-m32-qa-tooling.md
 since ADR 0025), backed up: ADR 0023; `places.json`, left out
   of backups: ADR 0020; `rules.json`, the automation rules, backed up, never brought in by a restore or an
   import: ADR 0025; `rebuild.json`, the rebuild file's folder, salt and derived key, never the passphrase, backed
-  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 2, listing the unfinished downloads too; `history.json`, every address worked with (galleries, folders, organizers,
+  up: ADR 0031, `rebuild.rs`; the rebuild file's plaintext is version 3, listing the unfinished downloads and the collage galleries' recipes too; `history.json`, every address worked with (galleries, folders, organizers,
   listings, watched pages) and its outcome, sealed, at most 100,000, kept after its gallery goes, cleared only by
   **Clear history…** or Start over, backed up, not in the rebuild file: ADR 0035, `download/history.rs`; a job file
   under `jobs/` also holds its last 500 log steps, `log`: `download/log.rs`).
@@ -636,7 +637,8 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
   no rule), merge and split (`regroup.rs`: pictures hard-linked, or their stored bytes copied,
   through `images/.staging/` (removed after each; Backup, Verify and conversions skip it like `.restoring`),
   `gallery.json` `files` and `sources` rewritten, the source gallery trashed or the moved copies set aside; their
-  undo removes only a link whose twin holds the same picture; refused for a gallery in use), new gallery folders (`mkdir_in_library`)
+  undo removes only a link whose twin holds the same picture; refused for a gallery in use), collages (`Edit::Collage`, ADR 0039: an import of bytes into a new gallery, its `collage.json` and the
+  source's Hidden and Safe marks), new gallery folders (`mkdir_in_library`)
   and pictures (temp file + hard link), `gallery.json`, `<file>.deleted` + `deleted.json` (setting a picture aside,
   from the engine or the window, and restoring it), gallery moves to and from `images/.trash/<ms>-<name>/` and its
   own files (`trash.rs`, ADR 0013), installed plugins (`mezzotint-plugins` `grants.rs`, ADR 0023: `plugins/<id>.wasm`

@@ -109,6 +109,18 @@ pub enum Edit {
         tags: Vec<String>,
         pictures: Vec<PictureBytes>,
     },
+    // Collages (`collage/`, ADR 0039).
+    /// Collages made from `source`: into a new gallery titled `title` under a free name, with `collage.json` (the
+    /// recipe and `source`) and `source`'s Hidden and Safe marks; or, with `into`, added to that gallery (an empty
+    /// rebuilt collage gallery being filled). Its undo moves the new gallery to the Trash, or sets the added
+    /// pictures aside.
+    Collage {
+        source: String,
+        title: String,
+        recipe: Box<crate::collage::Recipe>,
+        pictures: Vec<PictureBytes>,
+        into: Option<String>,
+    },
 }
 
 /// A new picture's plain bytes, shared so an edit stays cheap to clone. `Debug` shows only the length: no picture
@@ -177,7 +189,8 @@ impl Edit {
             | Edit::SmartFolders(_)
             | Edit::Rules(_)
             | Edit::Traces { .. }
-            | Edit::Imported { .. } => 1,
+            | Edit::Imported { .. }
+            | Edit::Collage { .. } => 1,
         }
     }
 
@@ -191,12 +204,14 @@ impl Edit {
             | Edit::Link { gallery: from, .. }
             | Edit::Unlink { gallery: from, .. }
             | Edit::AddPictures { gallery: from, .. } => in_use.contains(from),
+            Edit::Collage { into: Some(g), .. } => in_use.contains(g),
             Edit::Batch(parts) => parts.iter().any(|p| p.touches(in_use)),
             _ => false,
         }
     }
 
     /// Every name is one the library format allows, before anything is touched.
+    #[allow(clippy::too_many_lines)] // one arm per variant, read as a table
     fn check(&self) -> Result<(), LibraryError> {
         // the field, never the name: a plain folder name is a slug of its title
         let bad = |field: &str| Err(LibraryError::BadName(field.to_string()));
@@ -293,6 +308,17 @@ impl Edit {
             }
             Edit::Imported { title, .. } => {
                 if crate::organise::clean_title(title).is_empty() {
+                    bad("title")
+                } else {
+                    Ok(())
+                }
+            }
+            Edit::Collage {
+                source, title, into, ..
+            } => {
+                if !gallery_name(source) || into.as_deref().is_some_and(|g| !gallery_name(g)) {
+                    bad("gallery")
+                } else if crate::organise::clean_title(title).is_empty() {
                     bad("title")
                 } else {
                     Ok(())
@@ -479,6 +505,13 @@ impl OpenLibrary {
                 done = usize::from(made.is_some());
                 Edit::TrashGalleries(made.into_iter().collect())
             }
+            Edit::Collage {
+                source,
+                title,
+                recipe,
+                pictures,
+                into,
+            } => return self.apply_collage(source, title, recipe, pictures, into.as_deref()),
         };
         Ok(Applied {
             undo,
