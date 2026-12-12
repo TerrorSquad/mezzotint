@@ -121,6 +121,8 @@ fn open_grid<'a>(
     home: &Path,
 ) -> (Entity<MezzotintApp>, Entity<GalleriesView>, &'a mut VisualTestContext) {
     let (view, cx) = start(cx, env(home, &[("DATA_DIR", data.to_str().unwrap())]));
+    // the welcome's rows would push the grid's lower cards out of the window
+    view.update(cx, |a, _| a.prefs.welcomed = true);
     cx.update(TestWindowExt::render_frame);
     cx.run_until_parked();
     let grid = grid(&view, cx);
