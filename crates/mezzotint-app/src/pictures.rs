@@ -239,6 +239,7 @@ impl EventEmitter<TagAsk> for PicturesView {}
 impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
 impl EventEmitter<crate::faces_view::FaceBlurAsk> for PicturesView {}
+impl EventEmitter<crate::collage_view::CollageAsk> for PicturesView {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for PicturesView {}
 impl EventEmitter<crate::galleries::Open> for PicturesView {}
 
@@ -746,7 +747,9 @@ impl PicturesView {
             }
             "pictures.split" => self.can_split() && !self.gallery_in_use(),
             "gallery.edit_note" => self.gallery.is_some(),
-            "gallery.export" => matches!(self.source, Source::Gallery(_)) && !self.items.is_empty(),
+            "gallery.export" | "gallery.make_collages" => {
+                matches!(self.source, Source::Gallery(_)) && !self.items.is_empty()
+            }
             "pictures.select" => !self.items.is_empty(),
             "pictures.starred_only" => self.source != Source::Starred,
             _ => false,
@@ -874,6 +877,16 @@ impl PicturesView {
                 gallery: gallery.clone(),
                 on,
             });
+        }
+    }
+
+    /// **Make collages…** of the gallery shown: the app opens the dialog.
+    pub fn make_collages(&mut self, cx: &mut Context<Self>) {
+        if let Source::Gallery(gallery) = &self.source {
+            cx.emit(crate::collage_view::CollageAsk::new(
+                gallery.clone(),
+                self.title.clone(),
+            ));
         }
     }
 
@@ -2728,6 +2741,9 @@ impl Render for PicturesView {
             })
             .when(self.available("gallery.blur_faces"), |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::BlurGalleryFaces, _, cx| v.face_blur(true, cx)))
+            })
+            .when(self.available("gallery.make_collages"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::MakeCollages, _, cx| v.make_collages(cx)))
             })
             .when(self.available("gallery.unblur_faces"), |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::UnblurGalleryFaces, _, cx| v.face_blur(false, cx)))

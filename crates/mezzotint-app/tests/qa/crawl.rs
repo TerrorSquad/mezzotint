@@ -159,6 +159,11 @@ pub(super) fn trash_free_digest(d: Vec<walk::Entry>) -> Vec<walk::Entry> {
 pub(super) const NEVER_CLICK: &[(&str, &str)] = &[
     ("nav-quit", "the same as app.quit"),
     (
+        "collage-make",
+        "Make draws every collage at full size (a 4K canvas each), tens of seconds in a debug build; \
+         tests/collages.rs makes small ones and undoes them",
+    ),
+    (
         "start-over-confirm",
         "Start over removes the library's own files and has no undo (ADR 0028); it waits for a typed phrase the \
          crawler and the monkey never type, and tests/start_over.rs confirms it",
@@ -1519,6 +1524,8 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("add to collection", picking_galleries, "collections.add"),
         dialog_route!("export galleries", picking_galleries, "galleries.export"),
         dialog_route!("export gallery", gallery, "gallery.export"),
+        dialog_route!("make collages", gallery, "gallery.make_collages"),
+        dialog_route!("make collages picked", picking_galleries, "gallery.make_collages"),
         dialog_route!("split pictures", picking_pictures, "pictures.split"),
         dialog_route!("tag picture", viewer, "viewer.tag"),
         dialog_route!("upscale picture", upscale_viewer, "viewer.upscale"),
@@ -1690,6 +1697,8 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("add to collection", "collections.add"),
         ("export galleries", "galleries.export"),
         ("export gallery", "gallery.export"),
+        ("make collages", "gallery.make_collages"),
+        ("make collages picked", "gallery.make_collages"),
         ("split pictures", "pictures.split"),
         ("tag picture", "viewer.tag"),
         ("upscale picture", "viewer.upscale"),

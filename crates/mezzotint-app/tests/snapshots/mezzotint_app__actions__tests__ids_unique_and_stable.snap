@@ -108,6 +108,7 @@ selection.tag
 viewer.tag
 gallery.edit_note
 gallery.export
+gallery.make_collages
 pictures.set_cover
 viewer.set_cover
 galleries.rename

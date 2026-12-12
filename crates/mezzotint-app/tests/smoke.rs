@@ -2086,6 +2086,37 @@ fn tag_screenshots() {
     shot.twins("tags-editor");
 }
 
+/// Make collages' dialog over a gallery, its preview drawn (`collage-dialog.png`), light and dark.
+#[test]
+fn collage_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::Gallery("alpha".into()), cx));
+    let app = shot.app.clone();
+    shot.cx
+        .update_window(shot.window, |_, window, cx| {
+            app.update(cx, |app, cx| {
+                let ask = mezzotint_app::collage_view::CollageAsk::new("alpha".into(), "alpha".into());
+                app.ask_collage(ask, window, cx);
+            });
+        })
+        .unwrap();
+    shot.cx.advance_clock(mezzotint_app::collage_view::PREVIEW_PAUSE);
+    shot.frames();
+    assert!(
+        shot.app.read_with(&shot.cx, |app, _| app
+            .collage
+            .asked
+            .as_ref()
+            .is_some_and(|a| a.preview.is_some())),
+        "the preview landed"
+    );
+    shot.twins("collage-dialog");
+}
+
 /// Collections in the sidebar with one open (`collections.png`), then Merge into…'s dialog over Galleries
 /// (`merge.png`), light and dark.
 #[test]

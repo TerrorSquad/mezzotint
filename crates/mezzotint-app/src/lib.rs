@@ -19,6 +19,7 @@ pub mod bookmarklet;
 pub mod cheat_sheet;
 pub mod chrome;
 pub mod clipboard;
+pub mod collage_view;
 pub mod collections_view;
 pub mod compare;
 pub mod compare_view;

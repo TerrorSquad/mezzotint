@@ -77,11 +77,11 @@ const PROPER: &[&str] = &[
 const VERBS: &[&str] = &[
     "Add", "Apply", "Back", "Blur", "Cancel", "Change", "Check", "Choose", "Clear", "Close", "Collapse", "Compare",
     "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Encrypt", "Export", "Fade", "Fetch",
-    "Find", "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Mark", "Merge",
-    "Move", "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove", "Rename",
-    "Repair", "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search", "Select",
-    "Send", "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take", "Test",
-    "Tick", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
+    "Find", "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Make", "Mark",
+    "Merge", "Move", "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove",
+    "Rename", "Repair", "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search",
+    "Select", "Send", "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take",
+    "Test", "Tick", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
 ];
 
 /// Buttons and rows that keep a noun: places the sidebar and menus go to, on/off modes named by the state they turn
