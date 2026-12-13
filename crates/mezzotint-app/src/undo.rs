@@ -209,7 +209,9 @@ pub fn describe(edit: &Edit) -> String {
 pub fn as_failed(label: &str) -> String {
     const PAST: &[(&str, &str)] = &[
         ("Added", "add"),
+        ("Changed", "change"),
         ("Cleared", "clear"),
+        ("Deleted", "delete"),
         ("Hid", "hide"),
         ("Imported", "import"),
         ("Kept", "keep"),
@@ -230,8 +232,13 @@ pub fn as_failed(label: &str) -> String {
         ("Unhid", "unhide"),
         ("Unmarked", "unmark"),
         ("Unstarred", "unstar"),
+        ("Untagged", "untag"),
     ];
     let label = label.trim_end_matches('.');
+    // the rules' batch is labelled "Rules: a, b" (core `rules::plan`), a name and no verb: give it one
+    if let Some(names) = label.strip_prefix("Rules: ") {
+        return format!("run the rules {names}");
+    }
     let (first, rest) = label.split_once(' ').unwrap_or((label, ""));
     let verb = PAST.iter().find(|(past, _)| *past == first).map_or_else(
         || {
@@ -378,6 +385,10 @@ mod tests {
             ("Star 3 pictures", "star 3 pictures"),
             ("Set aside 1 picture", "set aside 1 picture"),
             ("Imported", "import"),
+            ("Changed the cover", "change the cover"),
+            ("Deleted 2 pictures", "delete 2 pictures"),
+            ("Untagged 1 gallery", "untag 1 gallery"),
+            ("Rules: Sort cats, Tag dogs", "run the rules Sort cats, Tag dogs"),
         ] {
             assert_eq!(as_failed(label), want, "{label}");
         }
