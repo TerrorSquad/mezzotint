@@ -19,6 +19,8 @@ pub const DROPPED_TITLE: &str = "Dropped pictures";
 
 /// More than one drop takes: `MAX_FILES` files, or `MAX_TOTAL` bytes.
 pub const TOO_MANY: &str = "Too many to drop at once: use Import for a folder.";
+/// Folders dropped while an import runs: its rows stay, and the folders wait.
+pub const IMPORT_RUNNING: &str = "An import is running: drop the folders again once it ends.";
 /// A paste on a grid with nothing it can bring in.
 pub const NOTHING_TO_PASTE: &str = "The clipboard holds no picture or address.";
 /// A paste on a grid of more text than an arrival takes (`send::MAX_TEXT`).
@@ -139,23 +141,26 @@ pub fn left_out_text(n: usize) -> String {
     }
 }
 
-/// The undo entry's words for `n` pictures brought in, and the toast's first sentence.
+/// The undo entry's words for `n` pictures brought in, imperative and with no period, as every edit's label is read
+/// in "Undone: …", "Redone: …" and "Couldn't …": "Add 3 pictures to this gallery".
 #[must_use]
 pub fn done_label(came: Came, into_gallery: bool, n: usize) -> String {
     match (into_gallery, came) {
-        (true, _) if n == 1 => "Added 1 picture to this gallery.".to_string(),
-        (true, _) => format!("Added {n} pictures to this gallery."),
-        (false, Came::Dropped) if n == 1 => "Added a gallery from the dropped picture.".to_string(),
-        (false, Came::Dropped) => "Added a gallery from the dropped pictures.".to_string(),
-        (false, Came::Pasted) => "Added a gallery from the pasted picture.".to_string(),
+        (true, _) if n == 1 => "Add 1 picture to this gallery".to_string(),
+        (true, _) => format!("Add {n} pictures to this gallery"),
+        (false, Came::Dropped) if n == 1 => "Add a gallery from the dropped picture".to_string(),
+        (false, Came::Dropped) => "Add a gallery from the dropped pictures".to_string(),
+        (false, Came::Pasted) => "Add a gallery from the pasted picture".to_string(),
     }
 }
 
-/// The toast for `n` pictures brought in: into the gallery on screen, or as a new gallery,
-/// with the files left out and, for a new gallery in Safe mode, that it is hidden.
+/// The toast for `n` pictures brought in, a sentence saying what was done: into the gallery on screen, or as a new
+/// gallery, with the files left out and, for a new gallery in Safe mode, that it is hidden.
 #[must_use]
 pub fn done_text(came: Came, into_gallery: bool, n: usize, left_out: usize, safe_mode: bool) -> String {
-    let mut text = done_label(came, into_gallery, n);
+    let label = done_label(came, into_gallery, n);
+    // "Add …" said as done: "Added …."
+    let mut text = format!("Added{}.", label.strip_prefix("Add").unwrap_or(&label));
     if left_out > 0 {
         text.push(' ');
         text.push_str(&left_out_text(left_out));
@@ -170,7 +175,7 @@ pub fn done_text(came: Came, into_gallery: bool, n: usize, left_out: usize, safe
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{Came, MAX_FILES, TooMany, done_text, edit_for, read_pictures, split, title_for};
+    use super::{Came, MAX_FILES, TooMany, done_label, done_text, edit_for, read_pictures, split, title_for};
     use mezzotint_core::edits::Edit;
     use std::path::PathBuf;
 
@@ -231,6 +236,17 @@ mod tests {
         assert_eq!(
             done_text(Came::Pasted, false, 1, 0, true),
             "Added a gallery from the pasted picture. Safe mode hides it until you mark it safe."
+        );
+        // the undo entry's words read in "Undone: …" and "Couldn't …": imperative, no period
+        assert_eq!(done_label(Came::Dropped, true, 3), "Add 3 pictures to this gallery");
+        assert_eq!(done_label(Came::Dropped, true, 1), "Add 1 picture to this gallery");
+        assert_eq!(
+            done_label(Came::Dropped, false, 2),
+            "Add a gallery from the dropped pictures"
+        );
+        assert_eq!(
+            done_label(Came::Pasted, false, 1),
+            "Add a gallery from the pasted picture"
         );
     }
 }

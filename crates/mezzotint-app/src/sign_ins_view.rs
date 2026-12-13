@@ -12,9 +12,8 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, PathPromptOptions, SharedString, Styled as _, Task, TestSupportExt as _, WeakEntity, Window,
-    div,
+    AnyElement, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    PathPromptOptions, SharedString, Styled as _, Task, TestSupportExt as _, WeakEntity, Window, div,
 };
 use mezzotint_core::download::cookies::{Imported, SignIn};
 use mezzotint_core::download::queue::Downloads;
@@ -119,20 +118,32 @@ pub fn imported_text(got: &Imported) -> String {
 /// The picker and the import behind **Import cookies.txt…**, shared by Settings › Sign-ins and the sign-in help card:
 /// a file picked, read into the jar off the UI thread. `None` when nothing was picked; an error is plain words with
 /// nothing of the file in it. The file is never changed or copied.
-pub fn pick_and_import(downloads: Arc<Downloads>, cx: &mut App) -> Task<Option<Result<Imported, String>>> {
+///
+/// The engine is looked up only once the picker answers, and only while the library opened at `generation` is still
+/// the one open: a lock, close or switch while the picker is up imports nothing, and nothing here holds the engine (so
+/// its `OpenLibrary` and key) across the picker.
+pub fn pick_and_import(generation: u64, cx: &mut Context<MezzotintApp>) -> Task<Option<Result<Imported, String>>> {
     let picked = cx.prompt_for_paths(PathPromptOptions {
         files: true,
         directories: false,
         multiple: false,
         prompt: Some("Import".into()),
     });
-    cx.spawn(async move |cx: &mut AsyncApp| {
+    cx.spawn(async move |this: WeakEntity<MezzotintApp>, cx: &mut AsyncApp| {
         let path: PathBuf = picked
             .await
             .ok()
             .and_then(Result::ok)
             .flatten()
             .and_then(|mut p| p.pop())?;
+        let downloads: Arc<Downloads> = this
+            .update(cx, |app, _| {
+                (app.generation() == generation)
+                    .then(|| app.downloads.clone())
+                    .flatten()
+            })
+            .ok()
+            .flatten()?;
         let now = crate::undo::now_ms();
         Some(
             cx.background_spawn(async move { downloads.import_cookies(&path, now) })
@@ -145,8 +156,7 @@ impl MezzotintApp {
     /// **Import cookies.txt…**: a file picker, then the file read into the jar off the UI thread and a toast with the
     /// counts; a failure is said on the page in plain words. The file is never changed or copied.
     pub fn import_cookies(&mut self, state: &Entity<SignInsState>, cx: &mut Context<Self>) {
-        let Some(dl) = self.downloads.clone() else { return };
-        if state.read(cx).busy {
+        if self.downloads.is_none() || state.read(cx).busy {
             return;
         }
         state.update(cx, |s, cx| {
@@ -155,7 +165,7 @@ impl MezzotintApp {
             cx.notify();
         });
         let (state, generation) = (state.clone(), self.generation());
-        let task = pick_and_import(dl, cx);
+        let task = pick_and_import(generation, cx);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let got = task.await;
             let _ = this.update(cx, |app, cx| {

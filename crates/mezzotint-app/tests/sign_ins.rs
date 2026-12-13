@@ -174,6 +174,31 @@ fn settings_import_still_works(cx: &mut TestAppContext) {
     import(cx, cookies_txt(d.path()));
 }
 
+/// A lock while the picker is up: the picker holds no engine (it goes with the lock), and the file picked after
+/// imports nothing into the closed library.
+#[gpui_kit::test]
+fn lock_while_picking_imports_nothing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), Some(K1));
+    let file = cookies_txt(d.path());
+    let jar = d.path().join("data/mezzotint/cookies.json");
+    let before = std::fs::read(&jar).ok();
+    let engine = std::sync::Arc::downgrade(&view.read_with(cx, |a, _| a.downloads.clone()).unwrap());
+    click(cx, "sign-ins-import-button");
+    assert!(cx.did_prompt_for_paths(), "a file picker");
+    view.update(cx, MezzotintApp::lock);
+    frames(cx);
+    assert!(engine.upgrade().is_none(), "the pending picker holds no engine");
+    cx.simulate_path_prompt_response(move |_| Some(vec![file]));
+    frames(cx);
+    assert_eq!(
+        std::fs::read(&jar).ok(),
+        before,
+        "nothing written into the locked library"
+    );
+    assert!(!painted(&view, cx).contains("Imported"), "no toast");
+}
+
 #[gpui_kit::test]
 fn refused_file_said_plainly(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();

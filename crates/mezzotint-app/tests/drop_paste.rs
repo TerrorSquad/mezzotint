@@ -344,6 +344,39 @@ fn drop_ignored_under_cover_and_locked(cx: &mut TestAppContext) {
     assert_eq!(reopened.galleries().unwrap().len(), 1, "nothing written while locked");
 }
 
+/// Switch library… shows the start screen with the library still open: a drop there brings nothing in (it isn't the
+/// library's screen), and neither does one on the definition editor.
+#[gpui_kit::test]
+fn drop_on_start_or_editor_does_nothing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let trip = folder(d.path(), "Trip", 1);
+    let pic = d.path().join("pic.png");
+    std::fs::write(&pic, png(85)).unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    for screen_now in [None, Some(Screen::SiteEditor(None))] {
+        match screen_now {
+            None => view.update(cx, MezzotintApp::switch_library),
+            Some(s) => view.update(cx, |a, cx| a.go(s, cx)),
+        }
+        frames(cx);
+        let before = screen(&view, cx);
+        assert!(!view.read_with(cx, |a, _| a.takes_drops()), "{before:?}");
+        drop_on_main(cx, &[trip.clone(), pic.clone()]);
+        view.update_in(cx, |a, window, cx| {
+            a.dropped(
+                &ExternalPaths([trip.clone(), pic.clone()].into_iter().collect()),
+                window,
+                cx,
+            );
+        });
+        frames(cx);
+        assert_eq!(screen(&view, cx), before, "no Import");
+        assert_eq!(titles(&view, cx), ["alpha"], "nothing came in");
+        assert_eq!(toast(&view, cx), None);
+    }
+}
+
 #[gpui_kit::test]
 fn drop_on_search_box_still_searches_by_picture(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -567,7 +600,7 @@ fn undo_entry_has_the_short_words(cx: &mut TestAppContext) {
     frames(cx);
     assert_eq!(
         toast(&view, cx).as_deref(),
-        Some("Undone: Added a gallery from the dropped picture.")
+        Some("Undone: Add a gallery from the dropped picture")
     );
 }
 
@@ -602,7 +635,9 @@ fn failed_drop_leaves_the_rules_straight(cx: &mut TestAppContext) {
     std::fs::set_permissions(&images, std::fs::Permissions::from_mode(0o755)).unwrap();
     if refused {
         assert!(
-            toast(&view, cx).unwrap().starts_with("Couldn't"),
+            toast(&view, cx)
+                .unwrap()
+                .starts_with("Couldn't add a gallery from the dropped picture: "),
             "{:?}",
             toast(&view, cx)
         );
@@ -639,6 +674,36 @@ fn newer_drop_plan_wins(cx: &mut TestAppContext) {
     });
     frames(cx);
     assert_eq!(planned(&view, cx), ["Sea", "Inside"]);
+}
+
+/// Folders dropped while an import runs leave its rows alone and say so; a plan that lands once an import has started
+/// (a folder chosen, folders dropped just before) is dropped too.
+#[gpui_kit::test]
+fn drop_during_import_keeps_its_rows(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (trip, sea) = (folder(d.path(), "Trip", 1), folder(d.path(), "Sea", 5));
+    let (view, cx) = open(cx, &data, d.path(), None);
+    drop_on_main(cx, &[trip]);
+    assert_eq!(planned(&view, cx), ["Trip", "Inside"]);
+    let import = view.read_with(cx, |a, _| a.import.clone()).unwrap();
+    // an import running (as Import's click sets it), and a plan asked for just before
+    import.update(cx, |v, cx| {
+        v.plan(sea.clone(), cx);
+        v.plan_many(vec![sea.clone()], cx);
+        v.progress = Some(Arc::new(mezzotint_core::verify::Progress::default()));
+    });
+    frames(cx);
+    assert_eq!(planned(&view, cx), ["Trip", "Inside"], "the late plans landed nowhere");
+    view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
+    frames(cx);
+    drop_on_main(cx, std::slice::from_ref(&sea));
+    assert_eq!(toast(&view, cx).as_deref(), Some(bring_in::IMPORT_RUNNING));
+    assert_eq!(screen(&view, cx), Screen::Galleries, "Import's rows stay as they are");
+    import.update(cx, |v, cx| v.plan(sea, cx));
+    frames(cx);
+    assert_eq!(planned(&view, cx), ["Trip", "Inside"]);
+    import.update(cx, |v, _| v.progress = None);
 }
 
 #[gpui_kit::test]

@@ -131,8 +131,12 @@ impl ImportView {
         .detach();
     }
 
-    /// Lists what `dir` would make, off the UI thread.
+    /// Lists what `dir` would make, off the UI thread. Ignored while an import runs, and a plan that lands once one has
+    /// started is dropped: the running import's rows stay as they are.
     pub fn plan(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        if self.progress.is_some() {
+            return;
+        }
         self.message = Some("Looking in the folder…".into());
         self.plans += 1;
         let at = self.plans;
@@ -143,7 +147,7 @@ impl ImportView {
                 .background_spawn(async move { plan_import_claiming(&dir, &claimed) })
                 .await;
             let _ = this.update(cx, |v, cx| {
-                if at != v.plans {
+                if at != v.plans || v.progress.is_some() {
                     return;
                 }
                 match plan {
@@ -167,7 +171,8 @@ impl ImportView {
 
     /// Folders dropped on the window (M46 decision 5): each folder's plan, off the UI thread, joined into one (a
     /// gallery two folders both list, one inside the other, once), and the folders that won't read named by their
-    /// names alone. Import still waits for its own click. Ignored while an import runs.
+    /// names alone. Import still waits for its own click. Ignored while an import runs, and dropped if one starts
+    /// before it lands.
     pub fn plan_many(&mut self, dirs: Vec<PathBuf>, cx: &mut Context<Self>) {
         if self.progress.is_some() {
             return;
@@ -199,8 +204,9 @@ impl ImportView {
                 })
                 .await;
             let _ = this.update(cx, |v, cx| {
-                // an older drop's plan, slower than a newer one: the newer stands
-                if at != v.plans {
+                // an older drop's plan, slower than a newer one: the newer stands; an import started meanwhile keeps
+                // its rows
+                if at != v.plans || v.progress.is_some() {
                     return;
                 }
                 v.message = match (unread.as_slice(), plan.is_empty()) {

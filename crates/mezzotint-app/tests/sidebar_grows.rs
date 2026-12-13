@@ -280,6 +280,22 @@ fn overview_grows_with_first_gallery(cx: &mut TestAppContext) {
     assert!(has(cx, "nav-overview"));
 }
 
+/// A pasted picture that makes the first gallery grows Overview too, as an import does.
+#[gpui_kit::test]
+fn overview_grows_with_first_pasted_gallery(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    assert!(!has(cx, "nav-overview"));
+    let img = image::RgbImage::from_pixel(6, 6, image::Rgb([10, 90, 200]));
+    let mut png = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let picture = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, png.into_inner());
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&picture));
+    view.update_in(cx, MezzotintApp::paste_in);
+    until(&view, cx, "Overview grew", |a| a.prefs.sidebar.shows("nav.overview"));
+}
+
 /// The first row on Downloads grows Sites (a download that fails is a row too).
 #[gpui_kit::test]
 fn sites_grows_with_first_download(cx: &mut TestAppContext) {

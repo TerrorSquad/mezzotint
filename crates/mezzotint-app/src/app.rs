@@ -3991,15 +3991,24 @@ impl MezzotintApp {
     }
 
     /// Whether a drop on the main area or a paste on a grid may bring anything in now: a library open and shown, not
-    /// under the cover, locked, opening, converting, behind a dialog or in the viewer (M46 decision 5).
+    /// under the cover, locked, opening, converting, behind a dialog or in the viewer (M46 decision 5). Not on a screen
+    /// that isn't the library's: Start (Switch library…), a problem, Key needed, Converting or the definition editor.
     #[must_use]
     pub fn takes_drops(&self) -> bool {
+        let library_screen = !matches!(
+            self.screen,
+            Screen::Start(_)
+                | Screen::Problem(_)
+                | Screen::KeyNeeded { .. }
+                | Screen::Converting
+                | Screen::SiteEditor(_)
+        );
         self.library.is_some()
             && !self.hidden
             && !self.locked
             && !self.busy
             && !self.starting_over
-            && self.screen != Screen::Converting
+            && library_screen
             && self.viewer.is_none()
             && !self.dialog_open()
     }
@@ -4033,7 +4042,11 @@ impl MezzotintApp {
                 }
                 // folders take the screen to Import, so loose pictures beside them make their own gallery
                 let on = if dirs.is_empty() { on } else { None };
-                if !dirs.is_empty() {
+                let importing = app.import.as_ref().is_some_and(|v| v.read(cx).progress.is_some());
+                if !dirs.is_empty() && importing {
+                    // the running import's rows stay: the folders wait for it to end
+                    app.show_toast(crate::bring_in::IMPORT_RUNNING.into(), false, cx);
+                } else if !dirs.is_empty() {
                     app.go(Screen::Import, cx);
                     if let Some(view) = app.import_screen(cx) {
                         view.update(cx, |v, cx| v.plan_many(dirs, cx));
@@ -5674,6 +5687,21 @@ impl MezzotintApp {
         self.show_toast(format!("Couldn't {what}: {}", edit_problem(e)), false, cx);
     }
 
+    /// Galleries an edit made (a plugin's, a drop's or a paste's): the rules hear of them, and the sidebar that grows
+    /// looks for what they bring, as after an import.
+    fn made_galleries(
+        &mut self,
+        made: &[String],
+        how: mezzotint_core::rules::events::How,
+        depth: u8,
+        cx: &mut Context<Self>,
+    ) {
+        self.publish_made_galleries(made, how, depth);
+        if !made.is_empty() {
+            self.probe_growth(cx);
+        }
+    }
+
     fn edit_finished(&mut self, done: EditDone, cx: &mut Context<Self>) {
         let EditDone {
             step,
@@ -5733,7 +5761,7 @@ impl MezzotintApp {
                 })
                 .flatten()
                 .collect();
-            self.publish_made_galleries(&made, how, depth);
+            self.made_galleries(&made, how, depth, cx);
         }
         // something put in the Trash grows its row into a sidebar that grows
         if applied.done > 0
@@ -6576,16 +6604,17 @@ impl MezzotintApp {
     /// The card's **Import cookies.txt…**: Settings' picker and import; the card closes on a file that came in (a
     /// toast says what), and says a refused file's plain words on itself.
     pub fn import_from_help(&mut self, cx: &mut Context<Self>) {
-        let (Some(dl), Some(card)) = (self.downloads.clone(), self.sign_in_help.as_mut()) else {
+        if self.downloads.is_none() {
             return;
-        };
+        }
+        let Some(card) = self.sign_in_help.as_mut() else { return };
         if card.busy {
             return;
         }
         card.busy = true;
         card.message = None;
         let generation = self.generation;
-        let task = crate::sign_ins_view::pick_and_import(dl, cx);
+        let task = crate::sign_ins_view::pick_and_import(generation, cx);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let got = task.await;
             let _ = this.update(cx, |app, cx| {
