@@ -121,7 +121,9 @@ fn shown(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> bool
 
 /// The Sites screen, from its sidebar row, its list read.
 fn open_section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<SitesSection> {
-    click(cx, "nav-sites");
+    // the row's action (a new empty library's sidebar grows Sites only with a download's row, M46)
+    cx.update(|window, cx| assert!(mezzotint_app::actions::run("app.go_sites", window, cx)));
+    frame(cx);
     let s = section(view, cx);
     assert!(s.read_with(cx, |s, _| s.view.is_some()), "the list was read");
     s

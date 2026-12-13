@@ -288,6 +288,9 @@ impl MezzotintApp {
                     return;
                 }
                 app.rule_list = got.as_ref().ok().cloned();
+                if got.as_ref().is_ok_and(|l| !l.is_empty()) {
+                    app.grow("nav.rules", cx);
+                }
                 if let Err(e) = got {
                     app.show_toast(format!("Couldn't read the rules: {e}"), false, cx);
                 }
@@ -301,6 +304,10 @@ impl MezzotintApp {
     pub fn change_rules(&mut self, label: String, list: Vec<Rule>, cx: &mut Context<Self>) {
         self.rules_read += 1;
         self.rule_list = Some(list.clone());
+        // a rule grows its row into a sidebar that grows (M46)
+        if !list.is_empty() {
+            self.grow("nav.rules", cx);
+        }
         self.apply_edit_as(label, Edit::Rules(list), cx);
         cx.notify();
     }

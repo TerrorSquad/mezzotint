@@ -71,6 +71,7 @@ mod search;
 mod select;
 mod settings;
 mod settings_reset;
+mod sidebar_grows;
 mod sign_in_help;
 mod sign_ins;
 mod site_editor;

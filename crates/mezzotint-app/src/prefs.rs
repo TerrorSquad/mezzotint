@@ -174,8 +174,8 @@ pub struct Prefs {
     /// The buttons on each toolbar (`customise`), each place on its own; ids this version doesn't know are kept.
     #[serde(deserialize_with = "lenient")]
     pub toolbars: Toolbars,
-    /// The sidebar's width, order, hidden and folded sections.
-    #[serde(deserialize_with = "lenient")]
+    /// The sidebar's width, order, hidden and folded sections, and what grew (`grown`).
+    #[serde(deserialize_with = "sidebar_lenient")]
     pub sidebar: SidebarPrefs,
     /// The screen to open on (a screen that doesn't read is Galleries).
     #[serde(deserialize_with = "whole_or_default")]
@@ -225,6 +225,14 @@ impl Prefs {
     /// The defaults when the file is missing or isn't valid; any other failure too, but with a warning, since prefs
     /// are never worth refusing to open the library over.
     pub fn load(lib: &OpenLibrary) -> Prefs {
+        Self::load_noting(lib).0
+    }
+
+    /// `load`, and whether `prefs.json` was there at all (one that won't read counts as there): a library opened with
+    /// none and no galleries is a new one, whose sidebar grows with use (M46).
+    pub fn load_noting(lib: &OpenLibrary) -> (Prefs, bool) {
+        // a link or anything else in its place is there too: only a name that's free is a new library's
+        let existed = std::fs::symlink_metadata(lib.paths().own_dir.join(FILE)).is_ok();
         let raw = lib.read_own_json(FILE, Value::Null).unwrap_or_else(|e| {
             // the error's kind only: its text could carry a path
             eprintln!("mezzotint: prefs.json didn't open ({}), using the defaults", kind(&e));
@@ -235,7 +243,7 @@ impl Prefs {
         prefs.auto_lock = prefs.auto_lock.snapped();
         prefs.gallery_pattern = crate::bookmarklet::capped(&prefs.gallery_pattern);
         prefs.sidebar = prefs.sidebar.clamped();
-        prefs
+        (prefs, existed)
     }
 
     pub fn save(&self, lib: &OpenLibrary) -> Result<(), LibraryError> {
@@ -272,6 +280,20 @@ impl Prefs {
 /// `field_by_field` for a nested settings object.
 fn lenient<'de, D: Deserializer<'de>, T: Serialize + DeserializeOwned + Default>(d: D) -> Result<T, D::Error> {
     Ok(field_by_field(Value::deserialize(d)?))
+}
+
+/// `lenient` for the sidebar, with `grown` read on its own: the default leaves it out (`None` isn't written), so
+/// `field_by_field` would take it for a name it doesn't know and drop it. One that isn't a list of names is `None`.
+fn sidebar_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<SidebarPrefs, D::Error> {
+    let mut raw = Value::deserialize(d)?;
+    let grown = raw
+        .as_object_mut()
+        .and_then(|o| o.remove("grown"))
+        .and_then(|g| serde_json::from_value::<Option<Vec<String>>>(g).ok())
+        .flatten();
+    let mut sidebar: SidebarPrefs = field_by_field(raw);
+    sidebar.grown = grown;
+    Ok(sidebar)
 }
 
 /// `T` from the whole value, or its default: for a tagged enum, whose variants' fields `field_by_field` would drop.

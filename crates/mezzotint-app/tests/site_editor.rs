@@ -117,7 +117,9 @@ fn section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<Si
 }
 
 fn open_section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<SitesSection> {
-    click(cx, "nav-sites");
+    // the row's action (a new empty library's sidebar grows Sites only with a download's row, M46)
+    cx.update(|window, cx| assert!(mezzotint_app::actions::run("app.go_sites", window, cx)));
+    frame(cx);
     section(view, cx)
 }
 

@@ -408,6 +408,10 @@ pub struct MezzotintApp {
     /// The Downloads screen, made on the first frame after the engine starts.
     pub downloads_view: Option<Entity<DownloadsView>>,
     downloads_watch: Option<Subscription>,
+    /// The Downloads rows read for the sidebar that grows: Sites joins with the first (M46).
+    downloads_grow_watch: Option<Subscription>,
+    /// What grows the sidebar, asked off the UI thread (`probe_growth`); stopped when the library goes.
+    growth_probe: Option<Stop>,
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
     /// A failed row's Test on Sites: the Sites screen, its Test box filled.
@@ -710,12 +714,14 @@ struct Copied {
     revealed: bool,
 }
 
-/// What an open hands back: the library, its prefs, the folder's lock and its imported themes.
+/// What an open hands back: the library, its prefs, the folder's lock, its imported themes and whether `prefs.json`
+/// was there (with no galleries, none makes a new library: its sidebar grows with use).
 type Opened = (
     Arc<OpenLibrary>,
     Prefs,
     Option<std::fs::File>,
     Vec<crate::themes::Imported>,
+    bool,
 );
 
 /// A panic or a screen lock that came for the open of `generation` before it (or its engine) landed: a keyed
@@ -768,6 +774,20 @@ pub fn fullscreen_seen(entered: bool, seen: bool, fullscreen: bool) -> (bool, bo
         (false, true) => (false, false),
         (false, false) => (entered, false),
     }
+}
+
+/// The sidebar row that grows when `screen` is visited (M46): the rows a new library's sidebar doesn't start with.
+fn row_of_screen(screen: &Screen) -> Option<&'static str> {
+    Some(match screen {
+        Screen::Overview => "nav.overview",
+        Screen::Sites | Screen::SiteEditor(_) => "nav.sites",
+        Screen::Trash => "nav.trash",
+        Screen::Duplicates => "nav.duplicates",
+        Screen::Rules => "nav.rules",
+        #[cfg(feature = "plugins")]
+        Screen::Plugins => "nav.plugins",
+        _ => return None,
+    })
 }
 
 /// The screen to open on for `want` (`customise::start` with every place assumed there): None for Galleries, and for
@@ -1301,6 +1321,8 @@ impl MezzotintApp {
             downloads: None,
             downloads_view: None,
             downloads_watch: None,
+            downloads_grow_watch: None,
+            growth_probe: None,
             open_gallery_watch: None,
             test_on_sites_watch: None,
             find_watch: None,
@@ -1718,7 +1740,7 @@ impl MezzotintApp {
                     // processes' index opens safe meanwhile (an open writes the index only: its label and seen
                     // cache), and no library file is written before this
                     let lock = instance::lock_library(&dir)?;
-                    let prefs = Prefs::load(&lib);
+                    let (prefs, prefs_found) = Prefs::load_noting(&lib);
                     // a blurred gallery's first thumbnails are drawn in the library's style
                     crate::face_blur::set_style(prefs.face_blur.style());
                     // safe mode applies before anything lists; every open starts with hidden galleries hidden
@@ -1731,7 +1753,7 @@ impl MezzotintApp {
                         eprintln!("mezzotint: themes.json didn't open; Mezzotint's own theme is used");
                         Vec::new()
                     });
-                    Ok::<_, OpenFailed>((Arc::new(lib), prefs, lock, themes))
+                    Ok::<_, OpenFailed>((Arc::new(lib), prefs, lock, themes, prefs_found))
                 })
                 .await;
             let _ = this.update(cx, |app, cx| {
@@ -1750,7 +1772,7 @@ impl MezzotintApp {
         match opened {
             // the panic, or a screen lock with its setting on, came first: let it go before anything lists, as a
             // lock does (the instance lock with it)
-            Ok((lib, prefs, _, _))
+            Ok((lib, prefs, _, _, _))
                 if interrupted.is_some_and(|i| i.pause || prefs.auto_lock.on_screen_lock)
                     && lib.key_state() == KeyState::Ok =>
             {
@@ -1784,7 +1806,7 @@ impl MezzotintApp {
                     cx,
                 );
             }
-            Ok((lib, prefs, lock, themes)) => {
+            Ok((lib, prefs, lock, themes, prefs_found)) => {
                 if interrupted.is_some_and(|i| !i.pause && prefs.auto_lock.on_screen_lock) {
                     self.cover(cx);
                 }
@@ -1849,7 +1871,7 @@ impl MezzotintApp {
                     }
                 })
                 .detach();
-                self.sync(lib, cx);
+                self.sync(lib, !prefs_found, cx);
             }
             Err(OpenFailed::Library(LibraryError::Locked(state))) => {
                 // a typed key that doesn't open it is the typed key's fault, not the one Mezzotint found; a Delete this
@@ -1958,26 +1980,40 @@ impl MezzotintApp {
     /// and reads nothing until it ends.
     /// The start screen is chosen with it (a collection or smart folder is looked for on disk), so the window goes
     /// straight there when the sync ends, with no Galleries drawn first.
-    fn sync(&self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
+    /// `no_prefs`: the library had no `prefs.json`; with no galleries either it is a new one, which opens on Home
+    /// from now on and whose sidebar grows with use (M46): both saved once it is synced.
+    fn sync(&self, lib: Arc<OpenLibrary>, no_prefs: bool, cx: &mut Context<Self>) {
         let generation = self.generation;
         let want = customise::start(&self.prefs.start_screen, self.prefs.last_screen.as_ref(), |_| true);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let synced = cx
-                .background_spawn(async move { lib.sync().map(|_| start_screen(&lib, want)) })
+                .background_spawn(async move {
+                    lib.sync().map(|_| {
+                        let new = no_prefs && lib.galleries().is_ok_and(|g| g.is_empty());
+                        let want = if new { StartScreen::Home } else { want };
+                        (start_screen(&lib, want), new)
+                    })
+                })
                 .await;
             let _ = this.update(cx, |app, cx| {
                 if app.generation != generation {
                     return;
                 }
                 match synced {
-                    Ok(start) => {
+                    Ok((start, new)) => {
                         app.busy = false;
+                        if new && app.library.is_some() {
+                            app.prefs.sidebar.grown = Some(Vec::new());
+                            app.prefs.start_screen = StartScreen::Home;
+                            app.save_prefs(cx);
+                        }
                         if let Some(lib) = app.library.clone() {
                             app.start_purge(&lib, cx);
                             app.start_downloads(lib, cx);
                             app.start_looks(cx);
                             app.run_face_pass(cx);
                             app.apply_start(start, cx);
+                            app.probe_growth(cx);
                             // a window's frame would start them too; with none (`--background`) they start here
                             app.watch_idle(cx);
                             app.watch_screen();
@@ -2034,6 +2070,10 @@ impl MezzotintApp {
     /// Lets the Duplicates screen go with its list (the library is let go); a find running stops.
     fn retire_duplicates(&mut self, cx: &mut App) {
         self.duplicates_watch.clear();
+        // the sidebar's look for a pair too: it holds the library while it hashes
+        if let Some(stop) = self.growth_probe.take() {
+            stop.stop(mezzotint_core::download::StopWhy::Stop);
+        }
         if let Some(view) = self.duplicates.take() {
             self.retired.extend(view.update(cx, |v, cx| v.take_images(true, cx)));
         }
@@ -2174,6 +2214,9 @@ impl MezzotintApp {
             grid.update(cx, |g, cx| g.refresh(true, cx));
         }
         self.refresh_home(cx);
+        if any {
+            self.probe_growth(cx);
+        }
         self.show_toast(text, any, cx);
     }
 
@@ -2882,6 +2925,7 @@ impl MezzotintApp {
     /// stop and saves them as queued).
     fn retire_downloads(&mut self, cx: &mut App) {
         self.downloads_watch = None;
+        self.downloads_grow_watch = None;
         self.open_gallery_watch = None;
         self.test_on_sites_watch = None;
         self.find_watch = None;
@@ -2943,12 +2987,20 @@ impl MezzotintApp {
                     app.save_prefs(cx);
                 }
             }));
+            // the first row on Downloads grows Sites into a sidebar that grows
+            self.downloads_grow_watch = Some(cx.observe(&view, |app, view, cx| {
+                if !view.read(cx).rows.is_empty() {
+                    app.grow("nav.sites", cx);
+                }
+            }));
             // a download that ended may have added a gallery or pictures: the grid lists again
             self.downloads_watch = Some(cx.subscribe(&view, |app, view, JobEnded, cx| {
                 if let Some(grid) = &app.galleries {
                     grid.update(cx, |g, cx| g.refresh(false, cx));
                 }
                 app.refresh_home(cx);
+                // and the sidebar that grows looks for a gallery and a near-copy pair
+                app.probe_growth(cx);
                 // and the Find screen says the gallery is in the library now
                 view.update(cx, DownloadsView::refresh_known);
             }));
@@ -3599,6 +3651,12 @@ impl MezzotintApp {
                 cx.subscribe_in(&grid, window, |app, _, ColourAsk(names), window, cx| {
                     app.open_colour_picker(names.clone(), window, cx);
                 }),
+                // the first gallery grows Overview into a sidebar that grows
+                cx.observe(&grid, |app, grid, cx| {
+                    if !grid.read(cx).list.is_empty() {
+                        app.grow("nav.overview", cx);
+                    }
+                }),
             ];
             self.galleries = Some(grid);
             self.load_collections(cx);
@@ -4132,6 +4190,12 @@ impl MezzotintApp {
         }
         self.note_parent(&screen);
         self.screen = screen;
+        // a screen visited by any route (its row, the palette, a key, a link) grows its row; a tour's steps don't
+        if self.tour.is_none()
+            && let Some(row) = row_of_screen(&self.screen)
+        {
+            self.grow(row, cx);
+        }
         // remembered only for "The last screen I used": otherwise a trail of screens on disk for nothing
         if self.library.is_some()
             && self.prefs.start_screen == StartScreen::Last
@@ -5644,6 +5708,14 @@ impl MezzotintApp {
                 .flatten()
                 .collect();
             self.publish_made_galleries(&made, how, depth);
+        }
+        // something put in the Trash grows its row into a sidebar that grows
+        if applied.done > 0
+            && leaves
+                .iter()
+                .any(|e| matches!(e, Edit::SetAside(_) | Edit::TrashGalleries(_)))
+        {
+            self.grow("nav.trash", cx);
         }
         let applied_undo = applied.undo.clone();
         if !applied.undo.is_empty() {
@@ -7200,6 +7272,76 @@ impl MezzotintApp {
         }
     }
 
+    /// A row grows into a sidebar that grows (`SidebarPrefs::grow`, M46): saved only when that changed anything, and
+    /// never for a sidebar that doesn't grow.
+    pub fn grow(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.library.is_some() && self.prefs.sidebar.grow(id) {
+            self.save_prefs(cx);
+            cx.notify();
+        }
+    }
+
+    /// What the open library already holds that grows a row not grown yet: a gallery (Overview), something in the
+    /// Trash, a rule, an installed plugin, a near-copy pair (Duplicates). Asked off the UI thread at open and after an
+    /// import or a download ends, and only while one of them hasn't grown.
+    fn probe_growth(&mut self, cx: &mut Context<Self>) {
+        let side = &self.prefs.sidebar;
+        if side.grown.is_none() {
+            return;
+        }
+        let want = |id: &str| !side.is_grown(id);
+        let rows = [
+            "nav.overview",
+            "nav.trash",
+            "nav.rules",
+            "nav.plugins",
+            "nav.duplicates",
+        ];
+        let wanted: Vec<&'static str> = rows.into_iter().filter(|id| want(id)).collect();
+        let Some(lib) = self.library.clone().filter(|_| !wanted.is_empty()) else {
+            return;
+        };
+        let stop = Stop::new();
+        if let Some(before) = self.growth_probe.replace(stop.clone()) {
+            before.stop(mezzotint_core::download::StopWhy::Stop);
+        }
+        let generation = self.generation;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let found = cx
+                .background_spawn(async move {
+                    wanted
+                        .into_iter()
+                        .filter(|id| match *id {
+                            "nav.overview" => lib.galleries().is_ok_and(|g| !g.is_empty()),
+                            "nav.trash" => lib
+                                .trash()
+                                .is_ok_and(|t| !t.galleries.is_empty() || !t.pictures.is_empty()),
+                            "nav.rules" => lib.rules().is_ok_and(|r| !r.is_empty()),
+                            #[cfg(feature = "plugins")]
+                            "nav.plugins" => {
+                                mezzotint_plugins::grants::Installed::read(&lib).is_ok_and(|i| !i.plugins.is_empty())
+                            }
+                            // one pair is enough: hashing stops there, or at a lock
+                            "nav.duplicates" => lib
+                                .duplicate_pairs_capped(1, &stop)
+                                .is_ok_and(|p| p.is_some_and(|(pairs, _)| !pairs.is_empty())),
+                            _ => false,
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation != generation {
+                    return;
+                }
+                for id in found {
+                    app.grow(id, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Settings › Sidebar (and a fold or a resize): the sidebar as it is now, drawn at once and saved.
     pub fn set_sidebar(&mut self, sidebar: SidebarPrefs, cx: &mut Context<Self>) {
         let sidebar = sidebar.clamped();
@@ -8067,7 +8209,20 @@ impl MezzotintApp {
         });
         let mut footer = self.sidebar_footer(window, cx);
         let mut downloads = Some(downloads);
-        let shown = customise::sections(&self.prefs.sidebar);
+        // a row not grown yet that a Show me ring or the tour's step stands on is drawn for that span, saving nothing
+        let held = [
+            self.ring.map(|r| r.id),
+            self.tour.as_ref().and_then(|t| t.steps.get(t.at)).map(|s| s.anchor),
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(customise::row_of_anchor)
+        .collect::<Vec<_>>();
+        let side = &self.prefs.sidebar;
+        let shown: Vec<&'static str> = customise::all_sections(side)
+            .into_iter()
+            .filter(|id| side.shows(id) || (held.contains(id) && !side.hidden.iter().any(|h| h == id)))
+            .collect();
         // the group labels, unless the owner's order mixes the groups (then none: see `group_labels`)
         let labels = customise::group_labels(&shown);
         let mut items: Vec<gpui_kit::AnyElement> = Vec::new();

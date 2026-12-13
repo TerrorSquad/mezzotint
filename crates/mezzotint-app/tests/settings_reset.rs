@@ -180,6 +180,7 @@ fn changes() -> Vec<(Category, Change)> {
                     hidden: vec!["nav.import".into()],
                     collapsed: vec!["collections".into()],
                     folded: false,
+                    grown: a.prefs.sidebar.grown.clone(),
                 },
                 cx,
             );
