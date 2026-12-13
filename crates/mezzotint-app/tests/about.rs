@@ -487,3 +487,28 @@ fn third_party_text_embedded() {
             .exists()
     );
 }
+
+/// Check now stays inside its row however long the status beside it: the status wraps, the button keeps its width
+/// (it used to be pushed past the row's edge in a narrow window, `x-about.png`).
+#[gpui_kit::test]
+fn check_now_stays_in_its_row(cx: &mut TestAppContext) {
+    let f = fixture(false);
+    let _seam = Seam::set(Some(f.site.url(LATEST_RELEASE)));
+    let (view, cx) = open(cx, &f, false);
+    view.update(cx, |a, cx| a.open_settings(Category::About, cx));
+    frames(cx);
+    let (button, row) = cx.update(|window, _| {
+        (
+            window.try_find("about-check-now").map(|e| e.bounds()),
+            window.try_find("check-updates-switch").map(|e| e.bounds()),
+        )
+    });
+    // the switch in the row above is right-aligned in the same box: the button ends no further right
+    let (button, switch) = (button.expect("Check now drawn"), row.expect("the switch above drawn"));
+    assert!(
+        button.right() <= switch.right() + gpui_kit::px(1.),
+        "Check now ends at {:?}, past the rows' edge at {:?}",
+        button.right(),
+        switch.right()
+    );
+}

@@ -378,12 +378,19 @@ fn updates(app: &MezzotintApp, install: &Install, cx: &mut Context<MezzotintApp>
             crate::settings::row("Check for updates", switch, cx),
             crate::settings::row(
                 "Check now",
+                // the status wraps and the button keeps its width: in a narrow window the line used to push
+                // Check now past the row's edge
                 div()
                     .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .justify_end()
                     .items_center()
                     .gap_2()
-                    .when(!status.is_empty(), |d| d.child(chrome::meta(status, cx)))
-                    .child(check_now),
+                    .when(!status.is_empty(), |d| {
+                        d.child(div().min_w_0().flex_shrink(1.).child(chrome::meta(status, cx)))
+                    })
+                    .child(div().flex_none().child(check_now)),
                 cx,
             ),
         ];
