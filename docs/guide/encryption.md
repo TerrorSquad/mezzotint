@@ -34,6 +34,14 @@ do older backups: when that matters, start a new encrypted library and download 
 can't be recovered, but the recovery key still opens the library: press **Use the recovery key** under the field, type the recovery key, then set a new passphrase. **Show the recovery key…** asks
 for the passphrase first; a copied key leaves the clipboard after a minute.
 
+## Check the recovery key
+
+A week after you encrypt the library or change its key, Galleries asks you to make sure the recovery key is saved.
+Press **Try the recovery key…** and type the recovery key, or the passphrase: Mezzotint says whether it opens this
+library, and nothing changes either way. Once a try passes, it doesn't ask again until the next new key. **Dismiss**
+asks again in 30 days. The same **Try the recovery key…** is on the Security page of Settings at any time. A library
+encrypted before this check existed is asked once.
+
 ## Changing the key
 
 If someone may have seen your recovery key, press **Rotate the key…**. The new key is saved in its places before any

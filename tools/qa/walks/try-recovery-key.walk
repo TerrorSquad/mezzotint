@@ -1,0 +1,10 @@
+# Try the recovery key (M46 decision 9): the Galleries banner's Try the recovery key…, the key typed, Try.
+open keyed
+note I encrypted my library a while ago. Does the recovery key I saved really open it?
+shot banner
+click recovery-banner-try
+shot dialog
+type AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+click recovery-try-go
+expect recovery-try-right
+shot right

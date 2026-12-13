@@ -127,6 +127,23 @@ pub struct LatestRelease {
     pub url: String,
 }
 
+/// The recovery key check (M46 decision 9): when the Galleries banner asks again (`due_ms`, ms since 1970) and when a
+/// try passed (`done_ms`; the banner goes for good). No record on an encrypted library is due now.
+#[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RecoveryCheck {
+    pub due_ms: Option<u64>,
+    pub done_ms: Option<u64>,
+}
+
+/// Settings › Security's part of the file the window keeps: the recovery key check, left out until there is one.
+#[derive(Serialize, Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SecurityPrefs {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery_check: Option<RecoveryCheck>,
+}
+
 /// Settings › Downloads and Pause everything: the engine's part of the file, read alike by `mezzotint-cli`.
 pub use mezzotint_core::download::own_prefs::DownloadPrefs;
 
@@ -188,6 +205,9 @@ pub struct Prefs {
     pub updates: UpdatePrefs,
     #[serde(deserialize_with = "lenient")]
     pub face_blur: FaceBlurPrefs,
+    /// The recovery key check's times (`security.recoveryCheck`).
+    #[serde(deserialize_with = "security_lenient")]
+    pub security: SecurityPrefs,
 }
 
 impl Default for Prefs {
@@ -217,6 +237,7 @@ impl Default for Prefs {
             directory: DirectoryPrefs::default(),
             updates: UpdatePrefs::default(),
             face_blur: FaceBlurPrefs::default(),
+            security: SecurityPrefs::default(),
         }
     }
 }
@@ -262,7 +283,7 @@ impl Prefs {
                     }
                 }
                 // a newer version's fields inside these objects are kept too
-                for section in ["sidebar", "toolbars"] {
+                for section in ["sidebar", "toolbars", "security"] {
                     if let (Some(Value::Object(old)), Some(Value::Object(new))) =
                         (out.get(section), fields.get_mut(section))
                     {
@@ -294,6 +315,17 @@ fn sidebar_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<SidebarPrefs, D::E
     let mut sidebar: SidebarPrefs = field_by_field(raw);
     sidebar.grown = grown;
     Ok(sidebar)
+}
+
+/// `lenient` for Settings › Security's part, with `recoveryCheck` read on its own: the default leaves it out (`None`
+/// isn't written), so `field_by_field` would drop it. One that isn't an object is `None`; inside it, field by field.
+fn security_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<SecurityPrefs, D::Error> {
+    let raw = Value::deserialize(d)?;
+    let recovery_check = match raw.get("recoveryCheck") {
+        Some(v @ Value::Object(_)) => Some(field_by_field::<RecoveryCheck>(v.clone())),
+        _ => None,
+    };
+    Ok(SecurityPrefs { recovery_check })
 }
 
 /// `T` from the whole value, or its default: for a tagged enum, whose variants' fields `field_by_field` would drop.
@@ -397,7 +429,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_string(&Prefs::default()).unwrap(),
-            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0,"gridAnimations":"hover","rotateCovers":false,"flat":false},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"hintsSeen":[],"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"}}"#
+            r#"{"blur":false,"hideKey":"Backquote","viewer":{"interval":3000,"transition":"fade","loop":true,"order":"gallery","wrap":false,"bars":"fade"},"galleryPattern":"/gallery/{id}","appearance":{"theme":"system","accent":"blue","textSize":"default","density":"comfortable","thumbSize":"medium","font":null,"accentCustom":null,"themeId":null,"layout":"square","zoom":1.0,"gridAnimations":"hover","rotateCovers":false,"flat":false},"autoLock":{"idleMin":null,"onSleep":false,"onScreenLock":false},"welcomed":false,"hintsSeen":[],"lastVersion":null,"looks":false,"backup":{"dir":null,"lastMs":null,"lastOk":false,"lastChecked":0},"downloads":{"maxKbps":null,"hours":null,"pauseAll":false,"pagesPerMinute":null,"picturesPerMinute":null,"smallest":{"longSide":null,"width":null,"height":null},"galleriesAtOnce":null,"galleriesPerSite":null,"slowDown":false,"webp":false,"stripExif":false,"skipSimilar":null,"maxVideoMb":null,"minFreeGb":null,"askPictures":null,"askMb":null,"retryMode":null,"retryHours":null,"retryEveryMin":null,"retryTries":null,"skipWords":[],"onlyWords":[]},"gestures":{"wheel":"zoom","doubleClick":"actualSize","swipe":true},"spread":{"coverAlone":true,"rightToLeft":false},"safeMode":false,"privacy":{"hideFromSharing":false},"keys":{},"toolbars":{"galleries":null,"pictures":null,"viewer":null},"sidebar":{"widthRem":14.5,"order":[],"hidden":[],"collapsed":[],"folded":false},"startScreen":{"kind":"galleries"},"lastScreen":null,"directory":{"on":false},"updates":{"check":false,"lastChecked":null,"latest":null,"dismissed":null},"faceBlur":{"style":"blur"},"security":{}}"#
         );
     }
 
@@ -712,5 +744,44 @@ mod tests {
             let raw = std::fs::read(&file).unwrap();
             assert_eq!(mezzotint_core::sealed::is_sealed(&raw), key.is_some(), "{key:?}");
         }
+    }
+
+    /// `security.recoveryCheck` (M46): missing or not an object is none, a bad field keeps its default, it
+    /// round-trips, and a newer version's keys beside it are kept on save.
+    #[test]
+    fn prefs_recovery_check_lenient() {
+        use super::RecoveryCheck;
+        let d = tempfile::tempdir().unwrap();
+        let lib = open(d.path(), Some(K1));
+        let k = Key::parse(K1).unwrap();
+        let file = d.path().join("mezzotint/prefs.json");
+        let put = |raw: &str| write_stored(&file, raw.as_bytes(), Some(&k)).unwrap();
+        put(r#"{"blur":true}"#);
+        assert_eq!(Prefs::load(&lib).security.recovery_check, None);
+        put(r#"{"security":{"recoveryCheck":5}}"#);
+        assert_eq!(Prefs::load(&lib).security.recovery_check, None);
+        put(r#"{"security":{"recoveryCheck":{"dueMs":"soon","doneMs":7}}}"#);
+        assert_eq!(
+            Prefs::load(&lib).security.recovery_check,
+            Some(RecoveryCheck {
+                due_ms: None,
+                done_ms: Some(7)
+            })
+        );
+        put(r#"{"security":{"recoveryCheck":{"dueMs":9},"later":true}}"#);
+        let p = Prefs::load(&lib);
+        assert_eq!(
+            p.security.recovery_check,
+            Some(RecoveryCheck {
+                due_ms: Some(9),
+                done_ms: None
+            })
+        );
+        p.save(&lib).unwrap();
+        assert_eq!(Prefs::load(&lib), p);
+        let raw: serde_json::Value =
+            serde_json::from_slice(&mezzotint_core::stored::read_stored(&file, Some(&k)).unwrap()).unwrap();
+        assert_eq!(raw["security"]["later"], true, "a newer version's key is kept");
+        assert_eq!(raw["security"]["recoveryCheck"]["dueMs"], 9);
     }
 }

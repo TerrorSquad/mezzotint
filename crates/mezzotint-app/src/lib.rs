@@ -75,6 +75,7 @@ pub mod qa;
 pub mod rating;
 pub mod reading;
 pub mod rebuild_view;
+pub mod recovery_check;
 pub mod regroup_dialogs;
 pub mod rules_run;
 pub mod rules_screen;

@@ -607,6 +607,10 @@ pub struct MezzotintApp {
     pub rebuild: Option<(Entity<crate::rebuild_view::RebuildDialog>, Subscription)>,
     /// Choose folder's **Rebuild from a file…**: the dialog opens once the new library is open and downloading.
     pub rebuild_after_open: bool,
+    /// **Try the recovery key…**'s dialog (M46 decision 9), and its watch.
+    pub recovery: Option<(Entity<crate::recovery_check::RecoveryDialog>, Subscription)>,
+    /// A finished Encrypt or Rotate is reopening the library: the recovery key check is due a week after it opens.
+    recovery_after_convert: bool,
     /// The licence or the third-party list, in its dialog; where the keyboard was before it opened.
     pub about_text: Option<crate::about::Shown>,
     about_focus: FocusHandle,
@@ -1446,6 +1450,8 @@ impl MezzotintApp {
             rebuild_writes: crate::rebuild_view::Writes::default(),
             rebuild_watch: None,
             rebuild: None,
+            recovery: None,
+            recovery_after_convert: false,
             rebuild_after_open: false,
             about_text: None,
             about_focus: cx.focus_handle(),
@@ -1704,6 +1710,8 @@ impl MezzotintApp {
         self.stop_looks(cx);
         self.retire_duplicates(cx);
         self.stop_growth_probe();
+        // Try the recovery key's dialog belongs to the library before it
+        self.recovery = None;
         // let go first: reopening this same library takes the lock again
         self.library_lock = None;
         self.stop_purge();
@@ -1839,12 +1847,20 @@ impl MezzotintApp {
                 let first_run = prefs.last_version.is_none();
                 actions::rebind(&prefs.keys, cx);
                 self.prefs = prefs;
+                // the open a finished Encrypt or Rotate asked for: the new key is checked a week from now
+                let recheck = std::mem::take(&mut self.recovery_after_convert) && lib.key_state() == KeyState::Ok;
+                if recheck {
+                    self.prefs.security.recovery_check = Some(crate::recovery_check::after_conversion(undo::now_ms()));
+                }
                 cx.set_global(crate::themes::Installed(themes));
                 cx.set_global(self.prefs.toolbars.clone());
                 look::apply(self.prefs.appearance.clone(), self.system, cx);
                 self.key_message = None;
                 self.screen = Screen::Galleries;
                 self.library = Some(lib.clone());
+                if recheck {
+                    self.save_prefs(cx);
+                }
                 self.start_rules(&lib, cx);
                 // a panic while it opened: Pause everything, as the panic sets it on an open library
                 if interrupted.is_some_and(|i| i.pause) {
@@ -1925,6 +1941,8 @@ impl MezzotintApp {
         self.update_watch = None;
         self.rebuild_watch = None;
         self.rebuild_after_open = false;
+        self.recovery_after_convert = false;
+        self.recovery = None;
         self.open_first = None;
         self.open_encrypt.set(false);
         self.retire_grid(cx);
@@ -4437,6 +4455,7 @@ impl MezzotintApp {
             || self.keep_bigger_ask.is_some()
             || self.start_over.is_some()
             || self.rebuild.is_some()
+            || self.recovery.is_some()
             || self.about_text.is_some()
             || self.reveal_prompt.is_some()
             || self.collection_picker.is_some()
@@ -6278,6 +6297,72 @@ impl MezzotintApp {
         .detach();
     }
 
+    /// Whether Galleries shows the recovery key check's banner (M46 decision 9): an encrypted library open and
+    /// uncovered, and the check due.
+    #[must_use]
+    pub fn recovery_banner_shown(&self) -> bool {
+        self.screen == Screen::Galleries
+            && !self.busy
+            && !self.hidden
+            && crate::recovery_check::due(
+                self.prefs.security.recovery_check.as_ref(),
+                self.encrypted(),
+                undo::now_ms(),
+            )
+    }
+
+    /// **Try the recovery key…** (the Galleries banner, Settings › Security): the dialog, only for an encrypted
+    /// library open and unlocked, never under the cover.
+    pub fn open_recovery_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::recovery_check::{RecoveryDialog, RecoveryEvent};
+        if self.hidden || self.recovery.is_some() || !self.encrypted() {
+            return;
+        }
+        let Some(dir) = self.library.as_ref().map(|l| l.paths().data_dir.clone()) else {
+            return;
+        };
+        let dialog = cx.new(|cx| RecoveryDialog::new(dir, window, cx));
+        let focus = dialog.read(cx).field.clone();
+        focus.update(cx, |s, cx| s.focus(window, cx));
+        let watch = cx.subscribe_in(&dialog, window, |app, dialog, e: &RecoveryEvent, window, cx| {
+            match e {
+                RecoveryEvent::Close => {
+                    if let Some(back) = dialog.read(cx).back.clone() {
+                        back.focus(window, cx);
+                    } else {
+                        app.refocus = true;
+                    }
+                    app.recovery = None;
+                }
+                RecoveryEvent::Passed => app.recovery_check_passed(cx),
+            }
+            cx.notify();
+        });
+        self.recovery = Some((dialog, watch));
+        cx.notify();
+    }
+
+    /// A try passed: noted, and the banner goes for good (until the next Encrypt or Rotate).
+    fn recovery_check_passed(&mut self, cx: &mut Context<Self>) {
+        if !self.encrypted() {
+            return;
+        }
+        let check = self.prefs.security.recovery_check;
+        self.prefs.security.recovery_check = Some(crate::recovery_check::passed(check, undo::now_ms()));
+        self.save_prefs(cx);
+    }
+
+    /// The banner's **Dismiss**: asked again in 30 days.
+    pub fn dismiss_recovery_check(&mut self, cx: &mut Context<Self>) {
+        if !self.encrypted() {
+            return;
+        }
+        let check = self.prefs.security.recovery_check;
+        self.prefs.security.recovery_check = Some(crate::recovery_check::dismissed(check, undo::now_ms()));
+        self.save_prefs(cx);
+        cx.notify();
+    }
+
     /// `library.open_rebuild` (the ☰ menu, the palette) and Choose folder's **Rebuild from a file…** once the new
     /// library opens: the dialog, only with a library open and unlocked, never under the cover or converting.
     pub fn open_rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -7075,6 +7160,8 @@ impl MezzotintApp {
             self.start_over = None;
             // the rebuild dialog too: nothing downloaded, the typed passphrase gone with its field
             self.rebuild = None;
+            // and Try the recovery key's, whatever was typed gone with its field
+            self.recovery = None;
             self.about_text = None;
             // a toast names what was just done: it goes with the cover, never waiting behind it to show again
             self.toast = None;
@@ -7799,6 +7886,7 @@ impl MezzotintApp {
         self.regroup = None;
         self.start_over = None;
         self.rebuild = None;
+        self.recovery = None;
         self.collection_picker = None;
         self.retire_duplicates(cx);
         self.retire_trash(cx);
@@ -7853,6 +7941,14 @@ impl MezzotintApp {
         let (env, app) = (self.env.clone(), cx.weak_entity());
         self.converting = Some(cx.new(|cx| crate::converting::Conversion::new(app, data_dir, env, start, window, cx)));
         cx.notify();
+    }
+
+    /// A finished Encrypt or Rotate: the library opens with the new key, and the recovery key check is due a week
+    /// after (M46 decision 9).
+    pub(crate) fn conversion_finished(&mut self, key: Key, notice: Option<SharedString>, cx: &mut Context<Self>) {
+        self.conversion_ended(Some(key), notice, cx);
+        // after the call: nothing in it lands before its open does
+        self.recovery_after_convert = true;
     }
 
     /// The conversion ended (finished, or never began): the Converting screen and its instance lock go, then the
@@ -9726,6 +9822,7 @@ impl MezzotintApp {
         notices.extend(self.notice.clone().map(|text| screens::notice(text, cx)));
         notices.extend(self.verify_banner(cx));
         notices.extend(self.update_banner(cx));
+        notices.extend(self.recovery_banner_shown().then(|| crate::recovery_check::banner(cx)));
         notices.extend(self.searching_row(cx));
         notices.extend(crate::upscale_view::banner(self, cx));
         notices.extend(crate::faces_view::banner(self, cx));
@@ -9927,6 +10024,7 @@ impl MezzotintApp {
             (self.reveal_prompt.is_some(), "reveal-prompt"),
             (self.start_over.is_some(), "start-over"),
             (self.rebuild.is_some(), "rebuild"),
+            (self.recovery.is_some(), "recovery-check"),
             (self.sign_in_help.is_some(), "sign-in-help"),
             (self.delete_now_ask.is_some(), "delete-now"),
             (self.keep_bigger_ask.is_some(), "keep-bigger"),
@@ -10199,6 +10297,12 @@ impl MezzotintApp {
             .chain(self.keep_bigger_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.rebuild.as_ref().map(|(d, _)| d.clone().into_any_element()))
+            .chain(
+                self.recovery
+                    .as_ref()
+                    .filter(|_| !self.hidden && self.library.is_some())
+                    .map(|(d, _)| d.clone().into_any_element()),
+            )
             .chain(
                 self.about_text
                     .map(|t| crate::about::dialog(t, &self.about_focus, &self.about_scroll, cx)),

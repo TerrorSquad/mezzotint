@@ -197,3 +197,8 @@ keys = 2
 [open-home]
 clicks = 2
 keys = 0
+
+# try-recovery-key (M46 T8): the Galleries banner's Try the recovery key…, the key typed, Try.
+[try-recovery-key]
+clicks = 2
+keys = 1

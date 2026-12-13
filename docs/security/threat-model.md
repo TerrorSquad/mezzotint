@@ -41,6 +41,9 @@ An encrypted library is sealed with a key: a long random string only you hold.
   It opens the library instead of the key; the key still works without it.
   Held by: `passphrase_roundtrip` (the file is 0600), `new_wraps_use_the_real_cost`, `wrong_passphrase`, `params_bounded`,
   `oversized_file_is_damaged_without_reading_it_whole`.
+- **Try the recovery key…** reads `key-check` and `passphrase.json` only, and writes nothing but when to ask again
+  (`prefs.json`'s `security.recoveryCheck`); what was typed is let go after the one try.
+  Held by: `wrong_text_says_so_and_changes_nothing`, `try_text_reads_only`, `field_cleared_after_try`.
 - The keychain keeps each library's key under that library's own id; nothing done for one library reads, replaces
   or removes another's.
   Held by: `another_library_never_touches_this_ones_keychain`, `library_id_tied_to_its_folder`.

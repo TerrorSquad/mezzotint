@@ -390,5 +390,6 @@ mod click_budgets_hold {
         paste_address => "paste-address",
         go_back => "go-back",
         open_home => "open-home",
+        try_recovery_key => "try-recovery-key",
     }
 }

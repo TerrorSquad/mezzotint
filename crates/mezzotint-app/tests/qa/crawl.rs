@@ -1818,8 +1818,42 @@ fn crawl_encrypted_library(cx: &mut TestAppContext) {
         route("trash", |w| w.go(Screen::Trash)),
         // passphrase first: Change passphrase…, Remove, and Show the recovery key… (its passphrase never typed)
         settings_route!("settings security", 4),
+        // Try the recovery key's dialog (M46 decision 9), from Security and from Galleries' banner (a keyed library
+        // with no record is asked at once): its field, Try with nothing typed and Close
+        Route {
+            name: "recovery check",
+            enter: recovery_check,
+            actions: false,
+            behind: Some(security),
+        },
+        Route {
+            name: "recovery check from galleries",
+            enter: recovery_check_banner,
+            actions: false,
+            behind: Some(galleries_screen),
+        },
     ];
     crawl_group(cx, "encrypted", Some(K1), &routes);
+}
+
+fn security(w: &mut World) {
+    settings_at(w, 4);
+}
+
+fn recovery_check(w: &mut World) {
+    security(w);
+    trail("click recovery-try");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, "recovery-try", cx));
+    frames(w.cx);
+}
+
+fn recovery_check_banner(w: &mut World) {
+    // asked again, whatever the galleries route's Dismiss or a passed try left
+    w.view.update(w.cx, |a, _| a.prefs.security.recovery_check = None);
+    galleries_screen(w);
+    trail("click recovery-banner-try");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, "recovery-banner-try", cx));
+    frames(w.cx);
 }
 
 /// An empty plain library's Galleries (review 2026-12-07): its Go to Downloads, Import pictures… and Encrypt this

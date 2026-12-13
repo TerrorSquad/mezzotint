@@ -1881,6 +1881,41 @@ fn security_passphrase_screenshot() {
     shot.twins("security-passphrase");
 }
 
+/// Galleries of a keyed library encrypted before M46 (no `security.recoveryCheck`): the recovery key check's banner;
+/// then its dialog after a right try (M46 decision 9).
+#[test]
+fn recovery_check_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(&d.path().join("lib"), Some(K1), &[("alpha", 2), ("beta", 2)]);
+    welcomed(&data, Some(K1));
+    let vars = [("DATA_DIR", data.to_str().unwrap()), ("MEZZOTINT_KEY", K1)];
+    let Some(mut shot) = Shot::start(env(d.path(), &vars)) else {
+        return;
+    };
+    shot.twins("recovery-banner");
+    let window = shot.window;
+    shot.cx
+        .update_window(window, |_, w, cx| w.click("recovery-banner-try", cx))
+        .unwrap();
+    shot.frames();
+    let dialog = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.recovery.as_ref().unwrap().0.clone());
+    shot.cx
+        .update_window(window, |_, w, cx| {
+            dialog.update(cx, |d, cx| {
+                d.field.update(cx, |i, cx| i.set_value(K1.to_string(), w, cx));
+            });
+        })
+        .unwrap();
+    shot.frames();
+    shot.cx
+        .update_window(window, |_, w, cx| w.click("recovery-try-go", cx))
+        .unwrap();
+    shot.frames();
+    shot.twins("recovery-check");
+}
+
 /// Settings › Security of a keyed library with a damaged picture listed by Verify; Settings › Backup after a backup
 /// with a backup's galleries listed for Restore; the Import screen with a folder's galleries.
 #[test]

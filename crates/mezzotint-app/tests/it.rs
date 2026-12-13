@@ -64,6 +64,7 @@ mod privacy;
 mod qa;
 mod reading;
 mod rebuild;
+mod recovery_check;
 mod release;
 mod rules;
 mod samples;
