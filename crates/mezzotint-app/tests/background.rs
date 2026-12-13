@@ -345,6 +345,28 @@ fn detach_lets_go(cx: &mut TestAppContext) {
     assert!(view.read_with(vcx, |app, _| app.galleries.is_some()));
 }
 
+/// Closing the window lets Home and its covers go too (M46), the library staying open.
+#[gpui_kit::test]
+fn detach_lets_go_home(cx: &mut TestAppContext) {
+    let f = fixture(None);
+    let (view, vcx) = open(cx, &f, false, true);
+    view.update(vcx, |app, cx| app.go(Screen::Home, cx));
+    frames(vcx);
+    let held = view.read_with(vcx, |app, cx| {
+        let home = app.home.as_ref().expect("Home is up");
+        (home.downgrade(), home.read(cx).thumbs.downgrade())
+    });
+    close(&view, vcx);
+    view.read_with(vcx, |app, _| {
+        assert!(app.home.is_none(), "Home's view goes with the window");
+        assert_eq!(app.retired_count(), 0, "no cover kept for an atlas that's gone");
+        assert!(app.library.is_some(), "the library stays");
+    });
+    vcx.run_until_parked();
+    assert!(held.0.upgrade().is_none(), "Home is let go");
+    assert!(held.1.upgrade().is_none(), "its covers are let go");
+}
+
 #[gpui_kit::test]
 fn reopen_on_hand_off(cx: &mut TestAppContext) {
     let f = fixture(None);

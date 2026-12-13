@@ -513,3 +513,91 @@ fn home_stays_off_ui_thread(cx: &mut TestAppContext) {
         "built off it"
     );
 }
+
+/// Clear what I've seen takes Continue off Home at once (its places are gone: a card would open nothing), and New
+/// fills again once the files are cleared.
+#[gpui_kit::test]
+fn clear_seen_rebuilds_home(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2), ("beta", 1)]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    let file = first_file(&view, cx, "alpha", 0);
+    place(&view, cx, "alpha", &file, Mode::Single);
+    see(&view, cx, "beta");
+    let h = home(&view, cx);
+    assert!(shelf_names(&h, cx).iter().any(|(k, _)| *k == ShelfKind::Continue));
+    view.update(cx, |a, cx| a.answer_clear_seen(true, cx));
+    frames(cx);
+    let kinds: Vec<ShelfKind> = shelf_names(&h, cx).into_iter().map(|(k, _)| k).collect();
+    assert_eq!(kinds, [ShelfKind::New], "no Continue, and everything new again");
+    assert!(!drawn(cx, "home-card-continue-0"));
+}
+
+/// Quick-hide's cover drops a place not yet written: Home goes with the cover and comes back without it.
+#[gpui_kit::test]
+fn cover_drops_a_pending_place_from_home(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    let file = first_file(&view, cx, "alpha", 0);
+    place(&view, cx, "alpha", &file, Mode::Single);
+    let h = home(&view, cx);
+    assert!(shelf_names(&h, cx).iter().any(|(k, _)| *k == ShelfKind::Continue));
+    view.update(cx, MezzotintApp::toggle_hidden);
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.home.is_none()), "let go under the cover");
+    assert!(!drawn(cx, "home-screen"));
+    view.update(cx, MezzotintApp::toggle_hidden);
+    frames(cx);
+    let h = view
+        .read_with(cx, |a, _| a.home.clone())
+        .expect("back with the cover down");
+    assert!(
+        !shelf_names(&h, cx).iter().any(|(k, _)| *k == ShelfKind::Continue),
+        "the dropped place isn't on Home"
+    );
+}
+
+/// A place written before shows on Home as the library opens on it, whichever lands first: Home's first build or
+/// the read of the places.
+#[gpui_kit::test]
+fn places_read_at_open_reach_home(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2), ("beta", 1)]);
+    let lib = mezzotint_core::library::OpenLibrary::open(data.clone(), &|_: &str| None, None).unwrap();
+    lib.sync().unwrap();
+    let file = lib.pictures("alpha").unwrap()[0].file.clone();
+    drop(lib);
+    write_prefs(&data, &json!({"welcomed": true, "startScreen": {"kind": "home"}}));
+    std::fs::write(
+        data.join("mezzotint/places.json"),
+        json!({"galleries": {"alpha": {"file": file, "mode": "single"}}}).to_string(),
+    )
+    .unwrap();
+    let (view, cx) = start(cx, env(d.path(), &[("DATA_DIR", data.to_str().unwrap())]));
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Home);
+    let h = view.read_with(cx, |a, _| a.home.clone()).unwrap();
+    assert_eq!(
+        shelf_names(&h, cx).first(),
+        Some(&(ShelfKind::Continue, vec!["alpha".to_string()]))
+    );
+}
+
+/// Refreshes asked for together while a build runs build once more after it, not once each.
+#[gpui_kit::test]
+fn refreshes_coalesce(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    let h = home(&view, cx);
+    let before = h.read_with(cx, |h, _| h.builds);
+    h.update(cx, |h, cx| {
+        h.refresh(cx);
+        h.refresh(cx);
+        h.refresh(cx);
+    });
+    frames(cx);
+    assert_eq!(h.read_with(cx, |h, _| h.builds), before + 2, "one now, one after it");
+    assert!(h.read_with(cx, |h, _| h.loaded && !h.shelves.is_empty()));
+}

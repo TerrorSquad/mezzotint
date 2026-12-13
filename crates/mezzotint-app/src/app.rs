@@ -5855,12 +5855,14 @@ impl MezzotintApp {
         let (lib, generation) = (lib.clone(), self.generation);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let read = cx.background_spawn(async move { lib.places() }).await;
-            let _ = this.update(cx, |app, _| {
+            let _ = this.update(cx, |app, cx| {
                 if app.generation == generation
                     && app.library.is_some()
                     && let Ok(read) = read
                 {
                     app.places.load(read);
+                    // Continue, if Home was built before the places were read
+                    app.refresh_home(cx);
                 }
             });
         })
@@ -6297,6 +6299,8 @@ impl MezzotintApp {
         };
         self.seen.drop_pending();
         self.places.forget();
+        // Continue goes at once (the writer holds no place now); the rest follows once the files are cleared
+        self.refresh_home(cx);
         let retiring = self.retiring.clone();
         let generation = self.generation;
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -6312,6 +6316,8 @@ impl MezzotintApp {
                 if app.generation != generation {
                     return;
                 }
+                // New since you last looked fills again
+                app.refresh_home(cx);
                 let text = match done {
                     Ok(()) => "Cleared what you've seen".to_string(),
                     Err(e) => format!("Couldn't clear what you've seen: {}", edit_problem(&e)),
@@ -6964,6 +6970,8 @@ impl MezzotintApp {
             // quick-hide drops what was seen since the last write, as a lock does, and the places set
             self.seen.drop_pending();
             self.places.drop_pending();
+            // Home showed the places just dropped: it goes, built again when the cover comes down
+            self.retire_home(cx);
             // a Play all or Continue still waiting for its grid doesn't open under the cover
             self.open_first = None;
             self.continue_at = None;

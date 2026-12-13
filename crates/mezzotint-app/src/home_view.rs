@@ -141,8 +141,12 @@ pub struct HomeView {
     pub loaded: bool,
     /// A build that failed: its words.
     pub problem: Option<String>,
-    /// Counts builds: only the newest lands.
-    generation: u64,
+    /// A build is running on a background thread.
+    loading: bool,
+    /// A refresh was asked for while one ran: built once more after it, so the change shows.
+    again: bool,
+    /// Builds started so far (tests check refreshes asked for together build once more, not once each).
+    pub builds: usize,
     /// Thumbnail blur: a cover shows its placeholder until hovered.
     pub reveal: Reveal,
     /// The shelves' width as last laid out (none before the first frame).
@@ -179,7 +183,9 @@ impl HomeView {
             shelves: Vec::new(),
             loaded: false,
             problem: None,
-            generation: 0,
+            loading: false,
+            again: false,
+            builds: 0,
             reveal: Reveal::new(blur, window.is_window_active()),
             width: None,
             _subscriptions: subscriptions,
@@ -188,11 +194,16 @@ impl HomeView {
         view
     }
 
-    /// Builds the shelves again in one background task; the ones shown stay until the new ones land, and only the
-    /// newest build lands. One built under another view (a reveal ended, Safe mode on) is built again.
+    /// Builds the shelves again in one background task; the ones shown stay until the new ones land. Asked again
+    /// while one runs, it builds once more after it (never two at once). One built under another view (a reveal
+    /// ended, Safe mode on) is built again.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
+        if self.loading {
+            self.again = true;
+            return;
+        }
+        self.loading = true;
+        self.builds += 1;
         let (lib, places) = (self.lib.clone(), self.places.clone());
         let sight = lib.sight_generation();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -203,10 +214,8 @@ impl HomeView {
                 })
                 .await;
             let _ = this.update(cx, |v, cx| {
-                if v.generation != generation {
-                    return;
-                }
-                if lib.sight_generation() != sight {
+                v.loading = false;
+                if std::mem::take(&mut v.again) || lib.sight_generation() != sight {
                     return v.refresh(cx);
                 }
                 match built {
