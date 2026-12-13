@@ -114,6 +114,10 @@ impl Run<'_> {
             Op::Merge(a, b) => a != b && live(a) && live(b),
             // the palette holds the keyboard: a tour starts only with no dialog open
             Op::Tour => !m.palette,
+            // a step to a gallery since gone or out of sight says it isn't available: the model leaves that out
+            Op::Step(back) => m
+                .step_target(*back)
+                .is_some_and(|(_, open)| open.as_ref().is_none_or(|g| live(g) && sight(g))),
             _ => true,
         }
     }
@@ -126,7 +130,7 @@ impl Run<'_> {
         let live: Vec<String> = m.lib.live.keys().cloned().collect();
         let sight = m.in_sight();
         loop {
-            let roll = rng.next_u32() % 100;
+            let roll = rng.next_u32() % 106;
             let g = pick(&live, rng);
             let op = match roll {
                 0..10 => Op::Go(["galleries", "starred", "trash"][usize::try_from(rng.next_u32() % 3).unwrap()]),
@@ -165,6 +169,8 @@ impl Run<'_> {
                 96..98 => Op::Palette,
                 98 => Op::Tour,
                 99 => Op::Lock,
+                100..103 => Op::Step(true),
+                103..106 => Op::Step(false),
                 _ => continue,
             };
             if self.doable(&op) {
@@ -240,6 +246,8 @@ impl Run<'_> {
             Op::Reveal(true) => self.run_action("library.reveal_hidden"),
             Op::Reveal(false) => self.run_action("library.hide_again"),
             Op::Palette => self.run_action("app.palette"),
+            Op::Step(true) => self.run_action("app.go_back"),
+            Op::Step(false) => self.run_action("app.go_forward"),
             Op::Tour => {
                 let start = mezzotint_app::actions::StartTour {
                     id: "first-look".into(),
@@ -507,6 +515,8 @@ fn model_ops_round_trip() {
         Op::Reveal(false),
         Op::Tour,
         Op::Lock,
+        Op::Step(true),
+        Op::Step(false),
     ];
     let text = model::ops_text("seed 1", &ops);
     assert_eq!(model::parse_ops(&text).unwrap(), ops);

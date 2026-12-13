@@ -44,6 +44,7 @@ mod lock;
 mod log;
 mod looks;
 mod moving_grids;
+mod navigate;
 mod onboarding;
 mod organise;
 mod out_of_sight;

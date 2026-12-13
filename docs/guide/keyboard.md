@@ -31,6 +31,13 @@ Ctrl+V on Galleries or a gallery (**Paste**) brings in what you copied in anothe
 panel above the Downloads box, and a picture becomes a gallery (see [Drop or paste](import-export.md#drop-or-paste)).
 In a text field it pastes into the field.
 
+## Back and forward
+
+**Go back** (Alt+Left or Ctrl+[; Cmd+[ on a Mac) steps back to the screen you were on before, and **Go forward**
+(Alt+Right or Ctrl+]; Cmd+] on a Mac) steps forward again, as a browser does: a gallery comes back at the picture you
+were on. In the viewer Go back closes it first. In a text field Alt+Left and Alt+Right move the cursor as usual.
+Esc goes up a level, not back.
+
 ## Without a mouse
 
 Tab moves to the next control and Shift+Tab back; the control with the keyboard is ringed. Enter or Space presses

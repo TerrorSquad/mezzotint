@@ -60,10 +60,10 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _}
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, ExternalPaths, FocusHandle,
-    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
-    PathPromptOptions, Render, RenderImage, Role, ScrollEvent, SharedString, Stateful, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Task, TestSupportExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance,
-    WindowOptions, anchored, canvas, deferred, div, px, rems,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, NavigationDirection,
+    ParentElement as _, PathPromptOptions, Render, RenderImage, Role, ScrollEvent, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, TitlebarOptions, WeakEntity,
+    Window, WindowAppearance, WindowOptions, anchored, canvas, deferred, div, px, rems,
 };
 use mezzotint_core::download::Stop;
 use mezzotint_core::download::job::JobStatus;
@@ -192,6 +192,31 @@ pub enum Screen {
     SiteEditor(Option<PathBuf>),
 }
 
+/// The most screens **Go back** (and **Go forward**) remember: the oldest goes first.
+pub const TRAIL_MAX: usize = 50;
+
+/// One step of the back and forward trails: a screen, and for a gallery the picture the keyboard was on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Visit {
+    pub screen: Screen,
+    pub picture: Option<(String, String)>,
+}
+
+/// Whether a move to or from `screen` goes on the trails: not the start screen, Key needed, a problem, a conversion,
+/// a mix playing or the definition editor (left only through its own Leave).
+#[must_use]
+pub fn on_trail(screen: &Screen) -> bool {
+    !matches!(
+        screen,
+        Screen::Start(_)
+            | Screen::KeyNeeded { .. }
+            | Screen::Problem(_)
+            | Screen::Converting
+            | Screen::Play(_)
+            | Screen::SiteEditor(_)
+    )
+}
+
 /// What an edit carries beside its undo entry's words: a longer toast for when it is first made (what a drop left
 /// out), and how a gallery it makes came, for the rules (a plugin's at its depth, or a drop's or paste's: an import).
 /// Carried with the edit, so an edit that fails or waits its turn keeps its own.
@@ -250,6 +275,13 @@ pub struct MezzotintApp {
     /// The list (Galleries, Starred, a collection or smart folder) that `back_to`'s trail began on: its sidebar row
     /// stays the current one under the screens opened from it (`here`).
     from_root: Option<Screen>,
+    /// **Go back**'s trail (M46 decision 6): the screens left, newest last, at most `TRAIL_MAX`; memory only, dropped
+    /// at a lock, a close, the panic key and a narrowing view.
+    trail_back: Vec<Visit>,
+    /// **Go forward**'s trail: what Go back stepped back from, newest last; a new move forgets it.
+    trail_fwd: Vec<Visit>,
+    /// Go back or Go forward is moving: `go` doesn't record that move as a new one.
+    stepping: bool,
     pub library: Option<Arc<OpenLibrary>>,
     pub prefs: Prefs,
     /// Quick-hide is on: the window shows only the cover.
@@ -1283,6 +1315,9 @@ impl MezzotintApp {
             settings_stale: false,
             settings_category: settings::Category::default(),
             back_to: None,
+            trail_back: Vec::new(),
+            trail_fwd: Vec::new(),
+            stepping: false,
             from_root: None,
             open_encrypt: Cell::new(false),
             system,
@@ -4000,6 +4035,17 @@ impl MezzotintApp {
             self.site_editor = None;
             self.editor_seed = None;
         }
+        // a real move between navigable screens goes on Go back's trail, and forgets Go forward's (a tour's moves
+        // are its own: it ends where it began)
+        if !self.stepping && self.tour.is_none() && self.screen != screen && on_trail(&self.screen) && on_trail(&screen)
+        {
+            let here = self.visit_here(cx);
+            self.trail_back.push(here);
+            if self.trail_back.len() > TRAIL_MAX {
+                self.trail_back.remove(0);
+            }
+            self.trail_fwd.clear();
+        }
         // only a real move takes the keyboard back: an arrival's go(Downloads) while the owner types in the
         // addresses box must leave the box focused
         self.refocus |= self.screen != screen || self.viewer.is_some();
@@ -4134,6 +4180,87 @@ impl MezzotintApp {
     pub fn go_to_picture(&mut self, id: (String, String), cx: &mut Context<Self>) {
         self.go(Screen::Gallery(id.0.clone()), cx);
         self.go_to = Some(id);
+    }
+
+    /// The screen on show as a step of the trails: a gallery keeps the picture its grid's keyboard is on.
+    fn visit_here(&self, cx: &App) -> Visit {
+        let picture = match &self.screen {
+            Screen::Gallery(name) => self
+                .pictures
+                .as_ref()
+                .and_then(|g| g.read(cx).cursor.clone())
+                .filter(|(g, _)| g == name),
+            _ => None,
+        };
+        Visit {
+            screen: self.screen.clone(),
+            picture,
+        }
+    }
+
+    /// How many screens **Go back** and **Go forward** would step through now.
+    #[must_use]
+    pub fn trail_lens(&self) -> (usize, usize) {
+        (self.trail_back.len(), self.trail_fwd.len())
+    }
+
+    /// Forgets both trails: a lock, a close, the panic key and a narrowing view (memory only, and a step back may
+    /// name a gallery now out of sight).
+    fn drop_trail(&mut self) {
+        self.trail_back.clear();
+        self.trail_fwd.clear();
+    }
+
+    /// **Go back** (`back`) or **Go forward**: in the viewer Go back closes it first (zoomed or not); else the
+    /// last screen of one trail shows (a gallery with the keyboard on its picture again) and the screen left goes on
+    /// the other. A gallery since gone says it isn't available, as any stale route to it does.
+    pub fn step_trail(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if back && self.viewer_shown() {
+            if let Some(viewer) = self.viewer.clone() {
+                let index = viewer.read(cx).index;
+                self.viewer_event(&viewer, &ViewerEvent::Close(index), window, cx);
+                self.refocus = true;
+            }
+            return;
+        }
+        let from = if back {
+            &mut self.trail_back
+        } else {
+            &mut self.trail_fwd
+        };
+        // a step to the screen already on show (reached by a move the trail doesn't hold) is no step
+        let Some(visit) = std::iter::from_fn(|| from.pop()).find(|v| v.screen != self.screen) else {
+            return;
+        };
+        let here = on_trail(&self.screen).then(|| self.visit_here(cx));
+        self.stepping = true;
+        self.go(visit.screen.clone(), cx);
+        self.stepping = false;
+        if self.screen != visit.screen {
+            // the definition editor asked to keep its unsaved text: nothing moved, the step stays
+            let from = if back {
+                &mut self.trail_back
+            } else {
+                &mut self.trail_fwd
+            };
+            from.push(visit);
+            return;
+        }
+        if let Some(here) = here {
+            let to = if back {
+                &mut self.trail_fwd
+            } else {
+                &mut self.trail_back
+            };
+            to.push(here);
+            if to.len() > TRAIL_MAX {
+                to.remove(0);
+            }
+        }
+        if let Some(picture) = visit.picture {
+            // the gallery's grid is made anew on the next frame, opening with the keyboard on it (`go_to`)
+            self.go_to = Some(picture);
+        }
     }
 
     /// The cheat-sheet or the Tours card is up: one is open and no viewer is (the viewer keeps its own dark list of
@@ -5186,7 +5313,9 @@ impl MezzotintApp {
         self.privacy_open = false;
         cx.set_global(crate::tour_view::TourDrawn::default());
         if back && self.library.is_some() {
+            self.stepping = true;
             self.go(t.start, cx);
+            self.stepping = false;
             if let Some(focus) = t.back {
                 self.refocus = false;
                 self.restore_focus = Some(focus);
@@ -6531,6 +6660,8 @@ impl MezzotintApp {
             if crate::out_of_sight::leaves_on_narrowing(&self.screen) {
                 self.go(Screen::Galleries, cx);
             }
+            // a step back or forward may name a gallery now out of sight
+            self.drop_trail();
             // what was opened under the wider view may name a gallery now out of sight: it goes (an export stops)
             self.regroup = None;
             self.upscale.drop_work();
@@ -7315,6 +7446,7 @@ impl MezzotintApp {
         self.places.forget();
         self.surprised.clear();
         self.continue_at = None;
+        self.drop_trail();
         // a picture of the library let go leaves the clipboard (if it is still ours), and one on its way never lands
         self.copying = None;
         self.stop_face_pass();
@@ -7476,6 +7608,8 @@ impl MezzotintApp {
     /// clipboard's wait for the cover to be drawn, the minimise) use the window open now, if any.
     pub fn panic(&mut self, cx: &mut Context<Self>) {
         self.interrupt(true);
+        // where the window has been is memory only, and goes with the rest
+        self.drop_trail();
         let encrypted = self.encrypted();
         let window = self.window;
         for step in panic::steps(encrypted) {
@@ -8202,7 +8336,7 @@ impl MezzotintApp {
     fn on_actions(&self, root: Stateful<gpui_kit::Div>, cx: &mut Context<Self>) -> Stateful<gpui_kit::Div> {
         let root = root
             .track_focus(&self.focus)
-            .key_context("Mezzotint")
+            .key_context(actions::ROOT)
             // the guide is on the site, opened in the browser (ADR 0036)
             .on_action(Self::held(cx, |app, _: &Help, _, cx| {
                 crate::site::open(app, "index", cx);
@@ -8296,6 +8430,30 @@ impl MezzotintApp {
                     app.release_notes(cx);
                 }))
             })
+            // Go back and Go forward (M46 decision 6): the keys in the root's context, so a text field keeps its own
+            .on_action(Self::held(cx, |app, _: &actions::GoBack, window, cx| {
+                app.step_trail(true, window, cx);
+            }))
+            .on_action(Self::held(cx, |app, _: &actions::GoForward, window, cx| {
+                app.step_trail(false, window, cx);
+            }))
+            // the mouse's side buttons do the same outside the viewer (whose stage keeps them for its pictures)
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|app, _: &MouseDownEvent, window, cx| {
+                    if !app.viewer_shown() {
+                        window.dispatch_action(Box::new(actions::GoBack), cx);
+                    }
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|app, _: &MouseDownEvent, window, cx| {
+                    if !app.viewer_shown() {
+                        window.dispatch_action(Box::new(actions::GoForward), cx);
+                    }
+                }),
+            )
             .on_action(Self::held(cx, |app, _: &GoGalleries, _, cx| {
                 app.go(Screen::Galleries, cx);
             }))

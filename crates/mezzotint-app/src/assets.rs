@@ -109,6 +109,8 @@ pub const USED: &[&str] = &[
     "icons/monitor-off.svg",
     "icons/lock.svg",
     "icons/chevron-left.svg",
+    "icons/arrow-left.svg",
+    "icons/arrow-right.svg",
     "icons/pause.svg",
     "icons/timer.svg",
     "icons/repeat.svg",

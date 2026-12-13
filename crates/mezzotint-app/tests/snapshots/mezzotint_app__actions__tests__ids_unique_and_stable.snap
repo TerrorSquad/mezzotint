@@ -8,6 +8,8 @@ app.go_galleries
 app.go_starred
 app.go_downloads
 app.settings
+app.go_back
+app.go_forward
 app.help
 app.keys
 app.back

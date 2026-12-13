@@ -381,5 +381,6 @@ mod click_budgets_hold {
         rebuild => "rebuild",
         sign_in_help => "sign-in-help",
         paste_address => "paste-address",
+        go_back => "go-back",
     }
 }

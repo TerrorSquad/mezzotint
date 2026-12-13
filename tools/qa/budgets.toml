@@ -186,3 +186,9 @@ keys = 5
 [paste-address]
 clicks = 0
 keys = 2
+
+# go-back (M46 T5): a gallery's card, Downloads in the sidebar, then Alt+Left back to the gallery and Alt+Right
+# forward to Downloads again.
+[go-back]
+clicks = 2
+keys = 2

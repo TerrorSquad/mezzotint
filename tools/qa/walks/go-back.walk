@@ -1,0 +1,12 @@
+# Go back and Go forward (M46 T5): a gallery, then Downloads, then back to the gallery and forward again.
+open plain
+note I looked at a gallery, then Downloads. I want to step back to the gallery as a browser does.
+click gallery-card-0
+click nav-downloads
+key alt+Left
+expect picture-tile-0
+shot back
+note And forward again to Downloads.
+key alt+Right
+expect downloads-box
+shot forward

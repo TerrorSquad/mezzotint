@@ -78,6 +78,8 @@ pub struct ForgetFolder {
 actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
 // Sites, its own screen since the review of 2026-12-11 (L1)
 actions!(app, [GoSites]);
+// Go back and Go forward through the screens visited (M46 decision 6)
+actions!(app, [GoBack, GoForward]);
 
 actions!(history, [ClearHistory]);
 
@@ -382,6 +384,10 @@ pub struct DeleteSmartFolder {
     pub id: String,
 }
 
+/// The key context the root view sets: always on the focus path, and shallower than any text field, so a key bound
+/// here never takes a field's own key (Go back's Alt+Left).
+pub const ROOT: &str = "Mezzotint";
+
 /// The key context the galleries grid sets while it has focus.
 pub const GALLERIES: &str = "Galleries";
 
@@ -588,6 +594,11 @@ table! {
         "Downloads", "Shows the downloads and the box for gallery addresses.";
     "app.settings" => OpenSettings, Everywhere, None, ["secondary-,"], Some(IconName::Settings),
         "Settings", "Opens Settings.";
+    // in the root's context: Alt+Left and Cmd+[ are a text field's own keys too, and the field is deeper, so it keeps them
+    "app.go_back" => GoBack, Everywhere, Some(ROOT), ["alt-left", "secondary-["], Some(IconName::ArrowLeft),
+        "Go back", "Goes back to the screen you were on before.";
+    "app.go_forward" => GoForward, Everywhere, Some(ROOT), ["alt-right", "secondary-]"], Some(IconName::ArrowRight),
+        "Go forward", "Goes forward again after Go back.";
     "app.help" => Help, Everywhere, None, ["f1"], Some(IconName::CircleQuestionMark),
         "Help", "Opens the guide on Mezzotint's website, in your browser.";
     "app.keys" => ShowKeys, Everywhere, None, ["?", "shift-/"], None,
@@ -1459,6 +1470,8 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
             "rules.open",
             "app.plugins",
             "-",
+            "app.go_back",
+            "app.go_forward",
             "app.back",
             "-",
             "gallery.continue",
@@ -1544,6 +1557,11 @@ pub fn bindings(cx: &App) -> Vec<KeyBinding> {
             .into_iter()
             .map(|k| KeyBinding::new(k, NoAction, Some(TEXT_FIELD))),
     );
+    // Alt+Left and Alt+Right move a field's cursor a word on macOS; elsewhere the fields bind neither, so Go back's
+    // keys would reach the root from a field: there they are bound to nothing, and the field keeps them
+    if host_os() != OperatingSystem::Mac {
+        all.extend(["alt-left", "alt-right"].map(|k| KeyBinding::new(k, NoAction, Some(TEXT_FIELD))));
+    }
     all
 }
 
