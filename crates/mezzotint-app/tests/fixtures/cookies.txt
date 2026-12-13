@@ -1,0 +1,2 @@
+# Netscape HTTP Cookie File
+.example.org	TRUE	/	TRUE	4102444800	session	not-a-real-value

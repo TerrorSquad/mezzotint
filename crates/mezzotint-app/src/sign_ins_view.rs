@@ -12,12 +12,15 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::{
-    AnyElement, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    PathPromptOptions, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window, div,
+    AnyElement, App, AppContext as _, AsyncApp, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, PathPromptOptions, SharedString, Styled as _, Task, TestSupportExt as _, WeakEntity, Window,
+    div,
 };
 use mezzotint_core::download::cookies::{Imported, SignIn};
+use mezzotint_core::download::queue::Downloads;
 use std::fmt::Write as _;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// What the page says it is for.
 pub const INTRO: &str = "Some sites show their full galleries only to people signed in. Mezzotint can use your sign-in, from your \
@@ -113,50 +116,58 @@ pub fn imported_text(got: &Imported) -> String {
     out
 }
 
+/// The picker and the import behind **Import cookies.txt…**, shared by Settings › Sign-ins and the sign-in help card:
+/// a file picked, read into the jar off the UI thread. `None` when nothing was picked; an error is plain words with
+/// nothing of the file in it. The file is never changed or copied.
+pub fn pick_and_import(downloads: Arc<Downloads>, cx: &mut App) -> Task<Option<Result<Imported, String>>> {
+    let picked = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some("Import".into()),
+    });
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let path: PathBuf = picked
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .flatten()
+            .and_then(|mut p| p.pop())?;
+        let now = crate::undo::now_ms();
+        Some(
+            cx.background_spawn(async move { downloads.import_cookies(&path, now) })
+                .await,
+        )
+    })
+}
+
 impl MezzotintApp {
     /// **Import cookies.txt…**: a file picker, then the file read into the jar off the UI thread and a toast with the
     /// counts; a failure is said on the page in plain words. The file is never changed or copied.
     pub fn import_cookies(&mut self, state: &Entity<SignInsState>, cx: &mut Context<Self>) {
-        if self.downloads.is_none() || state.read(cx).busy {
+        let Some(dl) = self.downloads.clone() else { return };
+        if state.read(cx).busy {
             return;
         }
-        let picked = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Import".into()),
+        state.update(cx, |s, cx| {
+            s.busy = true;
+            s.message = None;
+            cx.notify();
         });
         let (state, generation) = (state.clone(), self.generation());
+        let task = pick_and_import(dl, cx);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
-            let path: Option<PathBuf> = picked
-                .await
-                .ok()
-                .and_then(Result::ok)
-                .flatten()
-                .and_then(|mut p| p.pop());
-            let Some(path) = path else { return };
-            let Ok(Some(dl)) = this.update(cx, |app, cx| {
-                state.update(cx, |s, cx| {
-                    s.busy = true;
-                    s.message = None;
-                    cx.notify();
-                });
-                app.downloads.clone()
-            }) else {
-                return;
-            };
-            let now = crate::undo::now_ms();
-            let got = cx.background_spawn(async move { dl.import_cookies(&path, now) }).await;
+            let got = task.await;
             let _ = this.update(cx, |app, cx| {
                 state.update(cx, |s, cx| {
                     s.busy = false;
-                    if let Err(e) = &got {
+                    if let Some(Err(e)) = &got {
                         s.message = Some(e.clone().into());
                     }
                     cx.notify();
                 });
                 if app.generation() == generation
-                    && let Ok(got) = &got
+                    && let Some(Ok(got)) = &got
                 {
                     app.show_toast(imported_text(got), false, cx);
                 }

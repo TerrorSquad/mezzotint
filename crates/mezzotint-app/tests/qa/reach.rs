@@ -103,6 +103,11 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
          retry_all_from_strip_and_toolbar)",
     ),
     (
+        "downloads.sign_in_help",
+        "Set up sign-in… is drawn on a failed download's row that needs a sign-in; the fixture has no download \
+         (sign_in_help.rs)",
+    ),
+    (
         "looks.similar_colour",
         "the look controls show only with Search by look on and its model fetched (looks.rs)",
     ),

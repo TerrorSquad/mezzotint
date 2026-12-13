@@ -171,6 +171,7 @@ fn rebuild_file(dir: &Path, site_url: &str) -> PathBuf {
     file
 }
 
+#[allow(clippy::too_many_lines)] // one step language, one arm each
 fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
     let text = std::fs::read_to_string(Path::new(WALKS).join(format!("{task}.walk"))).unwrap();
     let script = steps::parse(&text)?;
@@ -231,6 +232,12 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
                 let folder = work.path().join(format!("picked-{n}"));
                 if what == "zed-theme" {
                     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/themes/zed-tidewater.json");
+                    cx.simulate_path_prompt_response(move |_| Some(vec![file]));
+                    settle(cx);
+                    continue;
+                }
+                if what == "cookies" {
+                    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cookies.txt");
                     cx.simulate_path_prompt_response(move |_| Some(vec![file]));
                     settle(cx);
                     continue;
@@ -369,5 +376,6 @@ mod click_budgets_hold {
         keep_bigger => "keep-bigger",
         keep_duplicate => "keep-duplicate",
         rebuild => "rebuild",
+        sign_in_help => "sign-in-help",
     }
 }

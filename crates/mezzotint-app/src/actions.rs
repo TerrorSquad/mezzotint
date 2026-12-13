@@ -42,7 +42,10 @@ actions!(pictures, [StarredOnly, SearchPictures]);
 
 actions!(galleries, [ShowPictures]);
 
-actions!(downloads, [FocusAddresses, OpenAddressList, ClearFinished, RetryAll]);
+actions!(
+    downloads,
+    [FocusAddresses, OpenAddressList, ClearFinished, RetryAll, SignInHelp]
+);
 
 /// Watches a finished download's gallery (by its address) for new pictures.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -948,6 +951,8 @@ table! {
     "downloads.open_list" => OpenAddressList, Downloads + dialog, None, [], Some(IconName::FileText),
         "Open a list of addresses…", "Reads a text file's web addresses into the list to pick from; nothing \
         downloads until you press Download.";
+    "downloads.sign_in_help" => SignInHelp, Downloads + dialog, None, [], Some(IconName::KeyRound),
+        "Set up sign-in…", "Shows how to bring your browser's sign-in to Mezzotint with a cookies.txt file.";
     "downloads.watch" => WatchGallery::default(), Downloads, None, [], Some(IconName::Bell),
         "Watch", "Checks a downloaded gallery every day and downloads the pictures added to it.";
     "downloads.forget_folder" => ForgetFolder::default(), Downloads, None, [], Some(IconName::Close),

@@ -27,7 +27,7 @@ each site's downloads went, is on [Sites](sites.md).
 
 A download that fails says why in plain words, with the one button that helps:
 
-- "Needs a sign-in": the site sent Mezzotint to its sign-in page, or refused it. **Set up sign-in…** brings your
+- "Needs a sign-in": the site sent Mezzotint to its sign-in page, or refused it. **Set up sign-in…** opens a card that walks you through bringing your
   browser's sign-in to Mezzotint (see [Sign-ins](sign-ins.md)).
 - "The site showed a bot check": a captcha or a check page. **Set up sign-in…** too: a browser's cookies get past
   most checks.

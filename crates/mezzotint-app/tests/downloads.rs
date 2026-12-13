@@ -1186,6 +1186,7 @@ fn needs_attention_groups_by_cause(cx: &mut TestAppContext) {
         p,
         Problems {
             sign_in: 1,
+            sign_in_expired: 0,
             checks: 1,
             check_downloads: 2,
             slow_down: 1,
@@ -1379,9 +1380,9 @@ fn row_names_the_cause_with_one_button(cx: &mut TestAppContext) {
 
     seed(&view, cx, vec![row("s1")]);
     click(cx, ("row-sign-in", 0usize));
-    let (screen_now, page) = view.read_with(cx, |a, _| (a.screen.clone(), a.settings_category));
-    assert_eq!(screen_now, Screen::Settings);
-    assert_eq!(page, mezzotint_app::settings::Category::SignIns);
+    // the help card opens over Downloads (tests/sign_in_help.rs holds it)
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Downloads);
+    assert!(view.read_with(cx, |a, _| a.sign_in_help.is_some()));
 }
 
 /// A failed row whose gallery is out of sight says its cause but offers no Test on Sites (it would show the

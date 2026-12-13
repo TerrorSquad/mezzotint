@@ -86,6 +86,7 @@ pub mod settings;
 pub mod settings_reset;
 pub mod sharing;
 pub mod showme;
+pub mod sign_in_help;
 pub mod sign_ins_view;
 pub mod site;
 pub mod site_editor;

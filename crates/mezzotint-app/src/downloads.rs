@@ -39,7 +39,7 @@ use mezzotint_core::download::watch::Subscription as Watched;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::ports::list_pages::list_page_of;
 use mezzotint_core::send::is_list_page;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -133,6 +133,9 @@ pub struct DownloadsView {
     /// What Needs attention shows, and the sidebar's badge counts: worked out again at most once a second.
     pub problems: Problems,
     problems_at: Option<Instant>,
+    /// Sites whose sign-in has a cookie past its expiry, read from the jar with `problems` (at most once a second),
+    /// never per frame: only site names, never a cookie.
+    expired: BTreeSet<String>,
     /// One count owed for when the second is up: a change landed inside it.
     recount_later: Option<Task<()>>,
     /// Recent lists only one group's rows, from Needs attention's **Show**; Esc or **Show all** ends it.
@@ -201,10 +204,6 @@ pub struct ShowJobLog {
 }
 impl EventEmitter<ShowJobLog> for DownloadsView {}
 
-/// A failed row's **Set up sign-in…**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
-pub struct OpenSignIns;
-impl EventEmitter<OpenSignIns> for DownloadsView {}
-
 /// A failed row's **Test on Sites**: the Sites screen with this address in its Test box, not yet tested.
 pub struct TestOnSites(pub String);
 impl EventEmitter<TestOnSites> for DownloadsView {}
@@ -243,6 +242,26 @@ pub fn failure_words(f: Failure) -> Option<&'static str> {
         Failure::KeptOut => Some("The site's robots.txt asks programs to stay out"),
         Failure::Library | Failure::Other => None,
     }
+}
+
+/// What a sign-in row says when the jar holds a sign-in for its site that has expired.
+pub const SIGN_IN_EXPIRED: &str = "Your sign-in may have expired";
+
+/// The sites in `sign_ins` whose soonest cookie has expired by `now_ms`.
+#[must_use]
+pub fn expired_sites(sign_ins: &[mezzotint_core::download::cookies::SignIn], now_ms: u64) -> BTreeSet<String> {
+    sign_ins
+        .iter()
+        .filter(|s| s.soonest_ms.is_some_and(|at| at <= now_ms))
+        .map(|s| s.site.clone())
+        .collect()
+}
+
+/// Whether `s` failed for want of a sign-in on a site whose jar entry has expired (`expired`: `expired_sites`).
+#[must_use]
+pub fn sign_in_expired(s: &JobSummary, expired: &BTreeSet<String>) -> bool {
+    Failure::of(s) == Some(Failure::SignIn)
+        && mezzotint_core::ports::port_util::site_of(&s.url).is_ok_and(|site| expired.contains(&site))
 }
 
 /// The one button a failed row offers for its cause, beside Remove from list (ADR 0040).
@@ -293,6 +312,8 @@ impl FailedButton {
 pub struct Problems {
     /// Downloads that need a sign-in (a login wall or a refusal).
     pub sign_in: usize,
+    /// Of those, the downloads whose site has a sign-in in the jar that has expired.
+    pub sign_in_expired: usize,
     /// Sites a download or a watched address waits on, behind a bot check they showed.
     pub checks: usize,
     /// Of those, the downloads listed in Recent (Show narrows to them; a watched address isn't a row there).
@@ -317,7 +338,7 @@ pub struct Problems {
 
 impl Problems {
     #[must_use]
-    pub fn of(rows: &[JobSummary], subs: &[Watched]) -> Problems {
+    pub fn of(rows: &[JobSummary], subs: &[Watched], expired: &BTreeSet<String>) -> Problems {
         use mezzotint_core::ports::port_util::site_of;
         let mut p = Problems::default();
         let mut sites = HashSet::new();
@@ -325,7 +346,10 @@ impl Problems {
             let needs = match r.status {
                 JobStatus::Failed => {
                     match Failure::of(r) {
-                        Some(Failure::SignIn) => p.sign_in += 1,
+                        Some(Failure::SignIn) => {
+                            p.sign_in += 1;
+                            p.sign_in_expired += usize::from(sign_in_expired(r, expired));
+                        }
                         Some(Failure::Check) => {
                             sites.insert(r.bot_check.as_deref().and_then(|u| site_of(u).ok()).unwrap_or_default());
                             p.check_downloads += 1;
@@ -369,10 +393,11 @@ impl Problems {
         let mut retry = Some(("attention-retry-all", "Retry all"));
         let show = |id| Some((id, "Show"));
         if self.sign_in > 0 {
-            out.push((
-                format!("{} a sign-in", plural(self.sign_in, "download needs", "downloads need")),
-                show("attention-show-sign-in"),
-            ));
+            let mut text = format!("{} a sign-in", plural(self.sign_in, "download needs", "downloads need"));
+            if self.sign_in_expired > 0 {
+                let _ = write!(text, " ({} may have expired)", self.sign_in_expired);
+            }
+            out.push((text, show("attention-show-sign-in")));
         }
         if self.checks > 0 {
             out.push((
@@ -1030,6 +1055,7 @@ impl DownloadsView {
             details_focus: cx.focus_handle(),
             problems: Problems::default(),
             problems_at: None,
+            expired: BTreeSet::new(),
             recount_later: None,
             only: None,
             only_focus: cx.focus_handle(),
@@ -1122,7 +1148,9 @@ impl DownloadsView {
         }
         self.recount_later = None;
         self.problems_at = Some(now);
-        self.problems = Problems::of(&self.rows, &self.downloads.watches());
+        let now_ms = crate::undo::now_ms();
+        self.expired = expired_sites(&self.downloads.sign_ins(), now_ms);
+        self.problems = Problems::of(&self.rows, &self.downloads.watches(), &self.expired);
         // a group that emptied (its rows retried, removed or done) no longer narrows the list
         if self.only.is_some_and(|o| !self.rows.iter().any(|r| o.keeps(r))) {
             self.only = None;
@@ -1917,10 +1945,10 @@ impl DownloadsView {
         let (id, url) = (s.id.clone(), s.url.clone());
         let button = chrome::row_action((name, i), label);
         match b {
-            // Settings › Sign-ins for now; Task 3's help card takes its place
+            // the help card (`downloads.sign_in_help`), which names no site
             FailedButton::SignIn => button
                 .tooltip("Brings your browser's sign-in to Mezzotint")
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenSignIns))),
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::SignInHelp), cx)),
             FailedButton::Retry => {
                 button.on_click(cx.listener(move |v, _, _, cx| v.act(id.clone(), Action::Retry, cx)))
             }
@@ -2050,7 +2078,12 @@ impl DownloadsView {
         };
         let kind = StatusIcon::of(s);
         let icon = status_icon(kind, cx);
-        let status = status_shown(s, hidden, self.held);
+        // a gallery out of sight keeps the cause's plain words: its address would say which site
+        let status = if hidden || !sign_in_expired(s, &self.expired) {
+            status_shown(s, hidden, self.held)
+        } else {
+            SIGN_IN_EXPIRED.into()
+        };
         let bar = div()
             .debug_selector(move || format!("job-progress-{i}"))
             .absolute()
@@ -2104,12 +2137,15 @@ impl DownloadsView {
                             .text_size(rems(0.875))
                             .truncate()
                             .text_color(theme.muted_foreground)
-                            .child(
-                                std::iter::once(status.as_str())
-                                    .chain(notes)
-                                    .collect::<Vec<_>>()
-                                    .join(" · "),
-                            ),
+                            .child({
+                                let line = SharedString::from(
+                                    std::iter::once(status.as_str())
+                                        .chain(notes)
+                                        .collect::<Vec<_>>()
+                                        .join(" · "),
+                                );
+                                line.clone().test_text(line)
+                            }),
                     ),
             )
             .when(shows_progress(s), |d| d.child(bar))

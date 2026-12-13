@@ -44,6 +44,13 @@ keys = 0
 clicks = 4
 keys = 2
 
+# sign-in-help (M46 T3): Downloads, the address box, the address typed, Download, the failed row's Set up sign-in…,
+# the card's Import cookies.txt…, and the picker's own click (`pick` counts as one). The brief said 4; the box needs its
+# click to take the typing (as failed-download's does) and the pick is a click.
+[sign-in-help]
+clicks = 6
+keys = 1
+
 [find-by-tag]
 clicks = 2
 keys = 1

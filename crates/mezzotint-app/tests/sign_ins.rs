@@ -156,6 +156,24 @@ fn empty_import_list_and_forget(cx: &mut TestAppContext) {
     assert!(painted(&view, cx).contains(EMPTY), "empty again");
 }
 
+/// The shared picker and import (`pick_and_import`) still serve Settings: its button picks, imports and toasts.
+#[gpui_kit::test]
+fn settings_import_still_works(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), None);
+    import(cx, cookies_txt(d.path()));
+    let text = painted(&view, cx);
+    assert!(text.contains("Imported 3 cookies for 2 sites."), "{text}");
+    assert!(text.contains("a.example") && text.contains("b.example"), "{text}");
+    // a cancelled picker changes nothing and leaves the button usable
+    click(cx, "sign-ins-import-button");
+    cx.simulate_path_prompt_response(|_| None);
+    frames(cx);
+    let dl = view.read_with(cx, |a, _| a.downloads.clone()).unwrap();
+    assert_eq!(dl.sign_ins().len(), 2);
+    import(cx, cookies_txt(d.path()));
+}
+
 #[gpui_kit::test]
 fn refused_file_said_plainly(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();

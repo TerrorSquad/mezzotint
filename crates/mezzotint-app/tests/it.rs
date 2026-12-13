@@ -68,6 +68,7 @@ mod search;
 mod select;
 mod settings;
 mod settings_reset;
+mod sign_in_help;
 mod sign_ins;
 mod site_editor;
 mod sites;

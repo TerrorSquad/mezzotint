@@ -50,6 +50,7 @@ pub(super) const TASKS: &[&str] = &[
     "keep-bigger",
     "keep-duplicate",
     "rebuild",
+    "sign-in-help",
 ];
 
 fn walks() -> PathBuf {

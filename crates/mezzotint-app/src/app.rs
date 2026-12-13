@@ -11,9 +11,7 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{
-    DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog, TestOnSites,
-};
+use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, PatternChanged, Retiring, ShowJobLog, TestOnSites};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
@@ -366,7 +364,6 @@ pub struct MezzotintApp {
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
     /// A failed row's Set up sign-in….
-    sign_ins_watch: Option<Subscription>,
     /// A failed row's Test on Sites: the Sites screen, its Test box filled.
     test_on_sites_watch: Option<Subscription>,
     /// The Find screen's asks: show it, Esc back to Downloads, Save to Settings.
@@ -561,6 +558,8 @@ pub struct MezzotintApp {
     pub about_scroll: gpui_kit::UniformListScrollHandle,
     /// Settings' **Clear what I've seen** is asking first.
     pub clear_seen_ask: bool,
+    /// **Set up sign-in…**'s card over Downloads, while it shows (memory only).
+    pub sign_in_help: Option<crate::sign_in_help::Card>,
     /// What had the keyboard when Clear what I've seen asked: it has it again after the answer.
     clear_seen_back: Option<FocusHandle>,
     /// Delete now… or Empty the Trash… is asking first (ADR 0029): what it would delete for good.
@@ -1254,7 +1253,6 @@ impl MezzotintApp {
             downloads_view: None,
             downloads_watch: None,
             open_gallery_watch: None,
-            sign_ins_watch: None,
             test_on_sites_watch: None,
             find_watch: None,
             pattern_watch: None,
@@ -1372,6 +1370,7 @@ impl MezzotintApp {
             about_back: None,
             about_scroll: gpui_kit::UniformListScrollHandle::new(),
             clear_seen_ask: false,
+            sign_in_help: None,
             clear_seen_back: None,
             delete_now_ask: None,
             delete_now_back: None,
@@ -1511,7 +1510,6 @@ impl MezzotintApp {
         self.open_gallery_watch = None;
         self.show_log_watch = None;
         self.log = None;
-        self.sign_ins_watch = None;
         self.test_on_sites_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
@@ -1527,6 +1525,7 @@ impl MezzotintApp {
         self.restore_focus = None;
         self.colour_picker = None;
         self.clear_seen_ask = false;
+        self.sign_in_help = None;
         self.delete_now_ask = None;
         self.keep_bigger_ask = None;
         self.about_text = None;
@@ -2778,7 +2777,6 @@ impl MezzotintApp {
     fn retire_downloads(&mut self, cx: &mut App) {
         self.downloads_watch = None;
         self.open_gallery_watch = None;
-        self.sign_ins_watch = None;
         self.test_on_sites_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
@@ -2852,9 +2850,6 @@ impl MezzotintApp {
             }));
             self.show_log_watch = Some(cx.subscribe(&view, |app, _, ShowJobLog { id, title }, cx| {
                 app.show_log(Some((id.clone(), title.clone())), cx);
-            }));
-            self.sign_ins_watch = Some(cx.subscribe(&view, |app, _, OpenSignIns, cx| {
-                app.open_settings(settings::Category::SignIns, cx);
             }));
             self.test_on_sites_watch =
                 Some(
@@ -3883,6 +3878,7 @@ impl MezzotintApp {
         if self.screen != screen {
             self.cheat_sheet = false;
             self.tours_card = false;
+            self.sign_in_help = None;
         }
         self.retire_viewer(cx);
         // a look now, rather than at the next slow poll
@@ -4034,6 +4030,7 @@ impl MezzotintApp {
             || self.smart_dialog.is_some()
             || self.colour_picker.is_some()
             || self.clear_seen_ask
+            || self.sign_in_help.is_some()
             || self.delete_now_ask.is_some()
             || self.keep_bigger_ask.is_some()
             || self.start_over.is_some()
@@ -6028,6 +6025,78 @@ impl MezzotintApp {
         .detach();
     }
 
+    /// **Set up sign-in…** (`downloads.sign_in_help`): the card over Downloads. Only on Downloads with the engine up
+    /// and nothing covering the window; it names no site.
+    pub fn open_sign_in_help(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.locked || self.downloads.is_none() || self.screen != Screen::Downloads {
+            return;
+        }
+        if self.sign_in_help.is_none() {
+            self.sign_in_help = Some(crate::sign_in_help::Card {
+                back: window.focused(cx),
+                ..Default::default()
+            });
+            self.colour_focus.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The card's Close, Esc or a press outside: the keyboard goes back to where it was.
+    pub fn close_sign_in_help(&mut self, cx: &mut Context<Self>) {
+        let Some(card) = self.sign_in_help.take() else { return };
+        match card.back {
+            Some(back) => self.restore_focus = Some(back),
+            None => self.refocus = true,
+        }
+        cx.notify();
+    }
+
+    /// The card's **Import cookies.txt…**: Settings' picker and import; the card closes on a file that came in (a
+    /// toast says what), and says a refused file's plain words on itself.
+    pub fn import_from_help(&mut self, cx: &mut Context<Self>) {
+        let (Some(dl), Some(card)) = (self.downloads.clone(), self.sign_in_help.as_mut()) else {
+            return;
+        };
+        if card.busy {
+            return;
+        }
+        card.busy = true;
+        card.message = None;
+        let generation = self.generation;
+        let task = crate::sign_ins_view::pick_and_import(dl, cx);
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let got = task.await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation != generation {
+                    return;
+                }
+                match got {
+                    Some(Ok(got)) => {
+                        app.close_sign_in_help(cx);
+                        app.show_toast(crate::sign_ins_view::imported_text(&got), false, cx);
+                    }
+                    other => {
+                        if let Some(card) = app.sign_in_help.as_mut() {
+                            card.busy = false;
+                            if let Some(Err(e)) = other {
+                                card.message = Some(e.into());
+                            }
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn sign_in_help_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        self.sign_in_help
+            .as_ref()
+            .map(|card| crate::sign_in_help::dialog(&self.colour_focus, card, cx))
+    }
+
     fn delete_now_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
         self.delete_now_ask.as_ref().map(|pick| {
             crate::trash_screen::delete_now_dialog(
@@ -6548,6 +6617,7 @@ impl MezzotintApp {
             self.collage.drop_work();
             self.colour_picker = None;
             self.clear_seen_ask = false;
+            self.sign_in_help = None;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
             self.delete_now_ask = None;
             self.keep_bigger_ask = None;
@@ -7113,6 +7183,7 @@ impl MezzotintApp {
         }
         self.colour_picker = None;
         self.clear_seen_ask = false;
+        self.sign_in_help = None;
         self.delete_now_ask = None;
         self.keep_bigger_ask = None;
         self.start_over = None;
@@ -8292,6 +8363,9 @@ impl MezzotintApp {
                 r.on_action(Self::held(cx, move |_, _: &actions::OpenAddressList, _, cx| {
                     view.update(cx, DownloadsView::open_list);
                 }))
+                .on_action(Self::held(cx, |app, _: &actions::SignInHelp, window, cx| {
+                    app.open_sign_in_help(window, cx);
+                }))
                 .on_action(Self::held(cx, move |_, a: &actions::WatchGallery, _, cx| {
                     let url = a.url.clone();
                     watch.update(cx, |v, cx| v.watch(url, cx));
@@ -9212,6 +9286,7 @@ impl MezzotintApp {
             (self.reveal_prompt.is_some(), "reveal-prompt"),
             (self.start_over.is_some(), "start-over"),
             (self.rebuild.is_some(), "rebuild"),
+            (self.sign_in_help.is_some(), "sign-in-help"),
             (self.delete_now_ask.is_some(), "delete-now"),
             (self.keep_bigger_ask.is_some(), "keep-bigger"),
         ];
@@ -9476,6 +9551,7 @@ impl MezzotintApp {
             .chain(self.smart_dialog.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))
+            .chain(self.sign_in_help_overlay(cx))
             .chain(self.delete_now_overlay(cx))
             .chain(self.keep_bigger_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))
