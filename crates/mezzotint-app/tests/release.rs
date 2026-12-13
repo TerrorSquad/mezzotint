@@ -51,7 +51,7 @@ fn cask_names_release_files() {
 }
 
 /// Release extras builds the macOS app through the script by hand runs (one code path) on Apple silicon, attests its
-/// zip, writes the notes only after it, and the script pushes the cask with the TAP_DEPLOY_KEY deploy key, failing
+/// zip, writes the notes only after it, and the script pushes the cask with the `TAP_DEPLOY_KEY` deploy key, failing
 /// only there without it.
 #[test]
 fn release_extras_builds_macos() {

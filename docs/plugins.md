@@ -296,8 +296,8 @@ guard: grant only what a plugin needs, and only to plugins from somewhere you tr
 The **Directory** tab on **Plugins** lists plugins from a public repository, `TerrorSquad/mezzotint-plugins-directory`:
 one `index.json` and its ed25519 signature `index.json.sig`. The addresses, the hosts plugin files may come from
 and the public key are pinned in Mezzotint (`crates/mezzotint-core/src/directory.rs`). The directory ships switched
-off (`directory::ENABLED` is false) until that repository is public; until then the tab says it isn't open and
-nothing is asked.
+off (`directory::ENABLED` is false) until that repository is public; until then the Plugins screen shows no Directory tab
+and nothing is asked.
 
 Mezzotint asks for the list only when the owner presses **Check the directory** or **Refresh**, checks its signature
 before reading it, and keeps it in memory until the library locks or closes. **Install…** fetches the plugin's file,

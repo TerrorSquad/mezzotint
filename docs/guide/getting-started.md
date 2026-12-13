@@ -11,6 +11,8 @@ Mezzotint offers three choices: **Start a new library** makes the folder it sugg
 library…** picks one you already have, and **Rebuild from a file…** makes a new library from a
 [rebuild file](backup.md#the-rebuild-file).
 
+A new library's empty Galleries offers **Add sample pictures**: 92 public-domain artworks in 7 galleries (about 30 MB), downloaded from Mezzotint's release page only when you click it, checked against a fixed size and fingerprint, then imported like any folder; Undo takes them out.
+
 ## When the library isn't there
 
 Mezzotint opens the library it used last. When that folder isn't where it was left, it says so: "Mezzotint can't
