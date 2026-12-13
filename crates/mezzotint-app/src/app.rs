@@ -2229,10 +2229,9 @@ impl MezzotintApp {
     ) {
         let any = !made.is_empty();
         if any {
-            let label = format!(
-                "{verb} {}",
-                undo::describe(&Edit::TrashGalleries(made.to_vec())).trim_start_matches("Set aside ")
-            );
+            // "Import 2 galleries": read in "Undone: …" and "Couldn't …" as every label is
+            let n = made.len();
+            let label = format!("{verb} {n} {}", if n == 1 { "gallery" } else { "galleries" });
             self.undo.record(label, undo);
         }
         if let Some(grid) = &self.galleries {
@@ -5671,18 +5670,15 @@ impl MezzotintApp {
             self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::Rules(_), _))));
             self.load_rules(cx);
         }
-        match step {
-            Step::New => {}
-            Step::Undo => self.undo.redone(label.clone(), edit),
-            Step::Redo => self.undo.undone(label.clone(), edit),
-        }
-        let mut what = if label == SAVED_AS_SMART {
+        let what = if label == SAVED_AS_SMART {
             "save the search".to_string()
         } else {
-            label
+            undo::as_failed(&label)
         };
-        if let Some(first) = what.get(..1) {
-            what.replace_range(..1, &first.to_lowercase());
+        match step {
+            Step::New => {}
+            Step::Undo => self.undo.redone(label, edit),
+            Step::Redo => self.undo.undone(label, edit),
         }
         self.show_toast(format!("Couldn't {what}: {}", edit_problem(e)), false, cx);
     }

@@ -125,6 +125,12 @@ fn import_flow(cx: &mut TestAppContext) {
     click(cx, "toast-undo");
     assert_eq!(titles(&view, cx), ["alpha"]);
     assert_eq!(lib(&view, cx).trash().unwrap().galleries.len(), 2);
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(
+        toast.as_deref(),
+        Some("Undone: Import 2 galleries"),
+        "the undo entry's words"
+    );
 }
 
 #[gpui_kit::test]
