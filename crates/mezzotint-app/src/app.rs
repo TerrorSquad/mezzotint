@@ -192,12 +192,25 @@ pub enum Screen {
     SiteEditor(Option<PathBuf>),
 }
 
+/// What an edit carries beside its undo entry's words: a longer toast for when it is first made (what a drop left
+/// out), and how a gallery it makes came, for the rules (a plugin's at its depth, or a drop's or paste's: an import).
+/// Carried with the edit, so an edit that fails or waits its turn keeps its own.
+#[derive(Debug, Default, Clone)]
+pub struct EditExtra {
+    pub toast: Option<String>,
+    pub made: Option<(mezzotint_core::rules::events::How, u8)>,
+}
+
+/// A new edit waiting its turn: its undo entry's words, the edit and what it carries.
+type NewEdit = (String, Edit, EditExtra);
+
 /// An edit back from the background: which way it ran, its words, what was asked, what happened, and how many
 /// galleries it left alone because a download is writing to them.
 struct EditDone {
     step: Step,
     label: String,
     edit: Edit,
+    extra: EditExtra,
     got: Result<Applied, LibraryError>,
     busy: usize,
 }
@@ -422,7 +435,7 @@ pub struct MezzotintApp {
     pub toast: Option<Toast>,
     /// New edits, undos and redos asked for while one runs, run in turn after it: one edit at a time. An undo
     /// pressed during a long set-aside waits for it and then takes it back, rather than doing nothing.
-    queued: Vec<(Step, Option<(String, Edit)>)>,
+    queued: Vec<(Step, Option<NewEdit>)>,
     /// A Starred smart folder's text, for the Starred grid about to be made.
     pending_query: Option<String>,
     /// The Trash screen, made when it opens and let go when it closes.
@@ -502,9 +515,6 @@ pub struct MezzotintApp {
     pub rules_read: u64,
     /// The Rules screen while it shows, and its change watch.
     pub rules_view: Option<(Entity<crate::rules_screen::RulesView>, Subscription)>,
-    /// How each waiting edit that makes a gallery came (a plugin's, at its depth, or a drop or paste: an import),
-    /// in order (for `GalleryAdded`).
-    plugin_made: std::collections::VecDeque<(mezzotint_core::rules::events::How, u8)>,
     /// The open library's tag groups, read as the collections are; none until read.
     pub tag_groups: Option<Vec<TagGroup>>,
     pub tag_groups_read: u64,
@@ -1334,7 +1344,6 @@ impl MezzotintApp {
             rule_list: None,
             rules_read: 0,
             rules_view: None,
-            plugin_made: std::collections::VecDeque::new(),
             tag_groups: None,
             tag_groups_read: 0,
             tag_group_naming: None,
@@ -1851,7 +1860,6 @@ impl MezzotintApp {
         let carried = std::mem::take(&mut self.rules_carried);
         self.stop_rules(false);
         self.rules_carried = carried;
-        self.plugin_made.clear();
         self.library = None;
         self.library_lock = None;
         self.reveal_prompt = None;
@@ -2411,11 +2419,12 @@ impl MezzotintApp {
         let Some(run) = self.plugin_run.take() else { return };
         match got {
             Ok(Some(edit)) => {
-                if undo::leaves(&edit).iter().any(|e| matches!(e, Edit::Imported { .. })) {
-                    self.plugin_made
-                        .push_back((mezzotint_core::rules::events::How::Plugin, run.depth));
-                }
-                self.apply_edit_as(run.label, edit, cx);
+                let made = undo::leaves(&edit)
+                    .iter()
+                    .any(|e| matches!(e, Edit::Imported { .. }))
+                    .then_some((mezzotint_core::rules::events::How::Plugin, run.depth));
+                let extra = EditExtra { toast: None, made };
+                self.apply_edit_with(run.label, edit, extra, cx);
             }
             Ok(None) => {
                 let text = done.unwrap_or_else(|| format!("{}: nothing to change", run.label));
@@ -3890,8 +3899,11 @@ impl MezzotintApp {
             return self.bring_in(came, on.as_deref(), crate::bring_in::PASTED_TITLE, vec![picture], 0, cx);
         }
         // one address alone comes in too: a grid has no box for it to stay in, as the Downloads box keeps it
-        let arrival = item.and_then(|i| i.text()).map(|t| crate::send::parse_text(&t));
-        match arrival {
+        let text = item.and_then(|i| i.text());
+        if text.as_ref().is_some_and(|t| t.len() > crate::send::MAX_TEXT) {
+            return self.show_toast(crate::bring_in::TOO_MUCH_TEXT.into(), false, cx);
+        }
+        match text.map(|t| crate::send::parse_text(&t)) {
             Some(a) if !a.addresses.is_empty() => self.receive(a, window, cx),
             _ => self.show_toast(crate::bring_in::NOTHING_TO_PASTE.into(), false, cx),
         }
@@ -3909,13 +3921,13 @@ impl MezzotintApp {
         cx: &mut Context<Self>,
     ) {
         let n = pictures.len();
-        let text = crate::bring_in::done_text(came, on.is_some(), n, left_out, self.prefs.safe_mode);
+        // the undo entry keeps the short words; the toast says what was left out too
+        let label = crate::bring_in::done_label(came, on.is_some(), n);
+        let toast = crate::bring_in::done_text(came, on.is_some(), n, left_out, self.prefs.safe_mode);
         let edit = crate::bring_in::edit_for(on, title, pictures);
-        if matches!(edit, Edit::Imported { .. }) {
-            self.plugin_made
-                .push_back((mezzotint_core::rules::events::How::Import, 0));
-        }
-        self.apply_edit_as(text, edit, cx);
+        let made = matches!(edit, Edit::Imported { .. }).then_some((mezzotint_core::rules::events::How::Import, 0));
+        let toast = (toast != label).then_some(toast);
+        self.apply_edit_with(label, edit, EditExtra { toast, made }, cx);
     }
 
     /// Hands the inbox to the arrivals panel when it can be shown. Only addresses the panel didn't already list take
@@ -4484,12 +4496,16 @@ impl MezzotintApp {
         let waiting = self
             .queued
             .iter()
-            .any(|(_, e)| matches!(e, Some((_, Edit::Collections(_)))));
+            .any(|(_, e)| matches!(e, Some((_, Edit::Collections(_), _))));
         if regrouped && !waiting {
             self.load_collections(cx);
         }
         // an undo of a smart folder or tag group change: the list as the file has it now, unless another waits
-        let queued = |f: fn(&Edit) -> bool| self.queued.iter().any(|(_, e)| e.as_ref().is_some_and(|(_, e)| f(e)));
+        let queued = |f: fn(&Edit) -> bool| {
+            self.queued
+                .iter()
+                .any(|(_, e)| e.as_ref().is_some_and(|(_, e, _)| f(e)))
+        };
         let smart = |e: &Edit| matches!(e, Edit::SmartFolders(_));
         let groups = |e: &Edit| matches!(e, Edit::TagGroups(_));
         let rules = |e: &Edit| matches!(e, Edit::Rules(_));
@@ -5190,16 +5206,21 @@ impl MezzotintApp {
 
     /// `apply_edit` with the toast's and the undo entry's words given ("Made a smart folder").
     pub fn apply_edit_as(&mut self, label: String, edit: Edit, cx: &mut Context<Self>) {
+        self.apply_edit_with(label, edit, EditExtra::default(), cx);
+    }
+
+    /// `apply_edit_as` with what the edit carries beside its words (`EditExtra`).
+    pub fn apply_edit_with(&mut self, label: String, edit: Edit, extra: EditExtra, cx: &mut Context<Self>) {
         if self.screen == Screen::Converting {
             return;
         }
         let (undo, redo) = self.undo.depths();
         crate::diary::edit("edit", undo, redo);
         if self.undo.busy {
-            self.queued.push((Step::New, Some((label, edit))));
+            self.queued.push((Step::New, Some((label, edit, extra))));
             return;
         }
-        self.run_edit(Step::New, label, edit, cx);
+        self.run_edit(Step::New, label, edit, extra, cx);
     }
 
     /// Takes back the last edit (`edit.undo`); while one runs, after it.
@@ -5223,7 +5244,7 @@ impl MezzotintApp {
         if self.undo.busy {
             self.queued.push((Step::Undo, None));
         } else if let Some(e) = self.undo.take_undo() {
-            self.run_edit(Step::Undo, e.label, e.edit, cx);
+            self.run_edit(Step::Undo, e.label, e.edit, EditExtra::default(), cx);
         }
     }
 
@@ -5237,11 +5258,11 @@ impl MezzotintApp {
         if self.undo.busy {
             self.queued.push((Step::Redo, None));
         } else if let Some(e) = self.undo.take_redo() {
-            self.run_edit(Step::Redo, e.label, e.edit, cx);
+            self.run_edit(Step::Redo, e.label, e.edit, EditExtra::default(), cx);
         }
     }
 
-    fn run_edit(&mut self, step: Step, label: String, edit: Edit, cx: &mut Context<Self>) {
+    fn run_edit(&mut self, step: Step, label: String, edit: Edit, extra: EditExtra, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         self.undo.busy = true;
         let generation = self.generation;
@@ -5295,6 +5316,7 @@ impl MezzotintApp {
                 step,
                 label,
                 edit,
+                extra,
                 got,
                 busy,
             };
@@ -5316,7 +5338,7 @@ impl MezzotintApp {
         // the next waiting one, if any: each runs only once the one before has finished
         while !self.undo.busy && !self.queued.is_empty() {
             match self.queued.remove(0) {
-                (Step::New, Some((label, edit))) => self.apply_edit_as(label, edit, cx),
+                (Step::New, Some((label, edit, extra))) => self.apply_edit_with(label, edit, extra, cx),
                 (Step::Undo, _) => self.undo_last(cx),
                 (Step::Redo, _) => self.redo_last(cx),
                 (Step::New, None) => {}
@@ -5331,19 +5353,17 @@ impl MezzotintApp {
         let leaves = undo::leaves(&edit);
         if leaves.iter().any(|e| matches!(e, Edit::SmartFolders(_))) {
             self.queued
-                .retain(|(_, e)| !matches!(e, Some((_, Edit::SmartFolders(_)))));
+                .retain(|(_, e)| !matches!(e, Some((_, Edit::SmartFolders(_), _))));
             self.load_smart_folders(cx);
         }
         if leaves.iter().any(|e| matches!(e, Edit::TagGroups(_))) {
-            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::TagGroups(_)))));
+            self.queued
+                .retain(|(_, e)| !matches!(e, Some((_, Edit::TagGroups(_), _))));
             self.load_tag_groups(cx);
         }
         if leaves.iter().any(|e| matches!(e, Edit::Rules(_))) {
-            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::Rules(_)))));
+            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::Rules(_), _))));
             self.load_rules(cx);
-        }
-        if step == Step::New && leaves.iter().any(|e| matches!(e, Edit::Imported { .. })) {
-            self.plugin_made.pop_front();
         }
         match step {
             Step::New => {}
@@ -5366,6 +5386,7 @@ impl MezzotintApp {
             step,
             label,
             edit,
+            extra,
             got,
             busy,
         } = done;
@@ -5379,7 +5400,12 @@ impl MezzotintApp {
         let leaves = undo::leaves(&edit);
         // what a toast offers Undo for: a set-aside, and the organising edits (tags, notes, covers)
         let set_aside = leaves.iter().any(|e| offers_undo(e)) && !applied.undo.is_empty();
-        let mut text = undo::outcome(step, &label, &edit, &applied, busy);
+        // a new edit's toast may say more than its undo entry (what a drop left out); an undo or redo says the entry
+        let words = match (&extra.toast, step) {
+            (Some(toast), Step::New) => toast.as_str(),
+            _ => label.as_str(),
+        };
+        let mut text = undo::outcome(step, words, &edit, &applied, busy);
         if applied.done == 0 && busy > 0 {
             // left alone only because a download is writing: the entry stays, to try again once it has finished
             match step {
@@ -5401,13 +5427,11 @@ impl MezzotintApp {
             // the gallery on screen went to the Trash (or merged into another)
             self.go(Screen::Galleries, cx);
         }
-        if step == Step::New && leaves.iter().any(|e| matches!(e, Edit::Imported { .. })) {
+        if step == Step::New
+            && let Some((how, depth)) = extra.made
+        {
             // a plugin, a drop or a paste made galleries: the rules hear of them (their undo trashes them, so it
             // names them)
-            let (how, depth) = self
-                .plugin_made
-                .pop_front()
-                .unwrap_or((mezzotint_core::rules::events::How::Plugin, 0));
             let made: Vec<String> = undo::leaves(&applied.undo)
                 .into_iter()
                 .filter_map(|e| match e {
@@ -7338,7 +7362,6 @@ impl MezzotintApp {
         let carried = std::mem::take(&mut self.rules_carried);
         self.stop_rules(false);
         self.rules_carried = carried;
-        self.plugin_made.clear();
         self.library = None;
         // the keys and toolbars go back to the defaults until a library's own are read again
         actions::rebind(&actions::Overrides::new(), cx);

@@ -83,6 +83,8 @@ pub struct ImportView {
     pub progress: Option<Arc<Progress>>,
     pub message: Option<SharedString>,
     poll: Option<Task<()>>,
+    /// Counts plans asked for (a folder chosen, folders dropped): only the newest lands.
+    plans: u64,
 }
 
 impl EventEmitter<Imported> for ImportView {}
@@ -107,6 +109,7 @@ impl ImportView {
             progress: None,
             message: None,
             poll: None,
+            plans: 0,
         }
     }
 
@@ -131,6 +134,8 @@ impl ImportView {
     /// Lists what `dir` would make, off the UI thread.
     pub fn plan(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         self.message = Some("Looking in the folder…".into());
+        self.plans += 1;
+        let at = self.plans;
         // a format an on decoder plugin reads is taken too, only while that decoder is on
         let claimed = self.lib.decoders().map_or_else(Default::default, |d| d.extensions());
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -138,6 +143,9 @@ impl ImportView {
                 .background_spawn(async move { plan_import_claiming(&dir, &claimed) })
                 .await;
             let _ = this.update(cx, |v, cx| {
+                if at != v.plans {
+                    return;
+                }
                 match plan {
                     Ok(plan) => {
                         v.message = plan.is_empty().then(|| NOTHING_TO_IMPORT.into());
@@ -165,6 +173,8 @@ impl ImportView {
             return;
         }
         self.message = Some("Looking in the folders…".into());
+        self.plans += 1;
+        let at = self.plans;
         let claimed = self.lib.decoders().map_or_else(Default::default, |d| d.extensions());
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let (plan, unread) = cx
@@ -189,6 +199,10 @@ impl ImportView {
                 })
                 .await;
             let _ = this.update(cx, |v, cx| {
+                // an older drop's plan, slower than a newer one: the newer stands
+                if at != v.plans {
+                    return;
+                }
                 v.message = match (unread.as_slice(), plan.is_empty()) {
                     ([], true) => Some(NOTHING_TO_IMPORT.into()),
                     ([], false) => None,

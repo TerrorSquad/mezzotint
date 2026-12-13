@@ -548,3 +548,129 @@ fn dropped_gallery_reaches_rules(cx: &mut TestAppContext) {
         .unwrap();
     assert_eq!(made.tags, ["new"]);
 }
+
+/// The undo entry keeps the short words; only the toast says what a drop left out.
+#[gpui_kit::test]
+fn undo_entry_has_the_short_words(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (pic, notes) = (d.path().join("pic.png"), d.path().join("notes.txt"));
+    std::fs::write(&pic, png(130)).unwrap();
+    std::fs::write(&notes, "hello").unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    drop_on_main(cx, &[pic, notes]);
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some("Added a gallery from the dropped picture. 1 file left out: it isn't a picture Mezzotint reads.")
+    );
+    view.update(cx, MezzotintApp::undo_last);
+    frames(cx);
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some("Undone: Added a gallery from the dropped picture.")
+    );
+}
+
+/// A drop whose edit fails (a disk that refuses the new folder) leaves nothing for the next gallery to take: the next
+/// drop still reaches the rules as an import.
+#[gpui_kit::test]
+fn failed_drop_leaves_the_rules_straight(cx: &mut TestAppContext) {
+    use mezzotint_core::rules::{Action, Rule, When};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (a, b) = (d.path().join("a.png"), d.path().join("b.png"));
+    std::fs::write(&a, png(140)).unwrap();
+    std::fs::write(&b, png(141)).unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    let rule = Rule {
+        id: "arrivals".into(),
+        name: "Arrivals".into(),
+        on: true,
+        when: vec![When::Added],
+        matches: String::new(),
+        match_all: true,
+        actions: vec![Action::Tag(vec!["new".into()])],
+        created: 1,
+    };
+    view.update(cx, |a, cx| a.change_rules("Rules".into(), vec![rule], cx));
+    frames(cx);
+    let images = data.join("images");
+    std::fs::set_permissions(&images, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // root writes anyway (a container): then the first drop simply succeeds
+    let refused = std::fs::File::create(images.join(".probe")).is_err();
+    drop_on_main(cx, &[a]);
+    std::fs::set_permissions(&images, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if refused {
+        assert!(
+            toast(&view, cx).unwrap().starts_with("Couldn't"),
+            "{:?}",
+            toast(&view, cx)
+        );
+        assert_eq!(titles(&view, cx), ["alpha"]);
+    }
+    drop_on_main(cx, &[b]);
+    for _ in 0..2 {
+        cx.executor().advance_clock(mezzotint_app::rules_run::RULES_POLL);
+        frames(cx);
+    }
+    let made: Vec<Vec<String>> = lib(&view, cx)
+        .every_gallery()
+        .unwrap()
+        .into_iter()
+        .filter(|g| g.title != "alpha")
+        .map(|g| g.tags)
+        .collect();
+    assert!(!made.is_empty() && made.iter().all(|t| t == &["new"]), "{made:?}");
+}
+
+/// Two drops of folders in a row: the newer plan stands, whichever read finishes last.
+#[gpui_kit::test]
+fn newer_drop_plan_wins(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (trip, sea) = (folder(d.path(), "Trip", 1), folder(d.path(), "Sea", 5));
+    let (view, cx) = open(cx, &data, d.path(), None);
+    view.update(cx, |a, cx| a.go(Screen::Import, cx));
+    frames(cx);
+    let import = view.read_with(cx, |a, _| a.import.clone()).unwrap();
+    import.update(cx, |v, cx| {
+        v.plan_many(vec![trip], cx);
+        v.plan_many(vec![sea], cx);
+    });
+    frames(cx);
+    assert_eq!(planned(&view, cx), ["Sea", "Inside"]);
+}
+
+#[gpui_kit::test]
+fn paste_of_too_much_text_says_so(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    let text = format!("https://example.org/g/1 {}", "x".repeat(mezzotint_app::send::MAX_TEXT));
+    clip_text(cx, &text);
+    paste_key(cx);
+    assert_eq!(toast(&view, cx).as_deref(), Some(bring_in::TOO_MUCH_TEXT));
+    assert_eq!(screen(&view, cx), Screen::Galleries);
+}
+
+/// The cover coming up while dropped files are read: they land nowhere.
+#[gpui_kit::test]
+fn cover_while_reading_brings_nothing_in(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let trip = folder(d.path(), "Trip", 1);
+    let pic = d.path().join("pic.png");
+    std::fs::write(&pic, png(150)).unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    view.update_in(cx, |a, window, cx| {
+        a.dropped(&ExternalPaths([trip, pic].into_iter().collect()), window, cx);
+        // before the read lands
+        a.toggle_hidden(cx);
+    });
+    frames(cx);
+    view.update(cx, MezzotintApp::toggle_hidden);
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Galleries, "no Import");
+    assert_eq!(titles(&view, cx), ["alpha"], "nothing came in");
+    assert_eq!(toast(&view, cx), None);
+}

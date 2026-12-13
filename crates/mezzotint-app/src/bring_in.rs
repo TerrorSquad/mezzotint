@@ -21,6 +21,8 @@ pub const DROPPED_TITLE: &str = "Dropped pictures";
 pub const TOO_MANY: &str = "Too many to drop at once: use Import for a folder.";
 /// A paste on a grid with nothing it can bring in.
 pub const NOTHING_TO_PASTE: &str = "The clipboard holds no picture or address.";
+/// A paste on a grid of more text than an arrival takes (`send::MAX_TEXT`).
+pub const TOO_MUCH_TEXT: &str = "That's too much text to paste: at most 1 MiB.";
 /// Said after a new gallery's toast while Safe mode hides it, as after any import.
 pub const SAFE_MODE_HIDES: &str = "Safe mode hides it until you mark it safe.";
 
@@ -137,17 +139,23 @@ pub fn left_out_text(n: usize) -> String {
     }
 }
 
-/// The toast (and the undo entry's words) for `n` pictures brought in: into the gallery on screen, or as a new gallery,
-/// with the files left out and, for a new gallery in Safe mode, that it is hidden.
+/// The undo entry's words for `n` pictures brought in, and the toast's first sentence.
 #[must_use]
-pub fn done_text(came: Came, into_gallery: bool, n: usize, left_out: usize, safe_mode: bool) -> String {
-    let mut text = match (into_gallery, came) {
+pub fn done_label(came: Came, into_gallery: bool, n: usize) -> String {
+    match (into_gallery, came) {
         (true, _) if n == 1 => "Added 1 picture to this gallery.".to_string(),
         (true, _) => format!("Added {n} pictures to this gallery."),
         (false, Came::Dropped) if n == 1 => "Added a gallery from the dropped picture.".to_string(),
         (false, Came::Dropped) => "Added a gallery from the dropped pictures.".to_string(),
         (false, Came::Pasted) => "Added a gallery from the pasted picture.".to_string(),
-    };
+    }
+}
+
+/// The toast for `n` pictures brought in: into the gallery on screen, or as a new gallery,
+/// with the files left out and, for a new gallery in Safe mode, that it is hidden.
+#[must_use]
+pub fn done_text(came: Came, into_gallery: bool, n: usize, left_out: usize, safe_mode: bool) -> String {
+    let mut text = done_label(came, into_gallery, n);
     if left_out > 0 {
         text.push(' ');
         text.push_str(&left_out_text(left_out));
