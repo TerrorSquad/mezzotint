@@ -654,6 +654,8 @@ impl MezzotintApp {
             self.start_looks(cx);
         } else {
             self.stop_looks(cx);
+            // a look search's ranked results are stale once looks are off: no step back to them
+            self.drop_look_visits();
             cx.notify();
         }
     }

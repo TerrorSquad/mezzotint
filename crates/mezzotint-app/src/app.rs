@@ -4211,10 +4211,21 @@ impl MezzotintApp {
         self.trail_fwd.clear();
     }
 
+    /// Forgets the look searches' results on both trails (Search by look turned off: they are stale).
+    pub(crate) fn drop_look_visits(&mut self) {
+        for trail in [&mut self.trail_back, &mut self.trail_fwd] {
+            trail.retain(|v| !matches!(v.screen, Screen::Looks(_)));
+        }
+    }
+
     /// **Go back** (`back`) or **Go forward**: in the viewer Go back closes it first (zoomed or not); else the
     /// last screen of one trail shows (a gallery with the keyboard on its picture again) and the screen left goes on
     /// the other. A gallery since gone says it isn't available, as any stale route to it does.
     pub fn step_trail(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        // a tour moves the window itself and returns to its own place when it ends
+        if self.tour.is_some() {
+            return;
+        }
         if back && self.viewer_shown() {
             if let Some(viewer) = self.viewer.clone() {
                 let index = viewer.read(cx).index;

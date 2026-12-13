@@ -52,8 +52,9 @@ A screen opened from another (History and Log from Downloads, a picture search, 
 edited) has a **Back** arrow at the start of its toolbar, and the sidebar keeps the
 row it came from highlighted.
 
-**Go back** (Alt+Left, Ctrl+[ ; on a Mac also Cmd+[) and **Go forward** (Alt+Right, Ctrl+]) step through the screens
-you visited, as a browser does; the mouse's side buttons do the same outside the viewer. Esc still goes up a level.
+**Go back**, Alt+Left or Ctrl+[ (Cmd+[ on a Mac), and **Go forward**, Alt+Right or Ctrl+] (Cmd+] on a Mac), step
+through the screens you visited, as a browser does; the mouse's side buttons do the same outside the viewer. Esc
+still goes up a level.
 
 On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button at the foot
 of the sidebar, or F10.

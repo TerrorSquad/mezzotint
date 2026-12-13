@@ -286,11 +286,79 @@ fn side_buttons_outside_viewer_go_back(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, &data, d.path(), None);
     go(&view, cx, Screen::Starred);
     go(&view, cx, Screen::Downloads);
-    let at = point(px(600.), px(400.));
+    // over the Downloads box, then over the sidebar (on every screen)
+    let at = cx.debug_bounds("downloads-box-text").unwrap().center();
     side_button(cx, at, NavigationDirection::Back);
     assert_eq!(screen(&view, cx), Screen::Starred);
+    let at = cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find("sidebar").bounds().center()
+    });
     side_button(cx, at, NavigationDirection::Forward);
     assert_eq!(screen(&view, cx), Screen::Downloads);
+}
+
+#[gpui_kit::test]
+fn steps_wait_while_a_tour_runs(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    go(&view, cx, Screen::Starred);
+    go(&view, cx, Screen::Downloads);
+    back(cx);
+    assert_eq!(trails(&view, cx), (1, 1));
+    let start = actions::StartTour {
+        id: "first-look".into(),
+    };
+    cx.update(|window, cx| window.dispatch_action(Box::new(start), cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.tour.is_some()), "the tour runs");
+    let (on, trails_then) = (screen(&view, cx), trails(&view, cx));
+    // by the key, and straight in (the side buttons' path), both
+    back(cx);
+    view.update_in(cx, |a, window, cx| {
+        a.step_trail(true, window, cx);
+        a.step_trail(false, window, cx);
+    });
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.tour.is_some()), "the tour still runs");
+    assert_eq!(screen(&view, cx), on, "no step under the tour");
+    assert_eq!(trails(&view, cx), trails_then);
+    // the tour ends where it began, adding nothing
+    view.update(cx, |a, cx| a.end_tour(true, cx));
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Starred);
+    assert_eq!(trails(&view, cx), (1, 1));
+}
+
+#[gpui_kit::test]
+fn look_results_leave_the_trails_when_looks_turn_off(cx: &mut TestAppContext) {
+    use mezzotint_app::looks_view::{Asked, LookResults};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    let results = std::sync::Arc::new(LookResults {
+        asked: Asked::Colour([0, 0, 0]),
+        hits: Vec::new(),
+        still: 0,
+    });
+    go(&view, cx, Screen::Looks(results));
+    go(&view, cx, Screen::Starred);
+    go(&view, cx, Screen::Downloads);
+    back(cx);
+    assert_eq!(trails(&view, cx), (2, 1));
+    view.update(cx, |a, cx| a.set_looks(true, cx));
+    frames(cx);
+    assert_eq!(trails(&view, cx), (2, 1), "turning looks on keeps them");
+    view.update(cx, |a, cx| a.set_looks(false, cx));
+    frames(cx);
+    assert_eq!(trails(&view, cx), (1, 1), "the look results went, the rest stayed");
+    back(cx);
+    assert_eq!(
+        screen(&view, cx),
+        Screen::Galleries,
+        "back skips past where the results were"
+    );
 }
 
 #[gpui_kit::test]
