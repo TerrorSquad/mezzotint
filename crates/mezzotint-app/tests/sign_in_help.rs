@@ -220,7 +220,12 @@ fn expired_sign_in_named_on_row(cx: &mut TestAppContext) {
     // a gallery out of sight keeps the plain cause words, never the site's state
     view.update(cx, MezzotintApp::toggle_safe_mode);
     frames(cx);
-    assert!(!painted(&view, cx).contains(SIGN_IN_EXPIRED), "out of sight");
+    let text = painted(&view, cx);
+    assert!(!text.contains(SIGN_IN_EXPIRED), "out of sight: {text}");
+    assert!(
+        text.contains("Hidden gallery") || text.contains("Needs a sign-in"),
+        "rows still draw, with the plain cause: {text}"
+    );
 }
 
 #[gpui_kit::test]

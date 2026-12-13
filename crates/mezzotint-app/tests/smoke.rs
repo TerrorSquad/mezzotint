@@ -2850,6 +2850,50 @@ fn downloads_failures_screenshot() {
     shot.twins("downloads-failures");
 }
 
+/// A download that needs a sign-in, and the card its **Set up sign-in…** opens over Downloads
+/// (`sign-in-help.png`), light and dark. A real failure from the local fake site.
+#[test]
+fn sign_in_help_screenshot() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "autoRetry": { "mode": "off" } }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21140));
+    let vars = [
+        ("DATA_DIR", data.to_str().unwrap()),
+        ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),
+    ];
+    let Some(mut shot) = Shot::start_sized(env(d.path(), &vars), size(px(1024.), px(800.))) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
+    assert!(dl.add(&[site.url("/members/1")])[0].is_ok());
+    assert!(dl.wait_idle(std::time::Duration::from_secs(30)));
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    shot.app.update(&mut shot.cx, |app, cx| {
+        let view = app.downloads_view.clone().unwrap();
+        view.update(cx, mezzotint_app::downloads::DownloadsView::refresh);
+    });
+    shot.frames();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("row-sign-in", 0usize), cx))
+        .unwrap();
+    shot.frames();
+    assert!(shot.app.read_with(&shot.cx, |app, _| app.sign_in_help.is_some()));
+    shot.twins("sign-in-help");
+}
+
 /// Downloads with Pause everything on and two downloads waiting: the banner, "Paused" on their rows
 /// (`downloads-paused.png`), light and dark.
 #[test]

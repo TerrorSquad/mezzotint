@@ -363,7 +363,6 @@ pub struct MezzotintApp {
     downloads_watch: Option<Subscription>,
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
-    /// A failed row's Set up sign-in….
     /// A failed row's Test on Sites: the Sites screen, its Test box filled.
     test_on_sites_watch: Option<Subscription>,
     /// The Find screen's asks: show it, Esc back to Downloads, Save to Settings.
