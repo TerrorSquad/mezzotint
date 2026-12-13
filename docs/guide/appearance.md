@@ -47,7 +47,8 @@ On the Customise page:
 - **Sidebar**: **Move up**, **Move down** and a switch to hide each row; Galleries, Privacy, Help and Settings always
   show. A new library's sidebar starts with **Galleries**, **Home**, **Starred**, **Downloads** and **Import**;
   **Overview**, **Sites**, **Duplicates**, **Trash**, **Rules** and **Plugins** appear once you have something there
-  (or open them from **Find anything**), and stay. A row's switch shows or hides any row, one not there yet too. Drag the sidebar's edge to resize it. Ctrl+B folds it away; the same key or the button at the toolbar's
-  left brings it back.
+  (or open them from **Find anything**), and stay. A row's switch shows or hides any row, one not there yet too.
+  Drag the sidebar's edge to resize it. Ctrl+B folds it away; the same key or the button at the toolbar's left
+  brings it back.
 - **Start screen**: Galleries, **Home** (Galleries while the library has no galleries), Starred, Downloads, a
   collection, a smart folder or the last screen you used.

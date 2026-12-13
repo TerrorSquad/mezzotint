@@ -410,8 +410,13 @@ pub struct MezzotintApp {
     downloads_watch: Option<Subscription>,
     /// The Downloads rows read for the sidebar that grows: Sites joins with the first (M46).
     downloads_grow_watch: Option<Subscription>,
-    /// What grows the sidebar, asked off the UI thread (`probe_growth`); stopped when the library goes.
+    /// What grows the sidebar, asked off the UI thread (`probe_growth`): the one running, stopped only when the
+    /// library goes (a stopped hash of pictures keeps nothing, so a newer ask never stops it).
     growth_probe: Option<Stop>,
+    /// A probe was asked while one ran or under the cover: it runs once more when that lands or the cover lifts.
+    probe_again: bool,
+    /// Probes that have landed (for the tests).
+    probes_landed: usize,
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
     /// A failed row's Test on Sites: the Sites screen, its Test box filled.
@@ -1323,6 +1328,8 @@ impl MezzotintApp {
             downloads_watch: None,
             downloads_grow_watch: None,
             growth_probe: None,
+            probe_again: false,
+            probes_landed: 0,
             open_gallery_watch: None,
             test_on_sites_watch: None,
             find_watch: None,
@@ -1696,6 +1703,7 @@ impl MezzotintApp {
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.retire_duplicates(cx);
+        self.stop_growth_probe();
         // let go first: reopening this same library takes the lock again
         self.library_lock = None;
         self.stop_purge();
@@ -1923,6 +1931,7 @@ impl MezzotintApp {
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.retire_duplicates(cx);
+        self.stop_growth_probe();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
@@ -1989,7 +1998,9 @@ impl MezzotintApp {
             let synced = cx
                 .background_spawn(async move {
                     lib.sync().map(|_| {
-                        let new = no_prefs && lib.galleries().is_ok_and(|g| g.is_empty());
+                        // every gallery, hidden ones too: a library of hidden galleries isn't a new one (and one
+                        // that won't list isn't either)
+                        let new = no_prefs && lib.every_gallery().is_ok_and(|g| g.is_empty());
                         let want = if new { StartScreen::Home } else { want };
                         (start_screen(&lib, want), new)
                     })
@@ -2070,10 +2081,6 @@ impl MezzotintApp {
     /// Lets the Duplicates screen go with its list (the library is let go); a find running stops.
     fn retire_duplicates(&mut self, cx: &mut App) {
         self.duplicates_watch.clear();
-        // the sidebar's look for a pair too: it holds the library while it hashes
-        if let Some(stop) = self.growth_probe.take() {
-            stop.stop(mezzotint_core::download::StopWhy::Stop);
-        }
         if let Some(view) = self.duplicates.take() {
             self.retired.extend(view.update(cx, |v, cx| v.take_images(true, cx)));
         }
@@ -7035,6 +7042,10 @@ impl MezzotintApp {
             self.retry_plugin_pictures(cx);
             // the face pass carries on where it stopped
             self.run_face_pass(cx);
+            // and the sidebar's look asked for under the cover runs now
+            if std::mem::take(&mut self.probe_again) {
+                self.probe_growth(cx);
+            }
         }
         // the tray's counts go with the cover at once, not at its next tick
         self.refresh_tray(cx);
@@ -7284,9 +7295,15 @@ impl MezzotintApp {
     /// What the open library already holds that grows a row not grown yet: a gallery (Overview), something in the
     /// Trash, a rule, an installed plugin, a near-copy pair (Duplicates). Asked off the UI thread at open and after an
     /// import or a download ends, and only while one of them hasn't grown.
-    fn probe_growth(&mut self, cx: &mut Context<Self>) {
+    /// One at a time: asked while one runs (or under the cover) it runs once more after (`probe_again`), so a stream
+    /// of downloads never restarts the hashing.
+    pub fn probe_growth(&mut self, cx: &mut Context<Self>) {
         let side = &self.prefs.sidebar;
         if side.grown.is_none() {
+            return;
+        }
+        if self.hidden || self.growth_probe.is_some() {
+            self.probe_again = true;
             return;
         }
         let want = |id: &str| !side.is_grown(id);
@@ -7297,14 +7314,16 @@ impl MezzotintApp {
             "nav.plugins",
             "nav.duplicates",
         ];
-        let wanted: Vec<&'static str> = rows.into_iter().filter(|id| want(id)).collect();
+        let wanted: Vec<&'static str> = rows
+            .into_iter()
+            .filter(|id| cfg!(feature = "plugins") || *id != "nav.plugins")
+            .filter(|id| want(id))
+            .collect();
         let Some(lib) = self.library.clone().filter(|_| !wanted.is_empty()) else {
             return;
         };
         let stop = Stop::new();
-        if let Some(before) = self.growth_probe.replace(stop.clone()) {
-            before.stop(mezzotint_core::download::StopWhy::Stop);
-        }
+        self.growth_probe = Some(stop.clone());
         let generation = self.generation;
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let found = cx
@@ -7321,7 +7340,8 @@ impl MezzotintApp {
                             "nav.plugins" => {
                                 mezzotint_plugins::grants::Installed::read(&lib).is_ok_and(|i| !i.plugins.is_empty())
                             }
-                            // one pair is enough: hashing stops there, or at a lock
+                            // the near index hashes every picture not hashed yet first (kept for the next ask);
+                            // only the pairing stops at one. A lock or close stops the hashing
                             "nav.duplicates" => lib
                                 .duplicate_pairs_capped(1, &stop)
                                 .is_ok_and(|p| p.is_some_and(|(pairs, _)| !pairs.is_empty())),
@@ -7331,15 +7351,36 @@ impl MezzotintApp {
                 })
                 .await;
             let _ = this.update(cx, |app, cx| {
+                // a probe of a library let go lands nowhere (the next open's own may be running)
                 if app.generation != generation {
                     return;
                 }
+                app.growth_probe = None;
+                app.probes_landed += 1;
                 for id in found {
                     app.grow(id, cx);
+                }
+                if std::mem::take(&mut app.probe_again) {
+                    app.probe_growth(cx);
                 }
             });
         })
         .detach();
+    }
+
+    /// The running probe stops (the library goes): it holds the library while it hashes.
+    fn stop_growth_probe(&mut self) {
+        self.probe_again = false;
+        if let Some(stop) = self.growth_probe.take() {
+            stop.stop(mezzotint_core::download::StopWhy::Stop);
+        }
+    }
+
+    /// The sidebar probe's state, for the tests: (one running, one more asked, how many have landed).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn growth_probing(&self) -> (bool, bool, usize) {
+        (self.growth_probe.is_some(), self.probe_again, self.probes_landed)
     }
 
     /// Settings › Sidebar (and a fold or a resize): the sidebar as it is now, drawn at once and saved.
@@ -7724,6 +7765,7 @@ impl MezzotintApp {
         // the Downloads and Find views, and the engine (shut down off the UI thread, running jobs saved as queued)
         self.retire_downloads(cx);
         self.stop_looks(cx);
+        self.stop_growth_probe();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);

@@ -502,3 +502,78 @@ fn grown_survives_save_and_unknown_keys() {
     std::fs::remove_file(data.join("mezzotint/prefs.json")).unwrap();
     assert!(!Prefs::load_noting(&lib).1);
 }
+
+/// A probe asked while one runs never stops it (a stopped hash keeps nothing, so a stream of downloads would hash
+/// from scratch for ever): it is noted, and runs once more when the first lands.
+#[gpui_kit::test]
+fn a_second_probe_waits_for_the_first(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2), ("beta", 1)]);
+    write_prefs(&data, &json!({ "welcomed": true, "sidebar": { "grown": [] } }));
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    until(&view, cx, "the open's probe landed", |a| {
+        let (running, again, landed) = a.growth_probing();
+        !running && !again && landed > 0
+    });
+    let landed = view.read_with(cx, |a, _| a.growth_probing().2);
+    view.update(cx, |a, cx| {
+        a.probe_growth(cx);
+        assert_eq!(a.growth_probing(), (true, false, landed), "one runs");
+        a.probe_growth(cx);
+        assert_eq!(
+            a.growth_probing(),
+            (true, true, landed),
+            "the second waits, the first runs on"
+        );
+    });
+    until(&view, cx, "both ran, one after the other", |a| {
+        a.growth_probing() == (false, false, landed + 2)
+    });
+}
+
+/// No probe under quick-hide's cover: one asked there runs when the cover comes down.
+#[gpui_kit::test]
+fn no_probe_under_the_cover(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    write_prefs(&data, &json!({ "welcomed": true, "sidebar": { "grown": [] } }));
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    until(&view, cx, "the open's probe landed", |a| {
+        let (running, _, landed) = a.growth_probing();
+        !running && landed > 0
+    });
+    let landed = view.read_with(cx, |a, _| a.growth_probing().2);
+    view.update(cx, MezzotintApp::toggle_hidden);
+    view.update(cx, MezzotintApp::probe_growth);
+    frames(cx);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.growth_probing()),
+        (false, true, landed),
+        "asked, not run"
+    );
+    view.update(cx, MezzotintApp::toggle_hidden);
+    until(&view, cx, "ran once the cover came down", |a| {
+        a.growth_probing() == (false, false, landed + 1)
+    });
+}
+
+/// A library whose only galleries are hidden isn't a new one, though the usual view lists none.
+#[gpui_kit::test]
+fn hidden_galleries_arent_a_new_library(cx: &mut TestAppContext) {
+    use mezzotint_core::library::OpenLibrary;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    {
+        let lib = OpenLibrary::open(data.clone(), &|_: &str| None, None).unwrap();
+        lib.sync().unwrap();
+        lib.apply(&Edit::Hide(vec![("alpha".into(), true)]), 0).unwrap();
+        assert!(lib.galleries().unwrap().is_empty(), "the usual view lists none");
+    }
+    assert!(!data.join("mezzotint/prefs.json").exists(), "no prefs.json");
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    assert_eq!(grown(&view, cx), None, "every row");
+    assert_eq!(
+        view.read_with(cx, |a, _| a.prefs.start_screen.clone()),
+        StartScreen::Galleries
+    );
+}
