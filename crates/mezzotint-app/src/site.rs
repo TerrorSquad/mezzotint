@@ -21,6 +21,7 @@ pub const GUIDE: &[&str] = &[
     "find-galleries",
     "getting-started",
     "history-and-log",
+    "home",
     "import-export",
     "index",
     "installing",

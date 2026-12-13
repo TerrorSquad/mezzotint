@@ -17,7 +17,7 @@ import sys
 import tempfile
 import time
 
-FIXTURES = ("plain", "copies", "fresh", "keyed", "keyless", "none")
+FIXTURES = ("plain", "copies", "visited", "fresh", "keyed", "keyless", "none")
 ONE_ID = ("click", "right-click", "wait", "expect", "expect-not", "shot")
 WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick", "clip")
 PICKS = ("empty", "library", "zed-theme", "rebuild-file", "cookies")
@@ -130,11 +130,15 @@ class Walk:
             shutil.copytree(
                 os.path.join(self.repo, "tools/qa/fixtures/copies"), os.path.join(self.data, "images", "copies")
             )
-        if name in ("plain", "copies"):
+        if name in ("plain", "copies", "visited"):
             os.makedirs(os.path.join(self.data, "mezzotint"), exist_ok=True)
             with open(os.path.join(self.data, "mezzotint", "prefs.json"), "w") as f:
                 # past the welcome and the first-time hints (hints::HINTS), as an owner who has used it before
                 json.dump({"welcomed": True, "hintsSeen": ["downloads", "find", "viewer", "duplicates", "trash"]}, f)
+        if name == "visited":
+            # a place left in alpha's viewer (Home's Continue), as budgets.rs's VISITED_PLACES
+            with open(os.path.join(self.data, "mezzotint", "places.json"), "w") as f:
+                json.dump({"galleries": {"alpha": {"file": "ebd65cf2998e.jpg", "mode": "single"}}}, f)
         if name == "keyed":
             env["MEZZOTINT_KEY"] = KEY
         return env

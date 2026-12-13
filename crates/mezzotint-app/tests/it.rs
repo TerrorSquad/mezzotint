@@ -34,6 +34,7 @@ mod gestures;
 mod go_gallery;
 mod help;
 mod history;
+mod home;
 mod import_export;
 mod install;
 mod instance;

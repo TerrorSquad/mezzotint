@@ -1101,6 +1101,7 @@ macro_rules! dialog_route {
 pub(super) fn galleries_routes() -> Vec<Route> {
     vec![
         route("galleries", |w| w.go(Screen::Galleries)),
+        route("home", |w| w.go(Screen::Home)),
         route("galleries picking", picking_galleries),
         route("collection", |w| w.go(Screen::Collection("trips000".into()))),
         route("smart folder", |w| w.go(Screen::SmartFolder("smart000".into()))),
@@ -1645,6 +1646,7 @@ fn routes_cover_every_screen() {
             Screen::Problem(_) => "crawl_closed: problem",
             Screen::Converting => "crawl_closed: converting",
             Screen::Galleries => "galleries",
+            Screen::Home => "home",
             Screen::Gallery(_) => "gallery",
             Screen::Starred => "starred",
             Screen::Overview => "overview",
@@ -1679,6 +1681,7 @@ fn routes_cover_every_screen() {
     .concat();
     let samples = [
         Screen::Galleries,
+        Screen::Home,
         Screen::Gallery(String::new()),
         Screen::Starred,
         Screen::Overview,

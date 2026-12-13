@@ -79,7 +79,7 @@ actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
 // Sites, its own screen since the review of 2026-12-11 (L1)
 actions!(app, [GoSites]);
 // Go back and Go forward through the screens visited (M46 decision 6)
-actions!(app, [GoBack, GoForward]);
+actions!(app, [GoBack, GoForward, GoHome]);
 
 actions!(history, [ClearHistory]);
 
@@ -588,6 +588,8 @@ table! {
         "Hide now", "Covers the window at once, until the same key brings it back.";
     "app.go_galleries" => GoGalleries, Everywhere, None, ["secondary-1"], Some(IconName::Images),
         "Galleries", "Shows every gallery in the library.";
+    "app.go_home" => GoHome, Everywhere, None, [], Some(IconName::House),
+        "Home", "Shows what to look at next: where you left off, what's new and a surprise.";
     "app.go_starred" => GoStarred, Everywhere, None, ["secondary-2"], Some(IconName::Star),
         "Starred", "Shows every starred picture.";
     "app.go_downloads" => GoDownloads, Everywhere, None, ["secondary-3"], Some(IconName::Download),
@@ -1461,6 +1463,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
         "Go",
         &[
             "app.go_galleries",
+            "app.go_home",
             "app.go_starred",
             "library.statistics",
             "app.go_downloads",

@@ -192,3 +192,8 @@ keys = 2
 [go-back]
 clicks = 2
 keys = 2
+
+# open-home (M46 T6): Home in the sidebar, then the first Continue card: the gallery's viewer at its place.
+[open-home]
+clicks = 2
+keys = 0

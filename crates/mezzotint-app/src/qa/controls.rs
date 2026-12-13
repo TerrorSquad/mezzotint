@@ -40,6 +40,7 @@ pub fn screen_name(screen: &Screen) -> &'static str {
         Screen::KeyNeeded { .. } => "key-needed",
         Screen::Problem(_) => "problem",
         Screen::Galleries => "galleries",
+        Screen::Home => "home",
         Screen::Gallery(_) => "gallery",
         Screen::Starred => "starred",
         Screen::Overview => "overview",

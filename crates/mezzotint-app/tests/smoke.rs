@@ -2367,6 +2367,43 @@ fn overview_screenshots() {
     shot.twins("overview");
 }
 
+/// Home (M46) on the fixture: gamma left at a place (Continue), beta starred, alpha looked at (Recently added), the
+/// rest new: `home.png`, light and dark.
+#[test]
+fn home_screenshots() {
+    use mezzotint_core::edits::Edit;
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let lib = OpenLibrary::open(data.clone(), &|_: &str| None, None).unwrap();
+    let file = lib.pictures("gamma").unwrap()[0].file.clone();
+    lib.apply(&Edit::GalleryStars(vec![("beta".into(), true)]), 0).unwrap();
+    let seen = mezzotint_core::seen::SeenWriter::default();
+    seen.gallery("alpha");
+    seen.flush(&lib).unwrap();
+    drop(lib);
+    std::fs::write(
+        data.join("mezzotint/places.json"),
+        serde_json::json!({"galleries": {"gamma": {"file": file, "mode": "single"}}}).to_string(),
+    )
+    .unwrap();
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::Home, cx));
+    let kinds = shot.app.read_with(&shot.cx, |app, cx| {
+        app.home
+            .as_ref()
+            .unwrap()
+            .read(cx)
+            .shelves
+            .iter()
+            .map(|s| s.kind)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(kinds.len(), 4, "every shelf: {kinds:?}");
+    shot.twins("home");
+}
+
 /// The History screen (ADR 0035) with an address of each kind and outcome, alpha's hidden: `history.png`, light and
 /// dark. Fixed hosts and a fixed past time, so the pixels hold (the fake site's port changes per run).
 #[test]

@@ -53,6 +53,7 @@ pub(super) const TASKS: &[&str] = &[
     "sign-in-help",
     "paste-address",
     "go-back",
+    "open-home",
 ];
 
 fn walks() -> PathBuf {

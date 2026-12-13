@@ -88,6 +88,7 @@ const VERBS: &[&str] = &[
 /// on, the viewer's steps named by where they land, and menu buttons.
 const NOUN_OK: &[(&str, &str)] = &[
     ("Galleries", "a place"),
+    ("Home", "a place"),
     ("Starred", "a place"),
     ("Downloads", "a place"),
     ("Settings", "a place"),

@@ -3,7 +3,8 @@
 //! harness, so this parser is the language's definition and `walk_dsl_parses` holds every script to it.
 //!
 //! - `open <fixture>`: start the window on a fixture (`plain`, `copies`: `plain` with a gallery of two near copies
-//!   from `tools/qa/fixtures/copies`, `fresh` with the welcome still up, `keyed`, `keyless`: the keyed library with
+//!   from `tools/qa/fixtures/copies`, `visited`: `plain` with a place left in alpha (Home's Continue), `fresh` with
+//!   the welcome still up, `keyed`, `keyless`: the keyed library with
 //!   its key nowhere, `none`);
 //!   first in every script.
 //! - `click <id>`, `right-click <id>`: a control by its registry id (`qa::socket`'s `where`), an observed element's id
@@ -24,7 +25,7 @@
 //! Counting (decision 6): a `click` is one click, each key of a `key` one key; a `type` is one key (an entry).
 
 /// Fixtures `open` knows.
-pub const FIXTURES: &[&str] = &["plain", "copies", "fresh", "keyed", "keyless", "none"];
+pub const FIXTURES: &[&str] = &["plain", "copies", "visited", "fresh", "keyed", "keyless", "none"];
 
 /// Folders `pick` answers the desktop's picker with.
 pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file", "cookies"];

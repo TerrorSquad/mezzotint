@@ -45,6 +45,7 @@ pub mod gestures;
 pub mod grid_layout;
 pub mod hints;
 pub mod history_view;
+pub mod home_view;
 pub mod import_view;
 pub mod install;
 pub mod instance;

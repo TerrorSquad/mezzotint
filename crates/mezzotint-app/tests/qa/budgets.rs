@@ -22,6 +22,9 @@ const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../mezzotint-core/t
 const BUDGETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/qa/budgets.toml");
 const WALKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/qa/walks");
 
+/// `visited`'s places.json, the same in `walk.py`: alpha left at a picture in its viewer.
+const VISITED_PLACES: &str = r#"{"galleries":{"alpha":{"file":"ebd65cf2998e.jpg","mode":"single"}}}"#;
+
 /// A task's budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Budget {
@@ -71,7 +74,7 @@ fn copy_tree(from: &Path, to: &Path) {
 }
 
 /// `walk.py`'s fixtures, made the same way: a copy of the core's fixture library with short site gaps, past the
-/// welcome for `plain` (and `copies`, with its gallery of near copies), its key in the environment for `keyed` (and nowhere for `keyless`).
+/// welcome for `plain` (and `copies`, with its gallery of near copies, and `visited`, with a place in alpha), its key in the environment for `keyed` (and nowhere for `keyless`).
 fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
     let mut vars = vec![
         ("MEZZOTINT_ALLOW_PRIVATE_NETWORK".to_string(), "1".to_string()),
@@ -99,9 +102,13 @@ fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
             &data.join("images/copies"),
         );
     }
-    if name == "plain" || name == "copies" {
+    if name == "plain" || name == "copies" || name == "visited" {
         std::fs::create_dir_all(data.join("mezzotint")).unwrap();
         std::fs::write(data.join("mezzotint/prefs.json"), r#"{"welcomed":true}"#).unwrap();
+    }
+    if name == "visited" {
+        // a place left in alpha's viewer, as an owner who looked at it before: Home's Continue shelf
+        std::fs::write(data.join("mezzotint/places.json"), VISITED_PLACES).unwrap();
     }
     if name == "keyed" {
         vars.push(("MEZZOTINT_KEY".into(), super::crawl::K1.into()));
@@ -382,5 +389,6 @@ mod click_budgets_hold {
         sign_in_help => "sign-in-help",
         paste_address => "paste-address",
         go_back => "go-back",
+        open_home => "open-home",
     }
 }

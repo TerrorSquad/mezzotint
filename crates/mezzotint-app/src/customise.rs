@@ -209,6 +209,8 @@ pub fn drawn_width(saved: f32, window_rem: f32) -> f32 {
 /// Privacy are always there, and so are the chips that say hidden galleries are shown and Safe mode is on (ADR 0019):
 /// a privacy state is never out of sight.
 pub const SECTIONS: &[&str] = &[
+    // Home (M46): what to look at next, under Galleries
+    "nav.home",
     "nav.starred",
     // Library overview (2026-12-12): Statistics, out of Settings
     "nav.overview",
@@ -283,12 +285,12 @@ pub fn sections(s: &SidebarPrefs) -> Vec<&'static str> {
     all_sections(s).into_iter().filter(|id| s.shows(id)).collect()
 }
 
-/// The small label a sidebar row is grouped under: Library (Galleries, Starred, Overview), Get (Downloads, Sites, Import), Tidy
+/// The small label a sidebar row is grouped under: Library (Galleries, Home, Starred, Overview), Get (Downloads, Sites, Import), Tidy
 /// (Duplicates, Trash), Automate (Rules, Plugins). The lists below them have headings of their own.
 #[must_use]
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
-        "nav.starred" | "nav.overview" => Some("Library"),
+        "nav.home" | "nav.starred" | "nav.overview" => Some("Library"),
         "nav.downloads" | "nav.sites" | "nav.import" => Some("Get"),
         "nav.duplicates" | "nav.trash" => Some("Tidy"),
         "nav.rules" | "nav.plugins" => Some("Automate"),
@@ -365,6 +367,8 @@ pub fn all_sections(s: &SidebarPrefs) -> Vec<&'static str> {
 pub enum StartScreen {
     #[default]
     Galleries,
+    /// Home (M46): opens Galleries instead while the library has no galleries.
+    Home,
     Starred,
     Downloads,
     Collection {
@@ -678,6 +682,7 @@ fn toolbars_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEl
 /// A sidebar row's name in Settings.
 fn section_label(id: &str) -> &'static str {
     match id {
+        "nav.home" => "Home",
         "nav.starred" => "Starred",
         "nav.overview" => "Overview",
         "nav.downloads" => "Downloads",
@@ -783,6 +788,7 @@ fn start_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEleme
     let now = &app.prefs.start_screen;
     let mut choices: Vec<(SharedString, String, StartScreen)> = vec![
         ("start-galleries".into(), "Galleries".into(), StartScreen::Galleries),
+        ("start-home".into(), "Home".into(), StartScreen::Home),
         ("start-starred".into(), "Starred".into(), StartScreen::Starred),
         ("start-downloads".into(), "Downloads".into(), StartScreen::Downloads),
     ];

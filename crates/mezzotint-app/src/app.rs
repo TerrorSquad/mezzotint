@@ -150,6 +150,8 @@ pub enum Screen {
     },
     Problem(String),
     Galleries,
+    /// What to look at next: where you left off, what's new, what you starred, a surprise (M46, `home_view.rs`).
+    Home,
     Gallery(String),
     Starred,
     /// Library overview: where the library came from, and its numbers (`stats_screen.rs`).
@@ -483,6 +485,9 @@ pub struct MezzotintApp {
     /// Library overview's view, made when the screen opens and let go (its read stopped) when it closes.
     pub stats: Option<Entity<StatsView>>,
     stats_watch: Vec<Subscription>,
+    /// Home's view, made when the screen opens and let go (its covers leaving the atlas) when it closes.
+    pub home: Option<Entity<crate::home_view::HomeView>>,
+    home_watch: Vec<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
     #[cfg(feature = "plugins")]
     pub plugin_host: Option<Arc<mezzotint_plugins::host::PluginHost>>,
@@ -769,6 +774,8 @@ pub fn fullscreen_seen(entered: bool, seen: bool, fullscreen: bool) -> (bool, bo
 /// a collection or smart folder that is gone. Reads the lists from disk: off the UI thread.
 fn start_screen(lib: &OpenLibrary, want: StartScreen) -> Option<Screen> {
     match want {
+        // with no galleries Home has nothing to show: Galleries' empty state offers samples and Import
+        StartScreen::Home => lib.galleries().is_ok_and(|g| !g.is_empty()).then_some(Screen::Home),
         StartScreen::Starred => Some(Screen::Starred),
         StartScreen::Downloads => Some(Screen::Downloads),
         StartScreen::Collection { id } => lib
@@ -1348,6 +1355,8 @@ impl MezzotintApp {
             duplicates_watch: Vec::new(),
             stats: None,
             stats_watch: Vec::new(),
+            home: None,
+            home_watch: Vec::new(),
             #[cfg(feature = "plugins")]
             plugin_host: None,
             #[cfg(feature = "plugins")]
@@ -1661,6 +1670,7 @@ impl MezzotintApp {
     fn open_with(&mut self, data_dir: PathBuf, typed: Option<Key>, cx: &mut Context<Self>) {
         // whatever opens next, the grid on screen and the downloads belong to the library before it
         self.retire_grid(cx);
+        self.retire_home(cx);
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.retire_duplicates(cx);
@@ -1877,6 +1887,7 @@ impl MezzotintApp {
         self.busy = false;
         self.stop_purge();
         self.retire_trash(cx);
+        self.retire_home(cx);
         self.stats = None;
         self.stats_watch.clear();
         self.retire_transfers();
@@ -2162,6 +2173,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(true, cx));
         }
+        self.refresh_home(cx);
         self.show_toast(text, any, cx);
     }
 
@@ -2755,6 +2767,55 @@ impl MezzotintApp {
         self.trash.clone()
     }
 
+    /// Lets Home go; its covers leave the atlas on the next frame.
+    fn retire_home(&mut self, cx: &mut App) {
+        self.home_watch.clear();
+        if let Some(home) = self.home.take() {
+            let thumbs = home.read(cx).thumbs.clone();
+            self.retired.extend(thumbs.update(cx, |t, _| t.take_images()));
+        }
+    }
+
+    /// Home while it shows, made once the library is synced; let go off its screen.
+    fn home_screen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<crate::home_view::HomeView>> {
+        use crate::home_view::{ContinueGallery, HomeView, OpenGallery as HomeOpen, ShowAll};
+        if self.screen != Screen::Home {
+            self.retire_home(cx);
+            return None;
+        }
+        if self.home.is_none()
+            && !self.busy
+            && let Some(lib) = self.library.clone()
+        {
+            let (places, blur) = (self.places.clone(), self.prefs.blur);
+            let view = cx.new(|cx| HomeView::new(lib, places, blur, window, cx));
+            self.home_watch = vec![
+                cx.subscribe(&view, |app, _, HomeOpen(name), cx| {
+                    app.go(Screen::Gallery(name.clone()), cx);
+                }),
+                cx.subscribe(&view, |app, _, ContinueGallery(name), cx| {
+                    app.continue_gallery(name, cx);
+                }),
+                cx.subscribe_in(&view, window, |app, _, ShowAll(query), window, cx| {
+                    app.search_galleries(query, window, cx);
+                }),
+            ];
+            self.home = Some(view);
+        }
+        self.home.clone()
+    }
+
+    /// Home builds its shelves again (an edit, what was seen written, a download, a narrower or wider view).
+    fn refresh_home(&self, cx: &mut App) {
+        if let Some(home) = &self.home {
+            home.update(cx, crate::home_view::HomeView::refresh);
+        }
+    }
+
     /// Starts the download engine on the open library, off the UI thread (it reads its jobs and settings). An engine
     /// that comes back for a library no longer open is shut down at once.
     fn start_downloads(&mut self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
@@ -2887,6 +2948,7 @@ impl MezzotintApp {
                 if let Some(grid) = &app.galleries {
                     grid.update(cx, |g, cx| g.refresh(false, cx));
                 }
+                app.refresh_home(cx);
                 // and the Find screen says the gallery is in the library now
                 view.update(cx, DownloadsView::refresh_known);
             }));
@@ -4091,7 +4153,7 @@ impl MezzotintApp {
         let list = |s: &Screen| {
             matches!(
                 s,
-                Screen::Galleries | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
+                Screen::Galleries | Screen::Home | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
             )
         };
         let child = |s: &Screen| matches!(s, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_));
@@ -4159,6 +4221,7 @@ impl MezzotintApp {
             Screen::Downloads => "Downloads",
             Screen::Sites => "Sites",
             Screen::Galleries => "Galleries",
+            Screen::Home => "Home",
             Screen::Starred => "Starred",
             Screen::Collection(_) => "the collection",
             Screen::SmartFolder(_) => "the smart folder",
@@ -5610,6 +5673,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(sync, cx));
         }
+        self.refresh_home(cx);
         // a smart folder's change touches no picture: those grids stay as they are (a Save there keeps its place)
         if !leaves.iter().all(|e| matches!(e, Edit::SmartFolders(_))) {
             if let Some(grid) = &self.pictures {
@@ -5739,6 +5803,8 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
+        // New since you last looked and Recently added follow what was seen
+        self.refresh_home(cx);
     }
 
     /// **Colour label…**: the picker over `galleries`, with the keyboard on it.
@@ -6716,6 +6782,7 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
+        self.refresh_home(cx);
         // its pairs are memory only: found again when it next shows
         self.retire_duplicates(cx);
         if let Some(view) = &self.downloads_view {
@@ -7026,6 +7093,12 @@ impl MezzotintApp {
                 cx.notify();
             });
         }
+        if let Some(view) = &self.home {
+            view.update(cx, |v, cx| {
+                v.reveal.blur = blur;
+                cx.notify();
+            });
+        }
         self.save_prefs(cx);
         cx.notify();
     }
@@ -7189,6 +7262,7 @@ impl MezzotintApp {
     fn start_of(screen: &Screen) -> Option<StartScreen> {
         match screen {
             Screen::Galleries => Some(StartScreen::Galleries),
+            Screen::Home => Some(StartScreen::Home),
             Screen::Starred => Some(StartScreen::Starred),
             Screen::Downloads => Some(StartScreen::Downloads),
             Screen::Collection(id) => Some(StartScreen::Collection { id: id.clone() }),
@@ -7536,6 +7610,7 @@ impl MezzotintApp {
         self.collection_picker = None;
         self.retire_duplicates(cx);
         self.retire_trash(cx);
+        self.retire_home(cx);
         self.stats = None;
         self.stats_watch.clear();
         self.rules_view = None;
@@ -7990,6 +8065,13 @@ impl MezzotintApp {
         let mut items: Vec<gpui_kit::AnyElement> = Vec::new();
         for (i, id) in shown.into_iter().enumerate() {
             let row = match id {
+                "nav.home" => Some(
+                    crate::showme::anchor(
+                        "nav-home",
+                        entry("nav-home", "app.go_home", "Home", Screen::Home, window, cx),
+                    )
+                    .into_any_element(),
+                ),
                 "nav.starred" => Some(
                     entry("nav-starred", "app.go_starred", "Starred", Screen::Starred, window, cx).into_any_element(),
                 ),
@@ -8469,6 +8551,9 @@ impl MezzotintApp {
                 app.go(Screen::Galleries, cx);
             }))
             .on_action(Self::held(cx, |app, _: &GoStarred, _, cx| app.go(Screen::Starred, cx)))
+            .on_action(Self::held(cx, |app, _: &actions::GoHome, _, cx| {
+                app.go(Screen::Home, cx);
+            }))
             .on_action(Self::held(cx, |app, _: &GoDownloads, _, cx| {
                 app.go(Screen::Downloads, cx);
             }))
@@ -9743,6 +9828,7 @@ impl MezzotintApp {
         let history = self.history_screen(window, cx);
         let log = self.log_screen(window, cx);
         let trash = self.trash_screen(cx);
+        let home = self.home_screen(window, cx);
         self.stats_screen(window, cx);
         let rules = self.rules_screen(cx);
         let duplicates = self.duplicates_screen(window, cx);
@@ -9856,6 +9942,7 @@ impl MezzotintApp {
             },
             Screen::Settings => settings::render(self, window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
+            Screen::Home => home.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::Overview => self
                 .stats
                 .clone()
@@ -9989,6 +10076,7 @@ fn sites_page(view: &Entity<DownloadsView>, cx: &mut App) -> gpui_kit::AnyElemen
 /// and holds this list to it. Not the ☰ (`app-menu`): folded, it sits in the toolbar, where the ring finds it.
 pub const SIDEBAR_ANCHORS: &[&str] = &[
     "nav-galleries",
+    "nav-home",
     "nav-sites",
     "nav-import",
     "nav-trash",
