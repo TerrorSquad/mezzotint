@@ -156,8 +156,8 @@ key_field_first=(640 363) # Key needed's field on the first start (read off x-pa
 menu_hide=(420 405) # Hide in the first card's right-click menu (opened at the card), after Play, Continue and the Star, Tag... group
 # Settings is a list of pages on its left: Security, Desktop and Customise there
 settings_security=(250 250)
-settings_desktop=(250 390)
-settings_customise=(250 461)
+settings_desktop=(250 426)
+settings_customise=(250 496)
 tour_first=(640 330) # the Tours card's first row, First look (the card is centred in the window)
 # a palette entry run: Ctrl+K, the words, Enter
 palette() {
