@@ -112,7 +112,7 @@ fn rate_limit_is_slow_down() {
     assert_eq!(job.reason, Some(FailReason::SlowDown), "{job:?}");
     assert!(job.bot_check.is_none());
     assert_eq!(Failure::of(&s), Some(Failure::SlowDown));
-    assert_eq!(FailReason::SlowDown.words(1), "the site asked us to slow down");
+    assert_eq!(FailReason::SlowDown.words(1), "asked to slow down by the site");
     assert!(FailReason::ALL.contains(&FailReason::SlowDown));
     // its health reads as the refusal it always was
     assert_eq!(health::job_outcome(&job), Some(Err(Cause::Refused)));

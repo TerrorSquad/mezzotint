@@ -1355,6 +1355,11 @@ fn row_names_the_cause_with_one_button(cx: &mut TestAppContext) {
     // the full disk keeps the Retry it always had
     seed(&view, cx, vec![row("full")]);
     assert!(drawn(cx, ("job-retry", 0usize)));
+    assert_eq!(
+        FailedButton::of(&row("full"), false),
+        None,
+        "the row's own Retry, not a cause button"
+    );
     // robots.txt: nothing to press; asked to slow down and tried again tonight: nothing either
     let mut kept = row("other");
     kept.reason = Some(mezzotint_core::download::job::FailReason::Robots);

@@ -269,8 +269,9 @@ impl FailedButton {
             Failure::SlowDown => s.retry_at.is_none().then_some(FailedButton::Retry),
             Failure::SiteChanged => (!hidden).then_some(FailedButton::TestSite),
             Failure::Gone => Some(FailedButton::Remove),
-            Failure::KeptOut => None,
-            Failure::Library | Failure::Other => Some(FailedButton::Retry),
+            // a full disk or a missing folder keeps the row's own `job-retry` (`row`)
+            Failure::KeptOut | Failure::Library => None,
+            Failure::Other => Some(FailedButton::Retry),
         }
     }
 
@@ -2965,6 +2966,10 @@ mod tests {
             status_line(&slow_tonight),
             "The site asked us to slow down · Tries again tonight"
         );
+        // pictures asked to slow down, after their count
+        let mut slowed = Counts { failed: 2, ..c(5) };
+        slowed.failed_by.insert(FailReason::SlowDown, 2);
+        assert_eq!(failed_words(&slowed), "2 asked to slow down by the site");
         let mut full = cause(Some(FailReason::DiskFull), 3, None);
         full.error = Some("The disk is full".into());
         assert_eq!(status_line(&full), "Failed: The disk is full");

@@ -45,7 +45,8 @@ pub enum ItemStatus {
 #[serde(rename_all = "kebab-case")]
 pub enum FailReason {
     Blocked,
-    /// The site asked us to slow down (a 429 or 503 past its retries): its pace eases, a later try may get through.
+    /// The site asked us to slow down: a page's 429 or 503 past its retries, or a picture's 429 (a picture's 503 is
+    /// `Server`). Its pace eases; a later try may get through.
     SlowDown,
     /// A job's page that robots.txt keeps scrapers from (pictures say `Blocked`).
     Robots,
@@ -90,7 +91,7 @@ impl FailReason {
         match self {
             FailReason::Missing => "not found on the site",
             FailReason::Blocked => "refused by the site",
-            FailReason::SlowDown => "the site asked us to slow down",
+            FailReason::SlowDown => "asked to slow down by the site",
             FailReason::Robots => "kept out by the site's robots.txt",
             FailReason::Timeout => "timed out",
             FailReason::NotImage if n == 1 => "not a picture",

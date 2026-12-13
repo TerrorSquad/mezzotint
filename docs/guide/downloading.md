@@ -20,8 +20,8 @@ When pictures don't arrive, the row says why in plain words ("3 not found on the
 robots.txt", "too small"). **Details** lists each with its reason, and **Retry** tries them again. A strip above
 the list says what needs you, one line per cause (below), plus a full disk or a big download waiting for your yes,
 and the sidebar's Downloads row counts them. Each cause's **Show** lists only its downloads; **Retry all** tries
-every other failed one again. How Mezzotint reads each site, and how each site's downloads went, is on
-[Sites](sites.md).
+every failed download again, except those waiting on a sign-in or bot check. How Mezzotint reads each site, and how
+each site's downloads went, is on [Sites](sites.md).
 
 ## When a download fails
 
