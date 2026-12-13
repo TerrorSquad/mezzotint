@@ -1232,7 +1232,7 @@ fn slideshow_screenshots() {
     shot.twins("slideshow-kenburns");
 }
 
-/// The Downloads screen with one done, one stopped and one failed download, from the local fake site.
+/// The Downloads screen with one done, one stopped and one gone download, from the local fake site.
 #[test]
 fn downloads_screenshot() {
     use mezzotint_core::download::queue::Action;
@@ -1278,7 +1278,8 @@ fn downloads_screenshot() {
             .collect()
     });
     assert_eq!(lines.len(), 3, "{lines:?}");
-    for want in ["Done", "Stopped", "Failed"] {
+    // the address the site doesn't have: gone from it (ADR 0040)
+    for want in ["Done", "Stopped", "Gone from the site"] {
         assert!(lines.iter().any(|l| l.starts_with(want)), "{want} in {lines:?}");
     }
     let (w, h) = downloads.dimensions();
@@ -2768,6 +2769,85 @@ fn make_it_yours_screenshots() {
         }
     }
     shot.twins("settings-theme-zed");
+}
+
+/// Downloads with one failed download per cause, each row in its own words with its one button, and Needs
+/// attention's line per cause (`downloads-failures.png`), light and dark. Real failures from the local fake site.
+#[test]
+fn downloads_failures_screenshot() {
+    use mezzotint_fake_site::Fault;
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "autoRetry": { "mode": "off" } }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21109));
+    site.set(|k| {
+        k.robots = "User-agent: *\nDisallow: /kept/\n".into();
+        k.busy_times = 1000;
+        k.retry_after = Some("0".into());
+    });
+    site.fault(
+        "/g/err-",
+        Fault::Status {
+            code: 500,
+            retry_after: None,
+        },
+        None,
+    );
+    let vars = [
+        ("DATA_DIR", data.to_str().unwrap()),
+        ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),
+    ];
+    let Some(mut shot) = Shot::start_sized(env(d.path(), &vars), size(px(1024.), px(1000.))) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
+    // one at a time, newest first on screen; the slowed-down one last (its 429s push the whole host back)
+    for path in [
+        "/g/err-3-800-0",
+        "/kept/1-3-800-0",
+        "/no-such-gallery",
+        "/page/1",
+        "/b/check-3-800-0",
+        "/members/1",
+        "/busy",
+    ] {
+        assert!(dl.add(&[site.url(path)])[0].is_ok(), "{path}");
+        assert!(dl.wait_idle(std::time::Duration::from_secs(30)), "{path}");
+    }
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    let lines: Vec<String> = shot.app.read_with(&shot.cx, |app, cx| {
+        let view = app.downloads_view.clone().unwrap();
+        view.read(cx)
+            .rows
+            .iter()
+            .map(mezzotint_app::downloads::status_line)
+            .collect()
+    });
+    assert_eq!(
+        lines,
+        [
+            "The site asked us to slow down",
+            "Needs a sign-in",
+            "The site showed a bot check",
+            "Found no pictures: the site may have changed",
+            "Gone from the site",
+            "The site's robots.txt asks programs to stay out",
+            "Failed: The site had a problem (HTTP 500)",
+        ]
+    );
+    shot.twins("downloads-failures");
 }
 
 /// Downloads with Pause everything on and two downloads waiting: the banner, "Paused" on their rows

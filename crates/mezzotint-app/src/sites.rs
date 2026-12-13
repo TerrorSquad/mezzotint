@@ -374,6 +374,15 @@ impl SitesSection {
         .detach();
     }
 
+    /// A failed download's **Test on Sites**: its address in the Test box, the last Test's line gone. Nothing is
+    /// asked of the site until the owner presses Test.
+    pub fn prefill_test(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.address
+            .update(cx, |s, cx| s.set_value(address.to_string(), window, cx));
+        self.test_line = None;
+        cx.notify();
+    }
+
     /// Tests the typed address on the background (at most three page requests); the list is read again after, as a
     /// Test that finds a family remembers it for the site.
     pub fn test(&mut self, cx: &mut Context<Self>) {

@@ -11,7 +11,9 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog};
+use crate::downloads::{
+    DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog, TestOnSites,
+};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
@@ -363,8 +365,10 @@ pub struct MezzotintApp {
     downloads_watch: Option<Subscription>,
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
-    /// Needs attention's Open Sign-ins.
+    /// A failed row's Set up sign-in….
     sign_ins_watch: Option<Subscription>,
+    /// A failed row's Test on Sites: the Sites screen, its Test box filled.
+    test_on_sites_watch: Option<Subscription>,
     /// The Find screen's asks: show it, Esc back to Downloads, Save to Settings.
     find_watch: Option<Subscription>,
     pattern_watch: Option<Subscription>,
@@ -1251,6 +1255,7 @@ impl MezzotintApp {
             downloads_watch: None,
             open_gallery_watch: None,
             sign_ins_watch: None,
+            test_on_sites_watch: None,
             find_watch: None,
             pattern_watch: None,
             downloads_problem: None,
@@ -1507,6 +1512,7 @@ impl MezzotintApp {
         self.show_log_watch = None;
         self.log = None;
         self.sign_ins_watch = None;
+        self.test_on_sites_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
@@ -2773,6 +2779,7 @@ impl MezzotintApp {
         self.downloads_watch = None;
         self.open_gallery_watch = None;
         self.sign_ins_watch = None;
+        self.test_on_sites_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
@@ -2849,6 +2856,19 @@ impl MezzotintApp {
             self.sign_ins_watch = Some(cx.subscribe(&view, |app, _, OpenSignIns, cx| {
                 app.open_settings(settings::Category::SignIns, cx);
             }));
+            self.test_on_sites_watch =
+                Some(
+                    cx.subscribe_in(&view, window, |app, view, TestOnSites(address), window, cx| {
+                        app.go(Screen::Sites, cx);
+                        if matches!(app.screen, Screen::Sites) {
+                            let sites = view.read(cx).sites.clone();
+                            sites.update(cx, |s, cx| {
+                                s.show(cx);
+                                s.prefill_test(address, window, cx);
+                            });
+                        }
+                    }),
+                );
             let find = view.read(cx).find_screen.clone();
             self.find_watch = Some(
                 cx.subscribe_in(&find, window, |app, _, e: &FindEvent, window, cx| match e {

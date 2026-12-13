@@ -301,12 +301,18 @@ fn walk_failed(e: WalkError, stop: &Stop) -> StopWhy {
         return why;
     }
     match e {
-        WalkError::Net(NetError::BotCheck { url, kind, message, .. }) => {
+        WalkError::Net(NetError::BotCheck {
+            url,
+            kind,
+            message,
+            sign_in,
+            ..
+        }) => {
             stop.log(|| Step::Check {
                 url: log::kept(&url),
                 words: message,
             });
-            let why = StopWhy::BotCheck { url, kind };
+            let why = StopWhy::BotCheck { url, kind, sign_in };
             stop.stop(why.clone());
             stop.reason().unwrap_or(why)
         }
@@ -316,6 +322,7 @@ fn walk_failed(e: WalkError, stop: &Stop) -> StopWhy {
         WalkError::Net(e) => {
             let reason = match &e {
                 NetError::Blocked(_, Refusal::Robots) => FailReason::Robots,
+                NetError::Blocked(_, Refusal::RateLimit) => FailReason::SlowDown,
                 NetError::Blocked(..) | NetError::Thumbnail(_) => FailReason::Blocked,
                 NetError::Timeout { .. } => FailReason::Timeout,
                 NetError::Status(404 | 410) => FailReason::Missing,
@@ -2235,6 +2242,7 @@ impl Inner {
             retry_at: None,
             retries: None,
             bot_check: None,
+            bot_sign_in: false,
             estimate: None,
             confirm: None,
             items: Vec::new(),
@@ -2355,6 +2363,7 @@ impl Inner {
                     j.confirm = Some(Confirm::Yes); // the big download: yes
                 }
                 j.bot_check = None; // tried again by hand: if the check is still there, it shows again
+                j.bot_sign_in = false;
                 if running.is_none() {
                     j.status = JobStatus::Queued;
                     j.error = None;
@@ -2523,7 +2532,7 @@ impl Inner {
             Ok(()) => self.walk_and_download(id, &run, &stop).await,
             Err(why) => Err(why),
         };
-        if let Err(StopWhy::BotCheck { url, kind }) = &outcome {
+        if let Err(StopWhy::BotCheck { url, kind, .. }) = &outcome {
             slow_site(&self.ctx, Some(&run), &site(url), *kind, "showed a bot check").await;
         }
         // a Remove already settled it as Removed (`act`); the run it stopped ending after mustn't overwrite that
@@ -2538,11 +2547,12 @@ impl Inner {
                         j.retries = Some(0); // complete: a later problem gets a fresh set of tries
                     }
                 }
-                Err(StopWhy::BotCheck { url, .. }) => {
+                Err(StopWhy::BotCheck { url, sign_in, .. }) => {
                     j.status = JobStatus::Failed;
                     j.error = Some(format!("{} showed a bot check", site(&url)));
                     j.reason = Some(FailReason::Blocked);
                     j.bot_check = Some(url);
+                    j.bot_sign_in = sign_in;
                     if !j.notes.iter().any(|n| n == BOT_CHECK_NOTE) {
                         j.notes.push(BOT_CHECK_NOTE.into());
                     }

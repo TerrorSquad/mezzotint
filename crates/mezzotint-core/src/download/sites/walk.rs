@@ -142,6 +142,7 @@ fn bot_check(url: &str, body: &str) -> Option<WalkError> {
             url: url.to_string(),
             kind: Kind::Page,
             refused: false,
+            sign_in: false,
         })
     })
 }

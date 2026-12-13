@@ -600,6 +600,7 @@ mod tests {
             url: "u".into(),
             kind: Kind::Page,
             refused: m.contains("refused"),
+            sign_in: m.contains("refused"),
         };
         assert_eq!(
             f(bot("The site refused access (HTTP 403)")),

@@ -21,6 +21,7 @@ fn job(status: JobStatus, saved: u64, total: u64) -> JobSummary {
         },
         confirm: None,
         bot_check: None,
+        sign_in: false,
         retry_at: None,
         notes: vec![],
         warnings: vec![],

@@ -154,6 +154,7 @@ async fn read(
             url: address.to_string(),
             kind: Kind::Page,
             refused: false,
+            sign_in: false,
         }));
     }
     Ok(page)

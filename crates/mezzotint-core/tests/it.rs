@@ -21,6 +21,7 @@ mod edits;
 mod export;
 mod face_blur;
 mod faces;
+mod failures;
 mod families_galleries;
 mod faults;
 mod favourites;

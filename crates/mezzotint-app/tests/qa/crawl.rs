@@ -1415,6 +1415,7 @@ fn download_details(w: &mut World) {
                 counts,
                 confirm: None,
                 bot_check: None,
+                sign_in: false,
                 retry_at: None,
                 notes: vec![],
                 warnings: vec![],

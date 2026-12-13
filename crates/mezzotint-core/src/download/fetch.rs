@@ -10,7 +10,7 @@ use super::job::{ATTEMPTS, FailReason, ItemStatus, Job, JobItem, ONLY_THUMB, Sim
 use super::log::{self as steps, Step};
 use super::meta::{MetaUpdate, update_meta};
 use super::net::HeaderMap;
-use super::net::{MAX_PAGE_BYTES, Net, NetError, captcha_sign};
+use super::net::{MAX_PAGE_BYTES, Net, NetError, Refusal, captcha_sign};
 use super::own_prefs::Smallest;
 use super::pace::{LIMITS, Pace, ease_pace, raise_gap, save_own_pace};
 use super::prepare::{DECODABLE, decodes, prepare_for_disk};
@@ -137,6 +137,7 @@ fn fail(message: impl Into<String>, reason: FailReason) -> FetchError {
 impl From<NetError> for FetchError {
     fn from(e: NetError) -> FetchError {
         let reason = match &e {
+            NetError::Blocked(_, Refusal::RateLimit) => FailReason::SlowDown,
             NetError::Blocked(..) | NetError::BotCheck { .. } | NetError::Thumbnail(_) | NetError::NotGranted(_) => {
                 FailReason::Blocked
             }
@@ -542,6 +543,7 @@ pub async fn fetch_sized(
             stop.stop(StopWhy::BotCheck {
                 url: url.to_string(),
                 kind: Kind::Image,
+                sign_in: false,
             });
             return Err(fail(
                 format!("The site showed a captcha instead of the picture (found {sign})"),
@@ -562,10 +564,10 @@ pub async fn fetch_sized(
                 if s == 416 {
                     drop_piece(&part); // the piece kept doesn't fit any more: start over
                 }
-                let reason = if matches!(s, 401 | 403 | 429) {
-                    FailReason::Blocked
-                } else {
-                    FailReason::Server
+                let reason = match s {
+                    401 | 403 => FailReason::Blocked,
+                    429 => FailReason::SlowDown,
+                    _ => FailReason::Server,
                 };
                 Err(fail(format!("HTTP {s}"), reason))
             }
@@ -1012,25 +1014,44 @@ fn walk_stop(e: WalkError, stop: &Stop) -> StopWhy {
         return why;
     }
     match e {
-        WalkError::Net(NetError::BotCheck { url, kind, message, .. }) => {
+        WalkError::Net(NetError::BotCheck {
+            url,
+            kind,
+            message,
+            sign_in,
+            ..
+        }) => {
             stop.log(|| Step::Check {
                 url: steps::kept(&url),
                 words: message,
             });
-            let why = StopWhy::BotCheck { url, kind };
+            let why = StopWhy::BotCheck { url, kind, sign_in };
             stop.stop(why.clone());
             why
         }
         e => StopWhy::Failed {
             message: e.to_string(),
-            reason: Some(FailReason::Blocked),
+            reason: Some(
+                if matches!(e, WalkError::Net(NetError::Blocked(_, Refusal::RateLimit))) {
+                    FailReason::SlowDown
+                } else {
+                    FailReason::Blocked
+                },
+            ),
         },
     }
 }
 
 /// A refusal or bot check from reading a picture's link page: passed on, a bot check stopping the run.
 fn page_refused(e: NetError, stop: &Stop) -> FetchError {
-    if let NetError::BotCheck { url, kind, message, .. } = &e {
+    if let NetError::BotCheck {
+        url,
+        kind,
+        message,
+        sign_in,
+        ..
+    } = &e
+    {
         stop.log(|| Step::Check {
             url: steps::kept(url),
             words: message.clone(),
@@ -1038,6 +1059,7 @@ fn page_refused(e: NetError, stop: &Stop) -> FetchError {
         stop.stop(StopWhy::BotCheck {
             url: url.clone(),
             kind: *kind,
+            sign_in: *sign_in,
         });
     }
     e.into()
@@ -1568,12 +1590,13 @@ async fn download_once(
                 reason: Some(e.reason),
             });
         }
-        let refused_now = e.reason == FailReason::Blocked;
+        // asked to slow down is a refusal too: the site slows down and a saved address is read again, as before
+        let refused_now = matches!(e.reason, FailReason::Blocked | FailReason::SlowDown);
         // A saved address refused is most often an expired token: no retries of the dead address and no slowing
         // the site down; its gallery page is read again for a fresh one (below), once.
         if refused_now && can_refresh(run, item) {
             item.error = Some(e.message.clone());
-            item.reason = Some(FailReason::Blocked);
+            item.reason = Some(e.reason);
             item.status = ItemStatus::Failed;
             refusal = Some(e);
             break;
@@ -1604,7 +1627,7 @@ async fn download_once(
     let stale = match item.status {
         ItemStatus::Failed => matches!(
             item.reason,
-            Some(FailReason::Blocked | FailReason::Missing | FailReason::NotImage)
+            Some(FailReason::Blocked | FailReason::SlowDown | FailReason::Missing | FailReason::NotImage)
         ),
         ItemStatus::Waiting => led_to_thumb,
         _ => false,

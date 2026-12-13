@@ -7,7 +7,7 @@ use serde_json::Value;
 
 /// A failure reason a later try can fix; a missing picture (404), a web page instead of a picture or a file that
 /// is too big stay as they are. No reason at all counts as fixable.
-const FIXABLE: [&str; 5] = ["blocked", "timeout", "server", "network", "corrupt"];
+const FIXABLE: [&str; 6] = ["blocked", "slow-down", "timeout", "server", "network", "corrupt"];
 
 fn is_undefined(v: &Value) -> bool {
     v.as_object()

@@ -218,7 +218,8 @@ pub fn job_outcome(j: &Job) -> Option<Result<(), Cause>> {
                 Some(FailReason::Folder | FailReason::DiskFull) => None,
                 Some(FailReason::Timeout) => Some(Err(Cause::Timeout)),
                 Some(FailReason::Robots) => Some(Err(Cause::Robots)),
-                Some(FailReason::Blocked) => Some(Err(Cause::Refused)),
+                // asked to slow down was a refusal before it had its own reason: health reads it as one still
+                Some(FailReason::Blocked | FailReason::SlowDown) => Some(Err(Cause::Refused)),
                 Some(FailReason::Missing) => Some(Err(Cause::NotFound)),
                 Some(FailReason::Plugin) => Some(Err(Cause::PluginError)),
                 Some(FailReason::PluginLimit) => Some(Err(Cause::PluginLimit)),
@@ -238,7 +239,7 @@ pub fn job_outcome(j: &Job) -> Option<Result<(), Cause>> {
                 Cause::NotFound
             } else {
                 match j.items.iter().find_map(|i| i.reason) {
-                    Some(FailReason::Blocked) => Cause::Refused,
+                    Some(FailReason::Blocked | FailReason::SlowDown) => Cause::Refused,
                     Some(FailReason::Timeout) => Cause::Timeout,
                     Some(FailReason::Missing) => Cause::NotFound,
                     _ => Cause::Other,

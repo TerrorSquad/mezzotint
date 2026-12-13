@@ -459,6 +459,7 @@ fn job(id: &str, status: JobStatus) -> JobSummary {
         },
         confirm: None,
         bot_check: None,
+        sign_in: false,
         retry_at: None,
         notes: vec![],
         warnings: vec![],
@@ -957,7 +958,7 @@ fn not_found(f: &Fixture, prefix: &str) {
 }
 
 /// A download with pictures the site no longer has says so on its row, in words; one whose gallery page is gone
-/// leads with words, the code after.
+/// says the gallery is gone from the site (ADR 0040).
 #[gpui_kit::test]
 fn failed_row_says_why(cx: &mut TestAppContext) {
     let f = fixture(&json!({}));
@@ -975,11 +976,7 @@ fn failed_row_says_why(cx: &mut TestAppContext) {
     paste(&view, cx, &f.site.url("/g/gone-3-800-0"));
     click(cx, "download-add");
     idle(&view, cx);
-    assert_eq!(
-        lines(&view, cx)[0],
-        "Failed: Not found on the site (HTTP 404)",
-        "words first"
-    );
+    assert_eq!(lines(&view, cx)[0], "Gone from the site");
 }
 
 /// Details lists each picture that didn't arrive (why, then its address without query values), opens with the
@@ -1105,6 +1102,15 @@ fn shown(cx: &mut VisualTestContext, id: &'static str) -> bool {
     })
 }
 
+/// Whether the control `id` is drawn now.
+fn drawn(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).is_some()
+    })
+}
+
 /// One made-up row of each kind Needs attention groups, and one running that it leaves out.
 fn problem_rows() -> Vec<JobSummary> {
     use mezzotint_core::download::job::{Ask, FailReason};
@@ -1112,13 +1118,17 @@ fn problem_rows() -> Vec<JobSummary> {
         reason,
         ..job(id, JobStatus::Failed)
     };
-    let checked = |id: &str| JobSummary {
+    let checked = |id: &str, sign_in: bool| JobSummary {
         bot_check: Some(format!("https://a.example/b/{id}")),
+        sign_in,
         ..failed(id, Some(FailReason::Blocked))
     };
     vec![
-        checked("c1"),
-        checked("c2"),
+        checked("c1", false),
+        checked("c2", false),
+        checked("s1", true),
+        failed("slow", Some(FailReason::SlowDown)),
+        failed("other", Some(FailReason::Timeout)),
         JobSummary {
             counts: Counts::default(),
             ..failed("empty", None)
@@ -1161,10 +1171,10 @@ fn seed(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, rows: Vec<JobSu
     frame(cx);
 }
 
-/// Needs attention groups what needs the owner, counts only (no site, no title), each line with what to do; the
-/// sidebar's badge counts the downloads in it. Nothing while all is fine, and no badge under the cover.
+/// Needs attention groups what needs the owner by cause, counts only (no site, no title), each line with what to
+/// do; the sidebar's badge counts the downloads in it. Nothing while all is fine, and no badge under the cover.
 #[gpui_kit::test]
-fn needs_attention_groups(cx: &mut TestAppContext) {
+fn needs_attention_groups_by_cause(cx: &mut TestAppContext) {
     use mezzotint_app::downloads::Problems;
     let f = fixture(&json!({}));
     let (view, cx) = open(cx, &f);
@@ -1175,20 +1185,27 @@ fn needs_attention_groups(cx: &mut TestAppContext) {
     assert_eq!(
         p,
         Problems {
-            check_sites: 1,
-            no_pictures: 1,
+            sign_in: 1,
+            checks: 1,
+            check_downloads: 2,
+            slow_down: 1,
+            site_changed: 1,
+            gone: 1,
             failed_downloads: 1,
             failed_pictures: 5,
             disk_full: 1,
             folder_missing: 0,
             asks: 1,
-            count: 7,
+            count: 10,
         }
     );
     let texts = painted(cx);
     for line in [
-        "1 site asked for a check",
-        "1 download found no pictures",
+        "1 download needs a sign-in",
+        "1 site showed a bot check",
+        "1 download was asked to slow down",
+        "1 download found no pictures: the site may have changed",
+        "1 gallery is gone from the site",
         "1 download and 5 pictures failed",
         "The disk is full: 1 download waits until there is room",
         "1 download waits for your yes",
@@ -1197,18 +1214,21 @@ fn needs_attention_groups(cx: &mut TestAppContext) {
     }
     assert!(!texts.iter().any(|t| t.contains("a.example")), "no site named");
     for id in [
-        "attention-sign-ins",
-        "attention-show-empty",
+        "attention-show-sign-in",
+        "attention-show-checks",
+        "attention-show-slow-down",
+        "attention-show-site-changed",
+        "attention-show-gone",
         "attention-retry-all",
         "attention-show-asks",
     ] {
         assert!(shown(cx, id), "{id}");
     }
     assert!(shown(cx, "downloads-problems-badge"));
-    assert_eq!(view.read_with(cx, MezzotintApp::downloads_problems), 7);
+    assert_eq!(view.read_with(cx, MezzotintApp::downloads_problems), 10);
     assert!(
         view.read_with(cx, MezzotintApp::downloads_label)
-            .ends_with("7 need attention")
+            .ends_with("10 need attention")
     );
 
     view.update(cx, MezzotintApp::cover);
@@ -1233,7 +1253,7 @@ fn needs_attention_once_a_second(cx: &mut TestAppContext) {
         v.rows.clear();
         v.recount(false, cx);
     });
-    assert_eq!(v.read_with(cx, |v, _| v.problems.count), 7, "not yet");
+    assert_eq!(v.read_with(cx, |v, _| v.problems.count), 10, "not yet");
     cx.executor().advance_clock(PROBLEMS_EVERY);
     v.update(cx, |v, cx| v.recount(false, cx));
     assert_eq!(v.read_with(cx, |v, _| v.problems.count), 0);
@@ -1269,9 +1289,9 @@ fn needs_attention_change_inside_the_second_lands(cx: &mut TestAppContext) {
     assert_eq!(count(cx), 2, "counted when the second is up");
 }
 
-/// Show narrows Recent to that group's rows; Esc, or Show all, lists them all again.
+/// Show narrows Recent to one cause's rows; Esc, or Show all, lists them all again.
 #[gpui_kit::test]
-fn needs_attention_show(cx: &mut TestAppContext) {
+fn show_narrows_to_one_cause(cx: &mut TestAppContext) {
     let f = fixture(&json!({}));
     let (view, cx) = open(cx, &f);
     seed(&view, cx, problem_rows());
@@ -1284,27 +1304,129 @@ fn needs_attention_show(cx: &mut TestAppContext) {
                 .collect::<Vec<_>>()
         })
     };
-    click(cx, "attention-show-empty");
-    assert_eq!(shown_ids(cx), ["empty"]);
-    cx.simulate_keystrokes("escape");
-    assert_eq!(shown_ids(cx).len(), 8, "Esc shows them all");
+    for (id, want) in [
+        ("attention-show-site-changed", vec!["empty"]),
+        ("attention-show-sign-in", vec!["s1"]),
+        ("attention-show-checks", vec!["c1", "c2"]),
+        ("attention-show-slow-down", vec!["slow"]),
+        ("attention-show-gone", vec!["gone"]),
+    ] {
+        click(cx, id);
+        assert_eq!(shown_ids(cx), want, "{id}");
+        cx.simulate_keystrokes("escape");
+        assert_eq!(shown_ids(cx).len(), 11, "Esc shows them all");
+    }
     click(cx, "attention-show-asks");
     assert_eq!(shown_ids(cx), ["big"]);
     click(cx, "jobs-show-all");
-    assert_eq!(shown_ids(cx).len(), 8);
+    assert_eq!(shown_ids(cx).len(), 11);
     assert!(!shown(cx, "jobs-show-all"));
 }
 
-/// Open Sign-ins goes to Settings › Sign-ins.
+/// A failed row says its cause in plain words with the one button that cause offers; Set up sign-in… goes to
+/// Settings › Sign-ins (until the help card takes its place).
 #[gpui_kit::test]
-fn needs_attention_opens_sign_ins(cx: &mut TestAppContext) {
+fn row_names_the_cause_with_one_button(cx: &mut TestAppContext) {
+    use mezzotint_app::downloads::{FailedButton, failure_words};
+    use mezzotint_core::download::job::Failure;
     let f = fixture(&json!({}));
     let (view, cx) = open(cx, &f);
-    seed(&view, cx, problem_rows());
-    click(cx, "attention-sign-ins");
+    let rows = problem_rows();
+    let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap().clone();
+    // one row at a time, so each is drawn whatever the window's height
+    for (id, words, button) in [
+        ("s1", "Needs a sign-in", Some("row-sign-in")),
+        ("c1", "The site showed a bot check", Some("row-sign-in")),
+        ("slow", "The site asked us to slow down", Some("row-retry")),
+        (
+            "empty",
+            "Found no pictures: the site may have changed",
+            Some("row-test-site"),
+        ),
+        ("gone", "Gone from the site", Some("row-remove")),
+        ("other", "Failed: the download didn't finish", Some("row-retry")),
+    ] {
+        seed(&view, cx, vec![row(id)]);
+        assert_eq!(status_line(&row(id)), words, "{id}");
+        for stem in ["row-sign-in", "row-retry", "row-test-site", "row-remove", "job-retry"] {
+            assert_eq!(drawn(cx, (stem, 0usize)), button == Some(stem), "{id}: {stem}");
+        }
+    }
+    // the full disk keeps the Retry it always had
+    seed(&view, cx, vec![row("full")]);
+    assert!(drawn(cx, ("job-retry", 0usize)));
+    // robots.txt: nothing to press; asked to slow down and tried again tonight: nothing either
+    let mut kept = row("other");
+    kept.reason = Some(mezzotint_core::download::job::FailReason::Robots);
+    assert_eq!(Failure::of(&kept), Some(Failure::KeptOut));
+    assert_eq!(FailedButton::of(&kept, false), None);
+    assert_eq!(
+        failure_words(Failure::KeptOut),
+        Some("The site's robots.txt asks programs to stay out")
+    );
+    let mut tonight = row("slow");
+    tonight.retry_at = Some("2026-12-14T02:00:00.000Z".into());
+    assert_eq!(FailedButton::of(&tonight, false), None);
+    assert_eq!(
+        status_line(&tonight),
+        "The site asked us to slow down · Tries again tonight"
+    );
+
+    seed(&view, cx, vec![row("s1")]);
+    click(cx, ("row-sign-in", 0usize));
     let (screen_now, page) = view.read_with(cx, |a, _| (a.screen.clone(), a.settings_category));
     assert_eq!(screen_now, Screen::Settings);
     assert_eq!(page, mezzotint_app::settings::Category::SignIns);
+}
+
+/// A failed row whose gallery is out of sight says its cause but offers no Test on Sites (it would show the
+/// address), and names neither the gallery nor its address.
+#[gpui_kit::test]
+fn hidden_row_has_no_test_on_sites(cx: &mut TestAppContext) {
+    use mezzotint_app::downloads::{FailedButton, status_shown};
+    use mezzotint_app::out_of_sight::HIDDEN_GALLERY;
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let empty = problem_rows().into_iter().find(|r| r.id == "empty").unwrap();
+    assert_eq!(FailedButton::of(&empty, true), None);
+    assert_eq!(FailedButton::of(&empty, false), Some(FailedButton::TestSite));
+    let words = "Found no pictures: the site may have changed";
+    assert_eq!(status_shown(&empty, true, None), words);
+    seed(&view, cx, vec![empty.clone()]);
+    assert!(drawn(cx, ("row-test-site", 0usize)), "in sight: offered");
+    // Safe mode: a row naming no gallery marked safe is out of sight
+    view.update(cx, MezzotintApp::toggle_safe_mode);
+    frame(cx);
+    assert!(!drawn(cx, ("row-test-site", 0usize)), "out of sight: not offered");
+    let texts = painted(cx);
+    assert!(texts.iter().any(|t| t == HIDDEN_GALLERY), "{texts:?}");
+    assert!(!texts.iter().any(|t| t.contains(&empty.url)), "no address");
+}
+
+/// Test on Sites opens the Sites screen with the row's address in the Test box and asks nothing of the site.
+#[gpui_kit::test]
+fn test_on_sites_prefills_without_testing(cx: &mut TestAppContext) {
+    use mezzotint_core::download::job::FailReason;
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let url = f.site.url("/g/changed-2-800-0");
+    let row = JobSummary {
+        url: url.clone(),
+        reason: Some(FailReason::Plugin),
+        ..job("changed", JobStatus::Failed)
+    };
+    seed(&view, cx, vec![row]);
+    let before = f.site.hits().len();
+    click(cx, ("row-test-site", 0usize));
+    frame(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Sites);
+    let sites = screen(&view, cx).read_with(cx, |v, _| v.sites.clone());
+    let (value, testing, line) = sites.read_with(cx, |s, cx| {
+        (s.address.read(cx).value().to_string(), s.testing, s.test_line.clone())
+    });
+    assert_eq!(value, url, "the address is in the Test box");
+    assert!(!testing && line.is_none(), "not tested");
+    assert_eq!(f.site.hits().len(), before, "no request");
 }
 
 /// Retry all, from the strip, asks for the failed picture again and says so; the palette's too. With nothing to retry

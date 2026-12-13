@@ -43,9 +43,11 @@ pub enum StopWhy {
     Remove,
     Shutdown,
     Ask,
+    /// `sign_in`: a sign-in gets past it (a login wall or a refusal), not a captcha (`NetError::BotCheck`'s).
     BotCheck {
         url: String,
         kind: Kind,
+        sign_in: bool,
     },
     /// The job can't go on (a full disk, an unplugged folder, a page that refuses): it fails with this.
     Failed {
@@ -176,6 +178,7 @@ mod tests {
         s.stop(StopWhy::BotCheck {
             url: "u".into(),
             kind: Kind::Page,
+            sign_in: false,
         });
         s.stop(StopWhy::Stop);
         waiter.await.unwrap();

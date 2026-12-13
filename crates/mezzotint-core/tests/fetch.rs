@@ -332,6 +332,7 @@ async fn captcha_picture_is_botcheck() {
     let want = StopWhy::BotCheck {
         url: e.url("/captcha.jpg"),
         kind: Kind::Image,
+        sign_in: false,
     };
     assert_eq!(got, Err(want.clone()));
     assert_eq!(stop.reason(), Some(want), "the run stops");

@@ -30,7 +30,10 @@ use gpui_kit::{
     WeakEntity, Window, div, px, relative, rems, uniform_list,
 };
 use mezzotint_core::download::favourites::{FindHow, FolderSummary};
-use mezzotint_core::download::job::{Counts, FailReason, FailedPicture, JobStatus, JobSummary, plain_error, retryable};
+pub use mezzotint_core::download::job::found_no_pictures;
+use mezzotint_core::download::job::{
+    Counts, FailReason, FailedPicture, Failure, JobStatus, JobSummary, plain_error, retryable,
+};
 use mezzotint_core::download::queue::{Action, AddOptions, Downloads, RetriedAll};
 use mezzotint_core::download::watch::Subscription as Watched;
 use mezzotint_core::library::OpenLibrary;
@@ -198,9 +201,13 @@ pub struct ShowJobLog {
 }
 impl EventEmitter<ShowJobLog> for DownloadsView {}
 
-/// Needs attention's **Open Sign-ins**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
+/// A failed row's **Set up sign-in…**: Settings › Sign-ins, where a sign-in gets a download past a site's check.
 pub struct OpenSignIns;
 impl EventEmitter<OpenSignIns> for DownloadsView {}
+
+/// A failed row's **Test on Sites**: the Sites screen with this address in its Test box, not yet tested.
+pub struct TestOnSites(pub String);
+impl EventEmitter<TestOnSites> for DownloadsView {}
 
 /// How often Needs attention and the sidebar's badge are worked out again, at most (as the tray).
 pub const PROBLEMS_EVERY: Duration = Duration::from_secs(1);
@@ -208,7 +215,8 @@ pub const PROBLEMS_EVERY: Duration = Duration::from_secs(1);
 /// A group Needs attention's **Show** narrows Recent to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Only {
-    NoPictures,
+    /// Downloads that failed for this cause.
+    Failure(Failure),
     Asks,
 }
 
@@ -216,26 +224,84 @@ impl Only {
     #[must_use]
     pub fn keeps(self, s: &JobSummary) -> bool {
         match self {
-            Only::NoPictures => found_no_pictures(s),
+            Only::Failure(f) => Failure::of(s) == Some(f),
             Only::Asks => s.status == JobStatus::Stopped && s.confirm.is_some(),
         }
     }
 }
 
-/// A download that failed before finding a picture, for no reason the network or the site gave: the gallery page
-/// showed none (a page built by JavaScript, a definition that reads nothing there).
+/// What a failed row says of its cause (ADR 0040); none where the row keeps the engine's own words (`Library`,
+/// `Other`). Plain words that never carry an address, so a hidden gallery's row says them too.
 #[must_use]
-pub fn found_no_pictures(s: &JobSummary) -> bool {
-    s.status == JobStatus::Failed && s.bot_check.is_none() && s.reason.is_none() && s.counts.total == 0
+pub fn failure_words(f: Failure) -> Option<&'static str> {
+    match f {
+        Failure::SignIn => Some("Needs a sign-in"),
+        Failure::Check => Some("The site showed a bot check"),
+        Failure::SlowDown => Some("The site asked us to slow down"),
+        Failure::SiteChanged => Some("Found no pictures: the site may have changed"),
+        Failure::Gone => Some("Gone from the site"),
+        Failure::KeptOut => Some("The site's robots.txt asks programs to stay out"),
+        Failure::Library | Failure::Other => None,
+    }
+}
+
+/// The one button a failed row offers for its cause, beside Remove from list (ADR 0040).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailedButton {
+    /// **Set up sign-in…** (a sign-in, or a browser's cookies past a bot check).
+    SignIn,
+    /// **Retry** the download.
+    Retry,
+    /// **Test on Sites** with its address (never for a gallery out of sight).
+    TestSite,
+    /// **Remove** it from the list.
+    Remove,
+}
+
+impl FailedButton {
+    /// The button for a failed row, none for one that didn't fail or whose cause nothing here fixes. A row out of
+    /// sight gets no Test on Sites: it would show the gallery's address.
+    #[must_use]
+    pub fn of(s: &JobSummary, hidden: bool) -> Option<FailedButton> {
+        match Failure::of(s)? {
+            Failure::SignIn | Failure::Check => Some(FailedButton::SignIn),
+            // tried again tonight by itself: nothing to press
+            Failure::SlowDown => s.retry_at.is_none().then_some(FailedButton::Retry),
+            Failure::SiteChanged => (!hidden).then_some(FailedButton::TestSite),
+            Failure::Gone => Some(FailedButton::Remove),
+            Failure::KeptOut => None,
+            Failure::Library | Failure::Other => Some(FailedButton::Retry),
+        }
+    }
+
+    /// Its control's id stem (`row-…-<i>`) and label.
+    #[must_use]
+    pub fn control(self) -> (&'static str, &'static str) {
+        match self {
+            FailedButton::SignIn => ("row-sign-in", "Set up sign-in…"),
+            FailedButton::Retry => ("row-retry", "Retry"),
+            FailedButton::TestSite => ("row-test-site", "Test on Sites"),
+            FailedButton::Remove => ("row-remove", "Remove"),
+        }
+    }
 }
 
 /// What needs the owner on Downloads, by kind: counts only, from the engine's snapshot and its subscriptions. No
 /// title, address or site name: a hidden gallery's row says only "Hidden gallery", so nothing here may say more.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Problems {
-    /// Sites a download or a watched address waits on, behind a check they showed.
-    pub check_sites: usize,
-    pub no_pictures: usize,
+    /// Downloads that need a sign-in (a login wall or a refusal).
+    pub sign_in: usize,
+    /// Sites a download or a watched address waits on, behind a bot check they showed.
+    pub checks: usize,
+    /// Of those, the downloads listed in Recent (Show narrows to them; a watched address isn't a row there).
+    pub check_downloads: usize,
+    /// Downloads the site asked to slow down.
+    pub slow_down: usize,
+    /// Downloads that found no pictures, or whose site plugin failed: the site may have changed.
+    pub site_changed: usize,
+    /// Downloads whose gallery is gone from the site.
+    pub gone: usize,
     /// Downloads that failed otherwise, and the pictures that failed in downloads Retry all tries again.
     pub failed_downloads: usize,
     pub failed_pictures: u64,
@@ -256,15 +322,18 @@ impl Problems {
         let mut sites = HashSet::new();
         for r in rows {
             let needs = match r.status {
-                JobStatus::Failed if r.bot_check.is_some() => {
-                    sites.insert(r.bot_check.as_deref().and_then(|u| site_of(u).ok()).unwrap_or_default());
-                    true
-                }
                 JobStatus::Failed => {
-                    match r.reason {
-                        Some(FailReason::DiskFull) => p.disk_full += 1,
-                        Some(FailReason::Folder) => p.folder_missing += 1,
-                        _ if found_no_pictures(r) => p.no_pictures += 1,
+                    match Failure::of(r) {
+                        Some(Failure::SignIn) => p.sign_in += 1,
+                        Some(Failure::Check) => {
+                            sites.insert(r.bot_check.as_deref().and_then(|u| site_of(u).ok()).unwrap_or_default());
+                            p.check_downloads += 1;
+                        }
+                        Some(Failure::SlowDown) => p.slow_down += 1,
+                        Some(Failure::SiteChanged) => p.site_changed += 1,
+                        Some(Failure::Gone) => p.gone += 1,
+                        _ if r.reason == Some(FailReason::DiskFull) => p.disk_full += 1,
+                        _ if r.reason == Some(FailReason::Folder) => p.folder_missing += 1,
                         _ => p.failed_downloads += 1,
                     }
                     true
@@ -288,7 +357,7 @@ impl Problems {
                 p.count += 1;
             }
         }
-        p.check_sites = sites.len();
+        p.checks = sites.len();
         p
     }
 
@@ -297,19 +366,49 @@ impl Problems {
     pub fn lines(&self, min_free_mb: u64) -> Vec<(String, Option<(&'static str, &'static str)>)> {
         let mut out = Vec::new();
         let mut retry = Some(("attention-retry-all", "Retry all"));
-        if self.check_sites > 0 {
+        let show = |id| Some((id, "Show"));
+        if self.sign_in > 0 {
             out.push((
-                format!("{} asked for a check", plural(self.check_sites, "site", "sites")),
-                Some(("attention-sign-ins", "Open Sign-ins")),
+                format!("{} a sign-in", plural(self.sign_in, "download needs", "downloads need")),
+                show("attention-show-sign-in"),
             ));
         }
-        if self.no_pictures > 0 {
+        if self.checks > 0 {
+            out.push((
+                format!("{} a bot check", plural(self.checks, "site showed", "sites showed")),
+                // a watched address alone has no row in Recent to show
+                if self.check_downloads > 0 {
+                    show("attention-show-checks")
+                } else {
+                    None
+                },
+            ));
+        }
+        if self.slow_down > 0 {
             out.push((
                 format!(
-                    "{} found no pictures",
-                    plural(self.no_pictures, "download", "downloads")
+                    "{} asked to slow down",
+                    plural(self.slow_down, "download was", "downloads were")
                 ),
-                Some(("attention-show-empty", "Show")),
+                show("attention-show-slow-down"),
+            ));
+        }
+        if self.site_changed > 0 {
+            out.push((
+                format!(
+                    "{} no pictures: the site may have changed",
+                    plural(self.site_changed, "download found", "downloads found")
+                ),
+                show("attention-show-site-changed"),
+            ));
+        }
+        if self.gone > 0 {
+            out.push((
+                format!(
+                    "{} gone from the site",
+                    plural(self.gone, "gallery is", "galleries are")
+                ),
+                show("attention-show-gone"),
             ));
         }
         let pictures = usize::try_from(self.failed_pictures).unwrap_or(usize::MAX);
@@ -653,12 +752,12 @@ pub fn title_shown_as(s: &JobSummary, title: Option<&RowTitle>, hidden: bool) ->
     }
 }
 
-/// A row's status (`card_line`), but for a gallery out of sight: a failure's words may carry its address or a path,
-/// so only "Failed".
+/// A row's status (`card_line`), but for a gallery out of sight: an engine's failure words may carry its address or
+/// a path, so only the cause's own words (`failure_words`), else "Failed".
 #[must_use]
 pub fn status_shown(s: &JobSummary, hidden: bool, held: Option<&str>) -> String {
     if hidden && s.status == JobStatus::Failed {
-        "Failed".into()
+        Failure::of(s).and_then(failure_words).unwrap_or("Failed").into()
     } else {
         card_line(s, held)
     }
@@ -686,12 +785,15 @@ pub fn status_line(s: &JobSummary) -> String {
         JobStatus::Queued if s.retry_at.is_some() => return "Tries again tonight".into(),
         JobStatus::Queued => return "Waiting to start".into(),
         JobStatus::Stopped => "Stopped".into(),
-        JobStatus::Failed => format!(
-            "Failed: {}",
-            s.error
-                .as_deref()
-                .map_or_else(|| "the download didn't finish".into(), plain_error)
-        ),
+        JobStatus::Failed => match Failure::of(s).and_then(failure_words) {
+            Some(words) => words.into(),
+            None => format!(
+                "Failed: {}",
+                s.error
+                    .as_deref()
+                    .map_or_else(|| "the download didn't finish".into(), plain_error)
+            ),
+        },
         JobStatus::Done => {
             let mut done = if c.failed > 0 {
                 format!("Done with problems · {} saved", c.saved)
@@ -1806,6 +1908,31 @@ impl DownloadsView {
         });
     }
 
+    /// A failed row's button for its cause: `row-sign-in-<i>`, `row-retry-<i>`, `row-test-site-<i>` or
+    /// `row-remove-<i>`.
+    fn failed_button(&self, b: FailedButton, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let (name, label) = b.control();
+        let s = &self.rows[i];
+        let (id, url) = (s.id.clone(), s.url.clone());
+        let button = chrome::row_action((name, i), label);
+        match b {
+            // Settings › Sign-ins for now; Task 3's help card takes its place
+            FailedButton::SignIn => button
+                .tooltip("Brings your browser's sign-in to Mezzotint")
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenSignIns))),
+            FailedButton::Retry => {
+                button.on_click(cx.listener(move |v, _, _, cx| v.act(id.clone(), Action::Retry, cx)))
+            }
+            FailedButton::TestSite => button
+                .tooltip("Opens Sites with this address ready to test")
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(TestOnSites(url.clone())))),
+            FailedButton::Remove => {
+                button.on_click(cx.listener(move |v, _, _, cx| v.act(id.clone(), Action::Remove, cx)))
+            }
+        }
+        .into_any_element()
+    }
+
     #[allow(clippy::too_many_lines)] // one row, left to right
     /// Row `i` of `rows`; `top`: the first the card lists, with no rule above it.
     fn row(&self, i: usize, top: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -1816,6 +1943,10 @@ impl DownloadsView {
                 .on_click(cx.listener(move |v, _, _, cx| v.act(id.clone(), a, cx)))
                 .into_any_element()
         };
+        // a gallery out of sight: no title, no address, no notes (they may name it), no Open, no Details; the
+        // counts stay
+        let key = job_key(&s.id, &s.title);
+        let hidden = Sight::hides(self.sight.as_ref(), &key);
         let mut buttons = Vec::new();
         match s.status {
             JobStatus::Running | JobStatus::Queued => buttons.push(button("job-stop", "Stop", Action::Stop, cx)),
@@ -1823,16 +1954,21 @@ impl DownloadsView {
                 buttons.push(button("job-yes", "Download anyway", Action::Resume, cx));
             }
             JobStatus::Stopped => buttons.push(button("job-resume", "Resume", Action::Resume, cx)),
-            JobStatus::Failed => buttons.push(button("job-retry", "Retry", Action::Retry, cx)),
+            // a full disk or a missing folder keeps the Retry it always had
+            JobStatus::Failed if Failure::of(s) == Some(Failure::Library) => {
+                buttons.push(button("job-retry", "Retry", Action::Retry, cx));
+            }
+            // one button for its cause (ADR 0040)
+            JobStatus::Failed => {
+                if let Some(b) = FailedButton::of(s, hidden) {
+                    buttons.push(self.failed_button(b, i, cx));
+                }
+            }
             JobStatus::Done if s.counts.failed + s.counts.waiting > 0 => {
                 buttons.push(button("job-retry", "Retry", Action::Retry, cx));
             }
             JobStatus::Done => {}
         }
-        // a gallery out of sight: no title, no address, no notes (they may name it), no Open, no Details; the
-        // counts stay
-        let key = job_key(&s.id, &s.title);
-        let hidden = Sight::hides(self.sight.as_ref(), &key);
         let looked = self.titles.get(&s.id);
         if has_details(s, hidden) {
             let open = self.details.as_ref().is_some_and(|d| d.id == s.id);
@@ -2171,14 +2307,20 @@ impl DownloadsView {
             let button = button.map(|(id, label)| {
                 let b = chrome::row_action(id, label);
                 match id {
-                    "attention-sign-ins" => b.on_click(cx.listener(|_, _, _, cx| cx.emit(OpenSignIns))),
-                    "attention-show-empty" => {
-                        b.on_click(cx.listener(|v, _, window, cx| v.show_only(Only::NoPictures, window, cx)))
+                    "attention-retry-all" => {
+                        b.on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx))
                     }
-                    "attention-show-asks" => {
-                        b.on_click(cx.listener(|v, _, window, cx| v.show_only(Only::Asks, window, cx)))
+                    id => {
+                        let only = match id {
+                            "attention-show-sign-in" => Only::Failure(Failure::SignIn),
+                            "attention-show-checks" => Only::Failure(Failure::Check),
+                            "attention-show-slow-down" => Only::Failure(Failure::SlowDown),
+                            "attention-show-site-changed" => Only::Failure(Failure::SiteChanged),
+                            "attention-show-gone" => Only::Failure(Failure::Gone),
+                            _ => Only::Asks,
+                        };
+                        b.on_click(cx.listener(move |v, _, window, cx| v.show_only(only, window, cx)))
                     }
-                    _ => b.on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::RetryAll), cx)),
                 }
             });
             let text = SharedString::from(text);
@@ -2659,6 +2801,7 @@ mod tests {
             counts,
             confirm: None,
             bot_check: None,
+            sign_in: false,
             retry_at: None,
             notes: vec![],
             warnings: vec![],
@@ -2738,11 +2881,12 @@ mod tests {
             "6 failed, 3 of them not found on the site",
             "a tie goes to the reason listed first"
         );
-        let mut code = job(JobStatus::Failed, c(0, 0, 0, 0, 0));
+        // a failure with no cause of its own (pictures found): the engine's words, plain
+        let mut code = job(JobStatus::Failed, c(0, 0, 0, 0, 3));
         code.error = Some("HTTP 404".into());
         assert_eq!(status_line(&code), "Failed: Not found on the site (HTTP 404)");
         assert_eq!(status_shown(&code, true, None), "Failed");
-        let mut failed = job(JobStatus::Failed, c(0, 0, 0, 0, 0));
+        let mut failed = job(JobStatus::Failed, c(0, 0, 0, 0, 3));
         failed.error = Some("The page didn't load".into());
         assert_eq!(status_line(&failed), "Failed: The page didn't load");
         assert_eq!(
@@ -2773,6 +2917,57 @@ mod tests {
         assert_eq!(status_line(&tonight), "Tries again tonight");
         assert!((progress(&job(JobStatus::Running, c(1, 1, 0, 0, 4))) - 0.5).abs() < f32::EPSILON);
         assert!(progress(&job(JobStatus::Queued, Counts::default())).abs() < f32::EPSILON);
+    }
+
+    /// A failed download names its cause in plain words (ADR 0040), out of sight too: they never carry an address.
+    #[test]
+    fn failure_lines_in_plain_words() {
+        let c = |total| Counts {
+            total,
+            ..Counts::default()
+        };
+        // each cause in its own words, out of sight too (they name no address)
+        let cause = |reason: Option<FailReason>, total, check: Option<bool>| {
+            let mut j = job(JobStatus::Failed, c(total));
+            j.error = Some("https://example.com/g showed a bot check".into());
+            j.reason = reason;
+            j.bot_check = check.map(|_| "https://example.com/g".into());
+            j.sign_in = check == Some(true);
+            j
+        };
+        for (j, words) in [
+            (cause(Some(FailReason::Blocked), 3, Some(true)), "Needs a sign-in"),
+            (
+                cause(Some(FailReason::Blocked), 3, Some(false)),
+                "The site showed a bot check",
+            ),
+            (
+                cause(Some(FailReason::SlowDown), 3, None),
+                "The site asked us to slow down",
+            ),
+            (cause(None, 0, None), "Found no pictures: the site may have changed"),
+            (
+                cause(Some(FailReason::Plugin), 3, None),
+                "Found no pictures: the site may have changed",
+            ),
+            (cause(Some(FailReason::Missing), 3, None), "Gone from the site"),
+            (
+                cause(Some(FailReason::Robots), 3, None),
+                "The site's robots.txt asks programs to stay out",
+            ),
+        ] {
+            assert_eq!(status_line(&j), words);
+            assert_eq!(status_shown(&j, true, None), words, "out of sight");
+        }
+        let mut slow_tonight = cause(Some(FailReason::SlowDown), 3, None);
+        slow_tonight.retry_at = Some("x".into());
+        assert_eq!(
+            status_line(&slow_tonight),
+            "The site asked us to slow down · Tries again tonight"
+        );
+        let mut full = cause(Some(FailReason::DiskFull), 3, None);
+        full.error = Some("The disk is full".into());
+        assert_eq!(status_line(&full), "Failed: The disk is full");
     }
 
     #[test]

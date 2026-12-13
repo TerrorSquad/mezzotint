@@ -65,7 +65,7 @@ const PROPER: &[&str] = &[
     "Plugins",
     "Collections",
     "Smart folders",
-    // Settings' page, which Needs attention's Open Sign-ins goes to
+    // Settings' page, which a failed row's Set up sign-in… goes to
     "Sign-ins",
     // the Downloads screen's list of folders read before, which a row's Remove from Read before names
     "Read before",

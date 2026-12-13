@@ -36,12 +36,14 @@ pub enum NetError {
     #[error("{0}")]
     Blocked(String, Refusal),
     /// A captcha, bot check or login wall: something a person could get past. `refused`: a plain 401/403.
+    /// `sign_in`: what a sign-in gets past (a login redirect, a 401/403), not a captcha (the row's words, ADR 0040).
     #[error("{message}")]
     BotCheck {
         message: String,
         url: String,
         kind: Kind,
         refused: bool,
+        sign_in: bool,
     },
     #[error("A thumbnail address, never asked for: {0}")]
     Thumbnail(String),
@@ -1400,17 +1402,18 @@ pub fn check_page(url: &str, a: Answer) -> Result<Page, NetError> {
         url: got,
         body: html,
     } = a;
-    let bot = |message: String, refused: bool| NetError::BotCheck {
+    let bot = |message: String, refused: bool, sign_in: bool| NetError::BotCheck {
         message,
         url: url.to_string(),
         kind: Kind::Page,
         refused,
+        sign_in,
     };
     if is_challenge(&html) {
-        return Err(bot("The site showed a captcha or bot check".into(), false));
+        return Err(bot("The site showed a captcha or bot check".into(), false, false));
     }
     if status == 401 || status == 403 {
-        return Err(bot(format!("The site refused access (HTTP {status})"), true));
+        return Err(bot(format!("The site refused access (HTTP {status})"), true, true));
     }
     if status == 429 || status == 503 {
         return Err(NetError::Blocked(
@@ -1430,6 +1433,7 @@ pub fn check_page(url: &str, a: Answer) -> Result<Page, NetError> {
                 g.path()
             ),
             false,
+            true,
         ));
     }
     Ok(Page { html, url: got })
