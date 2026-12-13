@@ -2858,6 +2858,9 @@ fn downloads_failures_screenshot() {
         .build()
         .unwrap();
     let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21109));
+    // a bot check and a sign-in each hold their site's other downloads (`pausedSites`), so the sign-in comes from a
+    // second site, `localhost`, and the bot check is the last on the first
+    let members = rt.block_on(mezzotint_fake_site::start_on("localhost", 21110));
     site.set(|k| {
         k.robots = "User-agent: *\nDisallow: /kept/\n".into();
         k.busy_times = 1000;
@@ -2885,18 +2888,18 @@ fn downloads_failures_screenshot() {
         shot.frames();
     }
     let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
-    // one at a time, newest first on screen; the slowed-down one last (its 429s push the whole host back)
-    for path in [
-        "/g/err-3-800-0",
-        "/kept/1-3-800-0",
-        "/no-such-gallery",
-        "/page/1",
-        "/b/check-3-800-0",
-        "/members/1",
-        "/busy",
+    // one at a time, newest first on screen
+    for url in [
+        site.url("/g/err-3-800-0"),
+        site.url("/kept/1-3-800-0"),
+        site.url("/no-such-gallery"),
+        site.url("/page/1"),
+        site.url("/busy"),
+        site.url("/b/check-3-800-0"),
+        members.url("/members/1"),
     ] {
-        assert!(dl.add(&[site.url(path)])[0].is_ok(), "{path}");
-        assert!(dl.wait_idle(std::time::Duration::from_secs(30)), "{path}");
+        assert!(dl.add(std::slice::from_ref(&url))[0].is_ok(), "{url}");
+        assert!(dl.wait_idle(std::time::Duration::from_secs(30)), "{url}");
     }
     shot.act(|app, cx| app.go(Screen::Downloads, cx));
     let lines: Vec<String> = shot.app.read_with(&shot.cx, |app, cx| {
@@ -2910,9 +2913,9 @@ fn downloads_failures_screenshot() {
     assert_eq!(
         lines,
         [
-            "The site asked us to slow down",
             "Needs a sign-in",
             "The site showed a bot check",
+            "The site asked us to slow down",
             "Found no pictures: the site may have changed",
             "Gone from the site",
             "The site's robots.txt asks programs to stay out",
