@@ -195,7 +195,8 @@ const READ_NOTES: [&str; 6] = [
     "slideshow lists all",
     "had the same number as another one",
 ];
-const BOT_CHECK_NOTE: &str = "The site showed a check Mezzotint can't answer. Try again later with Retry; if the site \
+/// The note a download that met a bot check keeps; the window leaves it out where the row says it its own way.
+pub const BOT_CHECK_NOTE: &str = "The site showed a check Mezzotint can't answer. Try again later with Retry; if the site \
                               lets people signed in past it, add your sign-in in Settings › Sign-ins.";
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {

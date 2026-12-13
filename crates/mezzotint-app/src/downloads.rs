@@ -34,7 +34,7 @@ pub use mezzotint_core::download::job::found_no_pictures;
 use mezzotint_core::download::job::{
     Counts, FailReason, FailedPicture, Failure, JobStatus, JobSummary, plain_error, retryable,
 };
-use mezzotint_core::download::queue::{Action, AddOptions, Downloads, RetriedAll};
+use mezzotint_core::download::queue::{Action, AddOptions, BOT_CHECK_NOTE, Downloads, RetriedAll};
 use mezzotint_core::download::watch::Subscription as Watched;
 use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::ports::list_pages::list_page_of;
@@ -846,6 +846,20 @@ pub fn status_line(s: &JobSummary) -> String {
         line += " · Tries again tonight";
     }
     line
+}
+
+/// A row's notes and warnings as drawn. A sign-in or bot check row leaves out the engine's bot-check note: its
+/// cause ("Needs a sign-in") and **Set up sign-in…** say it already, and the note's Retry is the one button that
+/// row doesn't offer.
+#[must_use]
+pub fn notes_shown(s: &JobSummary) -> Vec<&str> {
+    let checked = matches!(Failure::of(s), Some(Failure::SignIn | Failure::Check));
+    s.notes
+        .iter()
+        .chain(&s.warnings)
+        .map(String::as_str)
+        .filter(|n| !(checked && *n == BOT_CHECK_NOTE))
+        .collect()
 }
 
 /// A download's failed pictures by their main reason: "3 not found on the site" when they share it, "5 failed, 3
@@ -2071,11 +2085,7 @@ impl DownloadsView {
         );
         let theme = cx.theme();
         let title: SharedString = title_shown_as(s, looked, hidden).into();
-        let notes: Vec<&str> = if hidden {
-            Vec::new()
-        } else {
-            s.notes.iter().chain(&s.warnings).map(String::as_str).collect()
-        };
+        let notes: Vec<&str> = if hidden { Vec::new() } else { notes_shown(s) };
         let kind = StatusIcon::of(s);
         let icon = status_icon(kind, cx);
         // a gallery out of sight keeps the cause's plain words: its address would say which site
@@ -2790,8 +2800,8 @@ fn log_button() -> AnyElement {
 #[cfg(test)]
 mod tests {
     use super::{
-        failed_words, folder_line, paste_parts, progress, put_back, row_height, split_addresses, status_line,
-        status_shown, title_shown, without_first,
+        failed_words, folder_line, notes_shown, paste_parts, progress, put_back, row_height, split_addresses,
+        status_line, status_shown, title_shown, without_first,
     };
     use crate::look::Look;
     use gpui_kit::px;
@@ -2845,6 +2855,25 @@ mod tests {
             updated_at: String::new(),
             repair: false,
         }
+    }
+
+    /// A sign-in or bot check row drops the engine's bot-check note (the cause and its button say it); other notes
+    /// and other rows keep theirs.
+    #[test]
+    fn bot_check_note_left_out_where_the_row_says_it() {
+        use mezzotint_core::download::queue::BOT_CHECK_NOTE;
+        let mut s = job(JobStatus::Failed, Counts::default());
+        s.notes = vec![BOT_CHECK_NOTE.into(), "Another note".into()];
+        // no check: every note shows
+        assert_eq!(notes_shown(&s), [BOT_CHECK_NOTE, "Another note"]);
+        s.bot_check = Some("https://example.com/check".into());
+        assert_eq!(notes_shown(&s), ["Another note"]);
+        s.sign_in = true;
+        s.warnings = vec!["A warning".into()];
+        assert_eq!(notes_shown(&s), ["Another note", "A warning"]);
+        // a check got past (done): whatever the job kept shows
+        s.status = JobStatus::Done;
+        assert_eq!(notes_shown(&s), [BOT_CHECK_NOTE, "Another note", "A warning"]);
     }
 
     #[test]

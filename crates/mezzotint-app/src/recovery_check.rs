@@ -8,6 +8,7 @@
 use crate::app::MezzotintApp;
 use crate::chrome::{self, meta};
 use crate::prefs::RecoveryCheck;
+use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -219,17 +220,21 @@ impl Render for RecoveryDialog {
                     .disabled(!typed)
                     .on_click(cx.listener(|d, _, window, cx| d.try_it(window, cx))),
             );
-        // its id says which way it went, for the walks and a screen reader's tree alike
+        // its id says which way it went, for the walks and a screen reader's tree alike. The words keep the text
+        // colour (the status colours are under 4.5:1 for text on a light popover); the icon carries the colour
         let result = self.tried.map(|t| {
-            let (id, colour) = if t == Tried::Wrong {
-                ("recovery-try-wrong", theme.danger)
+            let (id, icon, colour) = if t == Tried::Wrong {
+                ("recovery-try-wrong", IconName::CircleAlert, theme.danger)
             } else {
-                ("recovery-try-right", theme.success)
+                ("recovery-try-right", IconName::CircleCheck, theme.success)
             };
             div()
                 .id(id)
                 .test_support()
-                .text_color(colour)
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(Icon::new(icon).small().text_color(colour))
                 .child(t.words().test_text(t.words()))
         });
         let close = chrome::button("recovery-try-close", crate::qa::Kind::Button)
@@ -299,7 +304,7 @@ pub fn banner(passphrase: bool, cx: &mut Context<MezzotintApp>) -> AnyElement {
         .bg(theme.muted)
         .border_b_1()
         .border_color(theme.border)
-        .child(Icon::from(gpui_kit::assets::IconName::Info).text_color(theme.muted_foreground))
+        .child(Icon::from(IconName::Info).text_color(theme.muted_foreground))
         .child(div().flex_1().child(chrome::text(words)))
         .child(
             chrome::button("recovery-banner-try", crate::qa::Kind::Button)
