@@ -175,6 +175,7 @@ editor.test
 editor.save
 editor.close
 downloads.open_list
+downloads.sign_in_help
 downloads.watch
 downloads.forget_folder
 address.open
@@ -192,6 +193,7 @@ viewer.strip_down
 viewer.strip_up
 gallery.continue
 library.surprise
+library.paste
 pictures.open
 selection.hide
 selection.unhide

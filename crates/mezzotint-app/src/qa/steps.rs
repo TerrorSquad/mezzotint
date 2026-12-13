@@ -10,6 +10,8 @@
 //!   (`gallery-card-0`), `menu:<row label>` or `label:<accessible name>` (these two may hold spaces).
 //! - `key <keys>`: xdotool key names, space-separated (`ctrl+k Return`); each is one key press.
 //! - `type <text>`: typed into the focused field: one entry, no clicks.
+//! - `clip <text>`: the clipboard set to the text (`$SITE` the fake site), as if copied in another program: no click,
+//!   no key (the harness writes the clipboard; `walk.py` uses `xclip`).
 //! - `wait <id>`: until the control is drawn (up to 10 s); `expect <id>` / `expect-not <id>`: it is / isn't, now.
 //! - `pick <folder>`: the desktop's folder picker, answered with `empty` (a new empty folder), `library` (another
 //!   library) `zed-theme` (a file: a Zed theme family written for the tests) or `rebuild-file` (a
@@ -34,6 +36,7 @@ pub enum Step {
     RightClick(String),
     Key(Vec<String>),
     Type(String),
+    Clip(String),
     Pick(String),
     Wait(String),
     Expect(String),
@@ -87,6 +90,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "shot" => Step::Shot(rest.into()),
             "key" => Step::Key(rest.split_whitespace().map(String::from).collect()),
             "type" => Step::Type(rest.into()),
+            "clip" => Step::Clip(rest.into()),
             "note" => Step::Note(rest.into()),
             "stall" => Step::Stall(rest.into()),
             _ => return bad("unknown step"),

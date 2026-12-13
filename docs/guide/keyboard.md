@@ -25,6 +25,12 @@ action: type a few letters and press Enter. With nothing typed, actions that qui
 come last, so Enter alone never runs one. Before a library opens it lists only actions. It keeps no record of what
 you open.
 
+## Paste
+
+Ctrl+V on Galleries or a gallery (**Paste**) brings in what you copied in another program: web addresses go to the
+panel above the Downloads box, and a picture becomes a gallery (see [Drop or paste](import-export.md#drop-or-paste)).
+In a text field it pastes into the field.
+
 ## Without a mouse
 
 Tab moves to the next control and Shift+Tab back; the control with the keyboard is ringed. Enter or Space presses

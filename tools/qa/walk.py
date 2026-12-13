@@ -19,7 +19,7 @@ import time
 
 FIXTURES = ("plain", "copies", "fresh", "keyed", "keyless", "none")
 ONE_ID = ("click", "right-click", "wait", "expect", "expect-not", "shot")
-WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick")
+WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick", "clip")
 PICKS = ("empty", "library", "zed-theme", "rebuild-file", "cookies")
 # the keyed fixture's key (crates/mezzotint-core/tests/fixtures/library-keyed, K1 in its tests): a throwaway
 KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
@@ -210,6 +210,11 @@ class Walk:
         elif word == "type":
             xdo("type", "--delay", "25", rest.replace("$SITE", self.site))
             time.sleep(SETTLE)
+        elif word == "clip":
+            # as if copied in another program: xclip serves the clipboard until something else takes it
+            subprocess.run(["xclip", "-selection", "clipboard"], input=rest.replace("$SITE", self.site).encode(),
+                           check=True)
+            return None
         elif word == "wait":
             if where(self.runtime, rest, wait=10) is None:
                 raise RuntimeError(f"`{rest}` never appeared in 10 s")

@@ -180,3 +180,9 @@ keys = 1
 [rebuild]
 clicks = 3
 keys = 5
+
+# paste-address (M46 T4): Escape to the grid, then ctrl+v; the address waits in the arrivals panel. Dropping a folder
+# or pictures (the same task by the mouse) has no walk: the step language can't drag files from another program.
+[paste-address]
+clicks = 0
+keys = 2

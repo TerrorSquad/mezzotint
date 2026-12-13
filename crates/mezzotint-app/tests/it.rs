@@ -22,6 +22,7 @@ mod diary;
 mod directory;
 mod dock;
 mod downloads;
+mod drop_paste;
 mod duplicates;
 mod face_blur;
 mod faces;

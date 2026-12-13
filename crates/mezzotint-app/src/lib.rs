@@ -16,6 +16,7 @@ pub mod assets;
 pub mod background;
 pub mod backup_settings;
 pub mod bookmarklet;
+pub mod bring_in;
 pub mod cheat_sheet;
 pub mod chrome;
 pub mod clipboard;

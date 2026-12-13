@@ -225,6 +225,9 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
                 }
             }
             Step::Type(text) => cx.simulate_input(&text.replace("$SITE", &site_url)),
+            Step::Clip(text) => {
+                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text.replace("$SITE", &site_url)));
+            }
             Step::Pick(what) => {
                 if !cx.did_prompt_for_paths() {
                     return Err(at("no folder picker is open"));
@@ -377,5 +380,6 @@ mod click_budgets_hold {
         keep_duplicate => "keep-duplicate",
         rebuild => "rebuild",
         sign_in_help => "sign-in-help",
+        paste_address => "paste-address",
     }
 }

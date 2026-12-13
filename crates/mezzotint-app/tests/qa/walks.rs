@@ -51,6 +51,7 @@ pub(super) const TASKS: &[&str] = &[
     "keep-duplicate",
     "rebuild",
     "sign-in-help",
+    "paste-address",
 ];
 
 fn walks() -> PathBuf {
@@ -69,11 +70,15 @@ fn walk_dsl_parses() {
     let picked = steps::parse("open plain\nclick backup-choose\npick empty\n").unwrap();
     assert_eq!(picked[2], Step::Pick("empty".into()));
     assert_eq!(steps::cost(&picked), (2, 0), "the picker's own button is a click");
+    let clipped = steps::parse("open plain\nclip $SITE/g/a-3-800-0 and more\nkey ctrl+v\n").unwrap();
+    assert_eq!(clipped[1], Step::Clip("$SITE/g/a-3-800-0 and more".into()));
+    assert_eq!(steps::cost(&clipped), (0, 1), "the clipboard costs no click and no key");
     for (bad, why) in [
         ("click nav-trash\n", "first"),
         ("open plain\nopen plain\n", "first"),
         ("open somewhere\n", "unknown fixture"),
         ("open plain\nclick\n", "argument"),
+        ("open plain\nclip\n", "argument"),
         ("open plain\nclick two ids\n", "one id"),
         ("open plain\ntap x\n", "unknown step"),
         ("open plain\npick somewhere\n", "unknown folder"),

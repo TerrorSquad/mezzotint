@@ -330,14 +330,14 @@ impl MezzotintApp {
         }
     }
 
-    /// Galleries a plugin's edit made reach the rules as `GalleryAdded { Plugin }`, `depth` deep.
-    pub(crate) fn publish_plugin_galleries(&self, made: &[String], depth: u8) {
-        use mezzotint_core::rules::events::How;
+    /// Galleries an edit made (a plugin's, or a drop's or paste's) reach the rules as `GalleryAdded { how }`, `depth`
+    /// deep.
+    pub(crate) fn publish_made_galleries(&self, made: &[String], how: mezzotint_core::rules::events::How, depth: u8) {
         let Some(run) = &self.rules else { return };
         for g in made {
             run.bus.publish(Event::GalleryAdded {
                 gallery: g.clone(),
-                how: How::Plugin,
+                how,
                 depth,
             });
         }

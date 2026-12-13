@@ -59,11 +59,11 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, PathPromptOptions, Render, RenderImage, Role,
-    ScrollEvent, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    TestSupportExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowOptions, anchored, canvas,
-    deferred, div, px, rems,
+    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, ExternalPaths, FocusHandle,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
+    PathPromptOptions, Render, RenderImage, Role, ScrollEvent, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Task, TestSupportExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance,
+    WindowOptions, anchored, canvas, deferred, div, px, rems,
 };
 use mezzotint_core::download::Stop;
 use mezzotint_core::download::job::JobStatus;
@@ -502,8 +502,9 @@ pub struct MezzotintApp {
     pub rules_read: u64,
     /// The Rules screen while it shows, and its change watch.
     pub rules_view: Option<(Entity<crate::rules_screen::RulesView>, Subscription)>,
-    /// The depth of each plugin edit waiting that makes a gallery, in order (for `GalleryAdded { Plugin }`).
-    plugin_made: std::collections::VecDeque<u8>,
+    /// How each waiting edit that makes a gallery came (a plugin's, at its depth, or a drop or paste: an import),
+    /// in order (for `GalleryAdded`).
+    plugin_made: std::collections::VecDeque<(mezzotint_core::rules::events::How, u8)>,
     /// The open library's tag groups, read as the collections are; none until read.
     pub tag_groups: Option<Vec<TagGroup>>,
     pub tag_groups_read: u64,
@@ -2411,7 +2412,8 @@ impl MezzotintApp {
         match got {
             Ok(Some(edit)) => {
                 if undo::leaves(&edit).iter().any(|e| matches!(e, Edit::Imported { .. })) {
-                    self.plugin_made.push_back(run.depth);
+                    self.plugin_made
+                        .push_back((mezzotint_core::rules::events::How::Plugin, run.depth));
                 }
                 self.apply_edit_as(run.label, edit, cx);
             }
@@ -3797,6 +3799,123 @@ impl MezzotintApp {
         self.inbox.merge(a);
         self.deliver(window, cx);
         cx.notify();
+    }
+
+    /// Whether a drop on the main area or a paste on a grid may bring anything in now: a library open and shown, not
+    /// under the cover, locked, opening, converting, behind a dialog or in the viewer (M46 decision 5).
+    #[must_use]
+    pub fn takes_drops(&self) -> bool {
+        self.library.is_some()
+            && !self.hidden
+            && !self.locked
+            && !self.busy
+            && !self.starting_over
+            && self.screen != Screen::Converting
+            && self.viewer.is_none()
+            && !self.dialog_open()
+    }
+
+    /// Files or folders dropped on the main area (M46 decision 5). Folders open the Import screen planned from them
+    /// (Import still waits for its own click); picture files are read into memory off the UI thread and land as one
+    /// edit: into the gallery on screen, else a new gallery named after their folder. Refused silently when
+    /// `takes_drops` says no. No temporary file, and no path recorded or shown.
+    pub fn dropped(&mut self, paths: &ExternalPaths, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.takes_drops() {
+            return;
+        }
+        let paths = paths.paths().to_vec();
+        let generation = self.generation;
+        let on = match &self.screen {
+            Screen::Gallery(g) => Some(g.clone()),
+            _ => None,
+        };
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let (dirs, read, title) = cx
+                .background_spawn(async move {
+                    let (dirs, files) = crate::bring_in::split(&paths);
+                    let read = (!files.is_empty()).then(|| crate::bring_in::read_pictures(&files));
+                    (dirs, read, crate::bring_in::title_for(&files))
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                // a lock, another library, the cover or the viewer meanwhile: nothing comes in
+                if app.generation != generation || !app.takes_drops() {
+                    return;
+                }
+                // folders take the screen to Import, so loose pictures beside them make their own gallery
+                let on = if dirs.is_empty() { on } else { None };
+                if !dirs.is_empty() {
+                    app.go(Screen::Import, cx);
+                    if let Some(view) = app.import_screen(cx) {
+                        view.update(cx, |v, cx| v.plan_many(dirs, cx));
+                    }
+                }
+                match read {
+                    None => {}
+                    Some(Err(crate::bring_in::TooMany)) => {
+                        app.show_toast(crate::bring_in::TOO_MANY.into(), false, cx);
+                    }
+                    Some(Ok((pictures, left_out))) if pictures.is_empty() => {
+                        app.show_toast(crate::bring_in::left_out_text(left_out), false, cx);
+                    }
+                    Some(Ok((pictures, left_out))) => {
+                        let came = crate::bring_in::Came::Dropped;
+                        app.bring_in(came, on.as_deref(), &title, pictures, left_out, cx);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// `library.paste` on a grid (M46 decision 5): a copied picture comes in as one dropped file would (into the
+    /// gallery on screen, else a new "Pasted picture" gallery); otherwise the addresses in the clipboard's text go to
+    /// the arrivals panel, where they wait for Download as any arrival does. Nothing usable says so.
+    pub fn paste_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.takes_drops() {
+            return;
+        }
+        let item = cx.read_from_clipboard();
+        let entries = item.as_ref().map_or(&[][..], gpui_kit::ClipboardItem::entries);
+        let picture = entries.iter().find_map(|e| match e {
+            gpui_kit::ClipboardEntry::Image(img) => crate::bring_in::pasted_picture(&img.bytes),
+            _ => None,
+        });
+        if let Some(picture) = picture {
+            let on = match &self.screen {
+                Screen::Gallery(g) => Some(g.clone()),
+                _ => None,
+            };
+            let came = crate::bring_in::Came::Pasted;
+            return self.bring_in(came, on.as_deref(), crate::bring_in::PASTED_TITLE, vec![picture], 0, cx);
+        }
+        // one address alone comes in too: a grid has no box for it to stay in, as the Downloads box keeps it
+        let arrival = item.and_then(|i| i.text()).map(|t| crate::send::parse_text(&t));
+        match arrival {
+            Some(a) if !a.addresses.is_empty() => self.receive(a, window, cx),
+            _ => self.show_toast(crate::bring_in::NOTHING_TO_PASTE.into(), false, cx),
+        }
+    }
+
+    /// Dropped or pasted pictures as one edit through `apply_edit`, its toast saying what came in and what was left
+    /// out. A new gallery reaches the rules as an import's does.
+    fn bring_in(
+        &mut self,
+        came: crate::bring_in::Came,
+        on: Option<&str>,
+        title: &str,
+        pictures: Vec<mezzotint_core::edits::PictureBytes>,
+        left_out: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let n = pictures.len();
+        let text = crate::bring_in::done_text(came, on.is_some(), n, left_out, self.prefs.safe_mode);
+        let edit = crate::bring_in::edit_for(on, title, pictures);
+        if matches!(edit, Edit::Imported { .. }) {
+            self.plugin_made
+                .push_back((mezzotint_core::rules::events::How::Import, 0));
+        }
+        self.apply_edit_as(text, edit, cx);
     }
 
     /// Hands the inbox to the arrivals panel when it can be shown. Only addresses the panel didn't already list take
@@ -5283,8 +5402,12 @@ impl MezzotintApp {
             self.go(Screen::Galleries, cx);
         }
         if step == Step::New && leaves.iter().any(|e| matches!(e, Edit::Imported { .. })) {
-            // a plugin made galleries: the rules hear of them (their undo trashes them, so it names them)
-            let depth = self.plugin_made.pop_front().unwrap_or(0);
+            // a plugin, a drop or a paste made galleries: the rules hear of them (their undo trashes them, so it
+            // names them)
+            let (how, depth) = self
+                .plugin_made
+                .pop_front()
+                .unwrap_or((mezzotint_core::rules::events::How::Plugin, 0));
             let made: Vec<String> = undo::leaves(&applied.undo)
                 .into_iter()
                 .filter_map(|e| match e {
@@ -5293,7 +5416,7 @@ impl MezzotintApp {
                 })
                 .flatten()
                 .collect();
-            self.publish_plugin_galleries(&made, depth);
+            self.publish_made_galleries(&made, how, depth);
         }
         let applied_undo = applied.undo.clone();
         if !applied.undo.is_empty() {
@@ -8207,6 +8330,27 @@ impl MezzotintApp {
             .on_action(Self::held(cx, |app, _: &ImportFolder, _, cx| {
                 app.go(Screen::Import, cx);
             }))
+            // Paste on a grid (its key is the grids' context, so a text field's own Paste comes first); not over the
+            // viewer, whose screen is a grid's
+            .when(
+                self.library.is_some()
+                    && self.viewer.is_none()
+                    && matches!(
+                        self.screen,
+                        Screen::Galleries
+                            | Screen::Collection(_)
+                            | Screen::SmartFolder(_)
+                            | Screen::Gallery(_)
+                            | Screen::Starred
+                            | Screen::Search(_)
+                            | Screen::Looks(_)
+                    ),
+                |r| {
+                    r.on_action(Self::held(cx, |app, _: &actions::PasteIn, window, cx| {
+                        app.paste_in(window, cx);
+                    }))
+                },
+            )
             .on_action(Self::held(cx, |app, _: &OpenSettings, _, cx| {
                 app.go(Screen::Settings, cx);
             }))
@@ -9109,6 +9253,18 @@ impl MezzotintApp {
         // stays put as it comes and goes: M31 decision 1, the owner's note)
         let toast = self.toast_slot(cx).map(Self::toast_at_foot);
         let pill = crate::upscale_view::viewer_pill(self, cx);
+        // files dragged from another program (M46 decision 5): ringed while over the main area, brought in on the
+        // drop. The ring is its own layer over the column, so it moves nothing; the drop is the column's, under
+        // every control's own (the search box's search by picture stops it there)
+        let takes = self.takes_drops();
+        let ring = takes.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .border_2()
+                .border_color(gpui_kit::transparent_black())
+                .drag_over::<ExternalPaths>(|s, _, _, cx| s.border_color(cx.theme().ring))
+        });
         // min_w_0: the column takes the width left by the sidebar, never its content's, so a toolbar too wide for it
         // shrinks instead of pushing its buttons out of the window; and the screen takes the height the notices
         // leave (min_h_0), so a short window still scrolls its list into view rather than out of the window
@@ -9118,10 +9274,14 @@ impl MezzotintApp {
             .flex_col()
             .flex_1()
             .min_w_0()
+            .when(takes, |d| {
+                d.on_drop(cx.listener(|app, paths: &ExternalPaths, window, cx| app.dropped(paths, window, cx)))
+            })
             .children(notices)
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
             .children(pill)
             .children(toast)
+            .children(ring)
     }
 
     /// The toast floating at the foot of what it is drawn over, centred.

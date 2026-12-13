@@ -51,6 +51,9 @@ log's lines and a picture's **Source** in the viewer's details. A plain click op
 (http and https) open, one per click, and nothing opens or copies under the cover or while Mezzotint is locked. A
 row that reads Hidden gallery offers neither.
 
+Copied addresses can also be pasted on Galleries or a gallery with Ctrl+V (**Paste**): they wait in the same panel
+above the box for **Download**, as if you had pasted them there.
+
 ## Full size only
 
 Mezzotint downloads every picture at full size, never a thumbnail in its place: a picture whose full size isn't

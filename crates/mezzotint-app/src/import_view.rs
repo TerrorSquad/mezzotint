@@ -157,6 +157,53 @@ impl ImportView {
         cx.notify();
     }
 
+    /// Folders dropped on the window (M46 decision 5): each folder's plan, off the UI thread, joined into one (a
+    /// gallery two folders both list, one inside the other, once), and the folders that won't read named by their
+    /// names alone. Import still waits for its own click. Ignored while an import runs.
+    pub fn plan_many(&mut self, dirs: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if self.progress.is_some() {
+            return;
+        }
+        self.message = Some("Looking in the folders…".into());
+        let claimed = self.lib.decoders().map_or_else(Default::default, |d| d.extensions());
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let (plan, unread) = cx
+                .background_spawn(async move {
+                    let (mut plan, mut unread) = (Vec::<PlannedGallery>::new(), Vec::new());
+                    for dir in &dirs {
+                        match plan_import_claiming(dir, &claimed) {
+                            Ok(found) => {
+                                for g in found {
+                                    if !plan.iter().any(|p| p.source == g.source) {
+                                        plan.push(g);
+                                    }
+                                }
+                            }
+                            Err(_) => unread.push(
+                                dir.file_name()
+                                    .map_or_else(|| "a folder".into(), |n| n.to_string_lossy().into_owned()),
+                            ),
+                        }
+                    }
+                    (plan, unread)
+                })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                v.message = match (unread.as_slice(), plan.is_empty()) {
+                    ([], true) => Some(NOTHING_TO_IMPORT.into()),
+                    ([], false) => None,
+                    ([one], _) => Some(format!("{one} can't be read.").into()),
+                    (many, _) => Some(format!("These folders can't be read: {}.", many.join(", ")).into()),
+                };
+                v.ticked = vec![true; plan.len()];
+                v.plan = plan;
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     /// **Import**: the ticked galleries, off the UI thread; the bar follows on the executor's clock.
     pub fn start(&mut self, cx: &mut Context<Self>) {
         if self.progress.is_some() {

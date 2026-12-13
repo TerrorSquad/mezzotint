@@ -264,6 +264,8 @@ actions!(viewer, [NextMode, StripDown, StripUp]);
 
 actions!(gallery, [ContinueGallery]);
 actions!(library, [Surprise]);
+// Paste on a grid (M46 decision 5): the addresses on the clipboard to the arrivals panel, or a copied picture in.
+actions!(library, [PasteIn]);
 actions!(pictures, [OpenPicture]);
 
 /// Opens one page of the guide in the browser (by its name, `site::GUIDE`).
@@ -991,6 +993,9 @@ table! {
         "Opens the picked gallery's viewer at the picture you last looked at there, the way you looked at it.";
     "library.surprise" => Surprise, Everywhere, None, [], Some(IconName::Shuffle),
         "Surprise me", "Opens a gallery picked at random, more likely one you haven't seen yet.";
+    // on a grid only: a text field's own Paste is deeper and wins there
+    "library.paste" => PasteIn, Galleries in [Galleries, Gallery], G, ["secondary-v"], None,
+        "Paste", "Adds the addresses on the clipboard to the arrivals panel, or a copied picture as a gallery.";
     "pictures.open" => OpenPicture, Pictures, P, ["enter"], None,
         "Open picture", "Opens the picture the keyboard is on in the viewer.";
     "selection.hide" => HideSelected, Selection, None, [], Some(IconName::EyeOff),
