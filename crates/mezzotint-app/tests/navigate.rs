@@ -498,3 +498,49 @@ fn excluded_screens_not_recorded(cx: &mut TestAppContext) {
     back(cx);
     assert_eq!(screen(&view, cx), Screen::Galleries);
 }
+
+/// A search stepped back to from another screen keeps where its **Back** goes and its list's sidebar row.
+#[gpui_kit::test]
+fn stepping_back_to_a_search_keeps_its_parent(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    go(&view, cx, Screen::Starred);
+    go(&view, cx, Screen::Search("alpha".into()));
+    let parent = |view: &Entity<MezzotintApp>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |a, _| (a.parent(), a.here().clone()))
+    };
+    assert_eq!(parent(&view, cx), (Some(Screen::Starred), Screen::Starred));
+    go(&view, cx, Screen::Downloads);
+    back(cx);
+    assert_eq!(screen(&view, cx), Screen::Search("alpha".into()));
+    assert_eq!(
+        parent(&view, cx),
+        (Some(Screen::Starred), Screen::Starred),
+        "Back and the sidebar's row as before"
+    );
+    // and a gallery keeps its list's row
+    go(&view, cx, Screen::Starred);
+    go(&view, cx, Screen::Gallery("beta".into()));
+    go(&view, cx, Screen::Trash);
+    back(cx);
+    assert_eq!(screen(&view, cx), Screen::Gallery("beta".into()));
+    assert_eq!(view.read_with(cx, |a, _| a.here().clone()), Screen::Starred);
+}
+
+/// A library opening on its start screen (Home here) lands there without a step on the trails.
+#[gpui_kit::test]
+fn opening_on_the_start_screen_is_no_step(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None);
+    std::fs::create_dir_all(data.join("mezzotint")).unwrap();
+    std::fs::write(
+        data.join("mezzotint/prefs.json"),
+        r#"{ "welcomed": true, "startScreen": { "kind": "home" } }"#,
+    )
+    .unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Home);
+    assert_eq!(trails(&view, cx), (0, 0), "Go back has nowhere to go");
+}
