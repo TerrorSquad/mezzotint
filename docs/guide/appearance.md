@@ -45,9 +45,9 @@ On the Customise page:
 - **Toolbars**: drag a button by its handle to move it, or use its ⋯ menu; **Move to toolbar** brings one back from
   More; **Reset** restores the bar. A hidden button's action stays in More, the palette and its key.
 - **Sidebar**: **Move up**, **Move down** and a switch to hide each row; Galleries, Privacy, Help and Settings always
-  show. A new library's sidebar starts with **Galleries**, **Home**, **Starred**, **Downloads** and **Import**;
-  **Overview**, **Sites**, **Duplicates**, **Trash**, **Rules** and **Plugins** appear once you have something there
-  (or open them from **Find anything**), and stay. A row's switch shows or hides any row, one not there yet too.
+  show. A new library's sidebar starts with **Galleries**, **Home**, **Starred**, **Downloads**, **Import**,
+  **Collections** and **Smart folders**; **Overview**, **Sites**, **Duplicates**, **Trash**, **Rules** and **Plugins**
+  appear once you have something there (or open them from **Find anything**), and stay. A row's switch shows or hides any row, one not there yet too.
   Drag the sidebar's edge to resize it. Ctrl+B folds it away; the same key or the button at the toolbar's left
   brings it back.
 - **Start screen**: Galleries, **Home** (Galleries while the library has no galleries), Starred, Downloads, a

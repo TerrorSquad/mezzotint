@@ -194,7 +194,9 @@ fn banner_after_a_week(cx: &mut TestAppContext) {
     });
     frames(cx);
     assert!(drawn(cx, "recovery-banner"), "due: the banner");
-    assert!(shows(cx, mezzotint_app::recovery_check::BANNER));
+    // no passphrase to forget: the words don't name one
+    assert!(shows(cx, mezzotint_app::recovery_check::BANNER_NO_PASSPHRASE));
+    assert!(!shows(cx, mezzotint_app::recovery_check::BANNER));
     // only on Galleries
     click(cx, "nav-starred");
     assert!(!drawn(cx, "recovery-banner"));
@@ -237,6 +239,9 @@ fn right_key_passes_and_banner_goes(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, d.path(), &data, true);
     click(cx, "recovery-banner-try");
     assert!(drawn(cx, "recovery-try-dialog"));
+    // the crawler sees it, so Esc's unwinding is checked over it
+    let place = view.read_with(cx, mezzotint_app::qa::walk::place);
+    assert!(place.overlays.contains(&"recovery-check"), "{place:?}");
     let before = now();
     try_typed(&view, cx, K1);
     assert_eq!(tried(&view, cx), Some(Tried::Key));
@@ -290,6 +295,8 @@ fn wrong_text_says_so_and_changes_nothing(cx: &mut TestAppContext) {
     let bytes = |files: &[PathBuf]| files.iter().map(|f| std::fs::read(f).unwrap()).collect::<Vec<_>>();
     let before = bytes(&files);
     let (view, cx) = open(cx, d.path(), &data, true);
+    // a library with a passphrase: the banner names it
+    assert!(shows(cx, mezzotint_app::recovery_check::BANNER));
     click(cx, "recovery-banner-try");
     for wrong in [OTHER, "not the passphrase", "a passphrase I forgot"] {
         try_typed(&view, cx, wrong);
@@ -411,6 +418,46 @@ fn rotate_sets_due_again(cx: &mut TestAppContext) {
     let due_ms = c.due_ms.unwrap();
     assert!((before + 7 * DAY..=after + 7 * DAY).contains(&due_ms));
     // sealed with the new key now
+    let raw = read_stored(&prefs_file(&data), Some(&Key::parse(&key).unwrap())).unwrap();
+    let raw: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(raw["security"]["recoveryCheck"]["dueMs"], due_ms);
+    assert!(!drawn(cx, "recovery-banner"), "not for a week");
+}
+
+/// An Encrypt asks a week after too: the open it ends with records the check due, sealed with the new key.
+#[gpui_kit::test]
+fn encrypt_sets_due_in_a_week(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library(d.path(), None, &[("alpha", 1)]);
+    keychain(cx);
+    let (view, cx) = open(cx, d.path(), &data, false);
+    assert_eq!(check(&view, cx), None, "a plain library has no record");
+    to_security(cx);
+    click(cx, "convert-encrypt");
+    let dialog = cx.update(|_, cx| {
+        cx.global::<mezzotint_app::converting::LastDialog>()
+            .0
+            .upgrade()
+            .unwrap()
+    });
+    let key = cx.update(|_, cx| dialog.read(cx).key_shown()).unwrap().to_string();
+    dialog.update_in(cx, |d, window, cx| {
+        d.first.update(cx, |i, cx| i.set_value(PASS.to_string(), window, cx));
+        d.again.update(cx, |i, cx| i.set_value(PASS.to_string(), window, cx));
+    });
+    frames(cx);
+    click(cx, "convert-next");
+    click(cx, "convert-copy");
+    let before = now();
+    click(cx, "convert-start");
+    frames(cx);
+    let after = now();
+    assert!(view.read_with(cx, |app, _| app.library.is_some() && app.screen == Screen::Galleries));
+    assert!(passphrase::opens(&data, Some(&Key::parse(&key).unwrap())), "encrypted");
+    let c = check(&view, cx).unwrap();
+    assert_eq!(c.done_ms, None);
+    let due_ms = c.due_ms.unwrap();
+    assert!((before + 7 * DAY..=after + 7 * DAY).contains(&due_ms));
     let raw = read_stored(&prefs_file(&data), Some(&Key::parse(&key).unwrap())).unwrap();
     let raw: serde_json::Value = serde_json::from_slice(&raw).unwrap();
     assert_eq!(raw["security"]["recoveryCheck"]["dueMs"], due_ms);

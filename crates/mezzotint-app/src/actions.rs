@@ -1565,6 +1565,20 @@ pub fn bindings(cx: &App) -> Vec<KeyBinding> {
     if host_os() != OperatingSystem::Mac {
         all.extend(["alt-left", "alt-right"].map(|k| KeyBinding::new(k, NoAction, Some(TEXT_FIELD))));
     }
+    // Cmd/Ctrl+[ and ] are a field's outdent and indent (gpui-kit's): a multi-line field uses them, a single-line one
+    // passes them on, and from there they would reach Go back's keys. Taken from Go back and Go forward only (never
+    // `NoAction`, which would take the indent from the multi-line fields too), so every field keeps them.
+    let field = Rc::new(KeyBindingContextPredicate::parse(TEXT_FIELD).expect("a context name"));
+    for (key, make) in [
+        (
+            "secondary-[",
+            (|| Box::new(GoBack) as Box<dyn Action>) as fn() -> Box<dyn Action>,
+        ),
+        ("secondary-]", || Box::new(GoForward)),
+    ] {
+        let unbind = Box::new(Unbind(make().name().into()));
+        all.extend(KeyBinding::load(key, unbind, Some(field.clone()), false, None, cx).ok());
+    }
     all
 }
 
@@ -2031,11 +2045,11 @@ pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'
 #[cfg(test)]
 mod tests {
     use super::{
-        ACTIONS, ActionDef, GALLERY_MENU, Group, NoAction, PICTURE_MENU, TEXT_FIELD, VIEWER_MENU, bindings, cheat_rows,
-        fill_keys, find, hide_bindings,
+        ACTIONS, ActionDef, GALLERY_MENU, GoBack, GoForward, Group, NoAction, PICTURE_MENU, TEXT_FIELD, Unbind,
+        VIEWER_MENU, bindings, cheat_rows, fill_keys, find, hide_bindings,
     };
     use crate::prefs::HideKey;
-    use gpui_kit::{Keystroke, OperatingSystem, TestAppContext};
+    use gpui_kit::{Action as _, Keystroke, OperatingSystem, TestAppContext};
 
     /// The entry `action` comes from. A payload action matches only with the payload its entry makes.
     fn of(action: &dyn gpui_kit::Action) -> Option<&'static ActionDef> {
@@ -2145,18 +2159,33 @@ mod tests {
                 named += 1;
             }
         }
-        let masks: Vec<_> = all.iter().skip(named).collect();
+        // the fields' masks: the typed keys (and Alt+Left/Right off the Mac) bound to nothing there, and Cmd/Ctrl+[
+        // and ] taken from Go back and Go forward only, so a multi-line field keeps its outdent and indent
+        let (unbinds, masks): (Vec<_>, Vec<_>) =
+            all.iter().skip(named).partition(|b| b.action().as_any().is::<Unbind>());
+        let alt = if os == OperatingSystem::Mac { 0 } else { 2 };
         assert_eq!(
             masks.len(),
             super::TYPED
                 .iter()
                 .map(|id| find(id).unwrap().keys.len())
-                .sum::<usize>(),
+                .sum::<usize>()
+                + alt,
             "the letter keys typed in fields, nothing else"
         );
         for mask in masks {
             assert!(mask.action().partial_eq(&NoAction));
             assert_eq!(context(mask).as_deref(), Some(TEXT_FIELD));
+        }
+        assert_eq!(unbinds.len(), 2, "Go back's and Go forward's bracket keys");
+        for (b, key, action) in [
+            (unbinds[0], "secondary-[", GoBack.name()),
+            (unbinds[1], "secondary-]", GoForward.name()),
+        ] {
+            let typed = Keystroke::parse_with_os(key, os).unwrap();
+            assert_eq!(b.match_keystrokes(std::slice::from_ref(&typed)), Some(false), "{key}");
+            assert_eq!(context(b).as_deref(), Some(TEXT_FIELD));
+            assert!(b.action().partial_eq(&Unbind(action.into())), "{key} unbinds {action}");
         }
     }
 

@@ -142,6 +142,9 @@ fn card_opens_from_a_sign_in_row(cx: &mut TestAppContext) {
     }
     assert!(!text.contains("a.example"), "no site named");
     assert!(drawn(cx, "sign-in-help-import") && drawn(cx, "learn-sign-ins"));
+    // the crawler sees it, so Esc's unwinding is checked over it
+    let place = view.read_with(cx, mezzotint_app::qa::walk::place);
+    assert!(place.overlays.contains(&"sign-in-help"), "{place:?}");
     // Esc closes it
     cx.simulate_keystrokes("escape");
     frames(cx);

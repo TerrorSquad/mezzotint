@@ -279,6 +279,42 @@ fn alt_left_in_a_text_field_moves_the_cursor(cx: &mut TestAppContext) {
     assert_eq!(trails(&view, cx), (2, 0), "and Alt+Right too");
 }
 
+/// Cmd/Ctrl+[ and ] in a single-line field stay the field's, as Alt+Left and Alt+Right do: no step (the field's
+/// own outdent and indent pass them on, and Go back's binding is taken from fields).
+#[gpui_kit::test]
+fn secondary_brackets_in_a_text_field_stay_the_fields(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    go(&view, cx, Screen::Starred);
+    go(&view, cx, Screen::Downloads);
+    back(cx);
+    go(&view, cx, Screen::Galleries);
+    let before = trails(&view, cx);
+    let search = galleries(&view, cx).read_with(cx, |g, _| g.search.clone());
+    cx.update(|window, cx| {
+        search.update(cx, |s, cx| {
+            s.set_value("hello".to_string(), window, cx);
+            s.focus(window, cx);
+        });
+    });
+    frames(cx);
+    for key in ["secondary-[", "secondary-]"] {
+        cx.simulate_keystrokes(key);
+        frames(cx);
+        assert_eq!(screen(&view, cx), Screen::Galleries, "{key}: the field kept it");
+        assert_eq!(trails(&view, cx), before, "{key}");
+    }
+    assert_eq!(search.read_with(cx, |s, _| s.value().to_string()), "hello");
+    // out of the field the keys step again
+    let root = view.read_with(cx, |a, _| a.root_focus());
+    cx.update(|window, cx| root.focus(window, cx));
+    frames(cx);
+    cx.simulate_keystrokes("secondary-[");
+    frames(cx);
+    assert_eq!(screen(&view, cx), Screen::Starred);
+}
+
 #[gpui_kit::test]
 fn side_buttons_outside_viewer_go_back(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();

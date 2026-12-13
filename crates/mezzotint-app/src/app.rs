@@ -197,11 +197,15 @@ pub enum Screen {
 /// The most screens **Go back** (and **Go forward**) remember: the oldest goes first.
 pub const TRAIL_MAX: usize = 50;
 
-/// One step of the back and forward trails: a screen, and for a gallery the picture the keyboard was on.
+/// One step of the back and forward trails: a screen, for a gallery the picture the keyboard was on, and where its
+/// **Back** went and which list's row was current (a gallery or search opened from a list keeps them when stepped
+/// back to from anywhere).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Visit {
     pub screen: Screen,
     pub picture: Option<(String, String)>,
+    pub back_to: Option<Screen>,
+    pub from_root: Option<Screen>,
 }
 
 /// Whether a move to or from `screen` goes on the trails: not the start screen, Key needed, a problem, a conversion,
@@ -411,7 +415,9 @@ pub struct MezzotintApp {
     /// The Downloads rows read for the sidebar that grows: Sites joins with the first (M46).
     downloads_grow_watch: Option<Subscription>,
     /// What grows the sidebar, asked off the UI thread (`probe_growth`): the one running, stopped only when the
-    /// library goes (a stopped hash of pictures keeps nothing, so a newer ask never stops it).
+    /// library goes (a stopped hash of pictures keeps nothing, so a newer ask never stops it). None starts under the
+    /// cover, but one already running when the cover goes up keeps hashing under it (it shows nothing; what it finds
+    /// grows rows drawn once the cover lifts).
     growth_probe: Option<Stop>,
     /// A probe was asked while one ran or under the cover: it runs once more when that lands or the cover lifts.
     probe_again: bool,
@@ -611,6 +617,9 @@ pub struct MezzotintApp {
     pub recovery: Option<(Entity<crate::recovery_check::RecoveryDialog>, Subscription)>,
     /// A finished Encrypt or Rotate is reopening the library: the recovery key check is due a week after it opens.
     recovery_after_convert: bool,
+    /// The open library has a passphrase, for the recovery banner's words: read off the UI thread at open and each
+    /// time Galleries shows (Settings › Security may have set or removed one meanwhile).
+    recovery_passphrase: bool,
     /// The licence or the third-party list, in its dialog; where the keyboard was before it opened.
     pub about_text: Option<crate::about::Shown>,
     about_focus: FocusHandle,
@@ -1452,6 +1461,7 @@ impl MezzotintApp {
             rebuild: None,
             recovery: None,
             recovery_after_convert: false,
+            recovery_passphrase: false,
             rebuild_after_open: false,
             about_text: None,
             about_focus: cx.focus_handle(),
@@ -1595,6 +1605,7 @@ impl MezzotintApp {
         self.retire_grid(cx);
         self.retire_views(cx);
         self.downloads_watch = None;
+        self.downloads_grow_watch = None;
         self.open_gallery_watch = None;
         self.show_log_watch = None;
         self.log = None;
@@ -1710,8 +1721,13 @@ impl MezzotintApp {
         self.stop_looks(cx);
         self.retire_duplicates(cx);
         self.stop_growth_probe();
-        // Try the recovery key's dialog belongs to the library before it
+        // Try the recovery key's dialog belongs to the library before it, and so does a finished conversion's ask for
+        // the check (a conversion's own open sets it again after this call: `conversion_finished`)
         self.recovery = None;
+        self.recovery_after_convert = false;
+        self.recovery_passphrase = false;
+        // where the window has been was in the library before it
+        self.drop_trail();
         // let go first: reopening this same library takes the lock again
         self.library_lock = None;
         self.stop_purge();
@@ -1858,6 +1874,7 @@ impl MezzotintApp {
                 self.key_message = None;
                 self.screen = Screen::Galleries;
                 self.library = Some(lib.clone());
+                self.read_recovery_passphrase(cx);
                 if recheck {
                     self.save_prefs(cx);
                 }
@@ -1931,6 +1948,7 @@ impl MezzotintApp {
     /// An open or sync that failed: the old library is let go too, so the sidebar can't lead back to it.
     fn fail(&mut self, screen: Screen, cx: &mut App) {
         self.busy = false;
+        self.drop_trail();
         self.stop_purge();
         self.retire_trash(cx);
         self.retire_home(cx);
@@ -4227,6 +4245,10 @@ impl MezzotintApp {
         }
         self.note_parent(&screen);
         self.screen = screen;
+        // the recovery banner names the passphrase only while the library has one (Settings may have changed it)
+        if self.screen == Screen::Galleries {
+            self.read_recovery_passphrase(cx);
+        }
         // a screen visited by any route (its row, the palette, a key, a link) grows its row; a tour's steps don't
         if self.tour.is_none()
             && let Some(row) = row_of_screen(&self.screen)
@@ -4359,6 +4381,8 @@ impl MezzotintApp {
         Visit {
             screen: self.screen.clone(),
             picture,
+            back_to: self.back_to.clone(),
+            from_root: self.from_root.clone(),
         }
     }
 
@@ -4431,6 +4455,11 @@ impl MezzotintApp {
             if to.len() > TRAIL_MAX {
                 to.remove(0);
             }
+        }
+        // a gallery or search keeps where its Back went and its list's row, whatever screen the step came from
+        if matches!(visit.screen, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_)) {
+            self.back_to = visit.back_to;
+            self.from_root = visit.from_root;
         }
         if let Some(picture) = visit.picture {
             // the gallery's grid is made anew on the next frame, opening with the keyboard on it (`go_to`)
@@ -6321,6 +6350,31 @@ impl MezzotintApp {
         .detach();
     }
 
+    /// Reads whether the open library has a passphrase (a plain file, off the UI thread) for the recovery banner.
+    fn read_recovery_passphrase(&mut self, cx: &mut Context<Self>) {
+        let Some(own) = self
+            .library
+            .as_ref()
+            .filter(|_| self.encrypted())
+            .map(|l| l.paths().own_dir.clone())
+        else {
+            return;
+        };
+        let generation = self.generation;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let has = cx
+                .background_spawn(async move { mezzotint_core::passphrase::has_passphrase(&own) })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation == generation && app.recovery_passphrase != has {
+                    app.recovery_passphrase = has;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Whether Galleries shows the recovery key check's banner (M46 decision 9): an encrypted library open and
     /// uncovered, and the check due.
     #[must_use]
@@ -7581,7 +7635,10 @@ impl MezzotintApp {
             && self.screen == Screen::Galleries
             && self.viewer.is_none()
         {
+            // the open's own landing, not a move the owner made: nothing goes on the trails
+            self.stepping = true;
             self.go(screen, cx);
+            self.stepping = false;
         }
     }
 
@@ -7835,6 +7892,8 @@ impl MezzotintApp {
         self.surprised.clear();
         self.continue_at = None;
         self.drop_trail();
+        // a finished conversion's ask for the recovery key check belongs to the open it asked of
+        self.recovery_after_convert = false;
         // a picture of the library let go leaves the clipboard (if it is still ours), and one on its way never lands
         self.copying = None;
         self.stop_face_pass();
@@ -9847,7 +9906,11 @@ impl MezzotintApp {
         notices.extend(self.notice.clone().map(|text| screens::notice(text, cx)));
         notices.extend(self.verify_banner(cx));
         notices.extend(self.update_banner(cx));
-        notices.extend(self.recovery_banner_shown().then(|| crate::recovery_check::banner(cx)));
+        let passphrase = self.recovery_passphrase;
+        notices.extend(
+            self.recovery_banner_shown()
+                .then(|| crate::recovery_check::banner(passphrase, cx)),
+        );
         notices.extend(self.searching_row(cx));
         notices.extend(crate::upscale_view::banner(self, cx));
         notices.extend(crate::faces_view::banner(self, cx));

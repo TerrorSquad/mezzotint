@@ -5,6 +5,7 @@ expression: "ids.join(\"\\n\")"
 app.quit
 app.quick_hide
 app.go_galleries
+app.go_home
 app.go_starred
 app.go_downloads
 app.settings

@@ -355,6 +355,16 @@ pub(super) fn open_world_at<'a>(
     let vars: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let (view, cx) = start(cx, env(dir, &vars));
     view.update(cx, |a, _| a.prefs.welcomed = true);
+    // Linux's ☰ menu whatever the system (`QaKnobs::menu_button`), so a Mac walks the window CI walks: on macOS the
+    // menu bar holds what the ☰ offers (Import from…, Open a rebuild file…), which the test platform doesn't draw
+    cx.update(|_, cx| {
+        let mut knobs = cx
+            .try_global::<mezzotint_app::thumbs::QaKnobs>()
+            .cloned()
+            .unwrap_or_default();
+        knobs.menu_button = Some(true);
+        cx.set_global(knobs);
+    });
     // the test platform's window starts inactive; the owner's is active, and some fields act only then
     cx.update(|window, _| window.activate_window());
     frames(cx);
@@ -509,6 +519,17 @@ impl World<'_> {
                 a.set_sidebar(out, cx);
             }
         });
+        // and with Galleries' search empty: the grid lives across screens, and a step before (Home's Show all puts
+        // `unseen` in it) would leave a route's picked gallery filtered out once a step marks it seen
+        let grid = self.view.read_with(self.cx, |a, _| a.galleries.clone());
+        if let Some(grid) = grid
+            && grid.read_with(self.cx, |g, cx| !g.search.read(cx).value().is_empty())
+        {
+            trail("empty the Galleries search");
+            self.cx
+                .update(|window, cx| grid.update(cx, |g, cx| g.clear_search(window, cx)));
+            frames(self.cx);
+        }
         (route.enter)(self);
         self.answer_prompts();
     }

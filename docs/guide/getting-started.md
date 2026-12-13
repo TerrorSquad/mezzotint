@@ -48,9 +48,9 @@ gallery addresses), **Sites** (how each site is read), **Import**, **Duplicates*
 (under Automate) and **Settings**. Privacy, Help and **Find anything** sit at its foot. **Find anything** (Ctrl+K) finds an action, a gallery or a setting by typing: see
 [Keyboard](keyboard.md).
 
-A new library's sidebar starts with **Galleries**, **Home**, **Starred**, **Downloads** and **Import**; **Overview**,
-**Sites**, **Duplicates**, **Trash**, **Rules** and **Plugins** appear once you have something there (or open them
-from **Find anything**), and stay. Settings › Customise shows or hides any row.
+A new library's sidebar starts with **Galleries**, **Home**, **Starred**, **Downloads**, **Import**, **Collections**
+and **Smart folders**; **Overview**, **Sites**, **Duplicates**, **Trash**, **Rules** and **Plugins** appear once you
+have something there (or open them from **Find anything**), and stay. Settings › Customise shows or hides any row.
 
 A screen opened from another (History and Log from Downloads, a picture search, the definition editor, a rule being
 edited) has a **Back** arrow at the start of its toolbar, and the sidebar keeps the

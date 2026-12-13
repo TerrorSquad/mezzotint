@@ -48,6 +48,8 @@ pub fn place(app: &MezzotintApp, cx: &App) -> Place {
     on(app.collection_picker.is_some(), "collection-picker");
     on(app.collection_naming.is_some(), "collection-naming");
     on(app.tag_group_naming.is_some(), "tag-group-naming");
+    on(app.sign_in_help.is_some(), "sign-in-help");
+    on(app.recovery.is_some(), "recovery-check");
     on(app.tour.is_some(), "tour");
     on(app.hidden, "cover");
     let mut selection = Vec::new();

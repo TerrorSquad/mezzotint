@@ -35,8 +35,9 @@ In a text field it pastes into the field.
 
 **Go back**, Alt+Left or Ctrl+[ (Cmd+[ on a Mac), steps back to the screen you were on before, and **Go forward**,
 Alt+Right or Ctrl+] (Cmd+] on a Mac), steps forward again, as a browser does: a gallery comes back at the picture you
-were on. In the viewer Go back closes it first. In a text field Alt+Left and Alt+Right stay the field's: on a Mac they
-move its cursor by a word, and elsewhere they do nothing there. Esc goes up a level, not back.
+were on. In the viewer Go back closes it first. In a text field all four keys stay the field's: on a Mac Alt+Left and
+Alt+Right move its cursor by a word, and elsewhere they do nothing there; Ctrl+[ and Ctrl+] (Cmd on a Mac) move lines in
+and out in the definition editor and do nothing in other fields. Esc goes up a level, not back.
 
 ## Without a mouse
 

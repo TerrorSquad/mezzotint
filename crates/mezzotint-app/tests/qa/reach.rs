@@ -104,7 +104,8 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
     ),
     (
         "downloads.sign_in_help",
-        "Set up sign-in… is drawn on a failed download's row that needs a sign-in; the fixture has no download \
+        "Set up sign-in…'s button is drawn only on a failed download's row that needs a sign-in, and the fixture \
+         has no download; its handler is on Downloads whatever the rows, so the palette offers it there \
          (sign_in_help.rs)",
     ),
     (
@@ -907,18 +908,9 @@ fn everything_in_palette(cx: &mut TestAppContext) {
         );
     }
     let dir = tempfile::tempdir().unwrap();
+    // `open_world` draws Linux's ☰ menu whatever the system (`QaKnobs::menu_button`): `app.menu` is in the palette
+    // where it is handled; on macOS there is no handler and the menu bar holds its commands
     let mut w = open_world(cx, dir.path(), None);
-    // Linux's ☰ menu whatever the system (`QaKnobs::menu_button`): `app.menu` is in the palette where it is handled;
-    // on macOS there is no handler and the menu bar holds its commands
-    w.cx.update(|_, cx| {
-        let mut knobs = cx
-            .try_global::<mezzotint_app::thumbs::QaKnobs>()
-            .cloned()
-            .unwrap_or_default();
-        knobs.menu_button = Some(true);
-        cx.set_global(knobs);
-    });
-    frames(w.cx);
     let routes = routes();
     let mut available: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
     for name in wanted() {

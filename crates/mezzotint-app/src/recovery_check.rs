@@ -28,7 +28,10 @@ pub const AFTER_CONVERSION_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 /// **Dismiss** asks again in 30 days.
 pub const AFTER_DISMISS_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 
+/// The banner for a library with a passphrase.
 pub const BANNER: &str = "Make sure your recovery key is saved: it's the only way in if you forget the passphrase.";
+/// The banner for a library opened by its recovery key alone (no passphrase to forget).
+pub const BANNER_NO_PASSPHRASE: &str = "Make sure your recovery key is saved: it's the only way back in.";
 pub const TRY_LABEL: &str = "Try the recovery key…";
 pub const TITLE: &str = "Try the recovery key";
 pub const PLACEHOLDER: &str = "Recovery key or passphrase";
@@ -280,8 +283,10 @@ impl Render for RecoveryDialog {
     }
 }
 
-/// The Galleries banner while the check is due: the sentence, **Try the recovery key…** and **Dismiss**.
-pub fn banner(cx: &mut Context<MezzotintApp>) -> AnyElement {
+/// The Galleries banner while the check is due: the sentence (naming the passphrase only for a library that has one),
+/// **Try the recovery key…** and **Dismiss**.
+pub fn banner(passphrase: bool, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let words = if passphrase { BANNER } else { BANNER_NO_PASSPHRASE };
     let theme = cx.theme();
     div()
         .id("recovery-banner")
@@ -295,7 +300,7 @@ pub fn banner(cx: &mut Context<MezzotintApp>) -> AnyElement {
         .border_b_1()
         .border_color(theme.border)
         .child(Icon::from(gpui_kit::assets::IconName::Info).text_color(theme.muted_foreground))
-        .child(div().flex_1().child(chrome::text(BANNER)))
+        .child(div().flex_1().child(chrome::text(words)))
         .child(
             chrome::button("recovery-banner-try", crate::qa::Kind::Button)
                 .label(TRY_LABEL)
