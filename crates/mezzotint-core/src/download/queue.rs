@@ -3515,14 +3515,15 @@ impl Inner {
 
     /// Queues the subscription's held galleries, then `fresh`, until `limit` are queued new (all with `None`), and
     /// publishes the queued ones as found; their count. `held` is never taken out while `add_one` runs (without the
-    /// subscriptions' lock): the write-back only drops what was tried and adds what wasn't, so a check or a Fetch the
-    /// rest meanwhile loses nothing (`watch::held_after`). One a shutdown took back stays held.
+    /// subscriptions' lock): the write-back drops what was tried and adds only `fresh` ones untried, so a check or a
+    /// Fetch the rest meanwhile loses nothing and gets nothing it queued back (`watch::held_after`). One a shutdown
+    /// took back stays held.
     fn queue_from(self: &Arc<Self>, sid: &str, fresh: Vec<String>, limit: Option<usize>) -> u32 {
         let held = lock(&self.subs)
             .iter()
             .find(|s| s.id == sid)
             .map_or_else(Vec::new, |s| s.held.clone());
-        let all = watch::candidates(&held, fresh);
+        let all = watch::candidates(&held, fresh.clone());
         let (mut queued, mut done) = (Vec::new(), HashSet::new());
         for u in &all {
             if limit.is_some_and(|l| queued.len() >= l) {
@@ -3541,7 +3542,7 @@ impl Inner {
             }
         }
         if let Some(s) = lock(&self.subs).iter_mut().find(|s| s.id == sid) {
-            s.held = watch::held_after(&s.held, all, &done);
+            s.held = watch::held_after(&s.held, &held, fresh, &done);
         }
         let n = u32::try_from(queued.len()).unwrap_or(u32::MAX);
         if !queued.is_empty() {

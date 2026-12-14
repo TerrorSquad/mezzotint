@@ -142,14 +142,21 @@ pub fn candidates(held: &[String], fresh: Vec<String>) -> Vec<String> {
 }
 
 /// A subscription's `held` after a round of queueing: what it holds now (a check or a Fetch the rest meanwhile may
-/// have changed it), then what the round had and didn't try, less everything it tried (`done`), each once.
+/// have changed it), then the round's `fresh` galleries not in the `held` it started from (`had`), less everything it
+/// tried (`done`), each once. An untried gallery of `had` that still waits is in `now`; one gone from `now` was
+/// queued meanwhile and isn't put back.
 #[must_use]
 pub fn held_after<S: std::hash::BuildHasher>(
     now: &[String],
-    had: Vec<String>,
+    had: &[String],
+    fresh: Vec<String>,
     done: &HashSet<String, S>,
 ) -> Vec<String> {
-    candidates(now, had).into_iter().filter(|u| !done.contains(u)).collect()
+    let fresh = fresh.into_iter().filter(|u| !had.contains(u)).collect();
+    candidates(now, fresh)
+        .into_iter()
+        .filter(|u| !done.contains(u))
+        .collect()
 }
 
 /// When to check next after `after`: the interval (at least `MIN_HOURS`) doubled per failure in a row (up to 5),
@@ -516,12 +523,25 @@ mod tests {
     #[test]
     fn held_merged_meanwhile_survives() {
         let v = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
-        // a Fetch the rest took a and b; meanwhile a check held c and d (a already queued by it)
-        let done: HashSet<String> = v(&["a", "b"]).into_iter().collect();
-        assert_eq!(held_after(&v(&["b", "c", "d"]), v(&["a", "b"]), &done), v(&["c", "d"]));
-        // a check's untried rest is added after what is there; a shutdown's untried one (not done) stays
-        let done: HashSet<String> = v(&["x"]).into_iter().collect();
-        assert_eq!(held_after(&v(&["h"]), v(&["h", "x", "y"]), &done), v(&["h", "y"]));
+        let set = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<HashSet<_>>();
+        // order A: a check started from held [a, b], found [c, d, e], queued a and c, and wrote back first
+        let after_check = held_after(&v(&["a", "b"]), &v(&["a", "b"]), v(&["c", "d", "e"]), &set(&["a", "c"]));
+        assert_eq!(after_check, v(&["b", "d", "e"]));
+        // then a Fetch the rest that started from [a, b] and tried both writes back: the check's d and e survive
+        assert_eq!(
+            held_after(&after_check, &v(&["a", "b"]), Vec::new(), &set(&["a", "b"])),
+            v(&["d", "e"])
+        );
+        // order B: the Fetch the rest writes back first (held empty), then the check: b, which the Fetch queued and
+        // the check never tried, isn't put back; only its own untried fresh ones are held
+        let after_fetch = held_after(&v(&["a", "b"]), &v(&["a", "b"]), Vec::new(), &set(&["a", "b"]));
+        assert_eq!(after_fetch, Vec::<String>::new());
+        assert_eq!(
+            held_after(&after_fetch, &v(&["a", "b"]), v(&["c", "d", "e"]), &set(&["a", "c"])),
+            v(&["d", "e"])
+        );
+        // a shutdown's refusal (tried, not done) stays
+        assert_eq!(held_after(&v(&["h"]), &v(&["h"]), v(&["x"]), &set(&[])), v(&["h", "x"]));
     }
 
     #[test]
