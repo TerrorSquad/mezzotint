@@ -60,13 +60,13 @@ sed -i 's#https://mezzotint.goranninkovic.com/#https://example.org/#g' site/*.ht
 
 ## Screenshots
 
-`tools/shots.sh` (`mise run shots`) takes them from the demo library (public-domain artworks, see
+`tools/shots.sh` (`mise run shots`; on a Mac `tools/smoke/linux.sh shots`, in a Linux container) takes them from the demo library (public-domain artworks, see
 `docs/screenshots/CREDITS.md`) and writes these files, keeping the names.
 
 | Screen | Files | Used for |
 |---|---|---|
 | Galleries grid | `img/galleries-{light,dark}.webp`, `img/galleries-{light,dark}@2x.webp` | hero (cropped at the bottom with a fade); guide: getting-started |
-| A gallery's pictures | `img/gallery-{light,dark}[@2x].webp` | Browse |
+| Home | `img/home-{light,dark}[@2x].webp` | Browse; guide: home |
 | Viewer | `img/viewer-{light,dark}[@2x].webp` | View and play slideshows; guide: viewer |
 | Downloads | `img/downloads-{light,dark}[@2x].webp` | Download and watch; guide: downloading |
 | Find galleries | `img/find-{light,dark}[@2x].webp` | Find a page's galleries; guide: find-galleries |
@@ -75,7 +75,7 @@ sed -i 's#https://mezzotint.goranninkovic.com/#https://example.org/#g' site/*.ht
 | Library overview | `img/overview-{light,dark}[@2x].webp` | See where your library came from; guide: library-overview |
 | Collages | `img/collages-{light,dark}[@2x].webp` | Make collages; guide: collages |
 | Settings › Security | `img/security-{light,dark}[@2x].webp` | Keep it private |
-| Slideshow, Settings | `img/slideshow-…`, `img/settings-…` | made, not on the landing page now |
+| A gallery's pictures, Slideshow, Settings | `img/gallery-…`, `img/slideshow-…`, `img/settings-…` | made, not on the landing page now |
 
 - Size: the 1x file is 1280x875 and the `@2x` file 2560x1750 (the window at 1280x875, shot at scale 2). Another
   aspect ratio works too: then update the `width`/`height` attributes on that `<img>`.

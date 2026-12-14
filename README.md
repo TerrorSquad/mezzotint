@@ -93,6 +93,8 @@ and building from source: [docs/install.md](docs/install.md).
   or one picture repeated) in a new gallery beside it; **Make again** draws a new set from the same recipe.
 - **Upscale…** adds a copy of a picture two or four times as big, made on your computer.
 
+  ![Home: shelves of covers, the gallery last looked at under Continue and the rest under New since you last looked](docs/screenshots/home.png)
+
   ![A gallery in justified rows: Hokusai's prints packed edge to edge](docs/screenshots/layouts.png)
 
 ### Organise and find

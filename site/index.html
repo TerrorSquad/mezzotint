@@ -83,7 +83,7 @@
                 srcset="img/galleries-light.webp 1x, img/galleries-light@2x.webp 2x"
                 width="1280"
                 height="875"
-                alt="The Galleries screen: a sidebar with Galleries, Starred and Downloads, and a grid of gallery covers with picture counts, sizes and dates."
+                alt="The Galleries screen: a sidebar with Galleries, Home, Starred and Downloads, and a grid of gallery covers with picture counts, sizes and dates."
                 fetchpriority="high"
               />
             </picture>
@@ -144,20 +144,20 @@
           <article class="task" id="browse" aria-labelledby="browse-title">
             <div class="task-text">
               <h3 id="browse-title">Browse a big library</h3>
-              <p>Grids stay smooth past 50,000 pictures: only the rows you see are built, and thumbnails decode off the main thread, nearest first.</p>
-              <p>Sort, star, and show only the starred.</p>
-              <ul class="learn"><li><a href="guide/getting-started.html">Getting started<span class="vh"> in the guide</span></a></li></ul>
+              <p>Home shows what to look at next: where you left off, what&rsquo;s new since you last looked, the starred, and a surprise.</p>
+              <p>Grids stay smooth past 50,000 pictures. Go back and forward through the screens you visited, as in a browser.</p>
+              <ul class="learn"><li><a href="guide/home.html">Home<span class="vh"> in the guide</span></a></li> <li><a href="guide/getting-started.html">Getting started<span class="vh"> in the guide</span></a></li></ul>
             </div>
             <figure class="frame">
               <picture>
-                <source srcset="img/gallery-dark.webp 1x, img/gallery-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
+                <source srcset="img/home-dark.webp 1x, img/home-dark@2x.webp 2x" data-dark media="(prefers-color-scheme: dark)" />
                 <img
-                  src="img/gallery-light.webp"
-                  srcset="img/gallery-light.webp 1x, img/gallery-light@2x.webp 2x"
+                  src="img/home-light.webp"
+                  srcset="img/home-light.webp 1x, img/home-light@2x.webp 2x"
                   width="1280"
                   height="875"
                   loading="lazy"
-                  alt="A gallery of 20 Hokusai prints in a grid, a few of them starred, with its search, Filter, Play, the sort and View in the toolbar."
+                  alt="Home: Hokusai prints under Continue, three galleries under New since you last looked with Show all, and Recently added below."
                 />
               </picture>
             </figure>
@@ -189,7 +189,7 @@
             <div class="task-text">
               <h3 id="download-title">Download and watch</h3>
               <p>Paste addresses: each is a job you can stop, resume and retry, even after a restart. Full size only, never a thumbnail in place of a picture.</p>
-              <p>Watch a gallery or a listing, checked every 6 hours to once a week while the app is open.</p>
+              <p>A failed one says why in plain words, with the one button that helps, such as Set up sign-in&hellip;. Watch a gallery or a listing, checked every 6 hours to once a week.</p>
               <ul class="learn"><li><a href="guide/downloading.html">Downloading<span class="vh"> in the guide</span></a></li> <li><a href="guide/watching.html">Watching<span class="vh"> in the guide</span></a></li></ul>
             </div>
             <figure class="frame">
@@ -321,7 +321,7 @@
             <div class="task-text">
               <h3 id="private-title">Keep it private</h3>
               <p>Encrypt a plain library in place: everything on disk stays sealed (AES-256-GCM, SQLCipher), opened with a passphrase.</p>
-              <p>It locks after idle minutes or when the computer sleeps. Hidden galleries, Safe mode and a panic key keep it out of sight.</p>
+              <p>It locks after idle minutes or when the computer sleeps, and checks now and then that your saved recovery key still opens it. Hidden galleries, Safe mode and a panic key keep it out of sight.</p>
               <ul class="learn"><li><a href="guide/encryption.html">Encryption<span class="vh"> in the guide</span></a></li> <li><a href="guide/privacy.html">Privacy<span class="vh"> in the guide</span></a></li></ul>
             </div>
             <figure class="frame">
@@ -342,6 +342,7 @@
           <div class="more" id="more">
             <h3 class="more-title">And more</h3>
             <ul class="compact">
+              <li><h4><a href="guide/import-export.html">Drop it in</a></h4><p>Drop folders or pictures on the window to bring them in; paste a picture or a list of addresses.</p></li>
               <li><h4><a href="guide/sign-ins.html">Sign-ins from your browser</a></h4><p>Import a cookies.txt your browser exports; Mezzotint never signs in itself.</p></li>
               <li><h4><a href="guide/downloading.html">Polite to sites</a></h4><p>One page at a time per site, with gaps; follows robots.txt, Crawl-delay and Retry-After.</p></li>
               <li><h4><a href="guide/downloading.html">Send to Mezzotint</a></h4><p>A bookmarklet hands over the page you&rsquo;re on; nothing is requested until you choose Download.</p></li>
@@ -353,6 +354,7 @@
               <li><h4><a href="guide/search-by-look.html">Upscale</a></h4><p>A copy two or four times as big, made on your computer on several threads; models fetched only when you ask.</p></li>
               <li><h4><a href="guide/viewer.html">Know your pictures</a></h4><p>Camera, exposure, AI generation settings and a histogram; GPS only when you ask.</p></li>
               <li><h4><a href="guide/viewer.html">More ways to read</a></h4><p>Spreads, a vertical strip, animated GIF, WebP and APNG, JPEG XL, Ken Burns slideshows.</p></li>
+              <li><h4><a href="guide/viewer.html">A viewer set your way</a></h4><p>Open at fit or actual size, keep a zoom on the next picture, move on after a star or rating.</p></li>
               <li><h4><a href="guide/appearance.html">Make it yours</a></h4><p>Light, dark or system, ten accents, text size, density, fonts, themes (Zed&rsquo;s too), any key; no OK button.</p></li>
               <li><h4><a href="guide/keyboard.html">Help where you are</a></h4><p>F1 opens the guide; tours with Show me, a command palette, and undo for what you change.</p></li>
               <li><h4><a href="guide/plugins.html">Plugins and rules</a></h4><p>Sandboxed plugins add sites, formats, importers and exporters, each permission yours to grant; rules sort arrivals.</p></li>
