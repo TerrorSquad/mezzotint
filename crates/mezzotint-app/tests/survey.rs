@@ -517,3 +517,48 @@ fn blur_turned_on_after_decode_hides_it(cx: &mut TestAppContext) {
         "the first decode let go too"
     );
 }
+
+/// The survey is an overlay: the grid's own actions under it wait (Select, Starred only).
+#[gpui_kit::test]
+fn grid_actions_wait_under_the_survey(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _) = open(cx, d.path(), 3, None, false);
+    pick(cx, &[0, 1]);
+    let _ = compare(&view, cx);
+    let only = grid(&view, cx).read_with(cx, |g, _| g.starred_only());
+    for id in ["pictures.starred_only", "pictures.select"] {
+        let ran = cx.update(|window, cx| {
+            window.render_frame(cx);
+            actions::run(id, window, cx)
+        });
+        frames(cx);
+        assert!(!ran, "{id} isn't offered over the survey");
+    }
+    assert_eq!(grid(&view, cx).read_with(cx, |g, _| g.starred_only()), only);
+    assert!(view.read_with(cx, |a, _| a.survey.is_some()), "still up");
+}
+
+/// **Move the others to the Trash** with one of them gone from the library meanwhile: the rest go, that one is left
+/// out rather than failing the edit.
+#[gpui_kit::test]
+fn trash_others_leaves_out_a_picture_gone(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data) = open(cx, d.path(), 3, None, false);
+    let all = shown(&view, cx);
+    pick(cx, &[0, 1, 2]);
+    let _ = compare(&view, cx);
+    keys(cx, "1");
+    keys(cx, "3");
+    // the first goes to the Trash elsewhere while the survey is up
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    lib.apply(&mezzotint_core::edits::Edit::SetAside(vec![all[0].clone()]), 0)
+        .unwrap();
+    let aside = |f: &str| data.join("images/alpha").join(format!("{f}.deleted")).is_file();
+    click(cx, "survey-trash-others");
+    cx.run_until_parked();
+    frames(cx);
+    assert!(aside(&all[2].1), "the other went");
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0), "one undo step");
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some("Moved 1 picture to the Trash"));
+}

@@ -45,7 +45,9 @@ path, a new stored library file or a new way to write: every choice still lands 
   addresses never drawn, only their count), and later checks take from `held` first. **Fetch the rest** on the
   Watching row queues every held gallery on the owner's click. A gallery watch keeps **Ask first** as its cap.
   `held` has no cap of its own, on purpose: it holds only addresses already listed, and whatever it holds is queued
-  through the ordinary lanes, gaps and limits, 20 a check or all at once on **Fetch the rest**.
+  through the ordinary lanes, gaps and limits, 20 a check or all at once on **Fetch the rest**. `held` isn't carried
+  in the rebuild file: after a rebuild the listing's first check is a baseline again, so galleries held then are
+  not queued (the owner can download them from Find).
 - **Watching says what happens.** One summary line under Watching: how many are watched, found something this week,
   paused, waiting on a site's check and have more waiting, each part only when it isn't zero.
 

@@ -2260,8 +2260,12 @@ impl MezzotintApp {
 
     /// An import ended: its undo sets the new galleries aside (the originals of a Move stay removed: the toast says
     /// so), the grid lists them, and the toast says what it made.
+    /// A pass with a mark stays where it is (the grid and the toast catch up under it): a background import ending
+    /// never drops what the owner decided.
     fn imported(&mut self, made: Vec<String>, text: String, cx: &mut Context<Self>) {
-        self.go_unheld(Screen::Galleries, cx);
+        if !self.pass_marked(cx) {
+            self.go_unheld(Screen::Galleries, cx);
+        }
         self.galleries_added("Import", made, text, cx);
     }
 
@@ -3384,8 +3388,8 @@ impl MezzotintApp {
                 if let Some(grid) = &app.pictures {
                     grid.update(cx, |g, cx| g.set_picks(&keep, cx));
                 }
-                if let Some(edit) = trash {
-                    app.apply_edit(edit, cx);
+                if let Some(trash) = trash {
+                    app.trash_still_listed(trash, cx);
                 }
                 // the grid has the keyboard again
                 app.refocus = true;
@@ -3396,6 +3400,68 @@ impl MezzotintApp {
         focus.focus(window, cx);
         self.survey = Some(survey);
         cx.notify();
+    }
+
+    /// The pictures listed now in `galleries` (off the UI thread), handed to `then` unless the library changed
+    /// meanwhile (a lock, a close). A gallery that won't list lists nothing.
+    fn with_listed(
+        &mut self,
+        galleries: std::collections::BTreeSet<String>,
+        then: impl FnOnce(&mut Self, &std::collections::HashSet<(String, String)>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(lib) = self.library.clone() else { return };
+        let generation = self.generation;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let listed = cx
+                .background_spawn(async move {
+                    let mut listed = std::collections::HashSet::new();
+                    for g in galleries {
+                        for p in lib.pictures(&g).unwrap_or_default() {
+                            listed.insert((g.clone(), p.file));
+                        }
+                    }
+                    listed
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation == generation && app.library.is_some() {
+                    then(app, &listed, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// **Apply** on a pass's card: its marks as one batch, those on a picture that left the library meanwhile left
+    /// out, so the rest isn't refused with it.
+    fn apply_pass(&mut self, mut pass: Pass, cx: &mut Context<Self>) {
+        let galleries = pass.marked_galleries();
+        self.with_listed(
+            galleries,
+            move |app, listed, cx| {
+                pass.retain_listed(|id| listed.contains(id));
+                if let Some(edit) = pass.edit() {
+                    app.apply_edit_as(pass.label(), edit, cx);
+                }
+            },
+            cx,
+        );
+    }
+
+    /// The survey's **Move the others to the Trash**: one set-aside of those still in the library.
+    fn trash_still_listed(&mut self, mut items: Vec<(String, String)>, cx: &mut Context<Self>) {
+        let galleries = items.iter().map(|(g, _)| g.clone()).collect();
+        self.with_listed(
+            galleries,
+            move |app, listed, cx| {
+                items.retain(|id| listed.contains(id));
+                if !items.is_empty() {
+                    app.apply_edit(Edit::SetAside(items), cx);
+                }
+            },
+            cx,
+        );
     }
 
     /// Lets the survey go, written nothing; its decodes and thumbnails leave the atlas on the next frame.
@@ -3479,6 +3545,8 @@ impl MezzotintApp {
     ) {
         let Some(lib) = self.library.clone() else { return };
         self.retire_viewer(cx);
+        // the viewer takes the screen: a survey up meanwhile goes, written nothing (the grid keeps its picks)
+        self.retire_survey(cx);
         // Shift+← → walk the galleries grid as it's shown now (never in a pass)
         let names = (from_gallery && pass.is_none())
             .then_some(self.galleries.as_ref())
@@ -3635,8 +3703,8 @@ impl MezzotintApp {
                 self.viewer_event(viewer, &ViewerEvent::Close(index), window, cx);
                 // the card's button had the keyboard: the grid has it again, so Undo is a key away
                 self.refocus = true;
-                if let Some((label, edit)) = done {
-                    self.apply_edit_as(label.clone(), edit.clone(), cx);
+                if let Some(pass) = done {
+                    self.apply_pass(pass.clone(), cx);
                 }
             }
             ViewerEvent::Fullscreen => {
@@ -5578,6 +5646,10 @@ impl MezzotintApp {
 
     /// Show me: goes to `place` and rings the control named `id` there, opening the collapsed section it is in.
     pub fn show(&mut self, place: Place, id: &'static str, cx: &mut Context<Self>) {
+        // a pass with a mark holds the move behind its card, and nothing rings meanwhile
+        if self.pass_holds(cx) {
+            return;
+        }
         // Settings shows one page at a time: the one holding the control first
         if place == Place::Settings {
             self.set_settings_category(settings::category_of(id), cx);
@@ -5724,6 +5796,11 @@ impl MezzotintApp {
             || self.starting_over
             || self.screen == Screen::Converting
         {
+            return;
+        }
+        // a pass with a mark asks first: a tour's steps would be held behind its card, and its end would drop the
+        // marks
+        if self.pass_holds(cx) {
             return;
         }
         let Some(tour) = crate::tours::tour(id) else { return };
@@ -6167,6 +6244,10 @@ impl MezzotintApp {
         let Some(f) = self.smart_folders.iter().flatten().find(|f| f.id == id).cloned() else {
             return;
         };
+        // a held move changes nothing else (no text left waiting for the grid)
+        if self.pass_holds(cx) {
+            return;
+        }
         match f.place {
             SmartPlace::Galleries => self.go(Screen::SmartFolder(f.id), cx),
             // already on its screen: the text goes back in the box (going there again would do nothing)
@@ -8996,7 +9077,10 @@ impl MezzotintApp {
                     grid.update(cx, GalleriesView::toggle_filter);
                 }))
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Search(_) if self.viewer.is_none() => {
+            // not over the viewer or the survey, which are overlays on a picture grid's screen
+            Screen::Gallery(_) | Screen::Starred | Screen::Search(_)
+                if self.viewer.is_none() && self.survey.is_none() =>
+            {
                 let Some(grid) = self.pictures.clone() else { return root };
                 let g = grid.read(cx);
                 if !g.search_shown() {
@@ -9323,6 +9407,7 @@ impl MezzotintApp {
             .when(
                 self.library.is_some()
                     && self.viewer.is_none()
+                    && self.survey.is_none()
                     && matches!(
                         self.screen,
                         Screen::Galleries
@@ -9442,8 +9527,10 @@ impl MezzotintApp {
                     picks.update(cx, |g, cx| g.start_selecting(window, cx));
                 }))
             }
+            // not over the viewer or the survey: the grid's picks and filters wait under them
             Screen::Gallery(_) | Screen::Starred | Screen::NewPictures | Screen::Play(_) | Screen::Search(_)
                 if self.viewer.is_none()
+                    && self.survey.is_none()
                     && let Some(grid) = &self.pictures =>
             {
                 // picking (and Starred only) when there are pictures to filter

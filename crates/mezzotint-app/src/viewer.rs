@@ -167,8 +167,8 @@ pub enum ViewerEvent {
     /// Something asked for can't happen now: the app says why in its toast.
     Refused(&'static str),
     /// A pass ended (**Apply**, **Forget the changes**, or **Apply** reading Close): the app lets the viewer go, then
-    /// applies the batch (its words and the edit) when there is one.
-    PassDone(Option<(String, Edit)>),
+    /// applies the pass's marks as one batch when there are any (a picture gone meanwhile left out).
+    PassDone(Option<Pass>),
 }
 
 /// **Add a blur** or **Remove a blur** waiting for the pointer: Add's box from where the press began to where the
@@ -409,14 +409,19 @@ impl EventEmitter<CopyAsk> for Viewer {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for Viewer {}
 
 impl Offers for Viewer {
-    /// One `PictureTags` edit at once, through the app's `apply_edit` (it undoes, with a toast).
+    /// One `PictureTags` edit at once, through the app's `apply_edit` (it undoes, with a toast). During a pass the
+    /// word joins the picture's mark instead, written only by **Apply** (a write now would be overwritten by it).
     fn accept(&mut self, word: &str, _: &mut Window, cx: &mut Context<Self>) {
         let Some((g, f, tags)) = self.facts_picture() else {
             return;
         };
         let new = mezzotint_core::organise::clean_tags(tags.iter().map(String::as_str).chain([word]));
         if new != tags {
-            cx.emit(EditRequest(Edit::PictureTags(vec![(g, f, new)])));
+            if let Some(pass) = &mut self.pass {
+                pass.set_tags(&(g, f), new);
+            } else {
+                cx.emit(EditRequest(Edit::PictureTags(vec![(g, f, new)])));
+            }
         }
         self.unoffer(word, cx);
     }
@@ -430,6 +435,9 @@ impl Offers for Viewer {
         self.unoffer(word, cx);
     }
 }
+
+/// The toast for a change a pass can't hold as a mark (a cover, an upscale): it would be written at once.
+pub const PASS_REFUSES: &str = "Finish going through first.";
 
 /// What hides a decode's faces before it is drawn (`face_blur::apply` for its picture), upright and shrunk.
 pub type Hide<'a> = &'a dyn Fn(&mut RgbaImage);
@@ -2262,7 +2270,7 @@ impl Viewer {
         let s = crate::suggest_view::current(cx)?;
         let (g, p) = &self.items[i];
         let picture = (g.clone(), p.file.clone());
-        let have = self.tags.get(&picture).cloned().unwrap_or_default();
+        let have = self.tags_shown(&picture).cloned().unwrap_or_default();
         let (lib, exec) = (self.lib.clone(), cx.background_executor().clone());
         Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let offer = cx
@@ -2278,13 +2286,22 @@ impl Viewer {
         }))
     }
 
-    /// The picture the details panel is about, with its tags now.
+    /// The picture the details panel is about, with its tags now (a pass's pending ones first).
     fn facts_picture(&self) -> Option<(String, String, Vec<String>)> {
         let f = self.facts.as_ref()?;
         let (g, p) = self.items.get(f.index)?;
         let key = (g.clone(), p.file.clone());
-        let tags = self.tags.get(&key).cloned().unwrap_or_default();
+        let tags = self.tags_shown(&key).cloned().unwrap_or_default();
         Some((key.0, key.1, tags))
+    }
+
+    /// A picture's tags as the viewer shows them: during a pass, the tags its mark would write, else the library's.
+    pub(crate) fn tags_shown(&self, key: &Id) -> Option<&Vec<String>> {
+        self.pass
+            .as_ref()
+            .and_then(|p| p.mark(key))
+            .and_then(|m| m.tags.as_ref())
+            .or_else(|| self.tags.get(key))
     }
 
     /// Takes `word` out of the offered row (accepted or dismissed).
@@ -2725,8 +2742,13 @@ impl Viewer {
         }
     }
 
-    /// The picture shown becomes its gallery's cover (`viewer.set_cover`).
+    /// The picture shown becomes its gallery's cover (`viewer.set_cover`). Not during a pass, which writes nothing
+    /// until **Apply**.
     pub fn set_cover(&mut self, cx: &mut Context<Self>) {
+        if self.pass.is_some() {
+            cx.emit(ViewerEvent::Refused(PASS_REFUSES));
+            return;
+        }
         if let Some((g, p)) = self.items.get(self.target()) {
             cx.emit(EditRequest(Edit::Cover(g.clone(), Some(p.file.clone()))));
         }
@@ -2933,8 +2955,13 @@ impl Viewer {
         )
     }
 
-    /// Asks the app for Upscale's dialog over the picture shown (`viewer.upscale`).
+    /// Asks the app for Upscale's dialog over the picture shown (`viewer.upscale`). Not during a pass, which writes
+    /// nothing until **Apply**.
     pub fn upscale(&mut self, cx: &mut Context<Self>) {
+        if self.pass.is_some() {
+            cx.emit(ViewerEvent::Refused(PASS_REFUSES));
+            return;
+        }
         if let Some(ask) = self.picture_ask() {
             cx.emit(crate::upscale_view::UpscaleAsk(ask));
         }
@@ -3306,7 +3333,7 @@ impl Viewer {
     /// **Apply** (reading **Close** when nothing changes): the app lets the viewer go and makes the changes as one.
     pub fn pass_apply(&mut self, cx: &mut Context<Self>) {
         let Some(pass) = &self.pass else { return };
-        let done = pass.edit().map(|e| (pass.label(), e));
+        let done = pass.any().then(|| pass.clone());
         cx.emit(ViewerEvent::PassDone(done));
     }
 
@@ -4414,7 +4441,7 @@ impl Viewer {
 
     fn details_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let (g, p) = &self.items[self.target()];
-        let tags = self.tags.get(&(g.clone(), p.file.clone())).map(|tags| {
+        let tags = self.tags_shown(&(g.clone(), p.file.clone())).map(|tags| {
             let chips = crate::tag_groups_settings::sorted(tags, cx)
                 .into_iter()
                 .enumerate()

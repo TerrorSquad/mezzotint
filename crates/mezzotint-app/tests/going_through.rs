@@ -676,3 +676,198 @@ fn enter_on_the_card_applies(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.viewer.is_none()), "applied and closed");
     assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0));
 }
+
+/// A Suggested word accepted in the details panel during a pass joins the picture's mark: nothing is written until
+/// **Apply** (a write at once would be overwritten by it), and the panel shows the pending tags.
+#[gpui_kit::test]
+fn accept_suggestion_folds_into_the_pass(cx: &mut TestAppContext) {
+    use mezzotint_app::suggest_view::Offers as _;
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, folder) = open(cx, d.path(), 2, None);
+    let all = shown(&view, cx);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "i");
+    v.update_in(cx, |v, window, cx| v.accept("sky", window, cx));
+    frames(cx);
+    assert_eq!(mark(&v, 0, cx).unwrap().tags, Some(vec!["sky".to_string()]));
+    let painted = cx.update(|window, _| {
+        gpui_kit::base::test_support::texts(window)
+            .iter()
+            .map(|t| t.text().to_string())
+            .collect::<Vec<_>>()
+    });
+    assert!(
+        painted.iter().any(|t| t == "sky"),
+        "the details panel shows the pending tag: {painted:?}"
+    );
+    // a second word joins the first, not the library's tags
+    v.update_in(cx, |v, window, cx| v.accept("sea", window, cx));
+    frames(cx);
+    assert_eq!(
+        mark(&v, 0, cx).unwrap().tags,
+        Some(vec!["sky".to_string(), "sea".to_string()])
+    );
+    cx.run_until_parked();
+    assert_eq!(library_bytes(&data), before, "nothing written before Apply");
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (0, 0));
+    click(cx, "pass-done");
+    click(cx, "pass-apply");
+    cx.run_until_parked();
+    frames(cx);
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    let mut tags = lib.picture_tags(&folder).unwrap().remove(&all[0]).unwrap();
+    tags.sort();
+    assert_eq!(tags, ["sea", "sky"]);
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0), "one undo step");
+}
+
+/// A tour asked for during a pass with a mark: the card first, no tour (its steps would be held and its end would
+/// drop the marks).
+#[gpui_kit::test]
+fn tour_waits_for_a_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 3, None);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    view.update_in(cx, |a, window, cx| a.start_tour("first-look", window, cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.tour.is_none()), "no tour");
+    assert!(v.read_with(cx, |v, _| v.pass_card), "the card is up");
+    assert!(mark(&v, 0, cx).unwrap().trash, "the mark is kept");
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Gallery(folder));
+}
+
+/// A background import ending during a pass with a mark leaves the pass where it is: the toast says so, the screen
+/// stays.
+#[gpui_kit::test]
+fn import_end_keeps_a_marked_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 3, None);
+    // the Import screen's view, made as it is when the owner opens it
+    view.update(cx, |a, cx| a.go(Screen::Import, cx));
+    frames(cx);
+    let import = view.read_with(cx, |a, _| a.import.clone()).expect("the Import screen");
+    view.update(cx, |a, cx| a.go(Screen::Gallery(folder.clone()), cx));
+    frames(cx);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    import.update(cx, |_, cx| {
+        cx.emit(mezzotint_app::import_view::Imported {
+            made: Vec::new(),
+            text: "Made 0 galleries.".into(),
+        });
+    });
+    frames(cx);
+    assert!(has_pass(&view, cx), "the pass stays");
+    assert!(mark(&v, 0, cx).unwrap().trash);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Gallery(folder));
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some("Made 0 galleries."));
+}
+
+/// Set as cover and Upscale would write at once: during a pass they're refused with a toast.
+#[gpui_kit::test]
+fn cover_and_upscale_wait_for_the_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    for f in [Viewer::set_cover, Viewer::upscale] {
+        view.update(cx, |a, _| a.toast = None);
+        v.update(cx, f);
+        cx.run_until_parked();
+        frames(cx);
+        let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+        assert_eq!(toast.as_deref(), Some(mezzotint_app::viewer::PASS_REFUSES));
+    }
+    assert!(has_pass(&view, cx));
+    assert_eq!(library_bytes(&data), before, "nothing written");
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (0, 0));
+}
+
+/// Apply with a marked picture that left the library meanwhile: the rest is made, that one left out.
+#[gpui_kit::test]
+fn apply_leaves_out_a_picture_gone(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 3, None);
+    let all = shown(&view, cx);
+    let v = go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "p");
+    keys(cx, "3");
+    // the second picture goes to the Trash elsewhere (another window's edit, a rule) while the pass is up
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    lib.apply(&Edit::SetAside(vec![(folder.clone(), all[1].clone())]), 0)
+        .unwrap();
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+    click(cx, "pass-apply");
+    cx.run_until_parked();
+    frames(cx);
+    let starred: Vec<String> = lib
+        .pictures(&folder)
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.starred)
+        .map(|p| p.file)
+        .collect();
+    assert_eq!(starred, [all[0].clone()], "the rest was made");
+    assert_eq!(lib.picture_ratings().unwrap().get(&all[2]), Some(&3));
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0));
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some("Changed 2 pictures you went through"));
+}
+
+/// A held move changes nothing else: a Starred smart folder leaves no text waiting for the grid, and Show me rings
+/// nothing.
+#[gpui_kit::test]
+fn held_moves_change_nothing_else(cx: &mut TestAppContext) {
+    use mezzotint_core::smart::{Match, Place, SmartFolder};
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 3, None);
+    view.update(cx, |a, _| {
+        a.smart_folders = Some(vec![SmartFolder {
+            id: "abcdefgh".into(),
+            name: "Sky".into(),
+            matches: Match::All,
+            query: "tag:sky".into(),
+            place: Place::Starred,
+        }]);
+    });
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    view.update(cx, |a, cx| a.open_smart("abcdefgh", cx));
+    frames(cx);
+    assert!(v.read_with(cx, |v, _| v.pass_card), "the card is up");
+    view.update(cx, |a, cx| {
+        a.show(mezzotint_app::showme::Place::Galleries, "no-such-control", cx);
+    });
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.ring.is_none()), "nothing rings");
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Gallery(folder));
+    click(cx, "pass-forget");
+    view.update(cx, |a, cx| a.go(Screen::Starred, cx));
+    frames(cx);
+    let grid = view.read_with(cx, |a, _| a.pictures.clone()).unwrap();
+    assert_eq!(
+        grid.read_with(cx, |g, cx| g.search.read(cx).value().to_string()),
+        "",
+        "no text left waiting for Starred"
+    );
+}
+
+/// The card's count and **Keep going** follow what was shown, not the furthest: End skips the ones between.
+#[gpui_kit::test]
+fn card_counts_what_was_shown(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 5, None);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    keys(cx, "end");
+    assert_eq!(index(&v, cx), 4);
+    click(cx, "pass-done");
+    let seen = v.read_with(cx, |v, _| v.pass.as_ref().unwrap().seen());
+    assert_eq!(seen, 3, "the first two and the last");
+    click(cx, "pass-keep-going");
+    assert_eq!(index(&v, cx), 2, "the first one skipped");
+}

@@ -37,35 +37,45 @@ pub struct Summary {
 pub struct Pass {
     pub order: Vec<Id>,
     marks: HashMap<Id, Mark>,
-    /// The furthest index shown so far.
-    pub shown: usize,
+    /// Which indexes were shown so far: End or a strip click skips ahead without showing those between.
+    shown: Vec<bool>,
 }
 
 impl Pass {
     #[must_use]
     pub fn new(order: Vec<Id>) -> Self {
+        let mut shown = vec![false; order.len()];
+        // the first always shows
+        if let Some(first) = shown.first_mut() {
+            *first = true;
+        }
         Pass {
             order,
             marks: HashMap::new(),
-            shown: 0,
+            shown,
         }
     }
 
-    /// Index `i` was shown: the furthest one moves on.
+    /// Index `i` was shown.
     pub fn saw(&mut self, i: usize) {
-        self.shown = self.shown.max(i.min(self.order.len().saturating_sub(1)));
+        if let Some(s) = self.shown.get_mut(i) {
+            *s = true;
+        }
     }
 
-    /// How many pictures were shown (the first always is).
+    /// How many pictures were shown.
     #[must_use]
     pub fn seen(&self) -> usize {
-        if self.order.is_empty() { 0 } else { self.shown + 1 }
+        self.shown.iter().filter(|s| **s).count()
     }
 
     /// **Keep going**: the first picture not shown yet, else the last.
     #[must_use]
     pub fn resume_at(&self) -> usize {
-        (self.shown + 1).min(self.order.len().saturating_sub(1))
+        self.shown
+            .iter()
+            .position(|s| !s)
+            .unwrap_or(self.order.len().saturating_sub(1))
     }
 
     /// Changes the mark of `id`; a mark left empty is dropped.
@@ -111,6 +121,18 @@ impl Pass {
     #[must_use]
     pub fn any(&self) -> bool {
         !self.marks.is_empty()
+    }
+
+    /// The galleries the marks are in.
+    #[must_use]
+    pub fn marked_galleries(&self) -> std::collections::BTreeSet<String> {
+        self.marks.keys().map(|(g, _)| g.clone()).collect()
+    }
+
+    /// Drops the marks on pictures `listed` says are gone (one that left the library meanwhile): **Apply** changes
+    /// the rest rather than failing whole.
+    pub fn retain_listed(&mut self, listed: impl Fn(&Id) -> bool) {
+        self.marks.retain(|id, _| listed(id));
     }
 
     /// The marks in the pass's order.
@@ -305,11 +327,44 @@ mod tests {
         );
         assert_eq!(Summary::default().lines(), Vec::<String>::new());
         assert_eq!(super::card_title(1, 1), "You went through 1 of 1 picture");
-        p.saw(4);
-        p.saw(2);
-        assert_eq!((p.seen(), p.resume_at()), (5, 5));
+        for i in 0..6 {
+            p.saw(i);
+        }
         p.saw(9);
         assert_eq!((p.seen(), p.resume_at()), (6, 5), "all shown: the last");
+    }
+
+    #[test]
+    fn seen_counts_only_what_showed() {
+        let mut p = pass(10);
+        assert_eq!((p.seen(), p.resume_at()), (1, 1), "the first shows at the start");
+        p.saw(1);
+        p.saw(2);
+        // End, then a strip click back: the pictures skipped weren't seen
+        p.saw(9);
+        p.saw(5);
+        assert_eq!(p.seen(), 5);
+        assert_eq!(p.resume_at(), 3, "Keep going: the first one skipped");
+        assert_eq!(
+            super::card_title(p.seen(), p.order.len()),
+            "You went through 5 of 10 pictures"
+        );
+        assert_eq!(Pass::new(Vec::new()).seen(), 0);
+    }
+
+    #[test]
+    fn retain_listed_drops_the_gone() {
+        let mut p = pass(3);
+        p.set_star(&id("0.png"), true, false);
+        p.toggle_trash(&id("1.png"));
+        p.set_rating(&id("2.png"), 3, 0);
+        assert_eq!(p.marked_galleries().into_iter().collect::<Vec<_>>(), ["g"]);
+        p.retain_listed(|i| i.1 != "1.png");
+        assert_eq!(p.summary().changed, 2);
+        assert_eq!(p.summary().trash, 0);
+        assert_eq!(p.label(), "Changed 2 pictures you went through");
+        p.retain_listed(|_| false);
+        assert_eq!(p.edit(), None, "nothing left: nothing to apply");
     }
 
     #[test]

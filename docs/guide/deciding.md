@@ -45,8 +45,9 @@ Once you have decided something, going elsewhere (Go back, a screen's key, the s
 first, so nothing you decided is lost by a move.
 
 **Apply** is one change: **Undo** (Ctrl+Z, or the notice's **Undo**) takes all of it back, pictures from the Trash
-included. Locking, quitting or the panic key forgets a pass with nothing changed; quick-hide keeps it under the cover
-until you come back.
+included. A pass also ends without asking, with nothing changed: when you lock, quit or close the window, at the
+panic key, when the view narrows (hiding galleries again, Safe mode), and when the gallery on screen goes to the Trash.
+Quick-hide keeps it under the cover until you come back.
 
 ## Compare a few pictures
 

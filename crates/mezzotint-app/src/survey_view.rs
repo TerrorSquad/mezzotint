@@ -20,7 +20,6 @@ use gpui_kit::{
     RenderImage, ScrollEvent, SharedString, Styled as _, StyledImage as _, Subscription, TestSupportExt as _,
     WeakEntity, Window, canvas, div, img, point, px, rems,
 };
-use mezzotint_core::edits::Edit;
 use mezzotint_core::library::OpenLibrary;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -46,7 +45,8 @@ const GAP: f32 = 8.0;
 /// The survey closed: the pictures still in it (the grid's picks become these), and the one write it may ask for.
 pub struct SurveyClosed {
     pub keep: Vec<(String, String)>,
-    pub trash: Option<Edit>,
+    /// **Move the others to the Trash**'s pictures: the app sets aside those still in the library, as one edit.
+    pub trash: Option<Vec<(String, String)>>,
 }
 
 pub struct SurveyView {
@@ -226,7 +226,7 @@ impl SurveyView {
         }
         cx.emit(SurveyClosed {
             keep: self.survey.remaining(),
-            trash: Some(Edit::SetAside(removed)),
+            trash: Some(removed),
         });
     }
 
