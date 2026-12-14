@@ -44,6 +44,13 @@ page of Settings choose what the **Filmstrip and bars** do (fade when idle, or s
 picture** (stop, or go back to the first), what the **Mouse wheel** and a **Double-click** do and whether **Swipe
 to change pictures** is on.
 
+Three more rows there set how the viewer zooms and moves on. **Opens at** is **Fit** (the whole picture) or
+**Actual size** (one picture pixel to one screen pixel); a slideshow still starts at fit. **Zoom when you move on**
+is **Back to fit**, or **Keep**: a picture you zoomed into by hand keeps that zoom on the next one, centred on the
+same part of the picture (not while a slideshow plays). **After a star or rating** is **Stay**, or **Show the next
+picture**: a star or a rating moves on to the next picture, stopping at the last one unless **At the last picture**
+goes back to the first. **Move to Trash** always shows the next picture.
+
 ## Copy picture
 
 **Copy picture** (Ctrl+C in the viewer, or a picked picture in a gallery) puts it on the clipboard as a PNG, never

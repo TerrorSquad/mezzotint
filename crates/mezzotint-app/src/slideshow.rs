@@ -135,7 +135,26 @@ impl From<String> for Bars {
     }
 }
 
+/// The zoom a viewer opens at (`viewer.opensAt`). Any other word reads as Fit. A viewer opened playing starts at
+/// Fit whatever this says, so Ken Burns and the fade have the whole picture to work with.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase", from = "String")]
+pub enum OpensAt {
+    /// The whole picture in the window.
+    #[default]
+    Fit,
+    /// One picture pixel to one screen pixel.
+    Actual,
+}
+
+impl From<String> for OpensAt {
+    fn from(s: String) -> Self {
+        if s == "actual" { OpensAt::Actual } else { OpensAt::Fit }
+    }
+}
+
 /// The slideshow settings (`viewer` in `prefs.json`).
+#[allow(clippy::struct_excessive_bools)] // independent settings, each its own row in Settings
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SlidePrefs {
@@ -148,6 +167,12 @@ pub struct SlidePrefs {
     /// ← → carry on round from the last picture to the first (and back); a playing show follows `loop_on`.
     pub wrap: bool,
     pub bars: Bars,
+    /// The zoom a viewer opens at.
+    pub opens_at: OpensAt,
+    /// A hand zoom carries over to the next picture (Single mode, not while playing) instead of going back to fit.
+    pub keep_zoom: bool,
+    /// A star or a rating shows the next picture (Single mode, not while playing), following `wrap`.
+    pub move_on: bool,
 }
 
 impl Default for SlidePrefs {
@@ -159,6 +184,9 @@ impl Default for SlidePrefs {
             order: Order::Gallery,
             wrap: false,
             bars: Bars::Fade,
+            opens_at: OpensAt::Fit,
+            keep_zoom: false,
+            move_on: false,
         }
     }
 }

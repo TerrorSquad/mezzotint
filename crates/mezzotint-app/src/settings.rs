@@ -11,7 +11,7 @@ use crate::look::{self, Accent, Density, Look, TextSize, ThemePref, ThumbSize};
 use crate::prefs::{AutoLock, DownloadPrefs, HideKey, IDLE_CHOICES};
 use crate::screens;
 use crate::showme::anchor;
-use crate::slideshow::{Bars, Order, SPEEDS, SlidePrefs, Transition, speed_label};
+use crate::slideshow::{Bars, OpensAt, Order, SPEEDS, SlidePrefs, Transition, speed_label};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _, Toggle, ToggleGroup, ToggleVariants as _};
 use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
@@ -171,6 +171,19 @@ pub const ENTRIES: &[Entry] = &[
     entry("Tag groups", Category::Browsing, "tag-groups", Only::Always),
     entry("Filmstrip and bars", Category::Viewer, "viewer-bars", Only::Always),
     entry("At the last picture", Category::Viewer, "viewer-wrap", Only::Always),
+    entry("Opens at", Category::Viewer, "Opens at", Only::Always),
+    entry(
+        "Zoom when you move on",
+        Category::Viewer,
+        "Zoom when you move on",
+        Only::Always,
+    ),
+    entry(
+        "After a star or rating",
+        Category::Viewer,
+        "After a star or rating",
+        Only::Always,
+    ),
     entry("Mouse wheel", Category::Viewer, "Mouse wheel", Only::Always),
     entry("Double-click", Category::Viewer, "Double-click", Only::Always),
     entry(
@@ -2092,13 +2105,80 @@ fn viewer(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Vec<AnyElement>
         },
         cx,
     );
+    let moving = moving_rows(app, cx);
     vec![
         bars_row(app, cx),
         anchor("viewer-wrap", row("At the last picture", wrap, cx)).into_any_element(),
+        moving.0,
+        moving.1,
+        moving.2,
         row("Mouse wheel", wheel, cx),
         row("Double-click", double, cx),
         row("Swipe to change pictures", swipe, cx),
     ]
+}
+
+/// The viewer's zoom and moving on: Opens at, Zoom when you move on, After a star or rating.
+fn moving_rows(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> (AnyElement, AnyElement, AnyElement) {
+    let opens = segmented(
+        "settings-opens-at",
+        app.prefs.viewer.opens_at,
+        vec![
+            (OpensAt::Fit, option("settings-opens-fit").label("Fit")),
+            (OpensAt::Actual, option("settings-opens-actual").label("Actual size")),
+        ],
+        |app, opens_at, cx| {
+            app.set_slide_prefs(
+                SlidePrefs {
+                    opens_at,
+                    ..app.prefs.viewer
+                },
+                cx,
+            );
+        },
+        cx,
+    );
+    let keep_zoom = segmented(
+        "settings-keep-zoom",
+        app.prefs.viewer.keep_zoom,
+        vec![
+            (false, option("settings-zoom-back").label("Back to fit")),
+            (true, option("settings-zoom-keep").label("Keep")),
+        ],
+        |app, keep_zoom, cx| {
+            app.set_slide_prefs(
+                SlidePrefs {
+                    keep_zoom,
+                    ..app.prefs.viewer
+                },
+                cx,
+            );
+        },
+        cx,
+    );
+    let move_on = segmented(
+        "settings-move-on",
+        app.prefs.viewer.move_on,
+        vec![
+            (false, option("settings-move-stay").label("Stay")),
+            (true, option("settings-move-next").label("Show the next picture")),
+        ],
+        |app, move_on, cx| {
+            app.set_slide_prefs(
+                SlidePrefs {
+                    move_on,
+                    ..app.prefs.viewer
+                },
+                cx,
+            );
+        },
+        cx,
+    );
+    (
+        row("Opens at", opens, cx),
+        row("Zoom when you move on", keep_zoom, cx),
+        row("After a star or rating", move_on, cx),
+    )
 }
 
 /// Settings › Desktop: keep running in the tray and the plain tray icon where a panel shows the tray, start at login
