@@ -1127,3 +1127,32 @@ fn keep_bigger_batch_unchanged(cx: &mut TestAppContext) {
     }
     assert_eq!(last_label(&view, cx).as_deref(), Some("Moved 3 pictures to the Trash"));
 }
+
+/// A marks edit on the pair on show has it read again before a Keep can act; one on another pair doesn't.
+#[gpui_kit::test]
+fn marks_edit_reads_the_pair_again(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let dups = screen_view(&view, cx);
+    let (shown, other) = dups.read_with(cx, |d, _| (d.pairs[0].clone(), d.pairs[1].clone()));
+    assert!(dups.read_with(cx, |d, _| d.can_decide()));
+    // the edit applied, then the screen told it settled, with no frame drawn between: no read has run yet
+    let settle = |cx: &mut VisualTestContext, edits: Vec<Edit>| {
+        let edit = Edit::Batch(edits);
+        mark(&view, cx, vec![edit.clone()]);
+        dups.update(cx, |d, cx| d.settled(&edit, cx));
+    };
+    settle(cx, marked(&other.b, &["x"], 3, true));
+    assert!(
+        dups.read_with(cx, |d, _| d.can_decide()),
+        "another pair's marks leave this one as read"
+    );
+    settle(cx, marked(&shown.b, &["x"], 3, true));
+    assert!(!dups.read_with(cx, |d, _| d.can_decide()), "read again first");
+    frames(cx);
+    assert!(dups.read_with(cx, |d, _| d.can_decide()), "read again");
+}

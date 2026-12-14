@@ -27,10 +27,10 @@ The toolbar's **More** menu holds **Compare** and **Keep all the bigger ones…*
   **Split** shows each side of a line you drag and **Fade** blends them (`[` and `]` step it). Hold Space to see the
   other picture whole. Zoom and pan move both together. Esc goes back.
 - **Keep all the bigger ones…** asks how alike a pair must be (95 % at first), counts how many smaller pictures that
-  moves to the Trash, and on **Move to Trash** sets aside the smaller picture of every pair that alike in the whole
-  library, not only the listed ones, as one step Ctrl+Z takes back. The closest pairs go first, so a lower level only
-  adds to what a higher one moves. Pairs the same size, and pairs already decided, are left for you; a picture two
-  pairs share is never kept by one and set aside by the other. It brings no marks over: the smaller pictures go to
-  the Trash with their tags, ratings and stars.
+  moves to the Trash, and on **Move to Trash** moves the smaller picture of every pair that alike in the whole
+  library, not only the listed ones, to the Trash, as one step Ctrl+Z takes back. The closest pairs go first, so a
+  lower level only adds to what a higher one moves. Pairs the same size, and pairs already decided, are left for you;
+  a picture two pairs share is never kept by one and moved to the Trash by the other. It brings no marks over: the
+  smaller pictures go to the Trash with their tags, ratings and stars.
 
 Only the closest pairs are listed at once: choose, then find again for more. It works without Search by look.
