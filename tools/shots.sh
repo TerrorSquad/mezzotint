@@ -6,7 +6,7 @@
 # site/img/<name>-{light,dark}[@2x].webp for the screens the site shows.
 # Settings is shot twice: at the top, and at its Security page (security).
 # The Trash and palette shots set a gallery aside and put it back with Ctrl+Z; the filter shot searches Galleries;
-# the tags shot tags a gallery and takes it back with Ctrl+Z; the smart shot opens a smart folder written by hand
+# the home shot is Home after the viewer, so Continue has the gallery just looked at; the tags shot tags a gallery and takes it back with Ctrl+Z; the smart shot opens a smart folder written by hand
 # with a few galleries' ratings and colour labels;
 # the Duplicates shot finds without choosing; the site-editor shot pastes a definition (xclip) and Tests it on the
 # fake site; the safe-mode shot turns Safe mode on over three galleries marked safe; the collages shot opens Make
@@ -21,6 +21,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cache=${1:-target/demo-images}
 out=target/shots
+# builds where cargo puts them (tools/smoke/linux.sh shots sets CARGO_TARGET_DIR)
+tgt=${CARGO_TARGET_DIR:-$PWD/target}
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -86,14 +88,14 @@ PY
 
 # the fake site, for the Find panel: an organizer whose galleries have tidy titles
 FAKE_SITE_HOST=localhost FAKE_SITE_ORGANIZER="Thirty-six Views of Mount Fuji|Eight Views of Ōmi|Famous Places of Kyōto|One Hundred Poems|Birds and Flowers|Fifty-three Stations of the Tōkaidō" \
-  target/debug/examples/serve >"$work/site.txt" &
+  "$tgt"/debug/examples/serve >"$work/site.txt" &
 site_pid=$!
 trap 'kill $site_pid 2>/dev/null || true; rm -rf "$work"' EXIT
 for _ in $(seq 100); do [ -s "$work/site.txt" ] && break; sleep 0.1; done
 site=$(head -1 "$work/site.txt")
 [ -n "$site" ] || { echo "shots: the fake site didn't start" >&2; exit 1; }
 # and one answering as Piwigo, for the Sites section's Test line
-FAKE_SITE_HOST=localhost target/debug/examples/serve --family piwigo >"$work/family.txt" &
+FAKE_SITE_HOST=localhost "$tgt"/debug/examples/serve --family piwigo >"$work/family.txt" &
 family_pid=$!
 trap 'kill $site_pid $family_pid 2>/dev/null || true; rm -rf "$work"' EXIT
 for _ in $(seq 100); do [ -s "$work/family.txt" ] && break; sleep 0.1; done
@@ -140,6 +142,7 @@ shot() { away; sleep "${2:-3}"; import -window root "$out/$1-$theme$suffix.png";
 # Where things are in the 1280x875 window: the sidebar's rows under their Library, Get and Tidy labels, its foot
 # two rows (the ☰ beside Find anything, then Privacy, the sharing switch, ? and the gear)
 nav_galleries=(70 49)
+nav_home=(70 84)    # Home, under Galleries
 nav_downloads=(70 218) # under Library's Galleries, Home, Starred and Overview and Get's label
 nav_settings=(181 853)
 nav_duplicates=(70 352) # under Home, Overview, Get's Downloads, Sites and Import and Tidy's label
@@ -149,7 +152,7 @@ card=(380 160)      # the first gallery card
 tile=(320 160)      # the first picture tile
 paste=(600 110)     # the Downloads address box
 download=(1188 166) # its Download button
-watch_sea=(1204 392) # the Sea and shore job's Watch (eye) button (no Sites row above the jobs since Sites has its own screen)
+watch_sea=(1110 394) # the Sea and shore job's Watch (bell, with its word) between Open and Show log
 nav_sites=(70 253)  # the sidebar's Sites row, under Get's Downloads
 site_test_address=(600 80) # the Sites screen's "Try an address" box, first under its toolbar
 site_test=(1240 80) # and its Test button
@@ -183,6 +186,9 @@ for theme in light dark; do
   sleep 0.5
   xdotool key Escape
   sleep 1
+  # Home: the gallery just viewed under Continue, the rest under New since you last looked
+  at "${nav_home[@]}"
+  shot home 5
   at "${nav_settings[@]}"
   shot settings 2
   # Appearance, from its top: Theme, Light or dark, Accent, the text and Layout rows
@@ -346,7 +352,7 @@ for scale in ${SHOTS_SCALES:-1 2}; do
   suffix=$([ "$scale" = 2 ] && echo @2x || true)
   env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$lvp" \
     xvfb-run -a -s "-screen 0 $((1280 * scale))x$((875 * scale))x24" \
-    "$work/run.sh" "$PWD/target/release/mezzotint" "$data" "$PWD/$out" "$work/home" "$site" $scale "$suffix" "$family"
+    "$work/run.sh" "$tgt/release/mezzotint" "$data" "$PWD/$out" "$work/home" "$site" $scale "$suffix" "$family"
 done
 [ "${SHOTS_SCALES:-1 2}" = "1 2" ] || { echo "shots: $out/ (SHOTS_SCALES set: docs and site left alone)"; exit 0; }
 # docs/screenshots: the 1x shots, light without a suffix (the names the README uses)
@@ -356,7 +362,7 @@ for f in "$out"/*-light.png "$out"/*-dark.png; do
   convert "$f" -strip -dither FloydSteinberg -colors 256 "PNG8:docs/screenshots/${name%-light}.png"
 done
 # site/img: the screens the site shows, WebP
-for name in galleries gallery viewer slideshow settings overview collages downloads find trash filter security; do
+for name in galleries gallery home viewer slideshow settings overview collages downloads find trash filter security; do
   for t in light dark; do
     for s in "" @2x; do
       # quality 82, lower in steps until the file is under 250 KB (the site's budget per picture)

@@ -14,6 +14,10 @@ run='mise trust -q && mise exec -- cargo nextest run -p mezzotint-app --test smo
 if [ "${1:-}" = smoke ]; then
   run='mise trust -q && mise exec -- tools/smoke/xvfb.sh'
 fi
+# `tools/smoke/linux.sh shots` runs the showcase screenshots (tools/shots.sh, `mise run shots`) there
+if [ "${1:-}" = shots ]; then
+  run='mise trust -q && mise exec -- tools/shots.sh'
+fi
 if [ "${1:-}" = walk ]; then
   shift
   run="mise trust -q && mise exec -- tools/qa/walk.sh $*"
