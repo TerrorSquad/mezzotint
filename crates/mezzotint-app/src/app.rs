@@ -3270,6 +3270,22 @@ impl MezzotintApp {
         }
     }
 
+    /// A pass with a mark is open in the viewer: its card comes up in place of a move elsewhere (Go back, a sidebar row,
+    /// a key, the palette), so no decision goes unasked. Lock, close, the panic key, the cover and a narrowing let the
+    /// viewer go without asking (`retire_viewer`).
+    fn pass_holds(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(viewer) = self.viewer.clone() else {
+            return false;
+        };
+        if !viewer.read(cx).pass.as_ref().is_some_and(Pass::any) {
+            return false;
+        }
+        viewer.update(cx, Viewer::pass_done);
+        self.pass_card = true;
+        cx.notify();
+        true
+    }
+
     /// Lets the viewer go; its images leave the atlas on the next frame.
     fn retire_viewer(&mut self, cx: &mut App) {
         self.viewer_events.clear();
@@ -3394,9 +3410,21 @@ impl MezzotintApp {
             }),
             cx.subscribe_in(&viewer, window, |app, viewer, TagAsk(target), window, cx| {
                 let in_pass = viewer.read(cx).pass.is_some();
+                // the tags a pass already holds for the picture, not written yet: the editor starts from them
+                let pending = match target {
+                    TagTarget::Pictures(ids) => viewer.read(cx).pass.as_ref().and_then(|p| {
+                        ids.iter()
+                            .map(|id| p.mark(id).and_then(|m| m.tags.clone()))
+                            .collect::<Option<Vec<_>>>()
+                    }),
+                    _ => None,
+                };
                 app.open_tags(target.clone(), window, cx);
                 // set after: opening the editor starts afresh
                 app.tags_into_pass = in_pass;
+                if let (Some(editor), Some(pending)) = (&app.tag_editor, pending) {
+                    editor.update(cx, |e, _| e.pending = Some(pending));
+                }
             }),
             cx.subscribe(&viewer, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
             cx.subscribe_in(
@@ -4258,6 +4286,10 @@ impl MezzotintApp {
     }
 
     pub fn go(&mut self, screen: Screen, cx: &mut Context<Self>) {
+        // a pass with something decided isn't left by a move: its card asks first
+        if self.pass_holds(cx) {
+            return;
+        }
         // "a gallery" (Show me into a gallery's screen): the one on screen, else the first listed
         let screen = match screen {
             Screen::Gallery(name) if name.is_empty() => match &self.screen {
@@ -4485,6 +4517,9 @@ impl MezzotintApp {
     pub fn step_trail(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         // a tour moves the window itself and returns to its own place when it ends
         if self.tour.is_some() {
+            return;
+        }
+        if self.pass_holds(cx) {
             return;
         }
         if back && self.viewer_shown() {

@@ -381,6 +381,10 @@ pub struct Viewer {
     pub pass: Option<Pass>,
     /// The pass's summary card is up (its last picture, **Done**, or Esc with a mark).
     pub pass_card: bool,
+    /// The card's **Apply** button, which has the keyboard while the card is up (Enter applies).
+    pub apply_focus: FocusHandle,
+    /// The card's **Keep going** and **Forget the changes**, for Tab and Enter.
+    card_focus: [FocusHandle; 2],
 }
 
 /// The picture on screen's animation.
@@ -756,6 +760,8 @@ impl Viewer {
             scale: window.scale_factor(),
             pass: None,
             pass_card: false,
+            apply_focus: cx.focus_handle(),
+            card_focus: [cx.focus_handle(), cx.focus_handle()],
         };
         viewer.reload_tags(cx);
         viewer.go_to(index, cx);
@@ -3299,6 +3305,18 @@ impl Viewer {
         cx.emit(ViewerEvent::PassDone(done));
     }
 
+    /// Enter or Space on the card: the viewer's own keys (Keep, Play) would take them before the button does, so the
+    /// card presses the button that has the keyboard.
+    fn press_card_button(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.apply_focus.is_focused(window) {
+            self.pass_apply(cx);
+        } else if self.card_focus[0].is_focused(window) {
+            self.pass_keep_going(cx);
+        } else if self.card_focus[1].is_focused(window) {
+            self.pass_forget(cx);
+        }
+    }
+
     /// **Forget the changes**: the viewer goes with nothing written.
     pub fn pass_forget(&mut self, cx: &mut Context<Self>) {
         if self.pass.is_some() {
@@ -3788,13 +3806,7 @@ impl Viewer {
             .gap_1()
             .h(px(BAR))
             .px_2()
-            .child(
-                chrome_button("viewer-close", cx)
-                    .icon(IconName::ChevronLeft)
-                    .label("Back")
-                    .tooltip_with_action("Back", &Escape, Some(VIEWER))
-                    .on_click(cx.listener(|v, _, _, cx| v.leave(cx))),
-            )
+            .child(Self::back_button(cx))
             .child(div().flex_shrink_0().ml_2().child(self.counter()))
             // a paused animation's frame
             .children(self.frame_counter().map(|c| {
@@ -3865,13 +3877,7 @@ impl Viewer {
             .gap_1()
             .h(px(BAR))
             .px_2()
-            .child(
-                chrome_button("viewer-close", cx)
-                    .icon(IconName::ChevronLeft)
-                    .label("Back")
-                    .tooltip_with_action("Back", &Escape, Some(VIEWER))
-                    .on_click(cx.listener(|v, _, _, cx| v.leave(cx))),
-            )
+            .child(Self::back_button(cx))
             .child(
                 div()
                     .debug_selector(|| "pass-meta".into())
@@ -3917,6 +3923,15 @@ impl Viewer {
             .into_any_element()
     }
 
+    /// The bar's Back: closes, or in a pass with something decided, shows its card (`leave`).
+    fn back_button(cx: &mut Context<Self>) -> Button {
+        chrome_button("viewer-close", cx)
+            .icon(IconName::ChevronLeft)
+            .label("Back")
+            .tooltip_with_action("Back", &Escape, Some(VIEWER))
+            .on_click(cx.listener(|v, _, _, cx| v.leave(cx)))
+    }
+
     /// "To the Trash" over the stage while the picture shown is marked for it.
     fn pass_trash_chip(&self) -> Option<AnyElement> {
         let id = self.pass_id()?;
@@ -3960,13 +3975,16 @@ impl Viewer {
             lines.push("Nothing to change.".into());
         }
         let apply = chrome::button("pass-apply", crate::qa::Kind::Button)
+            .track_focus(&self.apply_focus)
             .label(if nothing { "Close" } else { "Apply" })
             .primary()
             .on_click(cx.listener(|v, _, _, cx| v.pass_apply(cx)));
         let keep_going = on_dark(chrome::button("pass-keep-going", crate::qa::Kind::Button), cx)
+            .track_focus(&self.card_focus[0])
             .label("Keep going")
             .on_click(cx.listener(|v, _, _, cx| v.pass_keep_going(cx)));
         let forget = on_dark(chrome::button("pass-forget", crate::qa::Kind::Button), cx)
+            .track_focus(&self.card_focus[1])
             .label("Forget the changes")
             .on_click(cx.listener(|v, _, _, cx| v.pass_forget(cx)));
         Some(
@@ -4703,6 +4721,16 @@ impl Render for Viewer {
             self.arm_idle(cx);
         }
         self.sync_slide_menu(window, cx);
+        // the card's Apply has the keyboard while it is up; the viewer has it again once it goes
+        if self.pass_card && !self.apply_focus.contains_focused(window, cx) && self.focus.is_focused(window) {
+            self.apply_focus.focus(window, cx);
+        } else if !self.pass_card
+            && [&self.apply_focus, &self.card_focus[0], &self.card_focus[1]]
+                .iter()
+                .any(|f| f.is_focused(window))
+        {
+            self.focus.focus(window, cx);
+        }
         self.scale = window.scale_factor();
         if self.mode == Mode::Strip {
             self.lay_out_strip(cx);
@@ -4739,6 +4767,8 @@ impl Render for Viewer {
         // under the pass's card the picture's keys wait: Esc is Keep going's way back
         let root = if self.pass_card {
             root.on_action(cx.listener(|v, _: &Escape, window, cx| v.escape(window, cx)))
+                .on_action(cx.listener(|v, _: &KeepShown, window, cx| v.press_card_button(window, cx)))
+                .on_action(cx.listener(|v, _: &PlayPause, window, cx| v.press_card_button(window, cx)))
         } else {
             self.viewer_keys(root, cx)
         };

@@ -509,6 +509,15 @@ impl World<'_> {
             }
             self.press("escape");
         }
+        // a pass with a mark holds every move elsewhere behind its card (M47 D1): it goes unwritten first
+        let viewer = self.view.read_with(self.cx, |a, _| a.viewer.clone());
+        if let Some(v) = viewer
+            && v.read_with(self.cx, |v, _| v.pass.is_some())
+        {
+            trail("forget the pass");
+            v.update(self.cx, mezzotint_app::viewer::Viewer::pass_forget);
+            frames(self.cx);
+        }
         // every route but `folded` stands with the sidebar out, whatever a step before it folded away
         self.view.update(self.cx, |a, cx| {
             if a.prefs.sidebar.folded {
@@ -1595,8 +1604,8 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("keep bigger", duplicates, "duplicates.keep_bigger"),
         dialog_route!("app menu", galleries_screen, "app.menu"),
         // Go through one by one's card (M47 D1): a pass with a picture marked for the Trash, ended with Esc; the
-        // card's Esc is Keep going's way back, so its route is closed by leaving the gallery (the pass then goes
-        // with nothing written), and its buttons are crawled here
+        // card's Esc is Keep going's way back, so `World::enter` closes it with Forget the changes, and its buttons
+        // are crawled here
         Route {
             name: "pass card",
             enter: pass_card,
@@ -1608,8 +1617,8 @@ pub(super) fn dialog_routes() -> Vec<Route> {
     ]
 }
 
-/// A pass over the first gallery, its first picture marked for the Trash, at its card. Going to the gallery first lets
-/// a pass left by a step before go, unwritten.
+/// A pass over the first gallery, its first picture marked for the Trash, at its card (`World::enter` has let a pass
+/// left by a step before go, unwritten, with Forget the changes).
 fn pass_card(w: &mut World) {
     gallery(w);
     for id in ["pictures.go_through", "viewer.set_aside", "viewer.escape"] {

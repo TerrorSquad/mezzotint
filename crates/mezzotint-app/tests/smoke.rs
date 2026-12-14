@@ -479,6 +479,48 @@ fn screenshots() {
     chip(&mut shot);
     shot.twins("viewer-menu");
     chip(&mut shot);
+    // Go through one by one (M47 D1): the first picture marked for the Trash and shown again, then the card
+    shot.act(|app, cx| app.go(Screen::Gallery("gamma".into()), cx));
+    let keys = |shot: &mut Shot, keys: &[&str]| {
+        for k in keys {
+            shot.cx
+                .update_window(shot.window, |_, w, cx| {
+                    w.press(k, cx);
+                })
+                .unwrap();
+            shot.frames();
+        }
+    };
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.render_frame(cx);
+            assert!(
+                mezzotint_app::actions::run("pictures.go_through", w, cx),
+                "a pass opens"
+            );
+        })
+        .unwrap();
+    shot.frames();
+    keys(&mut shot, &["delete", "left"]);
+    shot.twins("going-through");
+    keys(&mut shot, &["escape"]);
+    assert!(
+        shot.app.read_with(&shot.cx, |app, cx| app
+            .viewer
+            .as_ref()
+            .is_some_and(|v| v.read(cx).pass_card)),
+        "the pass's card is up"
+    );
+    shot.twins("going-through-card");
+    // forgotten, and the viewer again as it was for the cover
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click("pass-forget", cx))
+        .unwrap();
+    shot.frames();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("picture-tile", 0usize), cx))
+        .unwrap();
+    shot.frames();
     shot.act(MezzotintApp::toggle_hidden);
     let hidden = shot.twins("hidden");
     // gamma's first picture, in gallery order

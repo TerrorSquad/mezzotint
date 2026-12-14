@@ -72,6 +72,9 @@ pub struct TagEditor {
     lib: Arc<OpenLibrary>,
     /// Done was pressed: the targets' tags are being read again before it closes.
     closing: bool,
+    /// Tags the targets carry that aren't written yet (a pass's, Go through one by one): the editor opens on them and
+    /// Done builds over them, in place of the library's.
+    pub pending: Option<Vec<Vec<String>>>,
     /// Suggested tags for picture targets while Search by look is on (`suggest_view`), and the task working them out.
     pub offer: Option<Offer>,
     offering: Option<Task<()>>,
@@ -139,6 +142,7 @@ impl TagEditor {
             back: window.focused(cx),
             lib: lib.clone(),
             closing: false,
+            pending: None,
             offer: None,
             offering: None,
             _subscriptions: subscriptions,
@@ -148,7 +152,7 @@ impl TagEditor {
             let _ = this.update(cx, |v, cx| {
                 // one that won't read leaves the editor empty-handed: nothing applied can drop a tag it didn't see
                 if let Ok((current, all)) = got {
-                    v.current = Some(current);
+                    v.current = Some(v.pending.clone().unwrap_or(current));
                     v.all = all;
                     v.refresh();
                     v.suggest(cx);
@@ -375,6 +379,12 @@ impl TagEditor {
             return;
         }
         self.closing = true;
+        // nothing on disk to read again: the pending tags are what the targets carry
+        if let Some(pending) = self.pending.clone() {
+            let edit = self.edit_over(&pending);
+            cx.emit(TagsClosed(edit));
+            return;
+        }
         let (lib, target) = (self.lib.clone(), self.target.clone());
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let fresh = cx.background_spawn(async move { read_tags(&lib, &target) }).await;

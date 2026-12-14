@@ -537,3 +537,77 @@ fn keyed_apply_is_sealed(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui_kit::test]
+fn navigation_mid_pass_opens_the_card(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, folder) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    // with nothing decided a move leaves as usual; with a mark, Go back, a screen's key and a sidebar row ask first
+    keys(cx, "delete");
+    let galleries = secondary("1", cx);
+    for key in ["alt-left", galleries.as_str()] {
+        keys(cx, key);
+        assert!(
+            view.read_with(cx, |a, _| a.viewer.is_some()),
+            "{key}: still in the viewer"
+        );
+        assert!(v.read_with(cx, |v, _| v.pass_card), "{key}: the card is up");
+        assert!(mark(&v, 0, cx).unwrap().trash, "{key}: the mark is kept");
+        keys(cx, "escape");
+    }
+    view.update(cx, |a, cx| a.go(Screen::Starred, cx));
+    frames(cx);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.screen.clone()),
+        Screen::Gallery(folder),
+        "the screen stays"
+    );
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+    assert_eq!(library_bytes(&data), before);
+}
+
+#[gpui_kit::test]
+fn second_tag_starts_from_the_pending_tags(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 2, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    for word in ["sky", "sea"] {
+        keys(cx, "shift-t");
+        cx.run_until_parked();
+        frames(cx);
+        if word == "sea" {
+            let chips = view.read_with(cx, |a, cx| a.tag_editor.as_ref().unwrap().read(cx).chips.clone());
+            assert_eq!(chips, ["sky"], "the editor opens on the pass's tags");
+        }
+        cx.simulate_input(word);
+        frames(cx);
+        keys(cx, "enter");
+        click(cx, "tag-done");
+        cx.run_until_parked();
+        frames(cx);
+    }
+    let mut tags = mark(&v, 0, cx).unwrap().tags.unwrap();
+    tags.sort();
+    assert_eq!(tags, ["sea", "sky"], "the first tag isn't lost");
+    assert_eq!(library_bytes(&data), before);
+}
+
+#[gpui_kit::test]
+fn enter_on_the_card_applies(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 2, None);
+    let v = go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "enter");
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+    let on_apply = cx.update(|window, cx| v.read(cx).apply_focus.is_focused(window));
+    assert!(on_apply, "Apply has the keyboard");
+    keys(cx, "enter");
+    cx.run_until_parked();
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.viewer.is_none()), "applied and closed");
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0));
+}
