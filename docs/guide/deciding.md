@@ -57,15 +57,16 @@ The picked pictures fill the window side by side on a dark stage, each with its 
 any of them zooms all of them together about the pointer, and a drag pans all of them, so the same detail shows in
 each.
 
-- The number keys 1 to 6, or a picture's **Remove** (×), take that picture out of the comparison. It stays in the
+- The number keys 1 to 6, or the × on a picture, take that picture out of the comparison. It stays in the
   library. When one picture is left, the bar says "1 left: the pick."
 - **Done** (Esc or Enter) closes the comparison. The pictures still in it stay picked, so you can star, tag or rate
   them at once.
-- **Move the others to the Trash**, shown once you have taken one out, moves the pictures you took out to the
-  [Trash](trash-and-undo.md) and closes the comparison. It is one change, with one **Undo**.
+- "Move the 2 others to the Trash" (it counts the pictures you took out), shown once you have taken one out, moves
+  them to the [Trash](trash-and-undo.md) and closes the comparison. It is one change, with one **Undo**.
 
-Nothing else is changed. Quick-hide, locking and a narrowing view (hiding galleries again, Safe mode) close the
-comparison.
+Nothing else is changed. Going to another screen ends the comparison and forgets which pictures you took out: the
+pictures you picked stay picked. Quick-hide, locking and a narrowing view (hiding galleries again, Safe mode) close it
+too.
 
 The [Duplicates](duplicates.md) screen's own **Compare** has more for a pair of near copies: one over the other, with
 a split line or a fade.

@@ -22,6 +22,8 @@ use gpui_kit::{
 };
 use mezzotint_core::edits::Edit;
 use mezzotint_core::library::OpenLibrary;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -67,6 +69,11 @@ pub struct SurveyView {
     pub dropped: Arc<AtomicUsize>,
     /// Why a picture didn't open.
     problem: Option<String>,
+    /// The face blur key each held decode was drawn under (`face_blur::apply`'s answer): one made unhidden is never
+    /// drawn for a picture now hidden, and one made under another key decodes again.
+    made: HashMap<usize, u64>,
+    /// Decodes started again for a changed key, not landed yet.
+    again: HashSet<usize>,
     _thumbs_watch: Subscription,
 }
 
@@ -101,6 +108,8 @@ impl SurveyView {
             kept: Arc::new(AtomicUsize::new(0)),
             dropped: Arc::new(AtomicUsize::new(0)),
             problem: None,
+            made: HashMap::new(),
+            again: HashSet::new(),
             _thumbs_watch: watch,
         };
         for at in 0..n {
@@ -115,14 +124,17 @@ impl SurveyView {
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let got = cx
                 .background_spawn(async move {
-                    let hide = |img: &mut image::RgbaImage| _ = crate::face_blur::apply(&lib, &gallery, &file, img);
-                    decode_full(lib.picture_bytes(&gallery, &file)?, &hide)
+                    let made = Cell::new(0);
+                    let hide =
+                        |img: &mut image::RgbaImage| made.set(crate::face_blur::apply(&lib, &gallery, &file, img));
+                    decode_full(lib.picture_bytes(&gallery, &file)?, &hide).map(|i| (i, made.get()))
                 })
                 .await;
             // a survey closed meanwhile is gone: the decode is dropped unpainted
             let _ = this.update(cx, |v, cx| {
+                v.again.remove(&at);
                 match got {
-                    Ok(image) => v.keep(at, image),
+                    Ok((image, made)) => v.keep(at, image, made),
                     Err(e) => v.problem = Some(crate::screens::problem_text(&e)),
                 }
                 cx.notify();
@@ -133,19 +145,41 @@ impl SurveyView {
 
     /// A decode landed: kept while its picture is still in and the budget takes it, else let go unpainted (its tile
     /// stays on the thumbnail).
-    fn keep(&mut self, at: usize, image: Arc<RenderImage>) {
+    fn keep(&mut self, at: usize, image: Arc<RenderImage>, made: u64) {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let pixels = {
             let (w, h) = wh(&image);
             (w * h) as u64
         };
-        if !self.survey.left[at] || self.decoded.pixels() + pixels > self.decoded.limits().1 {
+        // a decode made again replaces the one held, so the budget counts it once
+        let held = self.decoded.get(&at).map_or(0, |i| {
+            let (w, h) = wh(i);
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let px = (w * h) as u64;
+            px
+        });
+        if !self.survey.left[at] || self.decoded.pixels() - held + pixels > self.decoded.limits().1 {
             return;
         }
+        self.made.insert(at, made);
         let pinned: Vec<usize> = self.survey.shown();
         let gone = self.decoded.insert(at, image, pixels, &pinned);
         self.kept.fetch_add(1, Ordering::SeqCst);
         self.evicted.extend(gone);
+    }
+
+    /// Decodes again each shown picture whose face blur changed since its decode (once until it lands).
+    fn decode_stale(&mut self, shown: &[usize], cx: &mut Context<Self>) {
+        // a picture whose face blur changed since its decode is decoded again (the held one shows meanwhile only
+        // while `drawable` allows it)
+        for &i in shown {
+            let (g, f) = &self.survey.items[i];
+            let stale =
+                self.decoded.contains(&i) && self.made.get(&i).copied() != Some(crate::face_blur::key(&self.lib, g, f));
+            if stale && self.again.insert(i) {
+                self.decode(i, cx);
+            }
+        }
     }
 
     /// How many full-size pictures it holds now.
@@ -154,10 +188,15 @@ impl SurveyView {
         self.decoded.len()
     }
 
-    /// Picture `at`'s full-size decode, while held.
+    /// Picture `at`'s full-size decode, while held and drawable under its face blur now.
     #[must_use]
     pub fn full(&self, at: usize) -> Option<Arc<RenderImage>> {
-        self.decoded.get(&at).cloned()
+        let (g, f) = &self.survey.items[at];
+        let now = crate::face_blur::key(&self.lib, g, f);
+        self.decoded
+            .get(&at)
+            .filter(|_| crate::face_blur::drawable(self.made.get(&at).copied().unwrap_or(0), now))
+            .cloned()
     }
 
     /// Takes picture `at` out (keys 1 to 6, its Remove): its decode goes. The last one stays.
@@ -253,7 +292,8 @@ impl SurveyView {
 
     /// One tile: its picture placed by the shared zoom, its number in the corner and its Remove.
     fn tile(&self, at: usize, r: Rect, cx: &mut Context<Self>) -> AnyElement {
-        let image = self.decoded.get(&at).cloned().or_else(|| self.thumb(at, cx));
+        // a decode made unhidden is never drawn for a picture now hidden: the thumbnail (hidden) stands in
+        let image = self.full(at).or_else(|| self.thumb(at, cx));
         let pane = (r.2, r.3);
         let mut tile = div()
             .id(("survey-tile", at))
@@ -347,10 +387,11 @@ impl Render for SurveyView {
             self.dropped.fetch_add(1, Ordering::SeqCst);
         }
         let shown = self.survey.shown();
+        self.decode_stale(&shown, cx);
         // the double-size thumbnails of what isn't decoded at full size: what a tile shows meanwhile, or for good
         let wanted: Vec<(String, String)> = shown
             .iter()
-            .filter(|i| !self.decoded.contains(i))
+            .filter(|&&i| self.full(i).is_none())
             .map(|&i| self.survey.items[i].clone())
             .collect();
         self.thumbs.update(cx, |t, cx| t.want(wanted, DOUBLE_WIDE, window, cx));

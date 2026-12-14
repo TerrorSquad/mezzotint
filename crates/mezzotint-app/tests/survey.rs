@@ -413,15 +413,26 @@ fn closes_at_lock_cover_and_narrowing(cx: &mut TestAppContext) {
     closed(&view, &c, cx);
     view.update(cx, MezzotintApp::toggle_safe_mode);
     frames(cx);
-    // the lock
-    let folder = view.read_with(cx, |a, _| {
-        a.library.as_ref().unwrap().galleries().unwrap()[0].name.clone()
-    });
-    view.update(cx, |a, cx| a.go(Screen::Gallery(folder), cx));
+    // back on the gallery with two picked (the narrowing may have left it)
+    let back = |view: &Entity<MezzotintApp>, cx: &mut VisualTestContext| {
+        let folder = view.read_with(cx, |a, _| {
+            a.library.as_ref().unwrap().galleries().unwrap()[0].name.clone()
+        });
+        view.update(cx, |a, cx| a.go(Screen::Gallery(folder), cx));
+        frames(cx);
+        if grid(view, cx).read_with(cx, |g, _| g.selected.len()) < 2 {
+            pick(cx, &[0, 1]);
+        }
+    };
+    // leaving the screen
+    back(&view, cx);
+    let s = compare(&view, cx);
+    let c = counters(&s, cx);
+    view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
     frames(cx);
-    if grid(&view, cx).read_with(cx, |g, _| g.selected.len()) < 2 {
-        pick(cx, &[0, 1]);
-    }
+    closed(&view, &c, cx);
+    // the lock
+    back(&view, cx);
     let s = compare(&view, cx);
     let c = counters(&s, cx);
     view.update(cx, MezzotintApp::lock);
@@ -465,4 +476,44 @@ fn writes_nothing_without_trash(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |a, _| a.survey.is_none()));
     assert_eq!(library_bytes(&data), before);
     assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (0, 0), "nothing to undo");
+}
+
+/// A decode made before the gallery's faces were blurred is never drawn once they are: the tile falls back to its
+/// (hidden) thumbnail until the picture is decoded again, hidden.
+#[gpui_kit::test]
+fn blur_turned_on_after_decode_hides_it(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _) = open(cx, d.path(), 2, None, false);
+    let all = shown(&view, cx);
+    pick(cx, &[0, 1]);
+    let survey = compare(&view, cx);
+    let unhidden = survey.read_with(cx, |s, _| s.full(0)).expect("drawn unhidden");
+    let lib = view.read_with(cx, |a, _| a.library.clone().unwrap());
+    lib.set_face_blur(&all[0].0, true).unwrap();
+    assert!(
+        survey.read_with(cx, |s, _| s.full(0)).is_none(),
+        "the unhidden decode isn't drawn now"
+    );
+    let mut again = None;
+    for _ in 0..200 {
+        survey.update(cx, |_, cx| cx.notify());
+        frames(cx);
+        again = survey.read_with(cx, |s, _| s.full(0));
+        if again.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let again = again.expect("decoded again");
+    let (a, b) = (unhidden.as_bytes(0).unwrap(), again.as_bytes(0).unwrap());
+    let differ = a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 8).count();
+    assert!(differ > a.len() / 4, "decoded again hidden ({differ} of {})", a.len());
+    let (kept, dropped) = counters(&survey, cx);
+    survey.update(cx, SurveyView::done);
+    frames(cx);
+    assert_eq!(
+        kept.load(Ordering::SeqCst),
+        dropped.load(Ordering::SeqCst),
+        "the first decode let go too"
+    );
 }
