@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.11.0](https://github.com/TerrorSquad/mezzotint/compare/v0.10.0...v0.11.0) (2026-12-14)
+
+
+### Features
+
+* **app:** compare what you picked, side by side and zoomed together ([f38ba8b](https://github.com/TerrorSquad/mezzotint/commit/f38ba8be34b7a2442995822eb535f78d7c9583c5))
+* **app:** New pictures, what arrived and isn't opened yet ([8f5cc9a](https://github.com/TerrorSquad/mezzotint/commit/8f5cc9a7e4f58fbdeb3b40b621f15bff1ecd85f5))
+* **duplicates:** keeping one brings the other's tags, rating and star ([980fc30](https://github.com/TerrorSquad/mezzotint/commit/980fc30dd9577c7c816836a1ed81b2cf47bf4de7))
+* M47 sort what arrives ([30c8108](https://github.com/TerrorSquad/mezzotint/commit/30c8108d6fd3910de222d1c153b97505d6f84f9d))
+* **viewer:** go through pictures one by one, applied as one change ([80da1aa](https://github.com/TerrorSquad/mezzotint/commit/80da1aaf7f24be57c5512ea1481e5884226fa58e))
+* **watching:** a watched folder queues at most 20 galleries a check, and Watching sums itself up ([20c7487](https://github.com/TerrorSquad/mezzotint/commit/20c7487804fafac5a878fca9cd5ec84b4c934800))
+
+
+### Bug Fixes
+
+* **app:** a pass keeps every decision until Apply, and the survey is an overlay ([1af794d](https://github.com/TerrorSquad/mezzotint/commit/1af794dc635791458491ad4d740694b56cded839))
+* **app:** New pictures marks only what shows, its count goes at the panic key ([0090ec4](https://github.com/TerrorSquad/mezzotint/commit/0090ec4e7c4a2c6f44aab60faa5f8c2701e21f4a))
+* **app:** the survey never draws a decode made unhidden for a picture now hidden ([21f25c2](https://github.com/TerrorSquad/mezzotint/commit/21f25c28e2ba49123f34e45be6b5ac4b314b4c6a))
+* **app:** Undo and Redo wait while a pass is up ([7fe6011](https://github.com/TerrorSquad/mezzotint/commit/7fe60117e88e3d9668be07c983ffce4f073f1b7d))
+* **duplicates:** never carry marks that failed to read, re-read only the pair an edit touched ([c3ef073](https://github.com/TerrorSquad/mezzotint/commit/c3ef073cf8f7a39f6615d2683ece93fe55ae2ec9))
+* **viewer:** a pass with a mark holds navigation, and its card takes the keyboard ([9f5b3ac](https://github.com/TerrorSquad/mezzotint/commit/9f5b3acd3ad27c5ce8517e39b972adafb61cd1c7))
+* **viewer:** hold only the owner's moves behind a pass's card ([20e1c44](https://github.com/TerrorSquad/mezzotint/commit/20e1c446e93e1b24bdb1edfc127be0f279e042ef))
+* **watching:** a check's write-back never puts back a gallery Fetch the rest queued ([59399fb](https://github.com/TerrorSquad/mezzotint/commit/59399fbdb2945e126af88f04059d602475272791))
+* **watching:** queueing never takes held out, so galleries held meanwhile survive ([4b22553](https://github.com/TerrorSquad/mezzotint/commit/4b22553f671273bfa3dca239bf1b4a9542186865))
+
 ## [0.10.0](https://github.com/TerrorSquad/mezzotint/compare/v0.9.0...v0.10.0) (2026-12-14)
 
 
