@@ -36,15 +36,12 @@ pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
 apps=$XDG_DATA_HOME/applications
 entry=$apps/io.github.TerrorSquad.Mezzotint.desktop
-old=$apps/mezzotint.desktop
 icons=$XDG_DATA_HOME/icons/hicolor
 
-# 1. the install: an entry that validates, the handler for the scheme; an entry under the name before M26, marked
-# ours, goes
+# 1. the install: an entry that validates, the handler for the scheme (the entry under the name before M26 is no
+# longer tidied: a91e8e7)
 mkdir -p "$apps"
-printf '[Desktop Entry]\nType=Application\nName=Mezzotint\nExec=mezzotint %%u\nX-Mezzotint-Installed=true\n' >"$old"
 "$exe" --install-desktop
-[ ! -e "$old" ] || fail "the old mezzotint.desktop entry is still there"
 [ -f "$entry" ] || fail "no desktop entry at $entry"
 desktop-file-validate "$entry" || fail "the desktop entry doesn't validate"
 for f in 16x16/apps/mezzotint.png 512x512/apps/mezzotint.png symbolic/apps/mezzotint-symbolic.svg; do
