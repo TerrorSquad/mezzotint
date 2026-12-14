@@ -520,3 +520,45 @@ fn toolbar_fits_at_larger_text(cx: &mut TestAppContext) {
         }
     });
 }
+
+/// **Mark all as seen** marks only what is shown: under Starred only, the starred pictures, the rest stay new.
+#[gpui_kit::test]
+fn mark_all_seen_marks_only_shown(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    let grid = go_new(&view, cx);
+    let starred = listed(&grid, cx)[0].1.clone();
+    lib(&view, cx).set_starred("alpha", &starred, true).unwrap();
+    grid.update(cx, |g, cx| {
+        g.load(cx);
+        g.set_starred_only(true, cx);
+    });
+    until(&view, cx, "only the starred one shows", |_, cx| {
+        let g = grid.read(cx);
+        !g.loading && g.shown.len() == 1
+    });
+    click(cx, "new-mark-seen");
+    until(&view, cx, "the other two stay new", |a, cx| {
+        a.new_pictures_count(cx) == Some(2)
+    });
+    let seen: Value = serde_json::from_slice(&std::fs::read(data.join("mezzotint/seen.json")).unwrap()).unwrap();
+    assert_eq!(seen["pictures"], json!([starred]));
+}
+
+/// The panic key lets the count go on a plain library too (it stays open under the cover); it counts again once the
+/// cover comes down.
+#[gpui_kit::test]
+fn count_let_go_at_panic(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    let held = view.read_with(cx, |a, _| a.new_count.as_ref().unwrap().downgrade());
+    view.update(cx, MezzotintApp::panic);
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.library.is_some() && a.new_count.is_none()));
+    cx.run_until_parked();
+    assert!(held.upgrade().is_none(), "let go");
+    view.update(cx, MezzotintApp::toggle_hidden);
+    until(&view, cx, "counted again", |a, cx| a.new_pictures_count(cx) == Some(2));
+}

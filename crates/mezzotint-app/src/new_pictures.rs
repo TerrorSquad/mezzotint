@@ -48,7 +48,8 @@ impl NewCount {
     }
 
     /// Counts again off the UI thread (an edit, what was seen written, a download, a narrower or wider view); the
-    /// newest count wins.
+    /// newest count wins. Only those events count again: a picture whose file passes 30 days old meanwhile stays in
+    /// the count until the next one.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         let (lib, generation) = (self.lib.clone(), self.generation);

@@ -3,7 +3,8 @@
 ## New pictures
 
 **New pictures** in the sidebar (also in **Find anything**) lists the pictures you haven't opened in the viewer yet
-whose file was saved in the last 30 days, newest galleries first. Downloads and watched galleries' checks land there,
+whose file was saved in the last 30 days, gallery by gallery in the order Galleries lists them (the most recently
+updated first), each gallery's pictures in its own order. Downloads and watched galleries' checks land there,
 and so do imports, dropped pictures and anything else that adds new files. A picture leaves the list once you open it
 in the viewer, or after 30 days; either way it stays in its gallery. Hidden galleries' pictures are never on it, and
 Safe mode shows only the safe galleries' pictures.

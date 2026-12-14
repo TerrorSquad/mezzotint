@@ -15,12 +15,12 @@ Each shelf is one row of covers, as many as fit (at most 12). A shelf with nothi
   you were, in the same view, as **Continue where I was** does.
 - **New since you last looked**: galleries you haven't opened yet. **Show all** shows them on Galleries, searching
   `unseen`.
-
-Home's **New since you last looked** shelf shows galleries you haven't opened; **New pictures** in the sidebar lists the
-pictures (see [Deciding what to keep](deciding.md)).
 - **Recently added**: the newest galleries you have looked at; galleries you haven't looked at yet are under New.
   **Show all** goes to Galleries.
 - **Starred**: the galleries you starred. **Show all** shows them on Galleries, searching `starred:yes`.
+
+Home's **New since you last looked** shelf shows galleries you haven't opened; **New pictures** in the sidebar lists the
+pictures (see [Deciding what to keep](deciding.md)).
 
 Click any other cover to open its gallery. Blur and face blur hide covers here as they do on Galleries.
 

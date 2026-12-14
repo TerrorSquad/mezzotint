@@ -788,16 +788,19 @@ impl PicturesView {
             }
             "pictures.select" => !self.items.is_empty(),
             "pictures.go_through" => !self.shown.is_empty(),
-            "pictures.mark_seen" => self.source == Source::NewPictures && !self.items.is_empty(),
+            "pictures.mark_seen" => self.source == Source::NewPictures && !self.shown.is_empty(),
             "pictures.starred_only" => self.source != Source::Starred,
             _ => false,
         }
     }
 
-    /// **Mark all as seen**: every picture listed, for the app to mark seen and write.
+    /// **Mark all as seen**: every picture shown (not one a filter such as Starred only leaves out), for the app to
+    /// mark seen and write.
     pub fn mark_seen(&mut self, cx: &mut Context<Self>) {
         if self.available("pictures.mark_seen") {
-            cx.emit(MarkSeen(self.items.iter().map(|(_, p)| p.file.clone()).collect()));
+            cx.emit(MarkSeen(
+                self.shown.iter().map(|&i| self.items[i].1.file.clone()).collect(),
+            ));
         }
     }
 

@@ -7448,6 +7448,13 @@ impl MezzotintApp {
             if std::mem::take(&mut self.probe_again) {
                 self.probe_growth(cx);
             }
+            // New pictures' count, let go by the panic key, counts again
+            if self.new_count.is_none()
+                && !self.busy
+                && let Some(lib) = self.library.clone()
+            {
+                self.start_new_count(lib, cx);
+            }
         }
         // the tray's counts go with the cover at once, not at its next tick
         self.refresh_tray(cx);
@@ -8309,8 +8316,10 @@ impl MezzotintApp {
         if self.viewer.as_ref().is_some_and(|v| v.read(cx).pass.is_some()) {
             self.retire_viewer(cx);
         }
-        // where the window has been is memory only, and goes with the rest
+        // where the window has been is memory only, and goes with the rest, as does New pictures' count (made again
+        // when the cover comes down, for a plain library that stays open)
         self.drop_trail();
+        self.retire_new_count();
         let encrypted = self.encrypted();
         let window = self.window;
         for step in panic::steps(encrypted) {
