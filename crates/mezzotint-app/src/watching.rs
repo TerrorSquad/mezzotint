@@ -272,6 +272,11 @@ impl WatchingView {
         }
     }
 
+    /// Whether `s`'s row draws its held note: galleries wait and it isn't out of sight.
+    fn shows_held(&self, s: &Subscription) -> bool {
+        !s.held.is_empty() && !crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url)
+    }
+
     /// Whether `url` is watched.
     #[must_use]
     pub fn watches(&self, url: &str) -> bool {
@@ -439,7 +444,7 @@ impl WatchingView {
         let border = theme.border;
         // a gallery out of sight keeps its row as it was: "Hidden gallery", nothing more
         let hidden = crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url);
-        let held = (!hidden && !s.held.is_empty()).then_some(s.held.len());
+        let held = self.shows_held(s).then_some(s.held.len());
         let height = row_height(&look::current(cx).metrics(), theme.font_size, held.is_some());
         let meta = |id: String, text: String| {
             div()
@@ -551,10 +556,7 @@ impl Render for WatchingView {
             .subs
             .iter()
             .take(ROWS_SHOWN)
-            .map(|s| {
-                let held = !s.held.is_empty() && !crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url);
-                row_height(&metrics, font, held)
-            })
+            .map(|s| row_height(&metrics, font, self.shows_held(s)))
             .sum();
         let line = (!self.subs.is_empty()).then(|| {
             let text = summary(&self.subs, now);

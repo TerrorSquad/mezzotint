@@ -141,6 +141,17 @@ pub fn candidates(held: &[String], fresh: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// A subscription's `held` after a round of queueing: what it holds now (a check or a Fetch the rest meanwhile may
+/// have changed it), then what the round had and didn't try, less everything it tried (`done`), each once.
+#[must_use]
+pub fn held_after<S: std::hash::BuildHasher>(
+    now: &[String],
+    had: Vec<String>,
+    done: &HashSet<String, S>,
+) -> Vec<String> {
+    candidates(now, had).into_iter().filter(|u| !done.contains(u)).collect()
+}
+
 /// When to check next after `after`: the interval (at least `MIN_HOURS`) doubled per failure in a row (up to 5),
 /// capped at 7 days, then jittered ×0.9 to ×1.1 by `r` in `[0, 1)`. With `night_only`, moved into the owner's night
 /// window (`AutoRetry::from`/`to`).
@@ -500,6 +511,17 @@ mod tests {
         assert_eq!(candidates(&[], v(&["x", "x"])), v(&["x"]));
         assert_eq!(candidates(&v(&["h"]), Vec::new()), v(&["h"]));
         assert_eq!(candidates(&[], Vec::new()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn held_merged_meanwhile_survives() {
+        let v = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        // a Fetch the rest took a and b; meanwhile a check held c and d (a already queued by it)
+        let done: HashSet<String> = v(&["a", "b"]).into_iter().collect();
+        assert_eq!(held_after(&v(&["b", "c", "d"]), v(&["a", "b"]), &done), v(&["c", "d"]));
+        // a check's untried rest is added after what is there; a shutdown's untried one (not done) stays
+        let done: HashSet<String> = v(&["x"]).into_iter().collect();
+        assert_eq!(held_after(&v(&["h"]), v(&["h", "x", "y"]), &done), v(&["h", "y"]));
     }
 
     #[test]

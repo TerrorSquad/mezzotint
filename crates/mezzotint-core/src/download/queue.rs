@@ -3497,67 +3497,51 @@ impl Inner {
     }
 
     /// **Fetch the rest**: every gallery a listing's checks held back, queued now (the owner's click, ADR 0041).
-    /// Taken out of `held` first, so a check meanwhile doesn't queue them again; `add_one` runs without the
-    /// subscriptions' lock.
     fn fetch_rest(self: &Arc<Self>, id: &str) -> bool {
-        let held = {
-            let mut subs = lock(&self.subs);
-            let Some(s) = subs.iter_mut().find(|s| s.id == id) else {
-                return false;
-            };
-            std::mem::take(&mut s.held)
-        };
-        let (mut queued, mut kept) = (Vec::new(), Vec::new());
-        for u in held {
-            match self.add_one(&u, &AddOptions::default(), None) {
-                Ok(a) if !a.existed => queued.push(u),
-                // a shutdown under way took it back: still waiting
-                Err(e) if e == CLOSING => kept.push(u),
-                _ => {}
-            }
+        if !lock(&self.subs).iter().any(|s| s.id == id) {
+            return false;
         }
-        if !queued.is_empty() {
-            self.ctx.lib.publish(Event::SubscriptionFound {
-                subscription: id.to_string(),
-                galleries: queued,
-            });
-        }
-        self.refresh_known();
-        self.run_queue();
-        let mut subs = lock(&self.subs);
-        if let Some(at) = subs.iter().position(|s| s.id == id) {
-            watch::apply(&mut subs, at, WatchAction::FetchRest);
-            subs[at].held = watch::candidates(&kept, Vec::new());
-        }
-        self.save_subs(&subs);
+        self.queue_from(id, Vec::new(), None);
+        self.save_subs(&lock(&self.subs));
         true
     }
 
     /// A listing check's new galleries, queued (ADR 0041): the ones earlier checks held back first, then `fresh`,
     /// until `watch::PER_CHECK` are queued new; the rest wait in the subscription's `held` for the next checks or
-    /// **Fetch the rest**. The queued ones are published as found; their count is the check's `last_new`.
+    /// **Fetch the rest**. Its count is the check's `last_new`.
     fn queue_found(self: &Arc<Self>, sid: &str, fresh: Vec<String>) -> u32 {
+        self.queue_from(sid, fresh, Some(watch::PER_CHECK))
+    }
+
+    /// Queues the subscription's held galleries, then `fresh`, until `limit` are queued new (all with `None`), and
+    /// publishes the queued ones as found; their count. `held` is never taken out while `add_one` runs (without the
+    /// subscriptions' lock): the write-back only drops what was tried and adds what wasn't, so a check or a Fetch the
+    /// rest meanwhile loses nothing (`watch::held_after`). One a shutdown took back stays held.
+    fn queue_from(self: &Arc<Self>, sid: &str, fresh: Vec<String>, limit: Option<usize>) -> u32 {
         let held = lock(&self.subs)
-            .iter_mut()
+            .iter()
             .find(|s| s.id == sid)
-            .map_or_else(Vec::new, |s| std::mem::take(&mut s.held));
-        let mut left = watch::candidates(&held, fresh).into_iter();
-        let (mut queued, mut kept) = (Vec::new(), Vec::new());
-        for u in left.by_ref() {
-            match self.add_one(&u, &AddOptions::default(), None) {
-                Ok(a) if !a.existed => queued.push(u),
-                // a shutdown under way took it back: still waiting
-                Err(e) if e == CLOSING => kept.push(u),
-                _ => {}
-            }
-            if queued.len() == watch::PER_CHECK {
+            .map_or_else(Vec::new, |s| s.held.clone());
+        let all = watch::candidates(&held, fresh);
+        let (mut queued, mut done) = (Vec::new(), HashSet::new());
+        for u in &all {
+            if limit.is_some_and(|l| queued.len() >= l) {
                 break;
             }
+            match self.add_one(u, &AddOptions::default(), None) {
+                Ok(a) if !a.existed => {
+                    queued.push(u.clone());
+                    done.insert(u.clone());
+                }
+                // a shutdown under way took it back: still waiting
+                Err(e) if e == CLOSING => {}
+                _ => {
+                    done.insert(u.clone());
+                }
+            }
         }
-        kept.extend(left);
         if let Some(s) = lock(&self.subs).iter_mut().find(|s| s.id == sid) {
-            // a Fetch the rest meanwhile took what was there; anything put back since stays, each once
-            s.held = watch::candidates(&s.held, kept);
+            s.held = watch::held_after(&s.held, all, &done);
         }
         let n = u32::try_from(queued.len()).unwrap_or(u32::MAX);
         if !queued.is_empty() {
