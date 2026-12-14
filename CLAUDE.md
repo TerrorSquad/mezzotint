@@ -81,7 +81,8 @@ opens the old shape.
   (`shots_are_stable`). On a Mac, where it can't
   run, `mise run screens` runs it in a Linux container; `mise run screens -- update` approves the new look: review the
   PNGs in the diff.
-  `docs/screenshots/` and `site/img/` come from `mise run shots` (`tools/shots.sh`): the same window on the demo
+  `docs/screenshots/` and `site/img/` come from `mise run shots` (`tools/shots.sh`; on a Mac `tools/smoke/linux.sh
+  shots`): the same window on the demo
   library (`tools/demo-library.sh`, public-domain Met artworks listed in `tools/demo-library/manifest.json`), light
   and dark, 1x and @2x; its clicks are coordinates in a 1280x875 window. Look at every shot after a run.
   The budgets (M29, plan `drafting-table/mezzotint/plans/2026-12-21-m29-lean-and-fast.md`): `mise run bench` (`tools/bench.sh`) runs the

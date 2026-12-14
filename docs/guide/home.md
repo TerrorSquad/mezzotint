@@ -1,3 +1,6 @@
+<!-- shot: home | Home: Hokusai prints under Continue, three galleries under New since you last looked with Show
+all, and Recently added below. -->
+
 # Home
 
 **Home** in the sidebar, under Galleries (also **Home** in **Find anything**), shows what to look at next: where you
