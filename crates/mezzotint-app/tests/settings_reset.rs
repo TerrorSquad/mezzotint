@@ -17,7 +17,7 @@ use mezzotint_app::grid_layout::Layout;
 use mezzotint_app::look::{Accent, Density, Look, TextSize, ThemePref, ThumbSize, Zoom};
 use mezzotint_app::prefs::{DownloadPrefs, HideKey, Prefs};
 use mezzotint_app::settings::Category;
-use mezzotint_app::slideshow::{Bars, Order, SlidePrefs, Transition};
+use mezzotint_app::slideshow::{Bars, OpensAt, Order, SlidePrefs, Transition};
 use mezzotint_core::download::own_prefs::Smallest;
 use mezzotint_core::download::settings::RetryMode;
 use mezzotint_core::looks::faces::Style;
@@ -111,6 +111,9 @@ fn changes() -> Vec<(Category, Change)> {
                     order: Order::Shuffle,
                     wrap: true,
                     bars: Bars::Stay,
+                    opens_at: OpensAt::Actual,
+                    keep_zoom: true,
+                    move_on: true,
                 },
                 cx,
             );

@@ -379,6 +379,7 @@ fn slideshow_prefs_come_back(cx: &mut TestAppContext) {
         order: Order::Shuffle,
         wrap: false,
         bars: mezzotint_app::slideshow::Bars::Fade,
+        ..SlidePrefs::default()
     };
     {
         let (view, cx) = open(cx, &data, d.path(), &[]);
@@ -835,6 +836,7 @@ fn nothing_advances_undrawn(cx: &mut TestAppContext) {
         wrap: false,
         bars: mezzotint_app::slideshow::Bars::Stay,
         order: Order::Gallery,
+        ..SlidePrefs::default()
     };
     let opening = Opening {
         items,

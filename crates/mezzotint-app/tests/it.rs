@@ -95,5 +95,6 @@ mod trash;
 mod tray;
 mod upscale;
 mod viewer;
+mod viewer_options;
 mod watching;
 mod zoom;

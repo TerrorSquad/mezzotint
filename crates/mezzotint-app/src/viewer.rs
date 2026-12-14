@@ -24,14 +24,15 @@ use crate::schedule::near_to_far;
 use crate::settings::{Labels, ORDERS, TRANSITIONS, speed_step, step_interval};
 use crate::showme;
 use crate::slideshow::{
-    Bars, Clock, Order, Sequence, SlidePrefs, Tick, Transition, fade_alpha, fade_ms, ken_burns, look_ahead, speed_label,
+    Bars, Clock, OpensAt, Order, Sequence, SlidePrefs, Tick, Transition, fade_alpha, fade_ms, ken_burns, look_ahead,
+    speed_label,
 };
 use crate::strip_view::{PAGE, Strip};
 use crate::suggest_view::Offers;
 use crate::tag_editor::{TagAsk, TagTarget, chip};
 use crate::thumbs::{Thumbs, Tile, render_image};
 use crate::undo::EditRequest;
-use crate::zoom::{Fit, Orient, View, WHEEL_LINE, fitted, oriented, pan, wheel_factor, zoom_at};
+use crate::zoom::{Fit, Orient, View, WHEEL_LINE, carried, fitted, oriented, pan, wheel_factor, zoom_at};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -233,6 +234,9 @@ pub struct Viewer {
     pub key_list: bool,
     /// Zoomed or dragged by hand: the view stays where it was put instead of following `fit`.
     pub zoomed: bool,
+    /// Zoom when you move on: Keep. The size of the picture the hand zoom was made on, until the next picture's size
+    /// is known and the view is carried over to it (`zoom::carried`).
+    carry_from: Option<(u32, u32)>,
     pub focus: FocusHandle,
     pub strip: Entity<Thumbs>,
     /// Blur for the filmstrip's thumbnails, as for the grids.
@@ -647,7 +651,12 @@ impl Viewer {
         let mut viewer = Viewer {
             items,
             index: 0,
-            fit: Fit::Fit,
+            // a show starts at fit whatever Opens at says: Ken Burns and the fade work on the whole picture
+            fit: if prefs.opens_at == OpensAt::Actual && !play {
+                Fit::Actual
+            } else {
+                Fit::Fit
+            },
             view: View::default(),
             details: false,
             controls: true,
@@ -661,6 +670,7 @@ impl Viewer {
             title: title.into(),
             key_list: false,
             zoomed: false,
+            carry_from: None,
             focus: cx.focus_handle(),
             strip: cx.new(|cx| Thumbs::with_caps(lib.clone(), STRIP_CAP.0, STRIP_CAP.1).knobs(cx)),
             reveal: Reveal::new(blur, window.is_window_active()),
@@ -1250,9 +1260,17 @@ impl Viewer {
         self.step(if d == Dir::Next { 1 } else { -1 }, cx);
     }
 
-    /// Shows item `i` (clamped) as the arrows do: back to the fit mode's view.
+    /// Shows item `i` (clamped) as the arrows do: back to the fit mode's view, or with Zoom when you move on: Keep, a
+    /// hand zoom carried over (Single mode, not while playing).
     pub fn go_to(&mut self, i: usize, cx: &mut Context<Self>) {
-        self.zoomed = false;
+        if self.prefs.keep_zoom && self.zoomed && self.mode == Mode::Single && !self.playing {
+            // a carry still waiting (stepped again before the next picture's size was known) keeps its size: the
+            // view is still placed on that picture
+            self.carry_from = self.carry_from.or(self.dims());
+        } else {
+            self.zoomed = false;
+            self.carry_from = None;
+        }
         self.show(i, cx);
     }
 
@@ -1649,6 +1667,9 @@ impl Viewer {
             self.hold_anim = false;
             // a show is one picture at a time
             self.set_mode(Mode::Single, cx);
+            // and at fit, whatever Opens at or F said, so Ken Burns and the fade have the whole picture; a hand zoom
+            // on the picture shown stays until the show moves on
+            self.fit = Fit::Fit;
         }
         self.playing = on && !self.items.is_empty();
         self.sync_focus(self.index, cx);
@@ -2533,6 +2554,15 @@ impl Viewer {
         };
         cx.emit(event);
         cx.notify();
+        self.move_on(cx);
+    }
+
+    /// After a star or rating: Show the next picture (`viewer.moveOn`), in Single mode, not while playing; `step`
+    /// follows At the last picture.
+    fn move_on(&mut self, cx: &mut Context<Self>) {
+        if self.prefs.move_on && self.mode == Mode::Single && !self.playing {
+            self.step(1, cx);
+        }
     }
 
     /// The current picture's web page: its own page, else its gallery's first source; http(s) only.
@@ -2627,6 +2657,7 @@ impl Viewer {
                 Rated::Picture(p.file.clone()),
                 stars,
             )])));
+            self.move_on(cx);
         }
     }
 
@@ -3248,7 +3279,10 @@ impl Viewer {
             match (self.shown_image(), self.dims()) {
                 (Some(image), Some((w, h))) => {
                     if !self.zoomed {
+                        self.carry_from = None;
                         self.view = fitted(self.fit, (w, h), self.area_size());
+                    } else if let Some(from) = self.carry_from.take() {
+                        self.view = carried(self.view, from, (w, h), self.area_size());
                     }
                     let View { scale, offset } = self.view;
                     #[allow(clippy::cast_precision_loss)] // picture sides are far below f32's exact range

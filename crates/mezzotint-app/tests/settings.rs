@@ -249,9 +249,9 @@ fn settings_scroll_in_a_short_window(cx: &mut TestAppContext) {
     let (loop_at, height) = bottom(cx);
     assert!(loop_at > height, "below the fold at first: {loop_at:?} in {height:?}");
     cx.update(|window, cx| {
-        // on the first row, which is in view
+        // on a top row, which is in view
         window.scroll(
-            "settings-wheel-zoom",
+            "settings-wrap-stop",
             gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-2000.))),
             cx,
         );

@@ -178,9 +178,33 @@ pub fn pan(v: View, d: (f32, f32), image: (u32, u32), area: (f32, f32)) -> View 
     }
 }
 
+/// A hand zoom carried from one picture to the next (Zoom when you move on: Keep): the same scale, and the point
+/// under the area's centre in `from`, as a fraction of that picture, put under the centre in `to`; then clamped as
+/// `pan` clamps, so some of the new picture is always on screen.
+#[must_use]
+pub fn carried(v: View, from: (u32, u32), to: (u32, u32), area: (f32, f32)) -> View {
+    let ((fw, fh), (tw, th)) = (size(from), size(to));
+    let centre = (area.0 / 2.0, area.1 / 2.0);
+    // a side with no size gives no fraction: the middle of the picture
+    let fraction = |c: f32, offset: f32, side: f32| {
+        let f = if side > 0.0 && v.scale > 0.0 {
+            (c - offset) / (side * v.scale)
+        } else {
+            0.5
+        };
+        if f.is_finite() { f } else { 0.5 }
+    };
+    let (fx, fy) = (fraction(centre.0, v.offset.0, fw), fraction(centre.1, v.offset.1, fh));
+    let placed = View {
+        scale: v.scale,
+        offset: (centre.0 - fx * tw * v.scale, centre.1 - fy * th * v.scale),
+    };
+    pan(placed, (0.0, 0.0), to, area)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Fit, MAX_SCALE, MIN_SCALE, SNAP, View, WHEEL_LINE, fitted, pan, wheel_factor, zoom_at};
+    use super::{Fit, KEEP, MAX_SCALE, MIN_SCALE, SNAP, View, WHEEL_LINE, carried, fitted, pan, wheel_factor, zoom_at};
     use proptest::prelude::{prop_assert, proptest};
 
     #[test]
@@ -279,7 +303,50 @@ mod tests {
         assert_eq!(zoom_at(big, 0.5, (0.0, 0.0)).scale, 50.0);
     }
 
+    #[test]
+    fn carried_keeps_the_centre_fraction() {
+        let area = (800.0, 600.0);
+        // zoomed 2x on a 1000x500 picture with its point (250, 125), a quarter in each way, at the centre (400, 300)
+        let v = View {
+            scale: 2.0,
+            offset: (400.0 - 500.0, 300.0 - 250.0),
+        };
+        let c = carried(v, (1000, 500), (2000, 1000), area);
+        assert_eq!(c.scale, 2.0, "the scale stays");
+        // a quarter of 2000x1000 is (500, 250), at 2x 1000, 500 points in
+        assert_eq!(c.offset, (400.0 - 1000.0, 300.0 - 500.0));
+        // the same shape and size: nothing moves
+        assert_eq!(carried(v, (1000, 500), (1000, 500), area), v);
+        // a picture with no size yet: its middle, never NaN
+        let none = carried(v, (0, 0), (1000, 500), area);
+        assert_eq!(none.offset, (400.0 - 1000.0, 300.0 - 500.0));
+    }
+
     proptest! {
+        /// Whatever the two pictures, at least `KEEP` points of the new one (or all of it, when smaller) stay on
+        /// screen, as `pan` keeps them.
+        #[test]
+        fn carried_stays_on_screen(
+            scale in MIN_SCALE..MAX_SCALE,
+            ox in -20000.0f32..20000.0,
+            oy in -20000.0f32..20000.0,
+            fw in 0u32..8000,
+            fh in 0u32..8000,
+            tw in 1u32..8000,
+            th in 1u32..8000,
+            aw in 100.0f32..3000.0,
+            ah in 100.0f32..2000.0,
+        ) {
+            let c = carried(View { scale, offset: (ox, oy) }, (fw, fh), (tw, th), (aw, ah));
+            prop_assert!((c.scale - scale).abs() < f32::EPSILON);
+            #[allow(clippy::cast_precision_loss)]
+            for (offset, side, area) in [(c.offset.0, tw as f32 * scale, aw), (c.offset.1, th as f32 * scale, ah)] {
+                let keep = KEEP.min(side).min(area);
+                let shown = (offset + side).min(area) - offset.max(0.0);
+                prop_assert!(shown >= keep - 0.01, "{shown} < {keep}: {c:?}");
+            }
+        }
+
         #[test]
         fn zoom_at_keeps_point_under_cursor(
             scale in MIN_SCALE..MAX_SCALE,
