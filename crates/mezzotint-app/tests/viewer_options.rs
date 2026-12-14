@@ -129,6 +129,25 @@ fn play_opens_at_fit_whatever_opens_at(cx: &mut TestAppContext) {
     });
 }
 
+/// A show started from a viewer opened at actual size plays at fit, so Ken Burns and the fade have the whole picture.
+#[gpui_kit::test]
+fn slideshow_from_actual_size_plays_at_fit(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), 3, |p| SlidePrefs {
+        opens_at: OpensAt::Actual,
+        transition: mezzotint_app::slideshow::Transition::KenBurns,
+        ..p
+    });
+    let v = view_at(&view, 0, cx);
+    assert_eq!(v.read_with(cx, |v, _| v.fit), Fit::Actual);
+    keys("space", cx);
+    v.read_with(cx, |v, cx| {
+        assert!(v.playing);
+        assert_eq!(v.fit, Fit::Fit);
+        assert!(v.ken_burns(cx).is_some(), "Ken Burns runs");
+    });
+}
+
 #[gpui_kit::test]
 fn keep_zoom_carries_scale_and_centre(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
@@ -208,12 +227,10 @@ fn keep_zoom_not_while_playing(cx: &mut TestAppContext) {
     v.read_with(cx, |v, _| {
         assert_eq!(v.index, 1);
         // not zoomed: the stage places it by the fit mode again
+        assert!(v.playing);
         assert!(!v.zoomed, "a show goes back to fit");
         assert_eq!(v.fit, Fit::Fit);
-    });
-    v.update(cx, |v, cx| v.set_playing(false, cx));
-    frames(cx);
-    v.read_with(cx, |v, _| {
+        // the frame drawn while playing placed it fitted (one size of picture): no carry
         assert!((v.view.scale - fit.scale).abs() < 1e-5, "{:?} vs {fit:?}", v.view);
     });
 }

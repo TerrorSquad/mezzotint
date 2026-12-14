@@ -1667,6 +1667,9 @@ impl Viewer {
             self.hold_anim = false;
             // a show is one picture at a time
             self.set_mode(Mode::Single, cx);
+            // and at fit, whatever Opens at or F said, so Ken Burns and the fade have the whole picture; a hand zoom
+            // on the picture shown stays until the show moves on
+            self.fit = Fit::Fit;
         }
         self.playing = on && !self.items.is_empty();
         self.sync_focus(self.index, cx);
