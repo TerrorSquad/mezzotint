@@ -36,3 +36,9 @@ slow-timeout = { period = "300s", terminate-after = 48 }
 [[profile.default.overrides]]
 filter = "test(/^qa::reach::nothing_buried_/)"
 slow-timeout = { period = "60s", terminate-after = 20 }
+
+# The crawls click every route (M47 added New pictures, the pass and Compare's): crawl_dialogs takes 77 s alone in
+# the Linux container but hit the 5-minute kill beside the whole suite on CI (2026-12-14): killed at 10 minutes.
+[[profile.default.overrides]]
+filter = "test(/^qa::crawl::crawl_/)"
+slow-timeout = { period = "60s", terminate-after = 10 }
