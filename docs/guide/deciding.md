@@ -47,3 +47,25 @@ first, so nothing you decided is lost by a move.
 **Apply** is one change: **Undo** (Ctrl+Z, or the notice's **Undo**) takes all of it back, pictures from the Trash
 included. Locking, quitting or the panic key forgets a pass with nothing changed; quick-hide keeps it under the cover
 until you come back.
+
+## Compare a few pictures
+
+To choose between a few takes of the same shot, pick 2 to 6 pictures in a grid (**Select pictures**, then the
+pictures) and choose **Compare** in the More menu while picking. Videos can't be compared.
+
+The picked pictures fill the window side by side on a dark stage, each with its number in the corner. The wheel over
+any of them zooms all of them together about the pointer, and a drag pans all of them, so the same detail shows in
+each.
+
+- The number keys 1 to 6, or a picture's **Remove** (×), take that picture out of the comparison. It stays in the
+  library. When one picture is left, the bar says "1 left: the pick."
+- **Done** (Esc or Enter) closes the comparison. The pictures still in it stay picked, so you can star, tag or rate
+  them at once.
+- **Move the others to the Trash**, shown once you have taken one out, moves the pictures you took out to the
+  [Trash](trash-and-undo.md) and closes the comparison. It is one change, with one **Undo**.
+
+Nothing else is changed. Quick-hide, locking and a narrowing view (hiding galleries again, Safe mode) close the
+comparison.
+
+The [Duplicates](duplicates.md) screen's own **Compare** has more for a pair of near copies: one over the other, with
+a split line or a fade.

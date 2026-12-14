@@ -28,6 +28,7 @@ pub(super) const TASKS: &[&str] = &[
     "blur-gallery",
     "make-collages",
     "go-through",
+    "compare-picked",
     "restore-trash",
     "empty-trash",
     "trash-ticks",

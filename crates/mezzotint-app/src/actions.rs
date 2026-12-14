@@ -233,6 +233,16 @@ actions!(
         CompareBack
     ]
 );
+// Compare what you picked (M47 C3): the survey of 2 to 6 picked pictures.
+actions!(pictures, [ComparePicked]);
+actions!(survey, [SurveyDone, SurveyTrashOthers]);
+
+/// Takes the survey's picture `at` (0-based) out of the comparison: keys 1 to 6.
+#[derive(Clone, PartialEq, Default, Debug, Action)]
+#[action(namespace = survey, no_json)]
+pub struct SurveyRemove {
+    pub at: usize,
+}
 actions!(looks, [SimilarColour]);
 actions!(galleries, [ImportFolder, ExportSelected]);
 actions!(gallery, [RepairGallery]);
@@ -416,6 +426,8 @@ pub const SMART_FOLDER: &str = "SmartFolder";
 pub const DUPLICATES: &str = "Duplicates";
 /// The key context the compare view adds inside Duplicates' while it shows.
 pub const COMPARE: &str = "Compare";
+/// The key context the survey (Compare what you picked) sets while it has the keyboard.
+pub const SURVEY: &str = "Survey";
 /// The key context the Trash screen sets while it has the keyboard.
 pub const TRASH: &str = "Trash";
 /// The key context the History screen sets while it has the keyboard.
@@ -531,6 +543,8 @@ pub enum ScreenKind {
     Find,
     /// New pictures (M47 D2).
     NewPictures,
+    /// The survey over 2 to 6 picked pictures (M47 C3).
+    Survey,
 }
 
 pub struct ActionDef {
@@ -584,6 +598,7 @@ const P: Option<&str> = Some(PICTURES);
 const S: Option<&str> = Some(SMART_FOLDER);
 const D: Option<&str> = Some(DUPLICATES);
 const C: Option<&str> = Some(COMPARE);
+const SV: Option<&str> = Some(SURVEY);
 const E: Option<&str> = Some(crate::site_editor::SITE_EDITOR);
 const VS: Option<&str> = Some(VIEWER_STRIP);
 const T: Option<&str> = Some(TRASH);
@@ -842,6 +857,25 @@ table! {
         "Go through one by one",
         "Shows the pictures one at a time to keep, star, rate, tag or move to the Trash, then makes every change at \
         once, with one undo.";
+    "pictures.compare" => ComparePicked, Pictures in [Picking], None, [], Some(IconName::LayoutGrid),
+        "Compare", "Shows the picked pictures side by side, zoomed together, to choose between them.";
+    "survey.remove_1" => SurveyRemove { at: 0 }, Pictures in [Survey], SV, ["1"], Some(IconName::Close),
+        "Remove picture 1", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_2" => SurveyRemove { at: 1 }, Pictures in [Survey], SV, ["2"], Some(IconName::Close),
+        "Remove picture 2", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_3" => SurveyRemove { at: 2 }, Pictures in [Survey], SV, ["3"], Some(IconName::Close),
+        "Remove picture 3", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_4" => SurveyRemove { at: 3 }, Pictures in [Survey], SV, ["4"], Some(IconName::Close),
+        "Remove picture 4", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_5" => SurveyRemove { at: 4 }, Pictures in [Survey], SV, ["5"], Some(IconName::Close),
+        "Remove picture 5", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_6" => SurveyRemove { at: 5 }, Pictures in [Survey], SV, ["6"], Some(IconName::Close),
+        "Remove picture 6", "Takes the picture out of the comparison (it stays in the library).";
+    // in the survey's own context: Enter is a text field's key too
+    "survey.done" => SurveyDone, Pictures in [Survey], SV, ["escape", "enter"], None,
+        "Done", "Closes the comparison; the pictures still in it stay picked.";
+    "survey.trash_others" => SurveyTrashOthers, Pictures in [Survey], SV, [], Some(IconName::Trash),
+        "Move the others to the Trash", "Moves the pictures taken out of the comparison to the Trash.";
     // in the viewer's own context: Enter is a text field's key too
     "viewer.keep" => KeepShown, Viewer, V, ["enter"], Some(IconName::Check),
         "Keep", "Keeps the picture and shows the next, while going through one by one.";
@@ -1260,6 +1294,7 @@ pub const GALLERY_BULK_MORE: &[&str] = &[
 
 /// The picture bar's More menu while picking (the … beside Star, Tag and Move to Trash).
 pub const PICTURE_BULK_MORE: &[&str] = &[
+    "pictures.compare",
     "pictures.go_through",
     "-",
     "selection.unstar",

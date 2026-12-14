@@ -119,6 +119,15 @@ galleries.rename
 galleries.merge
 gallery.repair
 pictures.go_through
+pictures.compare
+survey.remove_1
+survey.remove_2
+survey.remove_3
+survey.remove_4
+survey.remove_5
+survey.remove_6
+survey.done
+survey.trash_others
 viewer.keep
 pictures.mark_seen
 pictures.split

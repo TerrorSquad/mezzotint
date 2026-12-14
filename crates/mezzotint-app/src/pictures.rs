@@ -257,6 +257,11 @@ pub struct GoThrough;
 
 impl EventEmitter<GoThrough> for PicturesView {}
 
+/// **Compare** (`pictures.compare`): the app opens the survey over these picks, in the grid's shown order.
+pub struct CompareAsk(pub Vec<(String, String)>);
+
+impl EventEmitter<CompareAsk> for PicturesView {}
+
 /// **Mark all as seen** on New pictures: these files are seen (not an `Edit`: seen marks are history).
 pub struct MarkSeen(pub Vec<String>);
 
@@ -788,6 +793,11 @@ impl PicturesView {
             }
             "pictures.select" => !self.items.is_empty(),
             "pictures.go_through" => !self.shown.is_empty(),
+            // 2 to 6 still pictures: a video has no frame to set beside the others
+            "pictures.compare" => {
+                (2..=crate::survey::MAX).contains(&self.selected.len())
+                    && self.selected.keys().all(|(_, f)| !mezzotint_core::gallery::is_video(f))
+            }
             "pictures.mark_seen" => self.source == Source::NewPictures && !self.shown.is_empty(),
             "pictures.starred_only" => self.source != Source::Starred,
             _ => false,
@@ -818,6 +828,28 @@ impl PicturesView {
         } else {
             picked
         }
+    }
+
+    /// **Compare**: the picks in shown order, for the app's survey.
+    pub fn compare_picked(&mut self, cx: &mut Context<Self>) {
+        if !self.available("pictures.compare") {
+            return;
+        }
+        let picks: Vec<(String, String)> = self
+            .shown
+            .iter()
+            .map(|&i| (self.items[i].0.clone(), self.items[i].1.file.clone()))
+            .filter(|id| self.selected.contains(id))
+            .collect();
+        if picks.len() >= 2 {
+            cx.emit(CompareAsk(picks));
+        }
+    }
+
+    /// The survey closed: the picks become the pictures still in it (those still picked here).
+    pub fn set_picks(&mut self, keep: &[(String, String)], cx: &mut Context<Self>) {
+        self.selected.retain(|id| keep.contains(id));
+        cx.notify();
     }
 
     /// Some pictures of a gallery picked, not every one: the gallery would be left empty.
@@ -2861,6 +2893,9 @@ impl Render for PicturesView {
             })
             .when(self.available("gallery.edit_note"), |d| {
                 d.on_action(cx.listener(|v, _: &EditNote, window, cx| v.start_note(window, cx)))
+            })
+            .when(self.available("pictures.compare"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::ComparePicked, _, cx| v.compare_picked(cx)))
             })
             .when(self.available("pictures.go_through"), |d| {
                 d.on_action(cx.listener(|_, _: &crate::actions::GoThrough, _, cx| cx.emit(GoThrough)))

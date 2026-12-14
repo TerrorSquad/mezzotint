@@ -375,6 +375,7 @@ mod click_budgets_hold {
         blur_gallery => "blur-gallery",
         make_collages => "make-collages",
         go_through => "go-through",
+        compare_picked => "compare-picked",
         restore_trash => "restore-trash",
         empty_trash => "empty-trash",
         trash_ticks => "trash-ticks",

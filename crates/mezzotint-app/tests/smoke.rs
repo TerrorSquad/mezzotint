@@ -517,6 +517,47 @@ fn screenshots() {
         .update_window(shot.window, |_, w, cx| w.click("pass-forget", cx))
         .unwrap();
     shot.frames();
+    // Compare what you picked (M47 C3): three of gamma's pictures, the second taken out
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.render_frame(cx);
+            assert!(mezzotint_app::actions::run("pictures.select", w, cx), "picking");
+        })
+        .unwrap();
+    shot.frames();
+    for at in 0..3usize {
+        shot.cx
+            .update_window(shot.window, |_, w, cx| w.click(("picture-tile", at), cx))
+            .unwrap();
+        shot.frames();
+    }
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.render_frame(cx);
+            assert!(mezzotint_app::actions::run("pictures.compare", w, cx), "a survey opens");
+        })
+        .unwrap();
+    let survey = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.survey.clone())
+        .expect("the survey");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while survey.read_with(&shot.cx, |s, _| s.decoded()) < 3 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the survey's pictures never decoded"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    keys(&mut shot, &["2"]);
+    shot.twins("survey");
+    // Done, then out of picking: the viewer opens from a tile again
+    keys(&mut shot, &["escape", "escape"]);
+    assert!(
+        shot.app.read_with(&shot.cx, |app, _| app.survey.is_none()),
+        "the survey closed"
+    );
     shot.cx
         .update_window(shot.window, |_, w, cx| w.click(("picture-tile", 0usize), cx))
         .unwrap();

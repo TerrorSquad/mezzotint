@@ -18,11 +18,18 @@ const NAVIGATION_KEYS: &[&str] = &[
 ];
 
 /// Overlays that let the keys through, by design, each with its reason.
-const PASSES_KEYS: &[(&str, &str)] = &[(
-    "keys",
-    "the cheat-sheet is a card of the keys, not a dialog: a key it lists goes where it says, and leaving the screen \
-     closes the card (`go`)",
-)];
+const PASSES_KEYS: &[(&str, &str)] = &[
+    (
+        "keys",
+        "the cheat-sheet is a card of the keys, not a dialog: a key it lists goes where it says, and leaving the \
+         screen closes the card (`go`)",
+    ),
+    (
+        "survey",
+        "Compare what you picked is a view over the grid, like the viewer, not a dialog: it decides nothing until Move \
+         the others to the Trash, so leaving the screen closes it with nothing lost but the comparison",
+    ),
+];
 
 #[gpui_kit::test]
 fn overlays_hold_navigation_keys(cx: &mut TestAppContext) {

@@ -104,6 +104,8 @@ pub mod startup;
 pub mod stats_screen;
 pub mod strip_view;
 pub mod suggest_view;
+pub mod survey;
+pub mod survey_view;
 pub mod tag_editor;
 pub mod tag_groups_settings;
 pub mod themes;

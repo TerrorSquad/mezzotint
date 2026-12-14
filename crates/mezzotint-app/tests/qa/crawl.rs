@@ -1044,6 +1044,36 @@ fn picking_pictures(w: &mut World) {
     frames(w.cx);
 }
 
+/// The first gallery picking with its first two pictures picked (and only those): Compare applies.
+pub(super) fn picking_two(w: &mut World) {
+    gallery(w);
+    trail("pick the first two pictures");
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
+    if !grid.read_with(w.cx, |g, _| g.selecting) {
+        w.cx.update(|window, cx| actions::run("pictures.select", window, cx));
+        frames(w.cx);
+    }
+    let picked = |at: usize, w: &mut World| {
+        grid.read_with(w.cx, |g, _| {
+            let (gallery, p) = &g.items[g.shown[at]];
+            g.selected.contains(&(gallery.clone(), p.file.clone()))
+        })
+    };
+    // the fixture's encrypted twin may list one picture: then Compare has nothing to open
+    let two = grid.read_with(w.cx, |g, _| g.shown.len().min(2));
+    let others = grid.read_with(w.cx, |g, _| g.selected.len()) != (0..two).filter(|&at| picked(at, w)).count();
+    if others {
+        grid.update(w.cx, |g, cx| g.set_picks(&[], cx));
+        frames(w.cx);
+    }
+    for at in 0..two {
+        if !picked(at, w) {
+            w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
+            frames(w.cx);
+        }
+    }
+}
+
 pub(super) fn duplicates(w: &mut World) {
     w.go(Screen::Duplicates);
     trail("click duplicates-find and wait");
@@ -1612,6 +1642,8 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("delete picked", trash_picked, "trash.delete_picked"),
         dialog_route!("keep bigger", duplicates, "duplicates.keep_bigger"),
         dialog_route!("app menu", galleries_screen, "app.menu"),
+        // Compare what you picked (M47 C3): the survey over two picks; its Esc (`survey.done`) leaves them picked
+        dialog_route!("survey", picking_two, "pictures.compare"),
         // Go through one by one's card (M47 D1): a pass with a picture marked for the Trash, ended with Esc; the
         // card's Esc is Keep going's way back, so `World::enter` closes it with Forget the changes, and its buttons
         // are crawled here
@@ -1810,6 +1842,7 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("delete picked", "trash.delete_picked"),
         ("keep bigger", "duplicates.keep_bigger"),
         ("app menu", "app.menu"),
+        ("survey", "pictures.compare"),
         ("install plugin", "plugins.install"),
     ];
     BY_NAME.iter().find(|(n, _)| *n == name).map(|(_, a)| *a)

@@ -32,7 +32,8 @@ use crate::palette::Entry as PaletteEntry;
 use crate::palette_view::Palette;
 use crate::panic::{self, Panic};
 use crate::pictures::{
-    DefaultView, GoThrough, GoToGallery, Item, MarkSeen, OpenViewer, PicturesView, PlaySource, Source, StarReverted,
+    CompareAsk, DefaultView, GoThrough, GoToGallery, Item, MarkSeen, OpenViewer, PicturesView, PlaySource, Source,
+    StarReverted,
 };
 use crate::prefs::{AutoLock, HideKey, Prefs};
 use crate::privacy::{self, QuickHide};
@@ -399,6 +400,9 @@ pub struct MezzotintApp {
     /// The viewer over the picture grid, on the grid's shown order.
     pub viewer: Option<Entity<Viewer>>,
     viewer_events: Vec<Subscription>,
+    /// Compare what you picked (M47 C3): the survey over a picture grid's picks, drawn over the main area.
+    pub survey: Option<Entity<crate::survey_view::SurveyView>>,
+    survey_watch: Option<Subscription>,
     /// A viewer to open at the first picture once the grid has listed them, playing or not: Shift+← → went to
     /// another gallery (`Some(false)`), or Play all / a selection's Slideshow (`Some(true)`).
     open_first: Option<bool>,
@@ -1349,6 +1353,8 @@ impl MezzotintApp {
             grid_watch: Vec::new(),
             viewer: None,
             viewer_events: Vec::new(),
+            survey: None,
+            survey_watch: None,
             open_first: None,
             go_to: None,
             entered_fullscreen: false,
@@ -3362,6 +3368,46 @@ impl MezzotintApp {
         true
     }
 
+    /// **Compare**: the survey over `items` (a shown grid's picks), with the keyboard in it. Never under the cover,
+    /// locked or without a library.
+    fn open_survey(&mut self, items: Vec<(String, String)>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.locked || self.viewer.is_some() {
+            return;
+        }
+        let Some(lib) = self.library.clone() else { return };
+        self.retire_survey(cx);
+        let survey = cx.new(|cx| crate::survey_view::SurveyView::new(lib, items, cx));
+        self.survey_watch = Some(
+            cx.subscribe(&survey, |app, _, e: &crate::survey_view::SurveyClosed, cx| {
+                let (keep, trash) = (e.keep.clone(), e.trash.clone());
+                app.retire_survey(cx);
+                if let Some(grid) = &app.pictures {
+                    grid.update(cx, |g, cx| g.set_picks(&keep, cx));
+                }
+                if let Some(edit) = trash {
+                    app.apply_edit(edit, cx);
+                }
+                // the grid has the keyboard again
+                app.refocus = true;
+                cx.notify();
+            }),
+        );
+        let focus = survey.read(cx).focus.clone();
+        focus.focus(window, cx);
+        self.survey = Some(survey);
+        cx.notify();
+    }
+
+    /// Lets the survey go, written nothing; its decodes and thumbnails leave the atlas on the next frame.
+    fn retire_survey(&mut self, cx: &mut App) {
+        self.survey_watch = None;
+        if let Some(survey) = self.survey.take() {
+            self.retired.extend(survey.update(cx, |s, cx| s.take_images(cx)));
+            // what was under it has the keyboard again
+            self.refocus = true;
+        }
+    }
+
     /// Lets the viewer go; its images leave the atlas on the next frame.
     fn retire_viewer(&mut self, cx: &mut App) {
         self.viewer_events.clear();
@@ -3728,6 +3774,9 @@ impl MezzotintApp {
                 }),
                 cx.subscribe_in(&grid, window, |app, grid, _: &GoThrough, window, cx| {
                     app.go_through(grid, window, cx);
+                }),
+                cx.subscribe_in(&grid, window, |app, _, CompareAsk(items), window, cx| {
+                    app.open_survey(items.clone(), window, cx);
                 }),
                 cx.subscribe(&grid, |app, _, MarkSeen(files), cx| app.mark_all_seen(files, cx)),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
@@ -4430,6 +4479,7 @@ impl MezzotintApp {
             self.cheat_sheet = false;
             self.tours_card = false;
             self.sign_in_help = None;
+            self.retire_survey(cx);
         }
         self.retire_viewer(cx);
         // a look now, rather than at the next slow poll
@@ -7224,6 +7274,7 @@ impl MezzotintApp {
             // a plugin call started under the wider view may hold a gallery now out of sight: it stops
             self.plugins_stop_for_sight();
             self.retire_viewer(cx);
+            self.retire_survey(cx);
             if crate::out_of_sight::leaves_on_narrowing(&self.screen) {
                 self.go(Screen::Galleries, cx);
             }
@@ -7495,6 +7546,8 @@ impl MezzotintApp {
             // and the reveal: lowering the cover shows hidden galleries hidden again
             self.reveal_prompt = None;
             self.set_reveal(false, cx);
+            // the survey goes with the cover, its decodes with it, nothing written
+            self.retire_survey(cx);
             // the compare view's full-size pictures go with the cover, as the screen's pair would off the screen
             if let Some(view) = &self.duplicates {
                 view.update(cx, |v, cx| {
@@ -8212,6 +8265,7 @@ impl MezzotintApp {
 
     /// The screens' views, menus and dialogs a lock and a closing window both let go of (a ring points into them).
     fn retire_views(&mut self, cx: &mut Context<Self>) {
+        self.retire_survey(cx);
         self.settings = None;
         self.palette = None;
         self.tag_editor = None;
@@ -10083,6 +10137,9 @@ impl MezzotintApp {
 
     /// Where the keyboard goes on this screen: a grid's own focus (so its keys work at once), else the root's.
     fn screen_focus(&self, cx: &App) -> FocusHandle {
+        if let Some(survey) = &self.survey {
+            return survey.read(cx).focus.clone();
+        }
         let grid = match &self.screen {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => {
                 self.galleries.as_ref().map(|g| g.read(cx).focus.clone())
@@ -10602,6 +10659,16 @@ impl MezzotintApp {
                 if let Some(viewer) = &self.viewer =>
             {
                 viewer.clone().into_any_element()
+            }
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_)
+                if let Some(survey) = &self.survey =>
+            {
+                survey.clone().into_any_element()
             }
             Screen::Gallery(_)
             | Screen::Starred

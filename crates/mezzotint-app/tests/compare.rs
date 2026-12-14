@@ -77,7 +77,7 @@ fn shared_zoom_moves_both() {
 #[test]
 fn compare_has_no_clock() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for file in ["compare.rs", "compare_view.rs"] {
+    for file in ["compare.rs", "compare_view.rs", "survey.rs", "survey_view.rs"] {
         let text = std::fs::read_to_string(src.join(file)).unwrap();
         for clock in [
             "Instant::now",

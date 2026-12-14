@@ -215,3 +215,10 @@ keys = 1
 [sort-what-arrives]
 clicks = 6
 keys = 4
+
+# compare-picked (M47 C3): alpha (the fixture's gallery with three pictures or more), its More menu's Select
+# pictures (the picture bar has no room for it), three tiles, the picking More menu and Compare, then Move the others
+# to the Trash; 1 and 2 take two of the three out.
+[compare-picked]
+clicks = 9
+keys = 2

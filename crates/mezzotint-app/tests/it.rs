@@ -88,6 +88,7 @@ mod start_screen;
 mod startup;
 mod stats;
 mod suggest;
+mod survey;
 mod tags;
 mod themes;
 mod third_party;
