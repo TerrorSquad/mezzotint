@@ -222,3 +222,7 @@ keys = 4
 [compare-picked]
 clicks = 9
 keys = 2
+
+# Fetch the rest (M47 G1) has no walk and no row: its button shows only on a watched folder whose check found more
+# than 20 new galleries, which the walk harness can't make cheaply (a real folder grown past 20, checked twice).
+# tests/watching.rs's held_row_offers_fetch_the_rest and fetch_the_rest_clears_the_note click it instead.

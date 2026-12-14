@@ -840,3 +840,135 @@ fn subscription_check_stopped_by_archive_alone() {
     assert_eq!(w.picture_hits("pa", 1), 1, "the purged picture was asked for again");
     assert_eq!(w.picture_hits("pa", 4), 1, "the new picture was fetched");
 }
+
+/// A watched organizer, its baseline taken, then 25 galleries added: the id.
+fn organizer_grown_by_25(w: &W) -> String {
+    let id = w.dl().watch(&w.url(ORGANIZER), 24, false).unwrap();
+    w.check(&id);
+    assert!(w.job_urls().is_empty(), "the baseline queued {:?}", w.job_urls());
+    w.site.set(|k| k.grow.organizer = 25);
+    id
+}
+
+/// ADR 0041: one listing check queues at most `PER_CHECK` new galleries; the rest wait in `held`, in the listing's
+/// order, never drawn or requested until a later check or Fetch the rest.
+#[test]
+fn listing_check_queues_at_most_per_check() {
+    let w = setup(false);
+    let id = organizer_grown_by_25(&w);
+    w.check(&id);
+    assert_eq!(w.job_urls().len(), watch::PER_CHECK);
+    let s = w.sub(&id);
+    assert_eq!(s.held.len(), 5, "{:?}", s.held);
+    assert_eq!(s.last_new, Some(20));
+    let want: Vec<String> = (33..=37).map(|n| w.url(&format!("/gallery/{n}"))).collect();
+    assert_eq!(s.held, want, "the listing's last five");
+    for n in 33..=37 {
+        let path = format!("/gallery/{n}");
+        assert!(w.site.hits_to(&path).is_empty(), "{path} was asked for");
+    }
+    assert!(!w.site.hits_to("/gallery/32").is_empty(), "a queued one was");
+    // kept on disk: a restart carries on with them
+    let (saved, _) = watch::load(&w.lib).unwrap();
+    assert_eq!(saved[0].held, s.held);
+}
+
+/// The next check queues the held galleries first, though the listing has nothing new.
+#[test]
+fn held_galleries_queue_first_next_check() {
+    let w = setup(false);
+    let id = organizer_grown_by_25(&w);
+    w.check(&id);
+    assert_eq!(w.job_urls().len(), 20);
+    w.check(&id);
+    assert_eq!(w.job_urls().len(), 25);
+    let s = w.sub(&id);
+    assert!(s.held.is_empty(), "{:?}", s.held);
+    assert_eq!(s.last_new, Some(5));
+    // nothing left: a third check queues nothing
+    w.check(&id);
+    assert_eq!(w.job_urls().len(), 25);
+    assert_eq!(w.sub(&id).last_new, Some(0));
+}
+
+/// Fetch the rest queues every held gallery at once, and saves the subscription without them.
+#[test]
+fn fetch_the_rest_queues_every_held() {
+    let w = setup(false);
+    let id = organizer_grown_by_25(&w);
+    w.check(&id);
+    assert_eq!(w.sub(&id).held.len(), 5);
+    let bus = Arc::new(mezzotint_core::rules::events::Bus::new());
+    w.lib.set_rules_bus(Some(bus.clone()));
+    assert!(w.dl().watch_act(&id, WatchAction::FetchRest));
+    assert_eq!(w.job_urls().len(), 25);
+    assert_eq!(w.sub(&id).held, Vec::<String>::new());
+    assert!(watch::load(&w.lib).unwrap().0[0].held.is_empty(), "saved");
+    let found: Vec<_> = bus
+        .drain()
+        .into_iter()
+        .filter_map(|e| match e {
+            mezzotint_core::rules::events::Event::SubscriptionFound {
+                subscription,
+                galleries,
+            } => Some((subscription, galleries.len())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(found, [(id.clone(), 5)]);
+    // twice: nothing more
+    assert!(w.dl().watch_act(&id, WatchAction::FetchRest));
+    assert_eq!(w.job_urls().len(), 25);
+    w.idle();
+}
+
+/// A closing engine takes no Fetch the rest: nothing queued, the held galleries kept.
+#[test]
+fn fetch_the_rest_while_closing_refused() {
+    let w = setup(false);
+    let id = organizer_grown_by_25(&w);
+    w.check(&id);
+    w.dl().shutdown();
+    let before = w.job_urls().len();
+    assert!(!w.dl().watch_act(&id, WatchAction::FetchRest));
+    assert_eq!(w.job_urls().len(), before);
+    assert_eq!(w.sub(&id).held.len(), 5);
+    assert_eq!(watch::load(&w.lib).unwrap().0[0].held.len(), 5, "kept on disk");
+}
+
+/// A `subscriptions.json` from before `held` reads, and is saved without the key while nothing is held.
+#[test]
+fn old_subscriptions_without_held_read() {
+    let w = setup(false);
+    let old = json!([{ "id": "abc", "url": "https://a.example/organizer/1/x", "kind": "listing", "everyHours": 24,
+                       "nightOnly": false, "paused": false, "fails": 0, "seen": [], "createdAt": "t" }]);
+    let file = w.data.join("mezzotint").join(watch::FILE);
+    write_stored(&file, old.to_string().as_bytes(), None).unwrap();
+    let (subs, skipped) = watch::load(&w.lib).unwrap();
+    assert_eq!((subs.len(), skipped), (1, 0));
+    assert_eq!(subs[0].held, Vec::<String>::new());
+    watch::save(&w.lib, &subs).unwrap();
+    let raw = std::fs::read_to_string(&file).unwrap();
+    assert!(!raw.contains("held"), "{raw}");
+    let mut held = subs;
+    held[0].held = vec!["https://a.example/gallery/2".into()];
+    watch::save(&w.lib, &held).unwrap();
+    assert_eq!(watch::load(&w.lib).unwrap().0[0].held, held[0].held);
+}
+
+/// The `[listing]` path (a page read through a site definition, here the generic listing) keeps the same cap.
+#[test]
+fn site_listing_check_is_capped_too() {
+    let e = crate::families_common::engine(mezzotint_fake_site::Family::Listing, |_| {});
+    let id = e.dl.watch_listing(&e.site.url("/list"), 24, false).unwrap();
+    e.check(&id);
+    assert_eq!(e.dl.snapshot().len(), 0, "the baseline");
+    e.site.set(|k| k.content.added = 25);
+    e.check(&id);
+    let sub = || e.dl.watches().into_iter().find(|s| s.id == id).unwrap();
+    assert_eq!(e.dl.snapshot().len(), watch::PER_CHECK);
+    assert_eq!((sub().held.len(), sub().last_new), (5, Some(20)));
+    e.check(&id);
+    assert_eq!(e.dl.snapshot().len(), 25);
+    assert_eq!(sub().held, Vec::<String>::new());
+}

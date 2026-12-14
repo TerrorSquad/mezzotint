@@ -1716,8 +1716,8 @@ fn site_editor_screenshot() {
     shot.twins("sites-import");
 }
 
-/// The Downloads screen's Watching section: a watched gallery checked once, an organizer kept to the night, and a
-/// paused gallery.
+/// The Downloads screen's Watching section: its summary line, a watched gallery checked once, an organizer kept to the
+/// night with galleries waiting past one check's 20 (**Fetch the rest**), and a paused gallery.
 #[test]
 fn watching_screenshot() {
     use mezzotint_core::download::queue::WatchAction;
@@ -1752,6 +1752,14 @@ fn watching_screenshot() {
     }
     let organizer = dl.watch(&site.url("/organizer/5/trip"), 72, true).unwrap();
     assert!(dl.watch_act(&organizer, WatchAction::Every(72)));
+    // its last check found more than one check queues: 7 wait (the row's note and Fetch the rest), put back through
+    // Remove's Undo path, as the engine has no other way in for a test
+    let mut held = dl.watches().into_iter().find(|s| s.id == organizer).unwrap();
+    held.held = (0..7).map(|n| site.url(&format!("/gallery/{}", 40 + n))).collect();
+    held.last_checked = Some(jiff::Timestamp::now().to_string());
+    held.last_new = Some(20);
+    assert!(dl.watch_act(&organizer, WatchAction::Remove));
+    assert_eq!(dl.watch_restore(held).unwrap(), organizer);
     let paused = dl.watch(&site.url("/g/paused-2-800-0"), 168, false).unwrap();
     assert!(dl.watch_act(&paused, WatchAction::Pause));
     shot.act(|app, cx| app.go(Screen::Downloads, cx));
@@ -1762,6 +1770,13 @@ fn watching_screenshot() {
     });
     assert_eq!(rows, 3);
     assert!(distinct_colours(&light) > 2);
+    let drawn = shot
+        .cx
+        .update_window(shot.window, |_, w, _| {
+            w.try_find(("watch-fetch-rest", 1usize)).is_some()
+        })
+        .unwrap();
+    assert!(drawn, "the held row's Fetch the rest");
 }
 
 /// The Find screen on two folders: one read to the end with one gallery in the library and the rest ticked, one

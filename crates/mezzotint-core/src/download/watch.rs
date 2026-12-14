@@ -4,7 +4,8 @@
 //!
 //! Politeness: the shortest interval is 6 hours, every next check is jittered by ±10 % (the random number is passed
 //! in), a check that fails doubles the wait up to 7 days, and after 5 failures in a row the subscription pauses
-//! itself. A site that showed a bot check holds every subscription on it.
+//! itself. A site that showed a bot check holds every subscription on it. A listing's check queues at most `PER_CHECK`
+//! new galleries; the rest wait in its `held` (ADR 0041).
 
 use super::job::{Job, JobStatus};
 use super::queue::WatchAction;
@@ -30,6 +31,9 @@ pub const SELF_PAUSE_AFTER: u32 = 5;
 const MAX_HOURS: u32 = 168;
 /// The file in Mezzotint's own folder.
 pub const FILE: &str = "subscriptions.json";
+/// The most new galleries one listing check queues (ADR 0041): a folder that suddenly lists hundreds doesn't fill the
+/// download list at once; the rest wait in `held`.
+pub const PER_CHECK: usize = 20;
 
 /// What a subscription watches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +83,9 @@ pub struct Subscription {
     /// fails rather than reading the page another way (its `seen` came from that definition's links).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub definition: Option<String>,
+    /// Galleries a listing check found beyond `PER_CHECK`, queued first by the next checks or **Fetch the rest**.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<String>,
     pub created_at: String,
 }
 
@@ -120,6 +127,18 @@ pub fn load(lib: &OpenLibrary) -> Result<(Vec<Subscription>, usize), LibraryErro
 /// Writes `subscriptions.json`, atomically, sealed with a key.
 pub fn save(lib: &OpenLibrary, subs: &[Subscription]) -> Result<(), LibraryError> {
     lib.save_own_json(FILE, &subs)
+}
+
+/// What a listing check tries to queue, in order: the galleries held back by earlier checks first, then the ones
+/// this check found, each once.
+#[must_use]
+pub fn candidates(held: &[String], fresh: Vec<String>) -> Vec<String> {
+    let mut had = HashSet::new();
+    held.iter()
+        .cloned()
+        .chain(fresh)
+        .filter(|u| had.insert(u.clone()))
+        .collect()
 }
 
 /// When to check next after `after`: the interval (at least `MIN_HOURS`) doubled per failure in a row (up to 5),
@@ -212,6 +231,8 @@ pub fn apply(subs: &mut Vec<Subscription>, i: usize, a: WatchAction) {
         WatchAction::CheckNow => s.bot_check = None,
         WatchAction::Every(h) => s.every_hours = snap_hours(h),
         WatchAction::NightOnly(on) => s.night_only = on,
+        // the engine queues them; the copy on screen shows the note gone at once
+        WatchAction::FetchRest => s.held.clear(),
         WatchAction::Remove => {
             subs.remove(i);
         }
@@ -269,6 +290,7 @@ mod tests {
             bot_check_seq: 0,
             seen: None,
             definition: None,
+            held: Vec::new(),
             created_at: "2026-01-01T00:00:00.000Z".into(),
         }
     }
@@ -466,6 +488,29 @@ mod tests {
         let mut never = sub("e", "https://e.example/g/1");
         never.next_at = None;
         assert_eq!(due(&now, &[never], &none, &none), None);
+    }
+
+    #[test]
+    fn candidates_held_first_no_repeats() {
+        let v = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            candidates(&v(&["a", "b"]), v(&["c", "a", "d", "c"])),
+            v(&["a", "b", "c", "d"])
+        );
+        assert_eq!(candidates(&[], v(&["x", "x"])), v(&["x"]));
+        assert_eq!(candidates(&v(&["h"]), Vec::new()), v(&["h"]));
+        assert_eq!(candidates(&[], Vec::new()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn apply_fetch_rest_clears() {
+        let mut s = sub("a", "https://a.example/organizer/1/x");
+        s.kind = WatchKind::Listing;
+        s.held = vec!["https://a.example/gallery/2".into()];
+        let mut subs = vec![s];
+        apply(&mut subs, 0, WatchAction::FetchRest);
+        assert_eq!(subs[0].held, Vec::<String>::new());
+        assert_eq!(subs.len(), 1);
     }
 
     #[test]
