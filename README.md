@@ -87,6 +87,8 @@ and building from source: [docs/install.md](docs/install.md).
   in the grid under the pointer, and gallery covers can turn through each gallery's pictures.
 - **A viewer that gets out of the way:** fit, fill or 1:1, zoom at the cursor, swipe and pinch, a filmstrip, bars that
   fade, animated GIF, WebP and APNG, JPEG XL, two-page spreads (right to left too) and a vertical strip.
+- **Zoom your way:** open at fit or actual size, keep the zoom when you move on, and step on after a star or
+  rating.
 - **Slideshows** of a gallery, several, everything or Starred, with fades or Ken Burns.
 - **Picture details:** camera and exposure, AI generation settings, a histogram; GPS only when you ask.
 - **Collages:** **Make collages…** lays a gallery's pictures out as new pictures (a grid, a mosaic, a scatter, a ring
@@ -111,6 +113,11 @@ and building from source: [docs/install.md](docs/install.md).
   galleries.
 - **Drop or paste pictures in:** folders dropped on the window open Import; pictures dropped or pasted become a
   gallery in one step Undo takes back, and copied addresses wait for **Download**.
+- **New pictures** in the sidebar: what arrived in the last 30 days that you haven't opened yet.
+- **Go through one by one:** keep, trash, star, rate or tag each picture by a key, then **Apply** it all as one
+  step Undo takes back.
+- **Compare** two to six picked pictures side by side, zooming and panning together.
+- **Duplicates that carry marks over:** the picture you keep takes the other's tags, higher rating and star.
 - **Everything can be undone,** and what you set aside waits in the Trash for 30 days.
 
   ![The filter bar open over the Galleries grid, its chips written into the search](docs/screenshots/filter.png)
@@ -120,7 +127,8 @@ and building from source: [docs/install.md](docs/install.md).
 - **Paste a gallery address,** or a page of them, and Mezzotint saves the full-size pictures: one page at a time per
   site, with robots.txt, Retry-After and pauses between requests. Jobs survive a restart.
 - **Find a favourites folder's galleries,** several folders or organizers at once, then watch a gallery or a folder
-  for what's new.
+  for what's new. A watched folder that floods queues 20 galleries a check (**Fetch the rest** takes the others now),
+  and Watching sums up what it watches in one line.
 - **Signed in where you are,** from a cookies.txt your browser exports (Settings › Sign-ins).
 - **Failures in plain words:** a failed download says why ("Needs a sign-in", "Found no pictures: the site may have
   changed") with the one button that helps, and **Set up sign-in…** walks you through bringing your browser's sign-in.
@@ -205,7 +213,8 @@ problem? Report it privately, as [SECURITY.md](SECURITY.md) says, never in a pub
 <a href="https://github.com/TerrorSquad/mezzotint/graphs/contributors"><img src="https://contrib.rocks/image?repo=TerrorSquad/mezzotint" alt="Mezzotint's contributors"></a>
 
 Design decisions are recorded in [docs/adr](docs/adr); the threat model is in
-[docs/security](docs/security/threat-model.md).
+[docs/security](docs/security/threat-model.md). Building your own GPUI app? The
+[gpui-stack](https://github.com/TerrorSquad/gpui-stack) template starts one with the same setup.
 
 ## License
 
