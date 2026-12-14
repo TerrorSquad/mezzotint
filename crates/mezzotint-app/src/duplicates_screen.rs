@@ -11,10 +11,11 @@ use crate::chrome;
 use crate::privacy::{Reveal, pointer_watch};
 use crate::schedule::near_to_far;
 use crate::thumbs::{Thumbs, Tile};
-use crate::undo::EditRequest;
+use crate::undo::{EditRequest, EditRequestAs};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::DropdownMenu as _;
+use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -122,12 +123,134 @@ pub(crate) struct Side {
     title: String,
     pub(crate) pixels: Option<(u32, u32)>,
     bytes: u64,
+    /// The picture's own tags, rating (0: none) and star, as a Keep carries them over.
+    tags: Vec<String>,
+    rating: u8,
+    starred: bool,
+    /// The tags, rating and star were read cleanly: else they are unknown, and nothing is carried or compared.
+    marks_read: bool,
+    /// What this side has over the other (`better`), worked out once both sides are read.
+    chips: Vec<&'static str>,
 }
 
 impl Side {
     fn images(self) -> impl Iterator<Item = Arc<RenderImage>> {
         self.image.into_iter().chain(self.blurred)
     }
+
+    fn facts(&self) -> Facts {
+        Facts {
+            pixels: self.pixels,
+            bytes: self.bytes,
+            tags: self.tags.clone(),
+            rating: self.rating,
+            starred: self.starred,
+            read: self.marks_read,
+        }
+    }
+}
+
+/// What a side's picture is and holds: what `better` compares and `carry` brings over.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Facts {
+    pub pixels: Option<(u32, u32)>,
+    pub bytes: u64,
+    pub tags: Vec<String>,
+    pub rating: u8,
+    pub starred: bool,
+    /// The tags, rating and star were read cleanly. A side whose marks failed to read has no chips and carries
+    /// nothing either way: empty tags read in error would replace the kept picture's real ones.
+    pub read: bool,
+}
+
+/// What each side has over the other, in words for its chips: "Bigger" (more pixels, else more bytes: the finder's
+/// own rule), "More tags", "Rated higher", "Starred" (only when the other isn't).
+#[must_use]
+pub fn better(f: &[Facts; 2]) -> [Vec<&'static str>; 2] {
+    if !f[0].read || !f[1].read {
+        return [Vec::new(), Vec::new()];
+    }
+    let size = |x: &Facts| (x.pixels.map_or(0, |(w, h)| u64::from(w) * u64::from(h)), x.bytes);
+    let big = mezzotint_core::looks::duplicates::bigger(size(&f[0]), size(&f[1]));
+    [0, 1].map(|at| {
+        let (me, other) = (&f[at], &f[1 - at]);
+        let mut words = Vec::new();
+        if big == Some(at) {
+            words.push("Bigger");
+        }
+        if me.tags.len() > other.tags.len() {
+            words.push("More tags");
+        }
+        if me.rating > other.rating {
+            words.push("Rated higher");
+        }
+        if me.starred && !other.starred {
+            words.push("Starred");
+        }
+        words
+    })
+}
+
+/// What keeping `kept` (its (gallery, file) and facts) brings over from `other`, which goes to the Trash: its tags
+/// (the union, only when it adds one), its rating (only when higher, and only between two files: ratings are by file
+/// name, ADR 0017) and its star (only when the kept one has none). The edits, and the words of what came over
+/// ("tags", "rating", "star"); none when the kept one has it all.
+#[must_use]
+pub fn carry(kept: (&(String, String), &Facts), other: (&(String, String), &Facts)) -> (Vec<Edit>, Vec<&'static str>) {
+    let ((g, f), k) = kept;
+    let ((_, of), o) = other;
+    let (mut edits, mut words) = (Vec::new(), Vec::new());
+    if !k.read || !o.read {
+        return (edits, words);
+    }
+    if o.tags.iter().any(|t| !k.tags.contains(t)) {
+        let mut tags = k.tags.clone();
+        tags.extend(o.tags.iter().filter(|t| !k.tags.contains(t)).cloned());
+        edits.push(Edit::PictureTags(vec![(g.clone(), f.clone(), tags)]));
+        words.push("tags");
+    }
+    if o.rating > k.rating && of != f {
+        edits.push(Edit::Ratings(vec![(
+            mezzotint_core::labels::Rated::Picture(f.clone()),
+            o.rating,
+        )]));
+        words.push("rating");
+    }
+    if o.starred && !k.starred {
+        edits.push(Edit::Stars(vec![(g.clone(), f.clone(), true)]));
+        words.push("star");
+    }
+    (edits, words)
+}
+
+/// `edit` (a leaf) changes the tags, rating or star of `a` or `b`. Ratings are by file name.
+fn marks_touch(edit: &Edit, a: &Picture, b: &Picture) -> bool {
+    let is = |g: &String, f: &String| (&a.0, &a.1) == (g, f) || (&b.0, &b.1) == (g, f);
+    match edit {
+        Edit::PictureTags(v) => v.iter().any(|(g, f, _)| is(g, f)),
+        Edit::Stars(v) => v.iter().any(|(g, f, _)| is(g, f)),
+        Edit::Ratings(v) => v
+            .iter()
+            .any(|(r, _)| matches!(r, mezzotint_core::labels::Rated::Picture(f) if *f == a.1 || *f == b.1)),
+        _ => false,
+    }
+}
+
+/// A keep that carried marks, as its toast and undo entry say it: "Kept the left picture with the right one's tags
+/// and star". Read as "Couldn't keep the left picture …" by `undo::as_failed`.
+#[must_use]
+pub fn keep_label(keep: usize, words: &[&str]) -> String {
+    let (kept, other) = if keep == 0 {
+        ("left", "right")
+    } else {
+        ("right", "left")
+    };
+    let what = match words {
+        [] => String::new(),
+        [one] => (*one).to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    };
+    format!("Kept the {kept} picture with the {other} one's {what}")
 }
 
 /// "JPEG" from "a1b2c3d4e5f6.jpg".
@@ -186,6 +309,11 @@ pub struct DuplicatesView {
     /// The pair `sides` were read for, and the two sides once read.
     shown: Option<usize>,
     pub(crate) sides: Option<[Side; 2]>,
+    /// An edit may have changed what `sides` say of the pair on show (its tags, rating or star): they are read again,
+    /// and a Keep waits for that, so it never carries from what was.
+    stale: bool,
+    /// The read `sides` came from (`side_generation` when they are the newest): a Keep waits while a newer read runs.
+    sides_read: u64,
     /// Let go from `sides` (and the compare view), dropped from the atlas by the app on the next frame.
     pub(crate) evicted: Vec<Arc<RenderImage>>,
     /// The compare view over the pair on show, while it's open.
@@ -212,6 +340,7 @@ pub struct DuplicatesView {
 }
 
 impl EventEmitter<EditRequest> for DuplicatesView {}
+impl EventEmitter<EditRequestAs> for DuplicatesView {}
 impl EventEmitter<PairSettled> for DuplicatesView {}
 impl EventEmitter<AskKeepBigger> for DuplicatesView {}
 impl EventEmitter<BiggerCounted> for DuplicatesView {}
@@ -245,6 +374,8 @@ impl DuplicatesView {
             gone: HashSet::new(),
             shown: None,
             sides: None,
+            stale: false,
+            sides_read: 0,
             evicted: Vec::new(),
             compare: None,
             compare_generation: 0,
@@ -323,15 +454,21 @@ impl DuplicatesView {
         (0..self.pairs.len()).filter(|&i| self.decision(i).is_none()).count()
     }
 
-    /// Keep left or right, Keep both, Not the same and Compare act now: a pair on show, neither of its pictures set
-    /// aside, no Keep waiting on its edit.
+    /// Keep left or right, Keep both, Not the same and Compare act now: a pair on show and its sides read (what a
+    /// Keep carries over), neither of its pictures set aside, no Keep waiting on its edit.
     #[must_use]
     pub fn can_decide(&self) -> bool {
         !self.waiting()
             && !matches!(self.finding, Finding::Running(_))
-            && self
-                .pair()
-                .is_some_and(|p| !self.gone.contains(&p.a) && !self.gone.contains(&p.b))
+            && self.current().is_some_and(|(i, _, _)| {
+                let p = &self.pairs[i];
+                self.shown == Some(i)
+                    && self.sides.is_some()
+                    && !self.stale
+                    && self.sides_read == self.side_generation
+                    && !self.gone.contains(&p.a)
+                    && !self.gone.contains(&p.b)
+            })
     }
 
     /// Shows pair `i` and scrolls the strip to it.
@@ -434,25 +571,47 @@ impl DuplicatesView {
         }
     }
 
-    /// Keep left (`keep` 0) or right (1): the other is set aside through the app's edit path.
+    /// Keep left (`keep` 0) or right (1): the other is set aside through the app's edit path. What the other has
+    /// that the kept one lacks (`carry`: tags, a higher rating, a star) comes over in the same edit, one undo step.
     pub fn keep(&mut self, keep: usize, cx: &mut Context<Self>) {
-        if !self.can_decide() {
+        if keep > 1 || !self.can_decide() {
             return;
         }
-        let Some((i, _, _)) = self.current() else { return };
+        let (Some((i, _, _)), Some(sides)) = (self.current(), &self.sides) else {
+            return;
+        };
         let p = &self.pairs[i];
-        let other = if keep == 0 { p.b.clone() } else { p.a.clone() };
+        let pictures = [&p.a, &p.b];
+        let facts = [sides[0].facts(), sides[1].facts()];
+        let gone = 1 - keep;
+        let other = pictures[gone].clone();
+        let (mut edits, words) = carry((pictures[keep], &facts[keep]), (pictures[gone], &facts[gone]));
         self.pending = Some(other.clone());
-        cx.emit(EditRequest(Edit::SetAside(vec![other])));
+        if edits.is_empty() {
+            cx.emit(EditRequest(Edit::SetAside(vec![other])));
+        } else {
+            // the marks first, the set-aside last: a failing mark stops the batch before the other picture goes
+            edits.push(Edit::SetAside(vec![other]));
+            cx.emit(EditRequestAs(keep_label(keep, &words), Edit::Batch(edits)));
+        }
         self.advance(i, cx);
     }
 
-    /// An edit finished (or was refused): a Keep waiting on it lets the choices go again.
+    /// An edit finished (or was refused): a Keep waiting on it lets the choices go again. One that may have changed
+    /// a picture's tags, rating or star has the pair on show read again.
     pub fn settled(&mut self, edit: &Edit, cx: &mut Context<Self>) {
-        if let (Some(p), Edit::SetAside(items)) = (&self.pending, edit)
-            && items.contains(p)
+        let leaves = crate::undo::leaves(edit);
+        if let Some(p) = &self.pending
+            && leaves
+                .iter()
+                .any(|e| matches!(e, Edit::SetAside(items) if items.contains(p)))
         {
             self.pending = None;
+            cx.notify();
+        }
+        let shown = self.shown.and_then(|i| self.pairs.get(i));
+        if shown.is_some_and(|p| leaves.iter().any(|e| marks_touch(e, &p.a, &p.b))) {
+            self.stale = true;
             cx.notify();
         }
     }
@@ -637,12 +796,16 @@ impl DuplicatesView {
     /// Reads the pair on show (thumbnails, gallery titles, sizes) off the UI thread when it changed.
     fn read_sides(&mut self, cx: &mut Context<Self>) {
         let Some((i, _, _)) = self.current() else { return };
-        if self.shown == Some(i) {
+        if self.shown == Some(i) && !self.stale {
             return;
         }
+        if self.shown != Some(i) {
+            self.evicted
+                .extend(self.sides.take().into_iter().flatten().flat_map(Side::images));
+        }
+        // read again for the same pair (`stale`): what shows stays until the new read lands
         self.shown = Some(i);
-        self.evicted
-            .extend(self.sides.take().into_iter().flatten().flat_map(Side::images));
+        self.stale = false;
         self.side_generation += 1;
         let generation = self.side_generation;
         let (lib, pair) = (self.lib.clone(), self.pairs[i].clone());
@@ -652,7 +815,13 @@ impl DuplicatesView {
                     let titles: HashMap<String, String> = lib
                         .galleries()
                         .map_or_default(|l| l.into_iter().map(|g| (g.name, g.title)).collect());
-                    [&pair.a, &pair.b].map(|(g, f)| {
+                    // an error reading marks is never taken for no marks: the side says it wasn't read
+                    let ratings = lib.picture_ratings().ok();
+                    let mut sides = [&pair.a, &pair.b].map(|(g, f)| {
+                        let tags = lib
+                            .tagged_pictures(Some(g))
+                            .ok()
+                            .map(|mut t| t.remove(&(g.clone(), f.clone())).unwrap_or_default());
                         let decoded = lib
                             .thumbnail(g, f, Size::Double)
                             .ok()
@@ -671,19 +840,32 @@ impl DuplicatesView {
                             .pictures(g)
                             .ok()
                             .and_then(|ps| ps.into_iter().find(|p| p.file == *f));
+                        let marks_read = tags.is_some() && ratings.is_some() && picture.is_some();
                         Side {
                             image,
                             blurred,
                             title: titles.get(g).cloned().unwrap_or_else(|| g.clone()),
                             pixels: picture.as_ref().and_then(|p| p.width.zip(p.height)),
-                            bytes: picture.map_or(0, |p| p.bytes),
+                            bytes: picture.as_ref().map_or(0, |p| p.bytes),
+                            starred: picture.is_some_and(|p| p.starred),
+                            rating: ratings.as_ref().and_then(|r| r.get(f).copied()).unwrap_or(0),
+                            tags: tags.unwrap_or_default(),
+                            marks_read,
+                            chips: Vec::new(),
                         }
-                    })
+                    });
+                    let [l, r] = better(&[sides[0].facts(), sides[1].facts()]);
+                    sides[0].chips = l;
+                    sides[1].chips = r;
+                    sides
                 })
                 .await;
             let _ = this.update(cx, |v, cx| {
                 if v.side_generation == generation && v.shown == Some(i) {
-                    v.sides = Some(sides);
+                    v.sides_read = generation;
+                    if let Some(old) = v.sides.replace(sides) {
+                        v.evicted.extend(old.into_iter().flat_map(Side::images));
+                    }
                 } else {
                     v.evicted.extend(sides.into_iter().flat_map(Side::images));
                 }
@@ -713,8 +895,8 @@ impl DuplicatesView {
     fn side(&self, at: usize, file: &str, cx: &mut Context<Self>) -> AnyElement {
         let id: SharedString = if at == 0 { "duplicate-left" } else { "duplicate-right" }.into();
         let side = self.sides.as_ref().map(|s| &s[at]);
-        // the finder put the bigger on the left
-        let big = self.pair().and_then(|p| p.a_bigger.then_some(0));
+        // what this side has over the other, once both are read
+        let chips = side.map_or(&[][..], |s| s.chips.as_slice());
         let media = match self.shown_image(at) {
             Some(image) => img(image).size_full().object_fit(ObjectFit::Contain).into_any_element(),
             None => div().into_any_element(),
@@ -744,7 +926,7 @@ impl DuplicatesView {
         } else {
             "duplicate-right-details"
         };
-        let title = Self::title_row(at, big, side, cx);
+        let title = Self::title_row(at, chips, side, cx);
         let meta = chrome::meta(meta.join(" \u{b7} "), cx);
         let theme = cx.theme();
         div()
@@ -794,8 +976,9 @@ impl DuplicatesView {
             .into_any_element()
     }
 
-    /// A side's gallery title, a link-styled button to that gallery (Go to gallery), and "Bigger" on the bigger one.
-    fn title_row(at: usize, big: Option<usize>, side: Option<&Side>, cx: &mut Context<Self>) -> AnyElement {
+    /// A side's gallery title, a link-styled button to that gallery (Go to gallery), then what it has over the other
+    /// (`better`): green chips with words, never colour alone, and nothing to click.
+    fn title_row(at: usize, chips: &[&'static str], side: Option<&Side>, cx: &mut Context<Self>) -> AnyElement {
         let id = if at == 0 {
             "duplicate-left-gallery"
         } else {
@@ -809,25 +992,27 @@ impl DuplicatesView {
             .link()
             .tooltip("Go to gallery")
             .on_click(cx.listener(move |v, _, _, cx| v.go_gallery(at, cx)));
-        let theme = cx.theme();
+        let side_id = if at == 0 {
+            "duplicate-left-better"
+        } else {
+            "duplicate-right-better"
+        };
+        let chips = chips.iter().enumerate().map(|(n, word)| {
+            div()
+                .id(ElementId::NamedInteger(side_id.into(), n as u64))
+                .flex_shrink_0()
+                .child(Tag::success().small().child(chrome::text(*word)))
+                .test_support()
+        });
+        // the chips wrap under the title rather than push past the side at Larger text
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap_2()
             .min_w_0()
             .child(div().min_w_0().overflow_hidden().child(gallery))
-            .when(big == Some(at), |d| {
-                d.child(
-                    div()
-                        .flex_shrink_0()
-                        .px_1()
-                        .rounded(theme.radius)
-                        .bg(theme.accent)
-                        .text_color(theme.accent_foreground)
-                        .text_size(rems(0.75))
-                        .child(chrome::text("Bigger")),
-                )
-            })
+            .children(chips)
             .into_any_element()
     }
 
@@ -1338,8 +1523,186 @@ pub fn keep_bigger_dialog<V: 'static>(
 
 #[cfg(test)]
 mod tests {
-    use super::{ALIKE_LEVELS, alike, kind, next_open};
+    use super::{ALIKE_LEVELS, Facts, alike, better, carry, keep_label, kind, marks_touch, next_open};
+    use mezzotint_core::edits::Edit;
+    use mezzotint_core::labels::Rated;
     use mezzotint_core::looks::duplicates::{NEAR_BITS, Pair};
+
+    fn facts(pixels: (u32, u32), bytes: u64, tags: &[&str], rating: u8, starred: bool) -> Facts {
+        Facts {
+            pixels: Some(pixels),
+            bytes,
+            tags: tags.iter().map(|t| (*t).to_string()).collect(),
+            rating,
+            starred,
+            read: true,
+        }
+    }
+
+    #[test]
+    fn better_table() {
+        let none: Vec<&str> = Vec::new();
+        // (left, right, left's chips, right's chips)
+        let rows = [
+            (
+                facts((96, 72), 10, &[], 0, false),
+                facts((80, 60), 20, &[], 0, false),
+                vec!["Bigger"],
+                none.clone(),
+            ),
+            // the same pixels: more bytes is bigger
+            (
+                facts((80, 60), 10, &[], 0, false),
+                facts((80, 60), 20, &[], 0, false),
+                none.clone(),
+                vec!["Bigger"],
+            ),
+            // the same size: neither
+            (
+                facts((80, 60), 10, &["a"], 3, true),
+                facts((80, 60), 10, &["b"], 3, true),
+                none.clone(),
+                none.clone(),
+            ),
+            (
+                facts((96, 72), 10, &["a"], 2, false),
+                facts((80, 60), 10, &["a", "b"], 4, true),
+                vec!["Bigger"],
+                vec!["More tags", "Rated higher", "Starred"],
+            ),
+            (
+                facts((96, 72), 10, &["a", "b"], 5, true),
+                facts((80, 60), 10, &[], 0, false),
+                vec!["Bigger", "More tags", "Rated higher", "Starred"],
+                none.clone(),
+            ),
+        ];
+        for (l, r, wl, wr) in rows {
+            assert_eq!(better(&[l.clone(), r.clone()]), [wl, wr], "{l:?} {r:?}");
+        }
+        // unknown pixels count as none
+        let unknown = Facts {
+            pixels: None,
+            bytes: 99,
+            read: true,
+            ..Facts::default()
+        };
+        assert_eq!(
+            better(&[unknown, facts((1, 1), 1, &[], 0, false)]),
+            [none.clone(), vec!["Bigger"]]
+        );
+        // a side whose marks failed to read: no chips on either side
+        let unread = Facts {
+            read: false,
+            ..facts((80, 60), 10, &[], 0, false)
+        };
+        assert_eq!(
+            better(&[facts((96, 72), 10, &["a"], 5, true), unread.clone()]),
+            [none.clone(), none.clone()]
+        );
+        assert_eq!(
+            better(&[unread, facts((96, 72), 10, &["a"], 5, true)]),
+            [none.clone(), none]
+        );
+    }
+
+    #[test]
+    fn carry_table() {
+        let (k, o) = (
+            ("g".to_string(), "k.png".to_string()),
+            ("h".to_string(), "o.png".to_string()),
+        );
+        // nothing to bring: the kept one has it all
+        let (edits, words) = carry(
+            (&k, &facts((2, 2), 1, &["a", "b"], 4, true)),
+            (&o, &facts((1, 1), 1, &["b"], 3, true)),
+        );
+        assert_eq!((edits, words), (Vec::new(), Vec::<&str>::new()));
+        // everything: the union of tags (the kept one's first), the higher rating, the star
+        let (edits, words) = carry(
+            (&k, &facts((2, 2), 1, &["a"], 2, false)),
+            (&o, &facts((1, 1), 1, &["b", "a"], 5, true)),
+        );
+        assert_eq!(words, ["tags", "rating", "star"]);
+        assert_eq!(
+            edits,
+            vec![
+                Edit::PictureTags(vec![("g".into(), "k.png".into(), vec!["a".into(), "b".into()])]),
+                Edit::Ratings(vec![(Rated::Picture("k.png".into()), 5)]),
+                Edit::Stars(vec![("g".into(), "k.png".into(), true)]),
+            ]
+        );
+        // a lower rating, no star, no new tag: nothing
+        let (edits, _) = carry(
+            (&k, &facts((2, 2), 1, &["a"], 4, false)),
+            (&o, &facts((1, 1), 1, &[], 2, false)),
+        );
+        assert_eq!(edits, Vec::new());
+        // one file in two galleries: its rating is one already (by file name), never carried
+        let same = ("h".to_string(), "k.png".to_string());
+        let (edits, words) = carry(
+            (&k, &facts((2, 2), 1, &[], 1, false)),
+            (&same, &facts((2, 2), 1, &[], 5, true)),
+        );
+        assert_eq!(words, ["star"]);
+        assert_eq!(edits, vec![Edit::Stars(vec![("g".into(), "k.png".into(), true)])]);
+        // either side's marks unread: nothing carried (empty tags read in error must never replace the kept ones)
+        let failed = Facts {
+            read: false,
+            ..facts((2, 2), 1, &[], 0, false)
+        };
+        let full = facts((1, 1), 1, &["b"], 5, true);
+        assert_eq!(carry((&k, &failed), (&o, &full)), (Vec::new(), Vec::new()));
+        assert_eq!(carry((&k, &full), (&o, &failed)), (Vec::new(), Vec::new()));
+    }
+
+    #[test]
+    fn marks_touch_only_the_pair() {
+        let (a, b) = (
+            ("g".to_string(), "a.png".to_string()),
+            ("h".to_string(), "b.png".to_string()),
+        );
+        let tags = |g: &str, f: &str| Edit::PictureTags(vec![(g.into(), f.into(), vec![])]);
+        assert!(marks_touch(&tags("g", "a.png"), &a, &b));
+        assert!(!marks_touch(&tags("h", "a.png"), &a, &b), "another gallery's file");
+        assert!(marks_touch(
+            &Edit::Stars(vec![("h".into(), "b.png".into(), true)]),
+            &a,
+            &b
+        ));
+        assert!(!marks_touch(
+            &Edit::Stars(vec![("g".into(), "c.png".into(), true)]),
+            &a,
+            &b
+        ));
+        assert!(marks_touch(
+            &Edit::Ratings(vec![(Rated::Picture("b.png".into()), 3)]),
+            &a,
+            &b
+        ));
+        assert!(!marks_touch(
+            &Edit::Ratings(vec![(Rated::Gallery("g".into()), 3)]),
+            &a,
+            &b
+        ));
+        assert!(!marks_touch(&Edit::SetAside(vec![a.clone()]), &a, &b));
+    }
+
+    #[test]
+    fn keep_labels() {
+        assert_eq!(
+            keep_label(0, &["tags"]),
+            "Kept the left picture with the right one's tags"
+        );
+        assert_eq!(
+            keep_label(1, &["tags", "star"]),
+            "Kept the right picture with the left one's tags and star"
+        );
+        assert_eq!(
+            keep_label(0, &["tags", "rating", "star"]),
+            "Kept the left picture with the right one's tags, rating and star"
+        );
+    }
 
     #[test]
     fn kinds() {

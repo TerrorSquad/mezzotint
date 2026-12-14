@@ -6,6 +6,9 @@ Press **?** anywhere but in a text field for **Keyboard shortcuts**: every key o
 the ones that work everywhere, with a search. Esc closes it. It always shows the keys you have now. F1 opens this
 guide.
 
+In the viewer, Enter is **Keep** while you [go through pictures one by one](deciding.md): it keeps the picture and
+shows the next.
+
 ## Changing keys
 
 **Change keys…** on the Keyboard page of Settings lists every action with its keys. Press **Change**, then the key

@@ -6,6 +6,7 @@ app.quit
 app.quick_hide
 app.go_galleries
 app.go_home
+app.go_new
 app.go_starred
 app.go_downloads
 app.settings
@@ -117,6 +118,18 @@ viewer.set_cover
 galleries.rename
 galleries.merge
 gallery.repair
+pictures.go_through
+pictures.compare
+survey.remove_1
+survey.remove_2
+survey.remove_3
+survey.remove_4
+survey.remove_5
+survey.remove_6
+survey.done
+survey.trash_others
+viewer.keep
+pictures.mark_seen
 pictures.split
 collections.new
 collections.add

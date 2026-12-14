@@ -16,6 +16,12 @@ keys = 0
 clicks = 2
 keys = 0
 
+# go-through: a gallery, its More menu, Go through one by one, then Apply on the card; Delete and 4 decide the
+# fixture gallery's two pictures, and the card comes after the last.
+[go-through]
+clicks = 4
+keys = 2
+
 # make-collages: a gallery's right-click menu on Galleries, Make collages…, then Make with the defaults.
 [make-collages]
 clicks = 3
@@ -202,3 +208,21 @@ keys = 0
 [try-recovery-key]
 clicks = 2
 keys = 1
+
+# sort-what-arrives (M47 D2): Downloads, the address box, Download, then New pictures in the sidebar once its count
+# shows, Go through one by one and Apply on the card; the address typed, then Delete and Enter twice decide the
+# gallery's three pictures (the fixture's own are years old: not new), and the card comes after the last.
+[sort-what-arrives]
+clicks = 6
+keys = 4
+
+# compare-picked (M47 C3): alpha (the fixture's gallery with three pictures or more), its More menu's Select
+# pictures (the picture bar has no room for it), three tiles, the picking More menu and Compare, then Move the others
+# to the Trash; 1 and 2 take two of the three out.
+[compare-picked]
+clicks = 9
+keys = 2
+
+# Fetch the rest (M47 G1) has no walk and no row: its button shows only on a watched folder whose check found more
+# than 20 new galleries, which the walk harness can't make cheaply (a real folder grown past 20, checked twice).
+# tests/watching.rs's held_row_offers_fetch_the_rest and fetch_the_rest_clears_the_note click it instead.

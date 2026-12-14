@@ -60,7 +60,14 @@ straight off the disk.",
 #[must_use]
 pub fn for_screen(screen: &Screen, viewer: bool) -> Option<&'static Hint> {
     let id = match screen {
-        Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_) if viewer => {
+        Screen::Gallery(_)
+        | Screen::Starred
+        | Screen::NewPictures
+        | Screen::Play(_)
+        | Screen::Search(_)
+        | Screen::Looks(_)
+            if viewer =>
+        {
             "viewer"
         }
         Screen::Downloads => "downloads",

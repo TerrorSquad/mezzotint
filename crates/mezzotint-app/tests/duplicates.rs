@@ -13,6 +13,8 @@ use image::{Rgb, RgbImage};
 use mezzotint_app::actions;
 use mezzotint_app::app::{MezzotintApp, Screen};
 use mezzotint_app::duplicates_screen::{Decision, DuplicatesView, Finding};
+use mezzotint_core::edits::Edit;
+use mezzotint_core::labels::Rated;
 use mezzotint_core::looks::duplicates::Pair;
 use std::path::{Path, PathBuf};
 
@@ -413,8 +415,10 @@ fn decided_pairs_keep_their_rows(cx: &mut TestAppContext) {
     frames(cx);
     find(&view, cx);
     let first = pair(&view, cx).unwrap().0;
-    // the middle one first: the choice then moves on below it, then round to the top
-    keys(cx, "down 3");
+    // the middle one first: the choice then moves on below it, then round to the top (each choice waits for its
+    // pair's sides to be read)
+    keys(cx, "down");
+    keys(cx, "3");
     assert_eq!(decision(&view, cx, 1), Some(Decision::KeptBoth));
     assert_eq!(at(&view, cx), Some(3));
     keys(cx, "1");
@@ -869,4 +873,286 @@ fn keep_bigger_counts_every_pair(cx: &mut TestAppContext) {
     let z = secondary("z", cx);
     keys(cx, &z);
     assert_eq!(aside_count(&data), 0, "one undo puts them all back");
+}
+
+/// Applies `edits` as one change through the app's edit path, and waits for it.
+fn mark(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, edits: Vec<Edit>) {
+    view.update(cx, |a, cx| a.apply_edit(Edit::Batch(edits), cx));
+    frames(cx);
+}
+
+/// A picture's tags, rating and star, as the library holds them.
+fn marks_of(
+    view: &Entity<MezzotintApp>,
+    cx: &mut VisualTestContext,
+    (g, f): &(String, String),
+) -> (Vec<String>, u8, bool) {
+    view.read_with(cx, |a, _| {
+        let lib = a.library.as_ref().unwrap();
+        let tags = lib
+            .tagged_pictures(Some(g))
+            .unwrap()
+            .remove(&(g.clone(), f.clone()))
+            .unwrap_or_default();
+        let mut tags = tags;
+        // the library keeps a picture's tags in its own order
+        tags.sort();
+        let rating = lib.picture_ratings().unwrap().get(f).copied().unwrap_or(0);
+        let starred = lib.pictures(g).unwrap().iter().any(|p| p.file == *f && p.starred);
+        (tags, rating, starred)
+    })
+}
+
+fn tags(list: &[&str]) -> Vec<String> {
+    list.iter().map(|t| (*t).to_string()).collect()
+}
+
+/// The edits that give `p` these tags, this rating and a star.
+fn marked((g, f): &(String, String), list: &[&str], rating: u8, star: bool) -> Vec<Edit> {
+    let mut edits = vec![
+        Edit::PictureTags(vec![(g.clone(), f.clone(), tags(list))]),
+        Edit::Ratings(vec![(Rated::Picture(f.clone()), rating)]),
+    ];
+    if star {
+        edits.push(Edit::Stars(vec![(g.clone(), f.clone(), true)]));
+    }
+    edits
+}
+
+fn last_label(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<String> {
+    view.read_with(cx, |a, _| a.undo.labels().0.last().cloned())
+}
+
+/// Duplicates on show with its first pair, the right (smaller) one marked `right`, the left `left`.
+fn pair_marked(
+    cx: &mut TestAppContext,
+    left: (&[&str], u8, bool),
+    right: (&[&str], u8, bool),
+    f: impl FnOnce(&Entity<MezzotintApp>, &mut VisualTestContext, &Path, Pair),
+) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let (p, _, _) = pair(&view, cx).unwrap();
+    // marked after the sides were read: the screen reads them again before a Keep carries anything
+    let mut edits = marked(&p.a, left.0, left.1, left.2);
+    edits.extend(marked(&p.b, right.0, right.1, right.2));
+    mark(&view, cx, edits);
+    f(&view, cx, &data, p);
+}
+
+/// Keep left brings the right one's tags (all of them), its higher rating and its star, and says so.
+#[gpui_kit::test]
+fn keep_carries_tags_rating_and_star(cx: &mut TestAppContext) {
+    pair_marked(
+        cx,
+        (&["sea"], 2, false),
+        (&["dusk", "sea"], 4, true),
+        |view, cx, data, p| {
+            keys(cx, "1");
+            assert!(aside(data, &p.b), "the right one went to the Trash");
+            assert_eq!(marks_of(view, cx, &p.a), (tags(&["dusk", "sea"]), 4, true));
+            let label = "Kept the left picture with the right one's tags, rating and star";
+            assert_eq!(last_label(view, cx).as_deref(), Some(label));
+            assert!(painted(cx).contains(label), "the toast says so: {}", painted(cx));
+        },
+    );
+}
+
+/// With nothing the kept one lacks, a Keep is the plain move to the Trash it always was.
+#[gpui_kit::test]
+fn keep_carries_nothing_when_kept_has_it_all(cx: &mut TestAppContext) {
+    pair_marked(
+        cx,
+        (&["sea", "dusk"], 5, true),
+        (&["dusk"], 3, true),
+        |view, cx, data, p| {
+            keys(cx, "1");
+            assert!(aside(data, &p.b));
+            assert_eq!(marks_of(view, cx, &p.a), (tags(&["dusk", "sea"]), 5, true));
+            assert_eq!(last_label(view, cx).as_deref(), Some("Moved 1 picture to the Trash"));
+        },
+    );
+}
+
+/// One Undo takes a carrying Keep back whole: the picture out of the Trash and the kept one's marks as they were.
+#[gpui_kit::test]
+fn keep_and_carry_undo_as_one(cx: &mut TestAppContext) {
+    pair_marked(cx, (&["sea"], 2, false), (&["dusk"], 4, true), |view, cx, data, p| {
+        let depth = view.read_with(cx, |a, _| a.undo.depths().0);
+        keys(cx, "1");
+        assert_eq!(view.read_with(cx, |a, _| a.undo.depths().0), depth + 1, "one step");
+        let z = secondary("z", cx);
+        keys(cx, &z);
+        assert!(!aside(data, &p.b), "back from the Trash");
+        assert_eq!(
+            marks_of(view, cx, &p.a),
+            (tags(&["sea"]), 2, false),
+            "the marks as they were"
+        );
+        assert_eq!(view.read_with(cx, |a, _| a.undo.depths().0), depth);
+        // the pair is undecided again, read again, and a Keep carries again
+        keys(cx, "1");
+        assert_eq!(marks_of(view, cx, &p.a), (tags(&["dusk", "sea"]), 4, true));
+    });
+}
+
+/// One file in two galleries shares its rating (ratings are by file name): only the tags and star come over.
+#[gpui_kit::test]
+fn identical_files_dont_carry_rating(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library_painted(d.path(), None, &[("alpha", 1), ("beta", 1)], &|_, _| scene(1, 96, 72));
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let (p, _, _) = pair(&view, cx).unwrap();
+    assert!(p.identical && p.a.1 == p.b.1, "{p:?}");
+    let mut edits = marked(&p.a, &[], 2, false);
+    edits.extend(marked(&p.b, &["x"], 0, true));
+    edits.push(Edit::Ratings(vec![(Rated::Picture(p.b.1.clone()), 4)]));
+    mark(&view, cx, edits);
+    keys(cx, "1");
+    assert!(aside(&data, &p.b));
+    assert_eq!(marks_of(&view, cx, &p.a), (tags(&["x"]), 4, true));
+    assert_eq!(
+        last_label(&view, cx).as_deref(),
+        Some("Kept the left picture with the right one's tags and star")
+    );
+}
+
+/// Each side's green chips say what it has over the other, in words.
+#[gpui_kit::test]
+fn sides_show_what_is_better(cx: &mut TestAppContext) {
+    pair_marked(cx, (&[], 0, false), (&["a", "b"], 4, true), |_, cx, _, _| {
+        cx.update(|window, _| {
+            let chip = |side: &'static str, n: usize| window.try_find((side, n)).map(|c| c.bounds());
+            assert!(chip("duplicate-left-better", 0).is_some() && chip("duplicate-left-better", 1).is_none());
+            assert!((0..3).all(|n| chip("duplicate-right-better", n).is_some()));
+            assert!(chip("duplicate-right-better", 3).is_none());
+            let (left, right) = (
+                window.find("duplicate-left-details").bounds(),
+                window.find("duplicate-right-details").bounds(),
+            );
+            let at = |word: &str| {
+                texts(window)
+                    .into_iter()
+                    .find(|t| t.text() == word)
+                    .unwrap_or_else(|| panic!("{word} drawn"))
+                    .bounds()
+                    .center()
+            };
+            assert!(left.contains(&at("Bigger")));
+            for word in ["More tags", "Rated higher", "Starred"] {
+                assert!(right.contains(&at(word)), "{word} on the right");
+            }
+        });
+        // chips aren't controls
+        let noted: Vec<String> = cx.update(|window, cx| {
+            begin_frame(window);
+            window.render_frame(cx);
+            mezzotint_app::qa::noted()
+                .into_iter()
+                .map(|c| format!("{}", c.id))
+                .collect()
+        });
+        assert!(!noted.iter().any(|id| id.contains("better")), "{noted:?}");
+    });
+}
+
+/// A Keep waits until the pair on show is read: before that it would carry nothing it can't see.
+#[gpui_kit::test]
+fn keep_waits_for_sides(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let dups = screen_view(&view, cx);
+    let second = dups.read_with(cx, |d, _| d.pairs[1].clone());
+    let unread = dups.update(cx, |d, cx| {
+        d.select(1, cx);
+        let can = d.can_decide();
+        d.keep(0, cx);
+        can
+    });
+    assert!(!unread, "not until its sides are read");
+    frames(cx);
+    assert!(!aside(&data, &second.b), "the Keep did nothing");
+    assert!(dups.read_with(cx, |d, _| d.can_decide()), "read now");
+    keys(cx, "1");
+    assert!(aside(&data, &second.b));
+}
+
+/// A carrying Keep's words read right in "Couldn't …".
+#[gpui_kit::test]
+fn carry_label_reads_in_couldnt(cx: &mut TestAppContext) {
+    pair_marked(cx, (&[], 0, false), (&["dusk"], 0, false), |view, cx, _, _| {
+        keys(cx, "1");
+        let label = last_label(view, cx).unwrap();
+        assert_eq!(label, "Kept the left picture with the right one's tags");
+        assert_eq!(
+            mezzotint_app::undo::as_failed(&label),
+            "keep the left picture with the right one's tags"
+        );
+    });
+}
+
+/// Keep all the bigger ones… carries nothing: the smaller ones go to the Trash with their marks.
+#[gpui_kit::test]
+fn keep_bigger_batch_unchanged(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies_of(d.path(), None, 3);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let listed = screen_view(&view, cx).read_with(cx, |d, _| d.pairs.clone());
+    mark(
+        &view,
+        cx,
+        listed.iter().flat_map(|p| marked(&p.b, &["dusk"], 5, true)).collect(),
+    );
+    assert!(cx.update(|window, cx| actions::run("duplicates.keep_bigger", window, cx)));
+    frames(cx);
+    counted(&view, cx, 95);
+    click(cx, "keep-bigger-confirm");
+    for p in &listed {
+        assert!(aside(&data, &p.b));
+        assert_eq!(marks_of(&view, cx, &p.a), (Vec::new(), 0, false), "nothing came over");
+    }
+    assert_eq!(last_label(&view, cx).as_deref(), Some("Moved 3 pictures to the Trash"));
+}
+
+/// A marks edit on the pair on show has it read again before a Keep can act; one on another pair doesn't.
+#[gpui_kit::test]
+fn marks_edit_reads_the_pair_again(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    find(&view, cx);
+    let dups = screen_view(&view, cx);
+    let (shown, other) = dups.read_with(cx, |d, _| (d.pairs[0].clone(), d.pairs[1].clone()));
+    assert!(dups.read_with(cx, |d, _| d.can_decide()));
+    // the edit applied, then the screen told it settled, with no frame drawn between: no read has run yet
+    let settle = |cx: &mut VisualTestContext, edits: Vec<Edit>| {
+        let edit = Edit::Batch(edits);
+        mark(&view, cx, vec![edit.clone()]);
+        dups.update(cx, |d, cx| d.settled(&edit, cx));
+    };
+    settle(cx, marked(&other.b, &["x"], 3, true));
+    assert!(
+        dups.read_with(cx, |d, _| d.can_decide()),
+        "another pair's marks leave this one as read"
+    );
+    settle(cx, marked(&shown.b, &["x"], 3, true));
+    assert!(!dups.read_with(cx, |d, _| d.can_decide()), "read again first");
+    frames(cx);
+    assert!(dups.read_with(cx, |d, _| d.can_decide()), "read again");
 }

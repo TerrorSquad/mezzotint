@@ -27,6 +27,8 @@ pub(super) const TASKS: &[&str] = &[
     "undo-trash",
     "blur-gallery",
     "make-collages",
+    "go-through",
+    "compare-picked",
     "restore-trash",
     "empty-trash",
     "trash-ticks",
@@ -55,6 +57,7 @@ pub(super) const TASKS: &[&str] = &[
     "go-back",
     "open-home",
     "try-recovery-key",
+    "sort-what-arrives",
 ];
 
 fn walks() -> PathBuf {

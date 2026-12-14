@@ -897,6 +897,7 @@ fn add_subscriptions(dl: &Downloads, c: &Contents, now_ms: u64) -> usize {
             bot_check_seq: 0,
             seen: None,
             definition: None,
+            held: Vec::new(),
             created_at: iso(now),
         };
         if dl.watch_restore(sub).is_ok() {

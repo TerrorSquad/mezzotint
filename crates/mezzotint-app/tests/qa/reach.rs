@@ -25,6 +25,10 @@ const N: usize = 3;
 /// Actions over `N` from a screen they apply to, kept where they are, each with its reason.
 const BURIED_OK: &[(&str, &str)] = &[
     (
+        "viewer.keep",
+        "only while going through one by one: its bar's Keep and Enter",
+    ),
+    (
         "find.tick",
         "Space on the Find screen's list ticks the row the keyboard is on; a click on any row ticks that row, one \
          click, though the row isn't the action's own control",
@@ -60,6 +64,8 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
         ScreenKind::History => &["history"],
         ScreenKind::Log => &["log"],
         ScreenKind::Find => &["find several folders"],
+        ScreenKind::NewPictures => &["new pictures"],
+        ScreenKind::Survey => &["survey"],
     }
 }
 
@@ -85,6 +91,11 @@ const ENABLED_BY: &[(&str, &str)] = &[
 /// Actions no route's fixture turns on, each with the state it needs and the tests that hold it there. Their
 /// handlers may be registered (so the palette lists them), but the control that runs them is drawn only in that state.
 const NOT_ENABLED_HERE: &[(&str, &str)] = &[
+    (
+        "pictures.compare",
+        "Compare needs 2 to 6 pictures picked and the picking routes pick one; the survey route picks two and opens \
+         it (tests/survey.rs)",
+    ),
     (
         "gallery.unstar",
         "Unstar gallery shows only on a starred gallery; the fixture's galleries have no star (tests/star_gallery.rs)",
@@ -259,6 +270,7 @@ fn run(w: &mut World, id: &str) {
     frames(w.cx);
 }
 
+#[allow(clippy::too_many_lines)] // one table of routes, read top to bottom
 fn extra_routes() -> Vec<Route> {
     vec![
         // the cheat-sheet up over Galleries: what Esc (`app.back`) closes
@@ -288,6 +300,11 @@ fn extra_routes() -> Vec<Route> {
         route("compare", |w| {
             crawl::duplicates(w);
             run(w, "duplicates.compare");
+        }),
+        // Compare what you picked (M47 C3): the survey over the first gallery's two first pictures
+        route("survey", |w| {
+            crawl::picking_two(w);
+            run(w, "pictures.compare");
         }),
         route("undone", |w| {
             w.go(Screen::Galleries);
@@ -487,6 +504,11 @@ impl Graph<'_, '_> {
             .update(|window, cx| actions::available(window, cx).iter().any(|d| d.id == "compare.back"));
         if compare {
             run(self.w, "compare.back");
+        }
+        // and the survey: its Done
+        let survey = self.w.view.read_with(self.w.cx, |a, _| a.survey.is_some());
+        if survey {
+            run(self.w, "survey.done");
         }
         self.w.view.update(self.w.cx, |a, cx| {
             if a.privacy_open {
@@ -975,7 +997,7 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("picking", &["galleries picking", "marked picked"]),
     (
         "picking more",
-        &["gallery picking", "collection picking", "continued picked"],
+        &["gallery picking", "collection picking", "continued picked", "survey"],
     ),
     (
         "screens",
@@ -988,6 +1010,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "galleries searched",
             "search picking",
             "search viewer",
+            "new pictures",
         ],
     ),
     ("duplicates", &["duplicates", "compare"]),

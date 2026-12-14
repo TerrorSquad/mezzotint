@@ -1,13 +1,15 @@
 //! The Downloads screen's "Watching" section: the galleries and listings the owner asked Mezzotint to check on a
 //! schedule (mezzotint-core's subscriptions). One row each: what is watched, when it was last checked and what that
 //! found, when the next check is, and its interval, night switch, Pause / Resume, Check now and Remove (with an
-//! Undo that watches it again with the same settings).
+//! Undo that watches it again with the same settings). A summary line under the title says what matters across them,
+//! and a listing whose checks found more than one check queues (`watch::PER_CHECK`) says how many wait, with **Fetch
+//! the rest** (ADR 0041). Held addresses are never drawn, only their count.
 //!
 //! The engine keeps the subscriptions; this view takes its in-memory copy on the Downloads screen's own poll, only
 //! while the screen is shown, and runs every engine call on the background executor (`watch` and `watch_act` write
 //! `subscriptions.json`, and `watches` waits for a write in progress).
 
-use crate::chrome::{icon_button, list_row, section_title};
+use crate::chrome::{icon_button, list_row, row_action, section_title};
 use crate::look;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
@@ -24,7 +26,7 @@ use gpui_kit::{
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use mezzotint_core::download::queue::{Downloads, WatchAction};
-use mezzotint_core::download::watch::{CHOICES_HOURS, Subscription, WatchKind};
+use mezzotint_core::download::watch::{CHOICES_HOURS, PER_CHECK, Subscription, WatchKind};
 use mezzotint_core::text::plural;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -92,6 +94,45 @@ pub fn checked_line(s: &Subscription, now: Timestamp) -> String {
     format!("Checked {when}: {found}")
 }
 
+/// "This week" in the summary: a last check this long ago or less.
+const WEEK_SECS: i64 = 7 * 86_400;
+
+/// The line under "Watching (n)": how many are watched, then only the parts that aren't zero: found something this
+/// week (the last check, within 7 days, queued or found something: only the last check is kept), paused, held by a
+/// site's check, with galleries waiting past one check's `PER_CHECK`.
+#[must_use]
+pub fn summary(subs: &[Subscription], now: Timestamp) -> String {
+    let count = |f: &dyn Fn(&Subscription) -> bool| subs.iter().filter(|s| f(s)).count();
+    let this_week = count(&|s| {
+        s.last_new.unwrap_or(0) > 0
+            && parse(s.last_checked.as_deref())
+                .is_some_and(|t| (0..=WEEK_SECS).contains(&(now.as_second() - t.as_second())))
+    });
+    let parts = [
+        (this_week, "found something this week"),
+        (count(&|s| s.paused), "paused"),
+        (count(&|s| s.bot_check.is_some()), "waiting on a site's check"),
+        (count(&|s| !s.held.is_empty()), "with more waiting"),
+    ];
+    let mut out = vec![plural(subs.len(), "watched", "watched")];
+    out.extend(
+        parts
+            .into_iter()
+            .filter(|(n, _)| *n > 0)
+            .map(|(n, what)| plural(n, what, what)),
+    );
+    out.join(", ")
+}
+
+/// A listing row's note while galleries wait past one check's `PER_CHECK`.
+#[must_use]
+pub fn held_line(held: usize) -> String {
+    format!(
+        "{}: each check queues {PER_CHECK}",
+        plural(held, "more gallery waits", "more galleries wait")
+    )
+}
+
 /// The row's second line: when the next check is, in the system's time zone.
 #[must_use]
 pub fn next_line(s: &Subscription, now: Timestamp) -> String {
@@ -156,11 +197,13 @@ pub fn night_tip(window: (u32, u32)) -> String {
     )
 }
 
-/// A row's fixed height: the density's padding, the title (Body) and its two lines (Meta), and room for the select.
+/// A row's fixed height: the density's padding, the title (Body) and its two lines (Meta), a third with `held`
+/// (galleries waiting), and room for the select.
 #[must_use]
-pub fn row_height(m: &look::Metrics, rem: Pixels) -> f32 {
+pub fn row_height(m: &look::Metrics, rem: Pixels, held: bool) -> f32 {
     let r = f32::from(rem);
-    (2. * f32::from(m.row_pad_y) + (r * 1.5 + 2. * r * 0.875 * 1.5).max(32.)).ceil()
+    let lines = if held { 3. } else { 2. };
+    (2. * f32::from(m.row_pad_y) + (r * 1.5 + lines * r * 0.875 * 1.5).max(32.)).ceil()
 }
 
 fn every_at(hours: u32) -> usize {
@@ -227,6 +270,11 @@ impl WatchingView {
         } else {
             title_of(s, &self.titles)
         }
+    }
+
+    /// Whether `s`'s row draws its held note: galleries wait and it isn't out of sight.
+    fn shows_held(&self, s: &Subscription) -> bool {
+        !s.held.is_empty() && !crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url)
     }
 
     /// Whether `url` is watched.
@@ -385,6 +433,7 @@ impl WatchingView {
         }
     }
 
+    #[allow(clippy::too_many_lines)] // one row: its lines, then its controls in the order drawn
     fn row(&self, i: usize, now: Timestamp, cx: &mut Context<Self>) -> AnyElement {
         let s = &self.subs[i];
         let paused_all = self.downloads.paused_all();
@@ -393,7 +442,10 @@ impl WatchingView {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let border = theme.border;
-        let height = row_height(&look::current(cx).metrics(), theme.font_size);
+        // a gallery out of sight keeps its row as it was: "Hidden gallery", nothing more
+        let hidden = crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url);
+        let held = self.shows_held(s).then_some(s.held.len());
+        let height = row_height(&look::current(cx).metrics(), theme.font_size, held.is_some());
         let meta = |id: String, text: String| {
             div()
                 .debug_selector(move || id.clone())
@@ -428,6 +480,11 @@ impl WatchingView {
                 .on_click(cx.listener(move |v, _, _, cx| v.act(&id, WatchAction::Pause, cx)))
         };
         let check = id.clone();
+        let fetch = held.map(|_| {
+            let id = id.clone();
+            row_action(("watch-fetch-rest", i), "Fetch the rest")
+                .on_click(cx.listener(move |v, _, _, cx| v.act(&id, WatchAction::FetchRest, cx)))
+        });
         // Pause everything holds every check: said on each row in the job cards' words
         let next = if paused_all {
             crate::downloads::PAUSED_ALL.to_string()
@@ -435,7 +492,7 @@ impl WatchingView {
             next_line(s, now)
         };
         // a gallery out of sight: no address to open or copy
-        let address = (!crate::out_of_sight::Sight::hides(self.sight.as_ref(), &s.url)).then(|| s.url.clone());
+        let address = (!hidden).then(|| s.url.clone());
         let row = list_row(("watch", i), cx)
             .w_full()
             .h(px(height))
@@ -453,7 +510,8 @@ impl WatchingView {
                             .child(crate::chrome::text(self.title(s))),
                     )
                     .child(meta(format!("watch-checked-{i}"), checked_line(s, now)))
-                    .child(meta(format!("watch-next-{i}"), next)),
+                    .child(meta(format!("watch-next-{i}"), next))
+                    .children(held.map(|h| meta(format!("watch-held-{i}"), held_line(h)))),
             )
             .child(
                 div()
@@ -461,6 +519,7 @@ impl WatchingView {
                     .flex_none()
                     .items_center()
                     .gap_3()
+                    .children(fetch)
                     .children(select)
                     .child(night)
                     .child(
@@ -490,9 +549,23 @@ impl Render for WatchingView {
         let now = Timestamp::now();
         let theme = cx.theme();
         let (secondary, border, radius, danger) = (theme.secondary, theme.border, theme.radius_lg, theme.danger);
-        let row = row_height(&look::current(cx).metrics(), theme.font_size);
-        #[allow(clippy::cast_precision_loss)] // a handful of rows
-        let height = row * self.subs.len().min(ROWS_SHOWN) as f32;
+        let metrics = look::current(cx).metrics();
+        let font = theme.font_size;
+        // the first `ROWS_SHOWN` rows, each as tall as its lines
+        let height: f32 = self
+            .subs
+            .iter()
+            .take(ROWS_SHOWN)
+            .map(|s| row_height(&metrics, font, self.shows_held(s)))
+            .sum();
+        let line = (!self.subs.is_empty()).then(|| {
+            let text = summary(&self.subs, now);
+            div()
+                .debug_selector(|| "watching-summary".into())
+                .text_size(rems(0.875))
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(text.clone()).test_text(text))
+        });
         let rows: Vec<AnyElement> = (0..self.subs.len()).map(|i| self.row(i, now, cx)).collect();
         let undo = self.undo.as_ref().map(|r| {
             div()
@@ -537,6 +610,7 @@ impl Render for WatchingView {
                     .child(section_title(format!("Watching ({})", self.subs.len())))
                     .child(crate::chrome::help_link("watching", "watching")),
             )
+            .children(line)
             .when(!rows.is_empty(), |d| {
                 // one card, as "Read before"'s: it scrolls past `ROWS_SHOWN` rows
                 d.child(
@@ -556,7 +630,7 @@ impl Render for WatchingView {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply, checked_line, next_line_in, night_tip, title_of};
+    use super::{apply, checked_line, held_line, next_line_in, night_tip, summary, title_of};
     use jiff::Timestamp;
     use jiff::tz::TimeZone;
     use mezzotint_core::download::queue::WatchAction;
@@ -580,6 +654,7 @@ mod tests {
             bot_check_seq: 0,
             seen: None,
             definition: None,
+            held: Vec::new(),
             created_at: String::new(),
         }
     }
@@ -707,6 +782,52 @@ mod tests {
         apply(&mut subs, 0, WatchAction::Remove);
         assert_eq!(subs.len(), 1);
         assert_eq!(subs[0].kind, WatchKind::Listing);
+    }
+
+    #[test]
+    fn summary_table() {
+        let checked = |at: &str, new: u32| {
+            let mut s = sub(WatchKind::Listing);
+            s.last_checked = Some(at.into());
+            s.last_new = Some(new);
+            s
+        };
+        assert_eq!(summary(&[], now()), "0 watched");
+        assert_eq!(
+            summary(&[sub(WatchKind::Gallery)], now()),
+            "1 watched",
+            "empty parts left out"
+        );
+        // this week: the last check within 7 days that found something; exactly 7 days counts, a second more doesn't
+        let week = [
+            checked("2026-11-29T10:00:00Z", 3),
+            checked("2026-11-22T12:00:00Z", 1),
+            checked("2026-11-22T11:59:59Z", 2),
+            checked("2026-11-28T10:00:00Z", 0),
+            checked("2026-11-29T12:00:01Z", 4),
+        ];
+        assert_eq!(summary(&week, now()), "5 watched, 2 found something this week");
+        let mut paused = sub(WatchKind::Gallery);
+        paused.paused = true;
+        let mut held_back = sub(WatchKind::Gallery);
+        held_back.bot_check = Some("example.com".into());
+        let mut more = sub(WatchKind::Listing);
+        more.held = vec!["https://example.com/g/1".into()];
+        let mut all: Vec<_> = (0..1200).map(|_| sub(WatchKind::Gallery)).collect();
+        all.extend([
+            checked("2026-11-29T10:00:00Z", 3),
+            paused.clone(),
+            held_back,
+            more.clone(),
+            more,
+        ]);
+        assert_eq!(
+            summary(&all, now()),
+            "1,205 watched, 1 found something this week, 1 paused, 1 waiting on a site's check, 2 with more waiting"
+        );
+        assert_eq!(summary(&[paused], now()), "1 watched, 1 paused");
+        assert_eq!(held_line(5), "5 more galleries wait: each check queues 20");
+        assert_eq!(held_line(1), "1 more gallery waits: each check queues 20");
     }
 
     #[test]

@@ -118,9 +118,16 @@ class Walk:
         if name != "none":
             # keyless: the keyed library with its key nowhere (Key needed at start)
             src = "keyed" if name in ("keyed", "keyless") else "plain"
-            shutil.copytree(
-                os.path.join(self.repo, f"crates/mezzotint-core/tests/fixtures/library-{src}"), self.data
-            )
+            fixtures = os.path.join(self.repo, "crates/mezzotint-core/tests/fixtures")
+            shutil.copytree(os.path.join(fixtures, f"library-{src}"), self.data)
+            # each file's time as written (git keeps none), as budgets.rs and core's fixture_library set them: the
+            # fixture's pictures are years old, so only what a walk downloads or adds is on New pictures
+            with open(os.path.join(fixtures, f"library-{src}.mtimes")) as f:
+                for line in f:
+                    path, secs = line.rstrip("\n").split("\t")
+                    target = os.path.join(self.data, path)
+                    if os.path.exists(target):
+                        os.utime(target, (float(secs), float(secs)))
             # tiny gaps for the fake site (the reference's defaults are seconds a request)
             with open(os.path.join(self.data, "settings.json"), "w") as f:
                 json.dump({"pageDelayMs": 50, "imageDelayMs": 10}, f)

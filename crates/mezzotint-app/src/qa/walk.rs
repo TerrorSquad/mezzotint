@@ -30,6 +30,8 @@ pub fn place(app: &MezzotintApp, cx: &App) -> Place {
     };
     // the same name the diary and the control registry give a frame with the viewer open
     on(app.viewer.is_some(), crate::qa::frame_name(&app.screen, true));
+    on(app.viewer.as_ref().is_some_and(|v| v.read(cx).pass_card), "pass-card");
+    on(app.survey.is_some(), "survey");
     on(app.cheat_sheet, "cheat-sheet");
     on(app.export.is_some(), "export");
     on(app.choosing.is_some(), "plugin-chooser");

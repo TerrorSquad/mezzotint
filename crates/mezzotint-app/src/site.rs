@@ -13,6 +13,7 @@ pub const GUIDE: &[&str] = &[
     "appearance",
     "backup",
     "collages",
+    "deciding",
     "desktop",
     "download-settings",
     "downloading",

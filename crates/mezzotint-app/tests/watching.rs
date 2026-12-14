@@ -301,3 +301,85 @@ fn watching_address_open_and_copy(cx: &mut TestAppContext) {
     );
     dl(&view, cx).shutdown();
 }
+
+/// The fake site's organizer watched, its last check having found more than one check queues: `n` galleries held
+/// (put in through Remove's Undo path, which takes a subscription as it was). Its id.
+fn held_organizer(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, f: &Fixture, n: u32) -> String {
+    let engine = dl(view, cx);
+    let id = engine.watch_listing(&f.site.url(ORGANIZER), 24, false).unwrap();
+    let mut s = engine.watches().into_iter().find(|s| s.id == id).unwrap();
+    s.held = (0..n).map(|i| f.site.url(&format!("/gallery/{}", 40 + i))).collect();
+    s.last_checked = Some(jiff::Timestamp::now().to_string());
+    s.last_new = Some(20);
+    // not due for a day: nothing checks it meanwhile
+    s.next_at = Some((jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24)).to_string());
+    assert!(engine.watch_act(&id, WatchAction::Remove));
+    assert_eq!(engine.watch_restore(s).unwrap(), id);
+    watching(view, cx).update(cx, WatchingView::refresh);
+    frame(cx);
+    id
+}
+
+/// One line under the title says what matters across every subscription, its parts only when they aren't zero.
+#[gpui_kit::test]
+fn summary_line_names_what_matters(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    watched_gallery(&view, cx, &f);
+    assert!(cx.debug_bounds("watching-summary").is_some());
+    assert!(
+        labels_now(cx).contains(&"1 watched".to_string()),
+        "{:?}",
+        labels_now(cx)
+    );
+    held_organizer(&view, cx, &f, 5);
+    let engine = dl(&view, cx);
+    let paused = engine.watch(&f.site.url("/g/sp-2-800-0"), 24, false).unwrap();
+    assert!(engine.watch_act(&paused, WatchAction::Pause));
+    watching(&view, cx).update(cx, WatchingView::refresh);
+    frame(cx);
+    let want = "3 watched, 1 found something this week, 1 paused, 1 with more waiting".to_string();
+    assert!(labels_now(cx).contains(&want), "{:?}", labels_now(cx));
+    engine.shutdown();
+}
+
+/// A listing with galleries held back says how many wait, never which, and offers Fetch the rest.
+#[gpui_kit::test]
+fn held_row_offers_fetch_the_rest(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    held_organizer(&view, cx, &f, 5);
+    assert!(cx.debug_bounds("watch-held-0").is_some());
+    assert!(shown(cx, ("watch-fetch-rest", 0usize)));
+    let labels = labels_now(cx);
+    assert!(
+        labels.contains(&"5 more galleries wait: each check queues 20".to_string()),
+        "{labels:?}"
+    );
+    assert!(labels.contains(&"Fetch the rest".to_string()), "{labels:?}");
+    assert!(
+        !labels.iter().any(|l| l.contains("/gallery/4")),
+        "a held address drawn: {labels:?}"
+    );
+    assert!(dl(&view, cx).snapshot().is_empty(), "nothing queued by drawing it");
+    dl(&view, cx).shutdown();
+}
+
+/// Fetch the rest queues every held gallery and the row's note goes at once.
+#[gpui_kit::test]
+fn fetch_the_rest_clears_the_note(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    let id = held_organizer(&view, cx, &f, 3);
+    let engine = dl(&view, cx);
+    click(cx, ("watch-fetch-rest", 0usize));
+    assert!(cx.debug_bounds("watch-held-0").is_none(), "the note goes");
+    assert!(!shown(cx, ("watch-fetch-rest", 0usize)));
+    let sub = engine.watches().into_iter().find(|s| s.id == id).unwrap();
+    assert_eq!(sub.held, Vec::<String>::new());
+    let mut queued: Vec<String> = engine.snapshot().into_iter().map(|j| j.url).collect();
+    queued.sort();
+    let want: Vec<String> = (40..43).map(|n| f.site.url(&format!("/gallery/{n}"))).collect();
+    assert_eq!(queued, want);
+    engine.shutdown();
+}

@@ -1,0 +1,19 @@
+# Compare three picked pictures side by side, take two out, and move them to the Trash.
+open plain
+note I have three takes of the same shot and want to keep the best.
+click label:alpha
+wait picture-tile-0
+click pictures-more
+click menu:Select pictures
+click picture-tile-0
+click picture-tile-1
+click picture-tile-2
+click bulk-more
+click menu:Compare
+expect survey
+shot survey
+key 1
+key 2
+shot the-pick
+click survey-trash-others
+expect toast

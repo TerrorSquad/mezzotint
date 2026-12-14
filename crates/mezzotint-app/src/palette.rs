@@ -62,6 +62,18 @@ pub const RISKY: &[&str] = &[
 /// Registry rows that make no sense typed, each with its reason: they need a payload (an id from the row they act on),
 /// or are the palette itself. Every other action is listed wherever it is available (`everything_in_palette`).
 pub const NOT_LISTED: &[(&str, &str)] = &[
+    ("survey.remove_1", "only inside a comparison"),
+    ("survey.remove_2", "only inside a comparison"),
+    ("survey.remove_3", "only inside a comparison"),
+    ("survey.remove_4", "only inside a comparison"),
+    ("survey.remove_5", "only inside a comparison"),
+    ("survey.remove_6", "only inside a comparison"),
+    ("survey.done", "only inside a comparison"),
+    ("survey.trash_others", "only inside a comparison"),
+    (
+        "viewer.keep",
+        "only while going through one by one: its bar's Keep and Enter",
+    ),
     (
         "app.open_help",
         "opens one guide page by its name, from a `?` or a Learn more",

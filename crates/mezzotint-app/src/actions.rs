@@ -80,6 +80,9 @@ actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
 actions!(app, [GoSites]);
 // Go back and Go forward through the screens visited (M46 decision 6)
 actions!(app, [GoBack, GoForward, GoHome]);
+// New pictures (M47 D2): its screen, and Mark all as seen on it
+actions!(app, [GoNew]);
+actions!(pictures, [MarkAllSeen]);
 
 actions!(history, [ClearHistory]);
 
@@ -136,6 +139,10 @@ actions!(
 actions!(viewer, [SetAsideShown, OpenSourceShown, OpenMenu]);
 
 actions!(pictures, [LikeThisSelected, GoGallerySelected]);
+
+// Go through one by one (M47 D1): the pass over a grid's pictures, and its Keep in the viewer
+actions!(pictures, [GoThrough]);
+actions!(viewer, [KeepShown]);
 
 actions!(viewer, [LikeThisShown, ShowLocation, GoGalleryShown]);
 
@@ -226,6 +233,16 @@ actions!(
         CompareBack
     ]
 );
+// Compare what you picked (M47 C3): the survey of 2 to 6 picked pictures.
+actions!(pictures, [ComparePicked]);
+actions!(survey, [SurveyDone, SurveyTrashOthers]);
+
+/// Takes the survey's picture `at` (0-based) out of the comparison: keys 1 to 6.
+#[derive(Clone, PartialEq, Default, Debug, Action)]
+#[action(namespace = survey, no_json)]
+pub struct SurveyRemove {
+    pub at: usize,
+}
 actions!(looks, [SimilarColour]);
 actions!(galleries, [ImportFolder, ExportSelected]);
 actions!(gallery, [RepairGallery]);
@@ -409,6 +426,8 @@ pub const SMART_FOLDER: &str = "SmartFolder";
 pub const DUPLICATES: &str = "Duplicates";
 /// The key context the compare view adds inside Duplicates' while it shows.
 pub const COMPARE: &str = "Compare";
+/// The key context the survey (Compare what you picked) sets while it has the keyboard.
+pub const SURVEY: &str = "Survey";
 /// The key context the Trash screen sets while it has the keyboard.
 pub const TRASH: &str = "Trash";
 /// The key context the History screen sets while it has the keyboard.
@@ -522,6 +541,10 @@ pub enum ScreenKind {
     Log,
     /// The Find screen.
     Find,
+    /// New pictures (M47 D2).
+    NewPictures,
+    /// The survey over 2 to 6 picked pictures (M47 C3).
+    Survey,
 }
 
 pub struct ActionDef {
@@ -575,6 +598,7 @@ const P: Option<&str> = Some(PICTURES);
 const S: Option<&str> = Some(SMART_FOLDER);
 const D: Option<&str> = Some(DUPLICATES);
 const C: Option<&str> = Some(COMPARE);
+const SV: Option<&str> = Some(SURVEY);
 const E: Option<&str> = Some(crate::site_editor::SITE_EDITOR);
 const VS: Option<&str> = Some(VIEWER_STRIP);
 const T: Option<&str> = Some(TRASH);
@@ -590,6 +614,8 @@ table! {
         "Galleries", "Shows every gallery in the library.";
     "app.go_home" => GoHome, Everywhere, None, [], Some(IconName::House),
         "Home", "Shows what to look at next: where you left off, what's new and a surprise.";
+    "app.go_new" => GoNew, Everywhere, None, [], Some(IconName::Inbox),
+        "New pictures", "Shows the pictures you haven't opened yet from the last 30 days.";
     "app.go_starred" => GoStarred, Everywhere, None, ["secondary-2"], Some(IconName::Star),
         "Starred", "Shows every starred picture.";
     "app.go_downloads" => GoDownloads, Everywhere, None, ["secondary-3"], Some(IconName::Download),
@@ -827,6 +853,35 @@ table! {
     "gallery.repair" => RepairGallery, Selection, None, [], Some(IconName::RefreshCw),
         "Repair", "Downloads what the picked gallery is missing from its source: pictures that failed or were lost \
         on disk, never ones in the Trash.";
+    "pictures.go_through" => GoThrough, Pictures in [Gallery, Picking, NewPictures], None, [], Some(IconName::ListChecks),
+        "Go through one by one",
+        "Shows the pictures one at a time to keep, star, rate, tag or move to the Trash, then makes every change at \
+        once, with one undo.";
+    "pictures.compare" => ComparePicked, Pictures in [Picking], None, [], Some(IconName::LayoutGrid),
+        "Compare", "Shows the picked pictures side by side, zoomed together, to choose between them.";
+    "survey.remove_1" => SurveyRemove { at: 0 }, Pictures in [Survey], SV, ["1"], Some(IconName::Close),
+        "Remove picture 1", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_2" => SurveyRemove { at: 1 }, Pictures in [Survey], SV, ["2"], Some(IconName::Close),
+        "Remove picture 2", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_3" => SurveyRemove { at: 2 }, Pictures in [Survey], SV, ["3"], Some(IconName::Close),
+        "Remove picture 3", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_4" => SurveyRemove { at: 3 }, Pictures in [Survey], SV, ["4"], Some(IconName::Close),
+        "Remove picture 4", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_5" => SurveyRemove { at: 4 }, Pictures in [Survey], SV, ["5"], Some(IconName::Close),
+        "Remove picture 5", "Takes the picture out of the comparison (it stays in the library).";
+    "survey.remove_6" => SurveyRemove { at: 5 }, Pictures in [Survey], SV, ["6"], Some(IconName::Close),
+        "Remove picture 6", "Takes the picture out of the comparison (it stays in the library).";
+    // in the survey's own context: Enter is a text field's key too
+    "survey.done" => SurveyDone, Pictures in [Survey], SV, ["escape", "enter"], None,
+        "Done", "Closes the comparison; the pictures still in it stay picked.";
+    "survey.trash_others" => SurveyTrashOthers, Pictures in [Survey], SV, [], Some(IconName::Trash),
+        "Move the others to the Trash", "Moves the pictures taken out of the comparison to the Trash.";
+    // in the viewer's own context: Enter is a text field's key too
+    "viewer.keep" => KeepShown, Viewer, V, ["enter"], Some(IconName::Check),
+        "Keep", "Keeps the picture and shows the next, while going through one by one.";
+    // not an Edit: seen marks are history (ADR 0017), so it has no undo
+    "pictures.mark_seen" => MarkAllSeen, Pictures in [NewPictures], None, [], Some(IconName::CheckCheck),
+        "Mark all as seen", "Marks every picture on New pictures as seen, so they leave the list.";
     "pictures.split" => SplitPictures, Selection + dialog, None, [], Some(IconName::Split),
         "Move to new gallery…", "Moves the picked pictures into a new gallery of their own.";
     "collections.new" => NewCollection, Everywhere, None, [], Some(IconName::Plus),
@@ -1238,7 +1293,15 @@ pub const GALLERY_BULK_MORE: &[&str] = &[
 ];
 
 /// The picture bar's More menu while picking (the … beside Star, Tag and Move to Trash).
-pub const PICTURE_BULK_MORE: &[&str] = &["selection.unstar", "selection.open_source", "-", "pictures.split"];
+pub const PICTURE_BULK_MORE: &[&str] = &[
+    "pictures.compare",
+    "pictures.go_through",
+    "-",
+    "selection.unstar",
+    "selection.open_source",
+    "-",
+    "pictures.split",
+];
 
 /// A menu's rows from registry ids: `None` is a separator (`"-"`), never first, last or twice in a row, so a list
 /// with rows filtered out still reads; an id not in the registry is left out.
@@ -1464,6 +1527,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
         &[
             "app.go_galleries",
             "app.go_home",
+            "app.go_new",
             "app.go_starred",
             "library.statistics",
             "app.go_downloads",

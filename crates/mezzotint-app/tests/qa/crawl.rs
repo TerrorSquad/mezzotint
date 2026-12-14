@@ -61,6 +61,14 @@ pub(super) const NEVER_RUN: &[(&str, &str)] = &[
 /// 1's `UNDO_EXEMPT`). Matched against the action id, or the control's id.
 pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
     (
+        "pictures.mark_seen",
+        "seen marks are history (ADR 0017), not an Edit; Settings' Clear what I've seen is the way back",
+    ),
+    (
+        "new-mark-seen",
+        "New pictures' Mark all as seen button, as pictures.mark_seen",
+    ),
+    (
         "Watch this folder",
         "the Find screen's Watch this folder makes a subscription, the engine's record (ADR 0009): the Watching \
          section removes it with its own Undo",
@@ -508,6 +516,15 @@ impl World<'_> {
                 break;
             }
             self.press("escape");
+        }
+        // a pass with a mark holds every move elsewhere behind its card (M47 D1): it goes unwritten first
+        let viewer = self.view.read_with(self.cx, |a, _| a.viewer.clone());
+        if let Some(v) = viewer
+            && v.read_with(self.cx, |v, _| v.pass.is_some())
+        {
+            trail("forget the pass");
+            v.update(self.cx, mezzotint_app::viewer::Viewer::pass_forget);
+            frames(self.cx);
         }
         // every route but `folded` stands with the sidebar out, whatever a step before it folded away
         self.view.update(self.cx, |a, cx| {
@@ -1027,6 +1044,36 @@ fn picking_pictures(w: &mut World) {
     frames(w.cx);
 }
 
+/// The first gallery picking with its first two pictures picked (and only those): Compare applies.
+pub(super) fn picking_two(w: &mut World) {
+    gallery(w);
+    trail("pick the first two pictures");
+    let grid = w.view.read_with(w.cx, |a, _| a.pictures.clone()).unwrap();
+    if !grid.read_with(w.cx, |g, _| g.selecting) {
+        w.cx.update(|window, cx| actions::run("pictures.select", window, cx));
+        frames(w.cx);
+    }
+    let picked = |at: usize, w: &mut World| {
+        grid.read_with(w.cx, |g, _| {
+            let (gallery, p) = &g.items[g.shown[at]];
+            g.selected.contains(&(gallery.clone(), p.file.clone()))
+        })
+    };
+    // the fixture's encrypted twin may list one picture: then Compare has nothing to open
+    let two = grid.read_with(w.cx, |g, _| g.shown.len().min(2));
+    let others = grid.read_with(w.cx, |g, _| g.selected.len()) != (0..two).filter(|&at| picked(at, w)).count();
+    if others {
+        grid.update(w.cx, |g, cx| g.set_picks(&[], cx));
+        frames(w.cx);
+    }
+    for at in 0..two {
+        if !picked(at, w) {
+            w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, ("picture-tile", at), cx));
+            frames(w.cx);
+        }
+    }
+}
+
 pub(super) fn duplicates(w: &mut World) {
     w.go(Screen::Duplicates);
     trail("click duplicates-find and wait");
@@ -1123,6 +1170,7 @@ pub(super) fn galleries_routes() -> Vec<Route> {
     vec![
         route("galleries", |w| w.go(Screen::Galleries)),
         route("home", |w| w.go(Screen::Home)),
+        route("new pictures", |w| w.go(Screen::NewPictures)),
         route("galleries picking", picking_galleries),
         route("collection", |w| w.go(Screen::Collection("trips000".into()))),
         route("smart folder", |w| w.go(Screen::SmartFolder("smart000".into()))),
@@ -1594,9 +1642,31 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("delete picked", trash_picked, "trash.delete_picked"),
         dialog_route!("keep bigger", duplicates, "duplicates.keep_bigger"),
         dialog_route!("app menu", galleries_screen, "app.menu"),
+        // Compare what you picked (M47 C3): the survey over two picks; its Esc (`survey.done`) leaves them picked
+        dialog_route!("survey", picking_two, "pictures.compare"),
+        // Go through one by one's card (M47 D1): a pass with a picture marked for the Trash, ended with Esc; the
+        // card's Esc is Keep going's way back, so `World::enter` closes it with Forget the changes, and its buttons
+        // are crawled here
+        Route {
+            name: "pass card",
+            enter: pass_card,
+            actions: false,
+            behind: Some(gallery),
+        },
         #[cfg(feature = "plugins")]
         dialog_route!("install plugin", plugins_screen, "plugins.install"),
     ]
+}
+
+/// A pass over the first gallery, its first picture marked for the Trash, at its card (`World::enter` has let a pass
+/// left by a step before go, unwritten, with Forget the changes).
+fn pass_card(w: &mut World) {
+    gallery(w);
+    for id in ["pictures.go_through", "viewer.set_aside", "viewer.escape"] {
+        trail(format!("run {id}"));
+        w.cx.update(|window, cx| actions::run(id, window, cx));
+        frames(w.cx);
+    }
 }
 
 fn settings_about(w: &mut World) {
@@ -1668,6 +1738,7 @@ fn routes_cover_every_screen() {
             Screen::Converting => "crawl_closed: converting",
             Screen::Galleries => "galleries",
             Screen::Home => "home",
+            Screen::NewPictures => "new pictures",
             Screen::Gallery(_) => "gallery",
             Screen::Starred => "starred",
             Screen::Overview => "overview",
@@ -1703,6 +1774,7 @@ fn routes_cover_every_screen() {
     let samples = [
         Screen::Galleries,
         Screen::Home,
+        Screen::NewPictures,
         Screen::Gallery(String::new()),
         Screen::Starred,
         Screen::Overview,
@@ -1770,6 +1842,7 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("delete picked", "trash.delete_picked"),
         ("keep bigger", "duplicates.keep_bigger"),
         ("app menu", "app.menu"),
+        ("survey", "pictures.compare"),
         ("install plugin", "plugins.install"),
     ];
     BY_NAME.iter().find(|(n, _)| *n == name).map(|(_, a)| *a)

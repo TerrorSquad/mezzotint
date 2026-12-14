@@ -32,6 +32,7 @@ Delete Backspace Move to Trash: Moves the picture to the Trash, where it waits 3
 Shift+F10        Picture menu: Opens the picture's menu, to choose from it with the arrow keys and Enter.
 M                More like this: Shows the pictures that look most like this one.
 Shift+T          Tag…: Adds tags to the picture, or takes them off.
+Enter            Keep: Keeps the picture and shows the next, while going through one by one.
 0                Clear rating: Takes the picture's rating off.
 1                Rate 1 star: Rates the picture 1 star.
 2                Rate 2 stars: Rates the picture 2 stars.

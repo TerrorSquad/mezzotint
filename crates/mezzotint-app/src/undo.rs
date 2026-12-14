@@ -10,6 +10,10 @@ pub const UNDO_DEPTH: usize = 100;
 /// A view's edit for the app to apply (a bulk action): one path, `MezzotintApp::apply_edit`.
 pub struct EditRequest(pub Edit);
 
+/// `EditRequest` with the toast's and the undo entry's words given (`MezzotintApp::apply_edit_as`): a Duplicates
+/// keep that brings the other picture's marks along says what came over.
+pub struct EditRequestAs(pub String, pub Edit);
+
 /// A view applied an edit itself (a star, through its own writer): the app records `undo`. No toast: a star shows
 /// on its tile, and a toast row coming and going would move the grid under the pointer at every click.
 pub struct Edited {

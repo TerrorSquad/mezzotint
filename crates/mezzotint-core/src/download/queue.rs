@@ -103,6 +103,8 @@ pub enum WatchAction {
     Remove,
     Every(u32),
     NightOnly(bool),
+    /// A listing's held galleries (`Subscription::held`, beyond `watch::PER_CHECK` a check) queued now, all of them.
+    FetchRest,
 }
 
 /// The page requests one Test may make (a probe, the first list page, one `[post]` page).
@@ -3433,6 +3435,7 @@ impl Inner {
                 bot_check_seq: 0,
                 seen: None,
                 definition: listing.map(|d| d.id.clone()),
+                held: Vec::new(),
                 created_at: now,
             });
         }
@@ -3466,6 +3469,9 @@ impl Inner {
         if self.closing.load(Ordering::SeqCst) {
             return false;
         }
+        if a == WatchAction::FetchRest {
+            return self.fetch_rest(id);
+        }
         let mut subs = lock(&self.subs);
         let Some(at) = subs.iter().position(|s| s.id == id) else {
             return false;
@@ -3484,10 +3490,70 @@ impl Inner {
                     watch::reschedule(&ZonedDateTime::now(), s, &window, random()).timestamp()
                 ));
             }
-            WatchAction::Pause | WatchAction::Resume | WatchAction::Remove => {}
+            WatchAction::Pause | WatchAction::Resume | WatchAction::Remove | WatchAction::FetchRest => {}
         }
         self.save_subs(&subs);
         true
+    }
+
+    /// **Fetch the rest**: every gallery a listing's checks held back, queued now (the owner's click, ADR 0041).
+    fn fetch_rest(self: &Arc<Self>, id: &str) -> bool {
+        if !lock(&self.subs).iter().any(|s| s.id == id) {
+            return false;
+        }
+        self.queue_from(id, Vec::new(), None);
+        self.save_subs(&lock(&self.subs));
+        true
+    }
+
+    /// A listing check's new galleries, queued (ADR 0041): the ones earlier checks held back first, then `fresh`,
+    /// until `watch::PER_CHECK` are queued new; the rest wait in the subscription's `held` for the next checks or
+    /// **Fetch the rest**. Its count is the check's `last_new`.
+    fn queue_found(self: &Arc<Self>, sid: &str, fresh: Vec<String>) -> u32 {
+        self.queue_from(sid, fresh, Some(watch::PER_CHECK))
+    }
+
+    /// Queues the subscription's held galleries, then `fresh`, until `limit` are queued new (all with `None`), and
+    /// publishes the queued ones as found; their count. `held` is never taken out while `add_one` runs (without the
+    /// subscriptions' lock): the write-back drops what was tried and adds only `fresh` ones untried, so a check or a
+    /// Fetch the rest meanwhile loses nothing and gets nothing it queued back (`watch::held_after`). One a shutdown
+    /// took back stays held.
+    fn queue_from(self: &Arc<Self>, sid: &str, fresh: Vec<String>, limit: Option<usize>) -> u32 {
+        let held = lock(&self.subs)
+            .iter()
+            .find(|s| s.id == sid)
+            .map_or_else(Vec::new, |s| s.held.clone());
+        let all = watch::candidates(&held, fresh.clone());
+        let (mut queued, mut done) = (Vec::new(), HashSet::new());
+        for u in &all {
+            if limit.is_some_and(|l| queued.len() >= l) {
+                break;
+            }
+            match self.add_one(u, &AddOptions::default(), None) {
+                Ok(a) if !a.existed => {
+                    queued.push(u.clone());
+                    done.insert(u.clone());
+                }
+                // a shutdown under way took it back: still waiting
+                Err(e) if e == CLOSING => {}
+                _ => {
+                    done.insert(u.clone());
+                }
+            }
+        }
+        if let Some(s) = lock(&self.subs).iter_mut().find(|s| s.id == sid) {
+            s.held = watch::held_after(&s.held, &held, fresh, &done);
+        }
+        let n = u32::try_from(queued.len()).unwrap_or(u32::MAX);
+        if !queued.is_empty() {
+            self.ctx.lib.publish(Event::SubscriptionFound {
+                subscription: sid.to_string(),
+                galleries: queued,
+            });
+        }
+        self.refresh_known();
+        self.run_queue();
+        n
     }
 
     /// Sites holding their subscriptions: a download waiting on a bot check, a Find read the site stopped with one,
@@ -3607,7 +3673,8 @@ impl Inner {
 
     /// A listing check: a new read of the folder through Find (known photos aren't read again). When it ends, the
     /// galleries it found that the subscription hasn't seen, that aren't in the library or the list, and no skip word
-    /// holds back, are queued. The first clean check is the baseline: it queues nothing.
+    /// holds back, are queued, at most `watch::PER_CHECK` a check (`queue_found`). The first clean check is the
+    /// baseline: it queues nothing.
     fn check_listing(self: &Arc<Self>, s: &Subscription) {
         let read = match self.find(&s.url, FindHow::default()) {
             Ok(r) => r,
@@ -3668,21 +3735,7 @@ impl Inner {
                         all.extend(listed.into_iter().filter(|u| !had.contains(u)));
                     }
                 }
-                let queued: Vec<String> = urls
-                    .iter()
-                    .filter(|u| me.add_one(u, &AddOptions::default(), None).is_ok_and(|a| !a.existed))
-                    .cloned()
-                    .collect();
-                if !queued.is_empty() {
-                    me.ctx.lib.publish(Event::SubscriptionFound {
-                        subscription: sid.clone(),
-                        galleries: queued.clone(),
-                    });
-                }
-                let queued = queued.len();
-                me.refresh_known();
-                me.run_queue();
-                Some(Checked::Done(u32::try_from(queued).unwrap_or(u32::MAX)))
+                Some(Checked::Done(me.queue_found(&sid, urls)))
             };
             if let Some(o) = outcome {
                 if let Checked::BotCheck(_) = o {
@@ -4100,7 +4153,7 @@ impl Inner {
     }
 
     /// A listing check through its site definition: the galleries it lists that aren't in the library or the
-    /// download list, and no title word holds back, are queued.
+    /// download list, and no title word holds back, are queued, at most `watch::PER_CHECK` a check (`queue_found`).
     fn check_site_listing(self: &Arc<Self>, s: &Subscription) {
         lock(&self.listing_checks).insert(s.id.clone());
         let (me, sid, url) = (self.clone(), s.id.clone(), s.url.clone());
@@ -4172,21 +4225,7 @@ impl Inner {
                                 all.extend(listed.into_iter().map(|(u, _)| u).filter(|u| !had.contains(u)));
                             }
                         }
-                        let queued: Vec<String> = fresh
-                            .iter()
-                            .filter(|u| me.add_one(u, &AddOptions::default(), None).is_ok_and(|a| !a.existed))
-                            .cloned()
-                            .collect();
-                        if !queued.is_empty() {
-                            me.ctx.lib.publish(Event::SubscriptionFound {
-                                subscription: sid.clone(),
-                                galleries: queued.clone(),
-                            });
-                        }
-                        let queued = queued.len();
-                        me.refresh_known();
-                        me.run_queue();
-                        Checked::Done(u32::try_from(queued).unwrap_or(u32::MAX))
+                        Checked::Done(me.queue_found(&sid, fresh))
                     }
                     // the site is held until the owner gets past its check, as a Find read's would be
                     Err(WalkError::Net(NetError::BotCheck { url, .. })) => Checked::BotCheck(site(&url)),

@@ -20,6 +20,7 @@ Keys are written as they come; on a Mac, Ctrl is Cmd. Press **?** in Mezzotint f
 ## Keep them in order
 
 - [Organising](organising.md): picking many, stars, tags, ratings, collections and regrouping.
+- [Deciding what to keep](deciding.md): going through pictures one by one.
 - [Smart folders](smart-folders.md)
 - [Library overview](library-overview.md): where the library came from, and its numbers.
 - [Undo and the Trash](trash-and-undo.md)

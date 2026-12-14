@@ -479,6 +479,89 @@ fn screenshots() {
     chip(&mut shot);
     shot.twins("viewer-menu");
     chip(&mut shot);
+    // Go through one by one (M47 D1): the first picture marked for the Trash and shown again, then the card
+    shot.act(|app, cx| app.go(Screen::Gallery("gamma".into()), cx));
+    let keys = |shot: &mut Shot, keys: &[&str]| {
+        for k in keys {
+            shot.cx
+                .update_window(shot.window, |_, w, cx| {
+                    w.press(k, cx);
+                })
+                .unwrap();
+            shot.frames();
+        }
+    };
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.render_frame(cx);
+            assert!(
+                mezzotint_app::actions::run("pictures.go_through", w, cx),
+                "a pass opens"
+            );
+        })
+        .unwrap();
+    shot.frames();
+    keys(&mut shot, &["delete", "left"]);
+    shot.twins("going-through");
+    keys(&mut shot, &["escape"]);
+    assert!(
+        shot.app.read_with(&shot.cx, |app, cx| app
+            .viewer
+            .as_ref()
+            .is_some_and(|v| v.read(cx).pass_card)),
+        "the pass's card is up"
+    );
+    shot.twins("going-through-card");
+    // forgotten, and the viewer again as it was for the cover
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click("pass-forget", cx))
+        .unwrap();
+    shot.frames();
+    // Compare what you picked (M47 C3): three of gamma's pictures, the second taken out
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.render_frame(cx);
+            assert!(mezzotint_app::actions::run("pictures.select", w, cx), "picking");
+        })
+        .unwrap();
+    shot.frames();
+    for at in 0..3usize {
+        shot.cx
+            .update_window(shot.window, |_, w, cx| w.click(("picture-tile", at), cx))
+            .unwrap();
+        shot.frames();
+    }
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            w.render_frame(cx);
+            assert!(mezzotint_app::actions::run("pictures.compare", w, cx), "a survey opens");
+        })
+        .unwrap();
+    let survey = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.survey.clone())
+        .expect("the survey");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while survey.read_with(&shot.cx, |s, _| s.decoded()) < 3 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the survey's pictures never decoded"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    keys(&mut shot, &["2"]);
+    shot.twins("survey");
+    // Done, then out of picking: the viewer opens from a tile again
+    keys(&mut shot, &["escape", "escape"]);
+    assert!(
+        shot.app.read_with(&shot.cx, |app, _| app.survey.is_none()),
+        "the survey closed"
+    );
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("picture-tile", 0usize), cx))
+        .unwrap();
+    shot.frames();
     shot.act(MezzotintApp::toggle_hidden);
     let hidden = shot.twins("hidden");
     // gamma's first picture, in gallery order
@@ -918,6 +1001,35 @@ fn duplicates_screenshots() {
         std::thread::sleep(std::time::Duration::from_millis(20));
         shot.frames();
     }
+    // the smaller copy tagged, rated and starred: its side's chips say what it has over the bigger one
+    let (_, (g, f)) = view.read_with(&shot.cx, |v, _| {
+        let p = v.pair().unwrap();
+        (p.a.clone(), p.b.clone())
+    });
+    shot.act(|app, cx| {
+        app.apply_edit(
+            mezzotint_core::edits::Edit::Batch(vec![
+                mezzotint_core::edits::Edit::PictureTags(vec![(g.clone(), f.clone(), vec!["harbour".into()])]),
+                mezzotint_core::edits::Edit::Ratings(vec![(mezzotint_core::labels::Rated::Picture(f.clone()), 4)]),
+                mezzotint_core::edits::Edit::Stars(vec![(g.clone(), f.clone(), true)]),
+            ]),
+            cx,
+        );
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while shot.app.read_with(&shot.cx, |app, _| app.undo.busy) || !view.read_with(&shot.cx, |v, _| v.can_decide()) {
+        assert!(std::time::Instant::now() < deadline, "the pair was never read again");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    for _ in 0..5 {
+        shot.frames();
+    }
+    // the edit's toast would cover the pair's foot: the shot is of the chips
+    shot.act(|app, cx| {
+        app.toast = None;
+        cx.notify();
+    });
     shot.twins("duplicates");
     // Compare: the pair at full size side by side, then one over the other at the split
     view.update(
@@ -1604,8 +1716,8 @@ fn site_editor_screenshot() {
     shot.twins("sites-import");
 }
 
-/// The Downloads screen's Watching section: a watched gallery checked once, an organizer kept to the night, and a
-/// paused gallery.
+/// The Downloads screen's Watching section: its summary line, a watched gallery checked once, an organizer kept to the
+/// night with galleries waiting past one check's 20 (**Fetch the rest**), and a paused gallery.
 #[test]
 fn watching_screenshot() {
     use mezzotint_core::download::queue::WatchAction;
@@ -1640,6 +1752,14 @@ fn watching_screenshot() {
     }
     let organizer = dl.watch(&site.url("/organizer/5/trip"), 72, true).unwrap();
     assert!(dl.watch_act(&organizer, WatchAction::Every(72)));
+    // its last check found more than one check queues: 7 wait (the row's note and Fetch the rest), put back through
+    // Remove's Undo path, as the engine has no other way in for a test
+    let mut held = dl.watches().into_iter().find(|s| s.id == organizer).unwrap();
+    held.held = (0..7).map(|n| site.url(&format!("/gallery/{}", 40 + n))).collect();
+    held.last_checked = Some(jiff::Timestamp::now().to_string());
+    held.last_new = Some(20);
+    assert!(dl.watch_act(&organizer, WatchAction::Remove));
+    assert_eq!(dl.watch_restore(held).unwrap(), organizer);
     let paused = dl.watch(&site.url("/g/paused-2-800-0"), 168, false).unwrap();
     assert!(dl.watch_act(&paused, WatchAction::Pause));
     shot.act(|app, cx| app.go(Screen::Downloads, cx));
@@ -1650,6 +1770,13 @@ fn watching_screenshot() {
     });
     assert_eq!(rows, 3);
     assert!(distinct_colours(&light) > 2);
+    let drawn = shot
+        .cx
+        .update_window(shot.window, |_, w, _| {
+            w.try_find(("watch-fetch-rest", 1usize)).is_some()
+        })
+        .unwrap();
+    assert!(drawn, "the held row's Fetch the rest");
 }
 
 /// The Find screen on two folders: one read to the end with one gallery in the library and the rest ticked, one
@@ -2437,6 +2564,37 @@ fn home_screenshots() {
     });
     assert_eq!(kinds.len(), 4, "every shelf: {kinds:?}");
     shot.twins("home");
+}
+
+/// New pictures (M47 D2) on the fixture, every picture new: `new-pictures.png`, then **Mark all as seen**'s empty
+/// screen, `empty-new-pictures.png`, light and dark.
+#[test]
+fn new_pictures_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::NewPictures, cx));
+    let (count, listed) = shot.app.read_with(&shot.cx, |app, cx| {
+        (
+            app.new_pictures_count(cx),
+            app.pictures.as_ref().map(|p| p.read(cx).items.len()),
+        )
+    });
+    assert!(
+        count.is_some_and(|n| n > 0) && count == listed,
+        "{count:?} new, {listed:?} listed"
+    );
+    shot.twins("new-pictures");
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click("new-mark-seen", cx))
+        .unwrap();
+    shot.frames();
+    // its toast is said in words; the screen is what the shot is for
+    shot.act(|app, _| app.toast = None);
+    assert_eq!(shot.app.read_with(&shot.cx, MezzotintApp::new_pictures_count), Some(0));
+    shot.twins("empty-new-pictures");
 }
 
 /// The History screen (ADR 0035) with an address of each kind and outcome, alpha's hidden: `history.png`, light and

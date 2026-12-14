@@ -19,6 +19,9 @@ Each shelf is one row of covers, as many as fit (at most 12). A shelf with nothi
   **Show all** goes to Galleries.
 - **Starred**: the galleries you starred. **Show all** shows them on Galleries, searching `starred:yes`.
 
+Home's **New since you last looked** shelf shows galleries you haven't opened; **New pictures** in the sidebar lists the
+pictures (see [Deciding what to keep](deciding.md)).
+
 Click any other cover to open its gallery. Blur and face blur hide covers here as they do on Galleries.
 
 Last comes one **Surprise me** card: it opens a gallery picked at random, more likely one you haven't seen, as

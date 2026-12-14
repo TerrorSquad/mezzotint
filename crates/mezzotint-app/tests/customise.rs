@@ -86,6 +86,7 @@ fn sections_table() {
         sections(&s),
         [
             "nav.home",
+            "nav.new",
             "nav.overview",
             "nav.downloads",
             "nav.sites",
@@ -115,18 +116,19 @@ fn sections_table() {
         ..SidebarPrefs::default()
     };
     assert_eq!(sections(&before), SECTIONS);
-    // a save from before Home was a row (M46): Home comes in first, under Galleries, and the rest keep their order
+    // a save from before Home was a row (M46): Home comes in first, under Galleries, New pictures (M47) after it,
+    // and the rest keep their order
     let no_home = SidebarPrefs {
         order: strings(&["nav.trash", "nav.starred", "smart"]),
         ..SidebarPrefs::default()
     };
-    assert_eq!(customise::all_sections(&no_home)[0], "nav.home");
+    assert_eq!(customise::all_sections(&no_home)[..2], ["nav.home", "nav.new"]);
     assert_eq!(
         customise::all_sections(&no_home)
             .iter()
             .position(|id| *id == "nav.trash"),
-        Some(1),
-        "the saved order follows it"
+        Some(2),
+        "the saved order follows them"
     );
     assert!(!SECTIONS.contains(&"searches") && before.shows("smart") && !before.is_collapsed("smart"));
     assert!(group_labels(&sections(&before)).is_some());
@@ -552,6 +554,7 @@ fn sidebar_flow(cx: &mut TestAppContext) {
         view.read_with(cx, |a, _| sections(&a.prefs.sidebar)),
         [
             "nav.home",
+            "nav.new",
             "nav.starred",
             "nav.overview",
             "nav.duplicates",
@@ -567,7 +570,7 @@ fn sidebar_flow(cx: &mut TestAppContext) {
     wait_saved(&data, cx, |p| {
         p["sidebar"]["hidden"] == json!(["nav.trash"])
             && p["sidebar"]["order"][0] == json!("nav.home")
-            && p["sidebar"]["order"][3] == json!("nav.duplicates")
+            && p["sidebar"]["order"][4] == json!("nav.duplicates")
     });
 }
 
@@ -789,6 +792,7 @@ fn group_labels_follow_the_order() {
             None,
             None,
             None,
+            None,
             Some("Get"),
             None,
             None,
@@ -799,7 +803,7 @@ fn group_labels_follow_the_order() {
             None,
             None
         ]),
-        "Home, Starred and Overview under Library, which is drawn over Galleries"
+        "Home, New pictures, Starred and Overview under Library, which is drawn over Galleries"
     );
     // Trash above Duplicates and Starred hidden: still whole groups
     assert_eq!(

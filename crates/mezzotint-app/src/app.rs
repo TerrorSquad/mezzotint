@@ -22,6 +22,7 @@ use crate::galleries::{
     ShowPictures as ShowPicturesEvent,
 };
 use crate::gestures::GesturePrefs;
+use crate::going_through::Pass;
 use crate::import_view::{ImportView, Imported};
 use crate::instance::{self, LIBRARY_BUSY, LibraryBusy};
 use crate::lock;
@@ -30,7 +31,10 @@ use crate::looks_view::{EmbedFn, LookAsk, LookControls, LookResults, LooksHandle
 use crate::palette::Entry as PaletteEntry;
 use crate::palette_view::Palette;
 use crate::panic::{self, Panic};
-use crate::pictures::{DefaultView, GoToGallery, Item, OpenViewer, PicturesView, PlaySource, Source, StarReverted};
+use crate::pictures::{
+    CompareAsk, DefaultView, GoThrough, GoToGallery, Item, MarkSeen, OpenViewer, PicturesView, PlaySource, Source,
+    StarReverted,
+};
 use crate::prefs::{AutoLock, HideKey, Prefs};
 use crate::privacy::{self, QuickHide};
 use crate::regroup_dialogs::{RegroupAsk, RegroupClosed, RegroupDialog};
@@ -49,7 +53,7 @@ use crate::stats_screen::{OpenGallery, SearchGalleries, StatsView};
 use crate::tag_editor::{TagAsk, TagEditor, TagTarget, TagsClosed, tag_query};
 use crate::trash_screen::TrashView;
 use crate::tray::{self, Tray, TrayState};
-use crate::undo::{self, EditRequest, Edited, Step, Undo};
+use crate::undo::{self, EditRequest, EditRequestAs, Edited, Step, Undo};
 use crate::viewer::{Opening, Viewer, ViewerEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -152,6 +156,8 @@ pub enum Screen {
     Galleries,
     /// What to look at next: where you left off, what's new, what you starred, a surprise (M46, `home_view.rs`).
     Home,
+    /// Pictures not opened yet from the last 30 days (M47, `new_pictures.rs`).
+    NewPictures,
     Gallery(String),
     Starred,
     /// Library overview: where the library came from, and its numbers (`stats_screen.rs`).
@@ -394,6 +400,9 @@ pub struct MezzotintApp {
     /// The viewer over the picture grid, on the grid's shown order.
     pub viewer: Option<Entity<Viewer>>,
     viewer_events: Vec<Subscription>,
+    /// Compare what you picked (M47 C3): the survey over a picture grid's picks, drawn over the main area.
+    pub survey: Option<Entity<crate::survey_view::SurveyView>>,
+    survey_watch: Option<Subscription>,
     /// A viewer to open at the first picture once the grid has listed them, playing or not: Shift+← → went to
     /// another gallery (`Some(false)`), or Play all / a selection's Slideshow (`Some(true)`).
     open_first: Option<bool>,
@@ -503,6 +512,11 @@ pub struct MezzotintApp {
     /// Home's view, made when the screen opens and let go (its covers leaving the atlas) when it closes.
     pub home: Option<Entity<crate::home_view::HomeView>>,
     home_watch: Vec<Subscription>,
+    /// New pictures' count for its sidebar badge (M47 D2): made once the open library is synced, counted again with
+    /// Home's shelves (`refresh_shelves`), let go with the library. Memory only; never in the tray, the dock or the
+    /// title.
+    pub new_count: Option<Entity<crate::new_pictures::NewCount>>,
+    new_count_watch: Option<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
     #[cfg(feature = "plugins")]
     pub plugin_host: Option<Arc<mezzotint_plugins::host::PluginHost>>,
@@ -535,6 +549,10 @@ pub struct MezzotintApp {
     /// The tag editor, while it is open (made anew each time), and its close watch.
     pub tag_editor: Option<Entity<TagEditor>>,
     tag_watch: Option<Subscription>,
+    /// The tag editor is open over a pass's picture: its Done is folded into the pass, not applied.
+    tags_into_pass: bool,
+    /// The viewer's pass card is up (`Viewer::pass_card`, followed by the viewer's watch): a dialog for the keys.
+    pass_card: bool,
     /// Stops the 30-day purge of the library open now: set by a lock, another open and quitting.
     purge_stop: Arc<AtomicBool>,
     /// Search by look while its switch is on: the indexer, its progress and the loaded model; let go with the
@@ -625,6 +643,9 @@ pub struct MezzotintApp {
     about_focus: FocusHandle,
     about_back: Option<FocusHandle>,
     pub about_scroll: gpui_kit::UniformListScrollHandle,
+    /// The sidebar's scrolled rows and lists: a ring on a row below their fold (a small window, Larger text) brings it
+    /// in.
+    sidebar_scroll: gpui_kit::ScrollHandle,
     /// Settings' **Clear what I've seen** is asking first.
     pub clear_seen_ask: bool,
     /// **Set up sign-in…**'s card over Downloads, while it shows (memory only).
@@ -797,6 +818,7 @@ pub fn fullscreen_seen(entered: bool, seen: bool, fullscreen: bool) -> (bool, bo
 /// The sidebar row that grows when `screen` is visited (M46): the rows a new library's sidebar doesn't start with.
 fn row_of_screen(screen: &Screen) -> Option<&'static str> {
     Some(match screen {
+        Screen::NewPictures => "nav.new",
         Screen::Overview => "nav.overview",
         Screen::Sites | Screen::SiteEditor(_) => "nav.sites",
         Screen::Trash => "nav.trash",
@@ -1331,6 +1353,8 @@ impl MezzotintApp {
             grid_watch: Vec::new(),
             viewer: None,
             viewer_events: Vec::new(),
+            survey: None,
+            survey_watch: None,
             open_first: None,
             go_to: None,
             entered_fullscreen: false,
@@ -1399,6 +1423,8 @@ impl MezzotintApp {
             stats_watch: Vec::new(),
             home: None,
             home_watch: Vec::new(),
+            new_count: None,
+            new_count_watch: None,
             #[cfg(feature = "plugins")]
             plugin_host: None,
             #[cfg(feature = "plugins")]
@@ -1418,6 +1444,8 @@ impl MezzotintApp {
             palette: None,
             tag_editor: None,
             tag_watch: None,
+            tags_into_pass: false,
+            pass_card: false,
             collections: None,
             collections_read: 0,
             collection_naming: None,
@@ -1467,6 +1495,7 @@ impl MezzotintApp {
             about_focus: cx.focus_handle(),
             about_back: None,
             about_scroll: gpui_kit::UniformListScrollHandle::new(),
+            sidebar_scroll: gpui_kit::ScrollHandle::new(),
             clear_seen_ask: false,
             sign_in_help: None,
             clear_seen_back: None,
@@ -1721,6 +1750,7 @@ impl MezzotintApp {
         self.stop_looks(cx);
         self.retire_duplicates(cx);
         self.stop_growth_probe();
+        self.retire_new_count();
         // Try the recovery key's dialog belongs to the library before it, and so does a finished conversion's ask for
         // the check (a conversion's own open sets it again after this call: `conversion_finished`)
         self.recovery = None;
@@ -1968,6 +1998,7 @@ impl MezzotintApp {
         self.stop_looks(cx);
         self.retire_duplicates(cx);
         self.stop_growth_probe();
+        self.retire_new_count();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
@@ -2056,9 +2087,10 @@ impl MezzotintApp {
                         }
                         if let Some(lib) = app.library.clone() {
                             app.start_purge(&lib, cx);
-                            app.start_downloads(lib, cx);
+                            app.start_downloads(lib.clone(), cx);
                             app.start_looks(cx);
                             app.run_face_pass(cx);
+                            app.start_new_count(lib, cx);
                             app.apply_start(start, cx);
                             app.probe_growth(cx);
                             // a window's frame would start them too; with none (`--background`) they start here
@@ -2141,6 +2173,9 @@ impl MezzotintApp {
             let view = cx.new(|cx| DuplicatesView::new(lib, blur, window, cx));
             self.duplicates_watch = vec![
                 cx.subscribe(&view, |app, _, EditRequest(edit), cx| app.apply_edit(edit.clone(), cx)),
+                cx.subscribe(&view, |app, _, EditRequestAs(label, edit), cx| {
+                    app.apply_edit_as(label.clone(), edit.clone(), cx);
+                }),
                 cx.subscribe(&view, |app, _, PairSettled(kind, a, b), cx| {
                     app.show_toast(kind.toast().into(), false, cx);
                     if let Some(t) = &mut app.toast {
@@ -2225,8 +2260,12 @@ impl MezzotintApp {
 
     /// An import ended: its undo sets the new galleries aside (the originals of a Move stay removed: the toast says
     /// so), the grid lists them, and the toast says what it made.
+    /// A pass with a mark stays where it is (the grid and the toast catch up under it): a background import ending
+    /// never drops what the owner decided.
     fn imported(&mut self, made: Vec<String>, text: String, cx: &mut Context<Self>) {
-        self.go(Screen::Galleries, cx);
+        if !self.pass_marked(cx) {
+            self.go_unheld(Screen::Galleries, cx);
+        }
         self.galleries_added("Import", made, text, cx);
     }
 
@@ -2255,7 +2294,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(true, cx));
         }
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         if any {
             self.probe_growth(cx);
         }
@@ -2894,11 +2933,59 @@ impl MezzotintApp {
         self.home.clone()
     }
 
-    /// Home builds its shelves again (an edit, what was seen written, a download, a narrower or wider view).
-    fn refresh_home(&self, cx: &mut App) {
+    /// Home builds its shelves again and New pictures counts again (an edit, what was seen written, a download, a
+    /// narrower or wider view): both read what is new.
+    fn refresh_shelves(&self, cx: &mut App) {
         if let Some(home) = &self.home {
             home.update(cx, crate::home_view::HomeView::refresh);
         }
+        if let Some(count) = &self.new_count {
+            count.update(cx, crate::new_pictures::NewCount::refresh);
+        }
+    }
+
+    /// New pictures' count, made for the synced library and counted at once; a count above 0 grows its row.
+    fn start_new_count(&mut self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
+        let count = cx.new(|_| crate::new_pictures::NewCount::new(lib));
+        self.new_count_watch = Some(cx.subscribe(&count, |app, _, crate::new_pictures::Counted(n), cx| {
+            if *n > 0 {
+                app.grow("nav.new", cx);
+            }
+            cx.notify();
+        }));
+        count.update(cx, crate::new_pictures::NewCount::refresh);
+        self.new_count = Some(count);
+    }
+
+    /// New pictures' count goes with the library (a count on its way lands nowhere: its entity is gone).
+    fn retire_new_count(&mut self) {
+        self.new_count = None;
+        self.new_count_watch = None;
+    }
+
+    /// The count on New pictures' row: none until one lands, and none with no library.
+    #[must_use]
+    pub fn new_pictures_count(&self, cx: &App) -> Option<usize> {
+        self.library.as_ref()?;
+        self.new_count.as_ref()?.read(cx).count
+    }
+
+    /// **Mark all as seen**: every picture New pictures lists is seen, written at once. Not an `Edit`, no Undo: seen
+    /// marks are history (ADR 0017); Settings' **Clear what I've seen** starts them over.
+    fn mark_all_seen(&mut self, files: &[String], cx: &mut Context<Self>) {
+        if self.library.is_none() || files.is_empty() {
+            return;
+        }
+        for f in files {
+            self.seen.picture(f);
+        }
+        self.flush_seen(cx);
+        let n = files.len();
+        self.show_toast(
+            format!("Marked {} as seen.", crate::listing::plural(n, "picture", "pictures")),
+            false,
+            cx,
+        );
     }
 
     /// Starts the download engine on the open library, off the UI thread (it reads its jobs and settings). An engine
@@ -3040,7 +3127,8 @@ impl MezzotintApp {
                 if let Some(grid) = &app.galleries {
                     grid.update(cx, |g, cx| g.refresh(false, cx));
                 }
-                app.refresh_home(cx);
+                app.refresh_shelves(cx);
+                app.reload_new_pictures(cx);
                 // and the sidebar that grows looks for a gallery and a near-copy pair
                 app.probe_growth(cx);
                 // and the Find screen says the gallery is in the library now
@@ -3261,9 +3349,150 @@ impl MezzotintApp {
         }
     }
 
+    /// A pass is open in the viewer, marked or not.
+    fn pass_up(&self, cx: &App) -> bool {
+        self.viewer.as_ref().is_some_and(|v| v.read(cx).pass.is_some())
+    }
+
+    /// Undo and Redo wait while a pass is up: they would write to the library mid-pass, and taking back a Move to
+    /// Trash could drop the picture on screen and end a marked pass with no card. The toast says so.
+    fn pass_refuses_undo(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.pass_up(cx) {
+            return false;
+        }
+        self.show_toast(crate::viewer::PASS_REFUSES.into(), false, cx);
+        true
+    }
+
+    /// A pass with a mark is open in the viewer.
+    fn pass_marked(&self, cx: &App) -> bool {
+        self.viewer
+            .as_ref()
+            .is_some_and(|v| v.read(cx).pass.as_ref().is_some_and(Pass::any))
+    }
+
+    /// A pass with a mark is open in the viewer: its card comes up in place of the owner's move elsewhere (Go back, a
+    /// sidebar row, a key, the palette, a tag in the details), so no decision goes unasked. Lock, close, the panic key
+    /// and a narrowing let the viewer go without asking (`retire_viewer`); the cover keeps it, pass and all.
+    fn pass_holds(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.pass_marked(cx) {
+            return false;
+        }
+        let Some(viewer) = self.viewer.clone() else {
+            return false;
+        };
+        viewer.update(cx, Viewer::pass_done);
+        self.pass_card = true;
+        cx.notify();
+        true
+    }
+
+    /// **Compare**: the survey over `items` (a shown grid's picks), with the keyboard in it. Never under the cover,
+    /// locked or without a library.
+    fn open_survey(&mut self, items: Vec<(String, String)>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.locked || self.viewer.is_some() {
+            return;
+        }
+        let Some(lib) = self.library.clone() else { return };
+        self.retire_survey(cx);
+        let survey = cx.new(|cx| crate::survey_view::SurveyView::new(lib, items, cx));
+        self.survey_watch = Some(
+            cx.subscribe(&survey, |app, _, e: &crate::survey_view::SurveyClosed, cx| {
+                let (keep, trash) = (e.keep.clone(), e.trash.clone());
+                app.retire_survey(cx);
+                if let Some(grid) = &app.pictures {
+                    grid.update(cx, |g, cx| g.set_picks(&keep, cx));
+                }
+                if let Some(trash) = trash {
+                    app.trash_still_listed(trash, cx);
+                }
+                // the grid has the keyboard again
+                app.refocus = true;
+                cx.notify();
+            }),
+        );
+        let focus = survey.read(cx).focus.clone();
+        focus.focus(window, cx);
+        self.survey = Some(survey);
+        cx.notify();
+    }
+
+    /// The pictures listed now in `galleries` (off the UI thread), handed to `then` unless the library changed
+    /// meanwhile (a lock, a close). A gallery that won't list lists nothing.
+    fn with_listed(
+        &mut self,
+        galleries: std::collections::BTreeSet<String>,
+        then: impl FnOnce(&mut Self, &std::collections::HashSet<(String, String)>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(lib) = self.library.clone() else { return };
+        let generation = self.generation;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let listed = cx
+                .background_spawn(async move {
+                    let mut listed = std::collections::HashSet::new();
+                    for g in galleries {
+                        for p in lib.pictures(&g).unwrap_or_default() {
+                            listed.insert((g.clone(), p.file));
+                        }
+                    }
+                    listed
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation == generation && app.library.is_some() {
+                    then(app, &listed, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// **Apply** on a pass's card: its marks as one batch, those on a picture that left the library meanwhile left
+    /// out, so the rest isn't refused with it.
+    fn apply_pass(&mut self, mut pass: Pass, cx: &mut Context<Self>) {
+        let galleries = pass.marked_galleries();
+        self.with_listed(
+            galleries,
+            move |app, listed, cx| {
+                pass.retain_listed(|id| listed.contains(id));
+                if let Some(edit) = pass.edit() {
+                    app.apply_edit_as(pass.label(), edit, cx);
+                }
+            },
+            cx,
+        );
+    }
+
+    /// The survey's **Move the others to the Trash**: one set-aside of those still in the library.
+    fn trash_still_listed(&mut self, mut items: Vec<(String, String)>, cx: &mut Context<Self>) {
+        let galleries = items.iter().map(|(g, _)| g.clone()).collect();
+        self.with_listed(
+            galleries,
+            move |app, listed, cx| {
+                items.retain(|id| listed.contains(id));
+                if !items.is_empty() {
+                    app.apply_edit(Edit::SetAside(items), cx);
+                }
+            },
+            cx,
+        );
+    }
+
+    /// Lets the survey go, written nothing; its decodes and thumbnails leave the atlas on the next frame.
+    fn retire_survey(&mut self, cx: &mut App) {
+        self.survey_watch = None;
+        if let Some(survey) = self.survey.take() {
+            self.retired.extend(survey.update(cx, |s, cx| s.take_images(cx)));
+            // what was under it has the keyboard again
+            self.refocus = true;
+        }
+    }
+
     /// Lets the viewer go; its images leave the atlas on the next frame.
     fn retire_viewer(&mut self, cx: &mut App) {
         self.viewer_events.clear();
+        self.pass_card = false;
         if let Some(viewer) = self.viewer.take() {
             self.retired.extend(viewer.update(cx, |v, cx| v.take_images(cx)));
             // closing the viewer writes what it showed
@@ -3282,8 +3511,6 @@ impl MezzotintApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(lib) = self.library.clone() else { return };
-        self.retire_viewer(cx);
         let (items, from_gallery, title, sources) = {
             let g = grid.read(cx);
             let items: Vec<Item> = g.shown.iter().map(|&i| g.items[i].clone()).collect();
@@ -3294,24 +3521,73 @@ impl MezzotintApp {
                 g.sources.clone(),
             )
         };
-        // Shift+← → walk the galleries grid as it's shown now
-        let names = from_gallery.then_some(self.galleries.as_ref()).flatten().map(|g| {
-            let g = g.read(cx);
-            Arc::new(g.shown.iter().map(|&i| g.list[i].name.clone()).collect::<Vec<_>>())
-        });
+        self.open_viewer_on(items, index, play, from_gallery, title, sources, None, window, cx);
+    }
+
+    /// **Go through one by one**: the viewer on the grid's picks in shown order, else every picture shown, with a
+    /// pass. No place is written.
+    fn go_through(&mut self, grid: &Entity<PicturesView>, window: &mut Window, cx: &mut Context<Self>) {
+        let (items, from_gallery, title, sources) = {
+            let g = grid.read(cx);
+            (
+                g.pass_items(),
+                matches!(g.source, Source::Gallery(_)),
+                g.title.clone(),
+                g.sources.clone(),
+            )
+        };
+        if items.is_empty() {
+            return;
+        }
+        let pass = Pass::new(items.iter().map(|(g, p)| (g.clone(), p.file.clone())).collect());
+        self.open_viewer_on(items, 0, false, from_gallery, title, sources, Some(pass), window, cx);
+    }
+
+    /// Opens the viewer at `index` into `items`, with the keyboard on it. Playing, it goes full screen unless the
+    /// window already is. With a pass, the pictures go in the order given and no place is written.
+    #[allow(clippy::too_many_arguments)] // what the viewer opens on, each from the grid
+    fn open_viewer_on(
+        &mut self,
+        items: Vec<Item>,
+        index: usize,
+        play: bool,
+        from_gallery: bool,
+        title: String,
+        sources: Arc<std::collections::HashMap<String, String>>,
+        pass: Option<Pass>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(lib) = self.library.clone() else { return };
+        self.retire_viewer(cx);
+        // the viewer takes the screen: a survey up meanwhile goes, written nothing (the grid keeps its picks)
+        self.retire_survey(cx);
+        // Shift+← → walk the galleries grid as it's shown now (never in a pass)
+        let names = (from_gallery && pass.is_none())
+            .then_some(self.galleries.as_ref())
+            .flatten()
+            .map(|g| {
+                let g = g.read(cx);
+                Arc::new(g.shown.iter().map(|&i| g.list[i].name.clone()).collect::<Vec<_>>())
+            });
+        let mut prefs = self.prefs.viewer;
+        if pass.is_some() {
+            // a pass goes through the grid's order, never a shuffle
+            prefs.order = crate::slideshow::Order::Gallery;
+        }
         let open = Opening {
             items: Arc::new(items),
             index,
             gallery_names: names,
             blur: self.prefs.blur,
-            prefs: self.prefs.viewer,
+            prefs,
             play,
             title,
             sources,
         };
         let seen = self.seen.clone();
-        // only a gallery's own viewer leaves a place: not a mix, Starred, a search or a look's results
-        let places = from_gallery.then(|| self.places.clone());
+        // only a gallery's own viewer leaves a place: not a mix, Starred, a search, a look's results or a pass
+        let places = (from_gallery && pass.is_none()).then(|| self.places.clone());
         let gestures = self.prefs.gestures;
         let spread = self.prefs.spread;
         let viewer = cx.new(|cx| {
@@ -3321,6 +3597,7 @@ impl MezzotintApp {
             v.in_gallery = from_gallery;
             v.gestures = gestures;
             v.spread = spread;
+            v.pass = pass;
             v.mark_seen();
             v
         });
@@ -3336,8 +3613,23 @@ impl MezzotintApp {
             cx.subscribe(&viewer, |app, _, EditRequest(edit), cx| {
                 app.apply_edit(edit.clone(), cx);
             }),
-            cx.subscribe_in(&viewer, window, |app, _, TagAsk(target), window, cx| {
+            cx.subscribe_in(&viewer, window, |app, viewer, TagAsk(target), window, cx| {
+                let in_pass = viewer.read(cx).pass.is_some();
+                // the tags a pass already holds for the picture, not written yet: the editor starts from them
+                let pending = match target {
+                    TagTarget::Pictures(ids) => viewer.read(cx).pass.as_ref().and_then(|p| {
+                        ids.iter()
+                            .map(|id| p.mark(id).and_then(|m| m.tags.clone()))
+                            .collect::<Option<Vec<_>>>()
+                    }),
+                    _ => None,
+                };
                 app.open_tags(target.clone(), window, cx);
+                // set after: opening the editor starts afresh
+                app.tags_into_pass = in_pass;
+                if let (Some(editor), Some(pending)) = (&app.tag_editor, pending) {
+                    editor.update(cx, |e, _| e.pending = Some(pending));
+                }
             }),
             cx.subscribe(&viewer, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
             cx.subscribe_in(
@@ -3348,7 +3640,8 @@ impl MezzotintApp {
                 },
             ),
             // a slideshow playing pauses the look indexer
-            cx.observe(&viewer, |app, _, cx| {
+            cx.observe(&viewer, |app, viewer, cx| {
+                app.pass_card = viewer.read(cx).pass_card;
                 app.sync_looks_pause(cx);
                 app.upscale_yields_to_show(cx);
             }),
@@ -3419,6 +3712,16 @@ impl MezzotintApp {
                 self.remove_face_blur(gallery.clone(), file.clone(), *index, cx);
             }
             ViewerEvent::Refused(why) => self.show_toast((*why).into(), false, cx),
+            ViewerEvent::PassDone(done) => {
+                // the viewer goes as Esc would close it, then the pass's changes are made as one
+                let index = viewer.read(cx).index;
+                self.viewer_event(viewer, &ViewerEvent::Close(index), window, cx);
+                // the card's button had the keyboard: the grid has it again, so Undo is a key away
+                self.refocus = true;
+                if let Some(pass) = done {
+                    self.apply_pass(pass.clone(), cx);
+                }
+            }
             ViewerEvent::Fullscreen => {
                 window.toggle_fullscreen();
                 // the person took it over: closing the viewer leaves it as they put it
@@ -3433,6 +3736,10 @@ impl MezzotintApp {
                 }
             }
             ViewerEvent::SearchTag(tag) => {
+                // a pass with something decided asks first, as any move elsewhere does
+                if self.pass_holds(cx) {
+                    return;
+                }
                 // the viewer closes, as Esc would, and the grid under it searches the tag
                 let index = viewer.read(cx).index;
                 self.viewer_event(viewer, &ViewerEvent::Close(index), window, cx);
@@ -3469,6 +3776,7 @@ impl MezzotintApp {
                 })
                 .unwrap_or_else(|| self.unlisted_title(name, cx)),
             Source::Starred => "Starred".into(),
+            Source::NewPictures => "New pictures".into(),
             Source::Play(play) => self.play_label(play, cx),
             // the screen's name, whatever is searched: the query shows in the box and its chips, not as a title
             Source::Search(_) => SEARCH_TITLE.into(),
@@ -3481,6 +3789,7 @@ impl MezzotintApp {
         let want = match &self.screen {
             Screen::Gallery(name) => Some(Source::Gallery(name.clone())),
             Screen::Starred => Some(Source::Starred),
+            Screen::NewPictures => Some(Source::NewPictures),
             Screen::Play(play) => Some(Source::Play(play.clone())),
             Screen::Search(text) => Some(Source::Search(text.clone())),
             Screen::Looks(found) => Some(Source::Looks(found.clone())),
@@ -3546,6 +3855,13 @@ impl MezzotintApp {
                 cx.subscribe_in(&grid, window, |app, grid, OpenViewer { index, play }, window, cx| {
                     app.show_viewer(grid, *index, *play, window, cx);
                 }),
+                cx.subscribe_in(&grid, window, |app, grid, _: &GoThrough, window, cx| {
+                    app.go_through(grid, window, cx);
+                }),
+                cx.subscribe_in(&grid, window, |app, _, CompareAsk(items), window, cx| {
+                    app.open_survey(items.clone(), window, cx);
+                }),
+                cx.subscribe(&grid, |app, _, MarkSeen(files), cx| app.mark_all_seen(files, cx)),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
                 // a starred gallery's card on Starred
@@ -4171,6 +4487,10 @@ impl MezzotintApp {
     fn take_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.activate(true);
         window.activate_window();
+        // a pass with something decided stays as it is, card unasked: the arrival waits on Downloads
+        if self.pass_marked(cx) {
+            return;
+        }
         if self.viewer.is_some() && self.entered_fullscreen && window.is_fullscreen() {
             window.toggle_fullscreen();
         }
@@ -4184,7 +4504,19 @@ impl MezzotintApp {
         }
     }
 
+    /// Shows `screen`: the owner's move (a sidebar row, a key, the palette, a link on a screen). A pass with something
+    /// decided holds it behind its card (`pass_holds`).
     pub fn go(&mut self, screen: Screen, cx: &mut Context<Self>) {
+        // a pass with something decided isn't left by a move: its card asks first
+        if self.pass_holds(cx) {
+            return;
+        }
+        self.go_unheld(screen, cx);
+    }
+
+    /// `go` for the window's own moves, not the owner's (an import's end, the gallery on screen trashed, a tour's end,
+    /// the open's start screen): never held by a pass, which goes with the viewer, unwritten.
+    pub(crate) fn go_unheld(&mut self, screen: Screen, cx: &mut Context<Self>) {
         // "a gallery" (Show me into a gallery's screen): the one on screen, else the first listed
         let screen = match screen {
             Screen::Gallery(name) if name.is_empty() => match &self.screen {
@@ -4230,6 +4562,7 @@ impl MezzotintApp {
             self.cheat_sheet = false;
             self.tours_card = false;
             self.sign_in_help = None;
+            self.retire_survey(cx);
         }
         self.retire_viewer(cx);
         // a look now, rather than at the next slow poll
@@ -4276,7 +4609,12 @@ impl MezzotintApp {
         let list = |s: &Screen| {
             matches!(
                 s,
-                Screen::Galleries | Screen::Home | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
+                Screen::Galleries
+                    | Screen::Home
+                    | Screen::NewPictures
+                    | Screen::Starred
+                    | Screen::Collection(_)
+                    | Screen::SmartFolder(_)
             )
         };
         let child = |s: &Screen| matches!(s, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_));
@@ -4345,6 +4683,7 @@ impl MezzotintApp {
             Screen::Sites => "Sites",
             Screen::Galleries => "Galleries",
             Screen::Home => "Home",
+            Screen::NewPictures => "New pictures",
             Screen::Starred => "Starred",
             Screen::Collection(_) => "the collection",
             Screen::SmartFolder(_) => "the smart folder",
@@ -4364,7 +4703,10 @@ impl MezzotintApp {
     /// **Go to gallery**: the picture's gallery, with the keyboard on the picture and its tile in view (the viewer
     /// closes with the move). A gallery out of sight says it isn't available, as any stale route to it does.
     pub fn go_to_picture(&mut self, id: (String, String), cx: &mut Context<Self>) {
-        self.go(Screen::Gallery(id.0.clone()), cx);
+        if self.pass_holds(cx) {
+            return;
+        }
+        self.go_unheld(Screen::Gallery(id.0.clone()), cx);
         self.go_to = Some(id);
     }
 
@@ -4412,6 +4754,9 @@ impl MezzotintApp {
     pub fn step_trail(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         // a tour moves the window itself and returns to its own place when it ends
         if self.tour.is_some() {
+            return;
+        }
+        if self.pass_holds(cx) {
             return;
         }
         if back && self.viewer_shown() {
@@ -4502,6 +4847,8 @@ impl MezzotintApp {
             || self.collection_picker.is_some()
             // a tour holds the keyboard as a dialog does: keys bound everywhere wait
             || self.tour.is_some()
+            // Go through one by one's card asks what to do with the pass, as a dialog does
+            || self.pass_card
     }
 
     /// The ☰ menu is open with the keyboard in it: a key bound everywhere waits, as under a dialog. A row's own
@@ -4530,9 +4877,12 @@ impl MezzotintApp {
         self.library.as_ref()?;
         match self.screen {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => Some(Group::Galleries),
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_) => {
-                Some(Group::Pictures)
-            }
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_) => Some(Group::Pictures),
             Screen::Downloads | Screen::Find => Some(Group::Downloads),
             Screen::Duplicates => Some(Group::Duplicates),
             _ => None,
@@ -4749,12 +5099,19 @@ impl MezzotintApp {
         let editor = cx.new(|cx| TagEditor::new(lib, target, window, cx));
         self.tag_watch = Some(
             cx.subscribe_in(&editor, window, |app, _, TagsClosed(done), window, cx| {
+                let into_pass = std::mem::take(&mut app.tags_into_pass);
                 app.close_tags(Some(window), cx);
-                if let Some((label, edit)) = done {
-                    app.apply_edit_as(label.clone(), edit.clone(), cx);
+                match (done, &app.viewer) {
+                    // a pass's tags wait for its Apply
+                    (Some((_, Edit::PictureTags(list))), Some(viewer)) if into_pass => {
+                        viewer.update(cx, |v, cx| v.pass_tags(list.clone(), cx));
+                    }
+                    (Some((label, edit)), _) if !into_pass => app.apply_edit_as(label.clone(), edit.clone(), cx),
+                    _ => {}
                 }
             }),
         );
+        self.tags_into_pass = false;
         let input = editor.read(cx).input.clone();
         input.update(cx, |s, cx| s.focus(window, cx));
         self.tag_editor = Some(editor);
@@ -5304,6 +5661,10 @@ impl MezzotintApp {
 
     /// Show me: goes to `place` and rings the control named `id` there, opening the collapsed section it is in.
     pub fn show(&mut self, place: Place, id: &'static str, cx: &mut Context<Self>) {
+        // a pass with a mark holds the move behind its card, and nothing rings meanwhile
+        if self.pass_holds(cx) {
+            return;
+        }
         // Settings shows one page at a time: the one holding the control first
         if place == Place::Settings {
             self.set_settings_category(settings::category_of(id), cx);
@@ -5383,8 +5744,10 @@ impl MezzotintApp {
         showme::ring(
             self.ring
                 .filter(|r| r.until > cx.background_executor().now() && !listing),
-            // the shown screen's scrolled column, which the ring brings its control into
+            // the scrolled list the ring brings its control into: the sidebar's for a row there, else the shown
+            // screen's column
             match self.screen {
+                _ if self.ring.is_some_and(|r| SIDEBAR_ANCHORS.contains(&r.id)) => Some(self.sidebar_scroll.clone()),
                 Screen::Settings => self.settings.as_ref().map(|s| s.scroll.clone()),
                 Screen::Downloads => self.downloads_view.as_ref().map(|v| v.read(cx).column_scroll.clone()),
                 _ => None,
@@ -5448,6 +5811,11 @@ impl MezzotintApp {
             || self.starting_over
             || self.screen == Screen::Converting
         {
+            return;
+        }
+        // a pass with a mark asks first: a tour's steps would be held behind its card, and its end would drop the
+        // marks
+        if self.pass_holds(cx) {
             return;
         }
         let Some(tour) = crate::tours::tour(id) else { return };
@@ -5519,7 +5887,7 @@ impl MezzotintApp {
         cx.set_global(crate::tour_view::TourDrawn::default());
         if back && self.library.is_some() {
             self.stepping = true;
-            self.go(t.start, cx);
+            self.go_unheld(t.start, cx);
             self.stepping = false;
             if let Some(focus) = t.back {
                 self.refocus = false;
@@ -5559,7 +5927,7 @@ impl MezzotintApp {
 
     /// Takes back the last edit (`edit.undo`); while one runs, after it.
     pub fn undo_last(&mut self, cx: &mut Context<Self>) {
-        if self.screen == Screen::Converting {
+        if self.screen == Screen::Converting || self.pass_refuses_undo(cx) {
             return;
         }
         let (undo, redo) = self.undo.depths();
@@ -5584,7 +5952,7 @@ impl MezzotintApp {
 
     /// Makes the last undone edit again (`edit.redo`); while one runs, after it.
     pub fn redo_last(&mut self, cx: &mut Context<Self>) {
-        if self.screen == Screen::Converting {
+        if self.screen == Screen::Converting || self.pass_refuses_undo(cx) {
             return;
         }
         let (undo, redo) = self.undo.depths();
@@ -5770,8 +6138,9 @@ impl MezzotintApp {
             _ => false,
         });
         if trashed {
-            // the gallery on screen went to the Trash (or merged into another)
-            self.go(Screen::Galleries, cx);
+            // the gallery on screen went to the Trash (or merged into another): a pass over its pictures goes with
+            // the viewer, unwritten, since what it decided about is gone
+            self.go_unheld(Screen::Galleries, cx);
         }
         if step == Step::New
             && let Some((how, depth)) = extra.made
@@ -5824,7 +6193,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(sync, cx));
         }
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         // a smart folder's change touches no picture: those grids stay as they are (a Save there keeps its place)
         if !leaves.iter().all(|e| matches!(e, Edit::SmartFolders(_))) {
             if let Some(grid) = &self.pictures {
@@ -5890,6 +6259,10 @@ impl MezzotintApp {
         let Some(f) = self.smart_folders.iter().flatten().find(|f| f.id == id).cloned() else {
             return;
         };
+        // a held move changes nothing else (no text left waiting for the grid)
+        if self.pass_holds(cx) {
+            return;
+        }
         match f.place {
             SmartPlace::Galleries => self.go(Screen::SmartFolder(f.id), cx),
             // already on its screen: the text goes back in the box (going there again would do nothing)
@@ -5954,8 +6327,19 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
-        // New since you last looked and Recently added follow what was seen
-        self.refresh_home(cx);
+        // New since you last looked and Recently added follow what was seen, and New pictures' count
+        self.refresh_shelves(cx);
+        // what was seen leaves New pictures
+        self.reload_new_pictures(cx);
+    }
+
+    /// New pictures' grid lists again, when it is the one up (what was seen written, a download that ended).
+    fn reload_new_pictures(&self, cx: &mut App) {
+        if let Some(grid) = &self.pictures
+            && grid.read(cx).source == Source::NewPictures
+        {
+            grid.update(cx, PicturesView::load);
+        }
     }
 
     /// **Colour label…**: the picker over `galleries`, with the keyboard on it.
@@ -6013,7 +6397,7 @@ impl MezzotintApp {
                 {
                     app.places.load(read);
                     // Continue, if Home was built before the places were read
-                    app.refresh_home(cx);
+                    app.refresh_shelves(cx);
                 }
             });
         })
@@ -6023,7 +6407,10 @@ impl MezzotintApp {
     /// **Continue where I was** on gallery `name`: its grid, then its viewer at its place in its mode.
     fn continue_gallery(&mut self, name: &str, cx: &mut Context<Self>) {
         let Some(place) = self.places.get(name) else { return };
-        self.go(Screen::Gallery(name.to_string()), cx);
+        if self.pass_holds(cx) {
+            return;
+        }
+        self.go_unheld(Screen::Gallery(name.to_string()), cx);
         self.continue_at = Some(place);
     }
 
@@ -6542,7 +6929,7 @@ impl MezzotintApp {
         self.seen.drop_pending();
         self.places.forget();
         // Continue goes at once (the writer holds no place now); the rest follows once the files are cleared
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         let retiring = self.retiring.clone();
         let generation = self.generation;
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -6559,7 +6946,7 @@ impl MezzotintApp {
                     return;
                 }
                 // New since you last looked fills again
-                app.refresh_home(cx);
+                app.refresh_shelves(cx);
                 let text = match done {
                     Ok(()) => "Cleared what you've seen".to_string(),
                     Err(e) => format!("Couldn't clear what you've seen: {}", edit_problem(&e)),
@@ -6983,6 +7370,7 @@ impl MezzotintApp {
             // a plugin call started under the wider view may hold a gallery now out of sight: it stops
             self.plugins_stop_for_sight();
             self.retire_viewer(cx);
+            self.retire_survey(cx);
             if crate::out_of_sight::leaves_on_narrowing(&self.screen) {
                 self.go(Screen::Galleries, cx);
             }
@@ -7031,7 +7419,7 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         // its pairs are memory only: found again when it next shows
         self.retire_duplicates(cx);
         if let Some(view) = &self.downloads_view {
@@ -7210,6 +7598,13 @@ impl MezzotintApp {
             if std::mem::take(&mut self.probe_again) {
                 self.probe_growth(cx);
             }
+            // New pictures' count, let go by the panic key, counts again
+            if self.new_count.is_none()
+                && !self.busy
+                && let Some(lib) = self.library.clone()
+            {
+                self.start_new_count(lib, cx);
+            }
         }
         // the tray's counts go with the cover at once, not at its next tick
         self.refresh_tray(cx);
@@ -7247,6 +7642,8 @@ impl MezzotintApp {
             // and the reveal: lowering the cover shows hidden galleries hidden again
             self.reveal_prompt = None;
             self.set_reveal(false, cx);
+            // the survey goes with the cover, its decodes with it, nothing written
+            self.retire_survey(cx);
             // the compare view's full-size pictures go with the cover, as the screen's pair would off the screen
             if let Some(view) = &self.duplicates {
                 view.update(cx, |v, cx| {
@@ -7637,7 +8034,7 @@ impl MezzotintApp {
         {
             // the open's own landing, not a move the owner made: nothing goes on the trails
             self.stepping = true;
-            self.go(screen, cx);
+            self.go_unheld(screen, cx);
             self.stepping = false;
         }
     }
@@ -7937,6 +8334,7 @@ impl MezzotintApp {
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.stop_growth_probe();
+        self.retire_new_count();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
@@ -7963,6 +8361,7 @@ impl MezzotintApp {
 
     /// The screens' views, menus and dialogs a lock and a closing window both let go of (a ring points into them).
     fn retire_views(&mut self, cx: &mut Context<Self>) {
+        self.retire_survey(cx);
         self.settings = None;
         self.palette = None;
         self.tag_editor = None;
@@ -8066,8 +8465,14 @@ impl MezzotintApp {
     /// clipboard's wait for the cover to be drawn, the minimise) use the window open now, if any.
     pub fn panic(&mut self, cx: &mut Context<Self>) {
         self.interrupt(true);
-        // where the window has been is memory only, and goes with the rest
+        // a pass is memory only: it goes with nothing written (lock and close let the viewer go anyway)
+        if self.pass_up(cx) {
+            self.retire_viewer(cx);
+        }
+        // where the window has been is memory only, and goes with the rest, as does New pictures' count (made again
+        // when the cover comes down, for a plain library that stays open)
         self.drop_trail();
+        self.retire_new_count();
         let encrypted = self.encrypted();
         let window = self.window;
         for step in panic::steps(encrypted) {
@@ -8457,6 +8862,19 @@ impl MezzotintApp {
                     )
                     .into_any_element(),
                 ),
+                "nav.new" => {
+                    let new = self.new_pictures_count(cx).filter(|n| *n > 0);
+                    let row = entry("nav-new", "app.go_new", "New pictures", Screen::NewPictures, window, cx)
+                        .when_some(new, |d, n| {
+                            d.aria_label(format!("New pictures, {n}")).child(
+                                div()
+                                    .id("new-pictures-badge")
+                                    .child(Tag::secondary().small().rounded_full().child(n.to_string()))
+                                    .test_support(),
+                            )
+                        });
+                    Some(crate::showme::anchor("nav-new", row).into_any_element())
+                }
                 "nav.starred" => Some(
                     entry("nav-starred", "app.go_starred", "Starred", Screen::Starred, window, cx).into_any_element(),
                 ),
@@ -8604,6 +9022,7 @@ impl MezzotintApp {
                     .flex_col()
                     .gap_1()
                     .overflow_y_scroll()
+                    .track_scroll(&self.sidebar_scroll)
                     .children(items),
             )
             // the right edge drags to resize; a double click puts the width back
@@ -8673,7 +9092,10 @@ impl MezzotintApp {
                     grid.update(cx, GalleriesView::toggle_filter);
                 }))
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Search(_) if self.viewer.is_none() => {
+            // not over the viewer or the survey, which are overlays on a picture grid's screen
+            Screen::Gallery(_) | Screen::Starred | Screen::Search(_)
+                if self.viewer.is_none() && self.survey.is_none() =>
+            {
                 let Some(grid) = self.pictures.clone() else { return root };
                 let g = grid.read(cx);
                 if !g.search_shown() {
@@ -8939,6 +9361,9 @@ impl MezzotintApp {
             .on_action(Self::held(cx, |app, _: &actions::GoHome, _, cx| {
                 app.go(Screen::Home, cx);
             }))
+            .on_action(Self::held(cx, |app, _: &actions::GoNew, _, cx| {
+                app.go(Screen::NewPictures, cx);
+            }))
             .on_action(Self::held(cx, |app, _: &GoDownloads, _, cx| {
                 app.go(Screen::Downloads, cx);
             }))
@@ -8997,6 +9422,7 @@ impl MezzotintApp {
             .when(
                 self.library.is_some()
                     && self.viewer.is_none()
+                    && self.survey.is_none()
                     && matches!(
                         self.screen,
                         Screen::Galleries
@@ -9116,8 +9542,10 @@ impl MezzotintApp {
                     picks.update(cx, |g, cx| g.start_selecting(window, cx));
                 }))
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_)
+            // not over the viewer or the survey: the grid's picks and filters wait under them
+            Screen::Gallery(_) | Screen::Starred | Screen::NewPictures | Screen::Play(_) | Screen::Search(_)
                 if self.viewer.is_none()
+                    && self.survey.is_none()
                     && let Some(grid) = &self.pictures =>
             {
                 // picking (and Starred only) when there are pictures to filter
@@ -9811,11 +10239,19 @@ impl MezzotintApp {
 
     /// Where the keyboard goes on this screen: a grid's own focus (so its keys work at once), else the root's.
     fn screen_focus(&self, cx: &App) -> FocusHandle {
+        if let Some(survey) = &self.survey {
+            return survey.read(cx).focus.clone();
+        }
         let grid = match &self.screen {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => {
                 self.galleries.as_ref().map(|g| g.read(cx).focus.clone())
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_)
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_)
                 if self.viewer.is_none() =>
             {
                 self.pictures.as_ref().map(|g| g.read(cx).focus.clone())
@@ -9970,7 +10406,12 @@ impl MezzotintApp {
         self.viewer.is_some()
             && matches!(
                 self.screen,
-                Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_)
+                Screen::Gallery(_)
+                    | Screen::Starred
+                    | Screen::NewPictures
+                    | Screen::Play(_)
+                    | Screen::Search(_)
+                    | Screen::Looks(_)
             )
     }
 
@@ -10176,6 +10617,7 @@ impl MezzotintApp {
                 | Screen::SmartFolder(_)
                 | Screen::Gallery(_)
                 | Screen::Starred
+                | Screen::NewPictures
                 | Screen::Play(_)
                 | Screen::Search(_)
                 | Screen::Looks(_)
@@ -10310,14 +10752,32 @@ impl MezzotintApp {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => {
                 grid.map_or_else(screens::opening, IntoElement::into_any_element)
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_)
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_)
                 if let Some(viewer) = &self.viewer =>
             {
                 viewer.clone().into_any_element()
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_) => {
-                pictures.map_or_else(screens::opening, IntoElement::into_any_element)
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_)
+                if let Some(survey) = &self.survey =>
+            {
+                survey.clone().into_any_element()
             }
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_) => pictures.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::Downloads => match (downloads, &self.downloads_problem) {
                 (Some(view), _) => view.into_any_element(),
                 (None, Some(problem)) => match stranded_note(self.inbox.addresses.len()) {
@@ -10474,6 +10934,7 @@ fn sites_page(view: &Entity<DownloadsView>, cx: &mut App) -> gpui_kit::AnyElemen
 pub const SIDEBAR_ANCHORS: &[&str] = &[
     "nav-galleries",
     "nav-home",
+    "nav-new",
     "nav-sites",
     "nav-import",
     "nav-trash",
