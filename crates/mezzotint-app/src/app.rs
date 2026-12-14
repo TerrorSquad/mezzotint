@@ -3349,6 +3349,21 @@ impl MezzotintApp {
         }
     }
 
+    /// A pass is open in the viewer, marked or not.
+    fn pass_up(&self, cx: &App) -> bool {
+        self.viewer.as_ref().is_some_and(|v| v.read(cx).pass.is_some())
+    }
+
+    /// Undo and Redo wait while a pass is up: they would write to the library mid-pass, and taking back a Move to
+    /// Trash could drop the picture on screen and end a marked pass with no card. The toast says so.
+    fn pass_refuses_undo(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.pass_up(cx) {
+            return false;
+        }
+        self.show_toast(crate::viewer::PASS_REFUSES.into(), false, cx);
+        true
+    }
+
     /// A pass with a mark is open in the viewer.
     fn pass_marked(&self, cx: &App) -> bool {
         self.viewer
@@ -5912,7 +5927,7 @@ impl MezzotintApp {
 
     /// Takes back the last edit (`edit.undo`); while one runs, after it.
     pub fn undo_last(&mut self, cx: &mut Context<Self>) {
-        if self.screen == Screen::Converting {
+        if self.screen == Screen::Converting || self.pass_refuses_undo(cx) {
             return;
         }
         let (undo, redo) = self.undo.depths();
@@ -5937,7 +5952,7 @@ impl MezzotintApp {
 
     /// Makes the last undone edit again (`edit.redo`); while one runs, after it.
     pub fn redo_last(&mut self, cx: &mut Context<Self>) {
-        if self.screen == Screen::Converting {
+        if self.screen == Screen::Converting || self.pass_refuses_undo(cx) {
             return;
         }
         let (undo, redo) = self.undo.depths();
@@ -8451,7 +8466,7 @@ impl MezzotintApp {
     pub fn panic(&mut self, cx: &mut Context<Self>) {
         self.interrupt(true);
         // a pass is memory only: it goes with nothing written (lock and close let the viewer go anyway)
-        if self.viewer.as_ref().is_some_and(|v| v.read(cx).pass.is_some()) {
+        if self.pass_up(cx) {
             self.retire_viewer(cx);
         }
         // where the window has been is memory only, and goes with the rest, as does New pictures' count (made again

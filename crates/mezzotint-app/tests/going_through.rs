@@ -786,6 +786,39 @@ fn cover_and_upscale_wait_for_the_pass(cx: &mut TestAppContext) {
     assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (0, 0));
 }
 
+/// Undo and Redo would write mid-pass (and taking back a Move to Trash could end a marked pass with no card): during a
+/// pass they're refused with the same toast, nothing undone, the pass and its marks kept.
+#[gpui_kit::test]
+fn undo_waits_for_the_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, folder) = open(cx, d.path(), 3, None);
+    let all = shown(&view, cx);
+    // an edit on the stack before the pass, so Undo has something to take back
+    view.update(cx, |a, cx| {
+        a.apply_edit(Edit::Stars(vec![(folder.clone(), all[2].clone(), true)]), cx);
+    });
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0));
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    assert!(mark(&v, 0, cx).unwrap().trash);
+    view.update(cx, |a, _| a.toast = None);
+    let undo = secondary("z", cx);
+    keys(cx, &undo);
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some(mezzotint_app::viewer::PASS_REFUSES));
+    view.update(cx, |a, _| a.toast = None);
+    view.update(cx, MezzotintApp::redo_last);
+    frames(cx);
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some(mezzotint_app::viewer::PASS_REFUSES));
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0), "nothing undone");
+    assert_eq!(library_bytes(&data), before, "nothing written");
+    assert!(has_pass(&view, cx), "the pass stays");
+    assert!(mark(&v, 0, cx).unwrap().trash, "its mark too");
+}
+
 /// Apply with a marked picture that left the library meanwhile: the rest is made, that one left out.
 #[gpui_kit::test]
 fn apply_leaves_out_a_picture_gone(cx: &mut TestAppContext) {
