@@ -5,6 +5,18 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.11.0
+
+- **Go through one by one** shows pictures one at a time to star, rate, tag or set for the Trash; nothing changes
+  until **Apply**, and one undo takes it all back.
+- **New pictures** in the sidebar lists what arrived in the last 30 days that you haven't opened yet, ready to go
+  through.
+- On Duplicates, keeping one picture brings the other's tags, rating and star with it, and each side says what is
+  better about it.
+- **Compare** two to six pictures you picked side by side, zoomed together, then move the others to the Trash.
+- A watched folder downloads at most 20 new galleries a check; **Fetch the rest** gets the others, and Watching sums
+  up what it found.
+
 ## 0.10.0
 
 - **Home** shows what to look at next: galleries to continue, new since you last looked, recently added, starred,
