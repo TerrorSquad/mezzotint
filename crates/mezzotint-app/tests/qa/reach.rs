@@ -25,6 +25,10 @@ const N: usize = 3;
 /// Actions over `N` from a screen they apply to, kept where they are, each with its reason.
 const BURIED_OK: &[(&str, &str)] = &[
     (
+        "viewer.keep",
+        "only while going through one by one: its bar's Keep and Enter",
+    ),
+    (
         "find.tick",
         "Space on the Find screen's list ticks the row the keyboard is on; a click on any row ticks that row, one \
          click, though the row isn't the action's own control",

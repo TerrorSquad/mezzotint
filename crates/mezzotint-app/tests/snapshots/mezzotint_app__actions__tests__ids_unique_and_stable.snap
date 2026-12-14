@@ -117,6 +117,8 @@ viewer.set_cover
 galleries.rename
 galleries.merge
 gallery.repair
+pictures.go_through
+viewer.keep
 pictures.split
 collections.new
 collections.add

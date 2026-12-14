@@ -1,0 +1,539 @@
+//! **Go through one by one** (ADR 0041, M47 D1): the viewer over a grid's pictures with a pass. Every decision is a
+//! mark in memory until **Apply**, which makes them as one batch with one undo.
+#![allow(clippy::unwrap_used)]
+
+use crate::common;
+
+use common::{env, start};
+// not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Entity, OperatingSystem, TestAppContext, VisualTestContext};
+use mezzotint_app::actions;
+use mezzotint_app::app::{MezzotintApp, Screen};
+use mezzotint_app::reading::Mode;
+use mezzotint_app::viewer::Viewer;
+use mezzotint_core::edits::Edit;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+fn frames(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        cx.update(gpui_kit::test::TestWindowExt::render_frame);
+        cx.run_until_parked();
+    }
+}
+
+fn keys(cx: &mut VisualTestContext, k: &str) {
+    cx.simulate_keystrokes(k);
+    frames(cx);
+}
+
+fn click(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    });
+    frames(cx);
+}
+
+fn secondary(key: &str, cx: &mut VisualTestContext) -> String {
+    match cx.update(|_, cx| cx.platform_info().os) {
+        OperatingSystem::Mac => format!("cmd-{key}"),
+        _ => format!("ctrl-{key}"),
+    }
+}
+
+/// The app over a library of one gallery of `n` pictures (keyed with `key`), on that gallery's grid; its data folder
+/// and the gallery's folder name.
+fn open<'a>(
+    cx: &'a mut TestAppContext,
+    home: &Path,
+    n: usize,
+    key: Option<&str>,
+) -> (Entity<MezzotintApp>, &'a mut VisualTestContext, PathBuf, String) {
+    let data = common::library(home, key, &[("alpha", n)]);
+    let folder = std::fs::read_dir(data.join("images"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| !n.starts_with('.'))
+        .unwrap();
+    let mut vars = vec![("DATA_DIR", data.to_str().unwrap())];
+    if let Some(k) = key {
+        vars.push(("MEZZOTINT_KEY", k));
+    }
+    let (view, cx) = start(cx, env(home, &vars));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.library.is_some()), "opened");
+    view.update(cx, |a, cx| a.go(Screen::Gallery(folder.clone()), cx));
+    frames(cx);
+    (view, cx, data, folder)
+}
+
+/// The grid's shown pictures' files, in order.
+fn shown(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Vec<String> {
+    let grid = view.read_with(cx, |a, _| a.pictures.clone()).unwrap();
+    grid.read_with(cx, |g, _| g.shown.iter().map(|&i| g.items[i].1.file.clone()).collect())
+}
+
+/// Runs **Go through one by one** as its menu row does, and gives back the viewer it opened.
+fn go_through(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<Viewer> {
+    let ran = cx.update(|window, cx| {
+        window.render_frame(cx);
+        actions::run("pictures.go_through", window, cx)
+    });
+    assert!(ran, "pictures.go_through is available on the grid");
+    frames(cx);
+    let v = view.read_with(cx, |a, _| a.viewer.clone()).expect("the viewer opened");
+    assert!(v.read_with(cx, |v, _| v.pass.is_some()), "with a pass");
+    v
+}
+
+fn files(v: &Entity<Viewer>, cx: &mut VisualTestContext) -> Vec<String> {
+    v.read_with(cx, |v, _| v.items.iter().map(|(_, p)| p.file.clone()).collect())
+}
+
+fn index(v: &Entity<Viewer>, cx: &mut VisualTestContext) -> usize {
+    v.read_with(cx, |v, _| v.index)
+}
+
+fn any_mark(v: &Entity<Viewer>, cx: &mut VisualTestContext) -> bool {
+    v.read_with(cx, |v, _| v.pass.as_ref().unwrap().any())
+}
+
+/// The mark on item `i` of the pass.
+fn mark(v: &Entity<Viewer>, i: usize, cx: &mut VisualTestContext) -> Option<mezzotint_app::going_through::Mark> {
+    v.read_with(cx, |v, _| {
+        let p = v.pass.as_ref().unwrap();
+        p.mark(&p.order[i]).cloned()
+    })
+}
+
+/// Every byte of what an edit could write: the galleries folder and the labels file.
+fn library_bytes(data: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    let mut todo = vec![data.join("images")];
+    while let Some(dir) = todo.pop() {
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else {
+                out.insert(p.clone(), std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    let labels = data.join("mezzotint/labels.json");
+    if let Ok(b) = std::fs::read(&labels) {
+        out.insert(labels, b);
+    }
+    out
+}
+
+fn has_pass(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> bool {
+    view.read_with(cx, |a, cx| a.viewer.as_ref().is_some_and(|v| v.read(cx).pass.is_some()))
+}
+
+#[gpui_kit::test]
+fn opens_on_picks_in_shown_order(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 4, None);
+    let all = shown(&view, cx);
+    cx.update(|window, cx| actions::run("pictures.select", window, cx));
+    frames(cx);
+    // picked out of order: the pass goes in the grid's order
+    click(cx, ("picture-tile", 2usize));
+    click(cx, ("picture-tile", 0usize));
+    let v = go_through(&view, cx);
+    assert_eq!(files(&v, cx), [all[0].clone(), all[2].clone()]);
+    let order = v.read_with(cx, |v, _| v.pass.as_ref().unwrap().order.clone());
+    assert_eq!(order.iter().map(|(_, f)| f.clone()).collect::<Vec<_>>(), files(&v, cx));
+}
+
+#[gpui_kit::test]
+fn opens_on_shown_without_picks(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 3, None);
+    let all = shown(&view, cx);
+    let v = go_through(&view, cx);
+    assert_eq!(files(&v, cx), all);
+    assert_eq!(index(&v, cx), 0);
+    assert!(cx.debug_bounds("pass-meta").is_some(), "the bar says where the pass is");
+}
+
+#[gpui_kit::test]
+fn keep_and_arrows_mark_nothing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "enter");
+    assert_eq!(index(&v, cx), 1, "Keep moves on");
+    keys(cx, "right");
+    keys(cx, "left");
+    assert_eq!(index(&v, cx), 1);
+    assert!(!any_mark(&v, cx), "no mark means keep");
+    click(cx, "pass-keep");
+    assert_eq!(index(&v, cx), 2, "the bar's Keep too");
+    assert!(!any_mark(&v, cx));
+    assert_eq!(library_bytes(&data), before);
+}
+
+#[gpui_kit::test]
+fn trash_marks_and_moves_on_writes_nothing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    assert_eq!(index(&v, cx), 1);
+    assert!(mark(&v, 0, cx).unwrap().trash);
+    assert_eq!(v.read_with(cx, |v, _| v.items.len()), 3, "still listed: nothing went");
+    assert!(
+        cx.debug_bounds("pass-trash-chip").is_none(),
+        "the next one isn't marked"
+    );
+    keys(cx, "left");
+    assert!(cx.debug_bounds("pass-trash-chip").is_some(), "To the Trash shows on it");
+    // the bar's button takes the mark off again, and moves on
+    click(cx, "pass-trash");
+    assert!(mark(&v, 0, cx).is_none());
+    assert_eq!(index(&v, cx), 1);
+    keys(cx, "backspace");
+    assert!(mark(&v, 1, cx).unwrap().trash);
+    cx.run_until_parked();
+    assert_eq!(library_bytes(&data), before, "nothing written before Apply");
+}
+
+#[gpui_kit::test]
+fn star_and_rate_mark_and_move_on(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "p");
+    assert_eq!(index(&v, cx), 1);
+    assert_eq!(mark(&v, 0, cx).unwrap().star, Some(true));
+    assert!(v.read_with(cx, |v, _| v.items[0].1.starred), "shown starred, pending");
+    keys(cx, "4");
+    assert_eq!(index(&v, cx), 2);
+    assert_eq!(mark(&v, 1, cx).unwrap().rating, Some(4));
+    keys(cx, "left");
+    assert_eq!(v.read_with(cx, |v, _| v.rating()), 4, "the pending rating shows");
+    // starring again goes back to what the picture had: no mark
+    keys(cx, "left");
+    keys(cx, "p");
+    assert!(mark(&v, 0, cx).is_none());
+    assert_eq!(library_bytes(&data), before);
+}
+
+#[gpui_kit::test]
+fn tag_folds_into_the_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "shift-t");
+    assert!(
+        view.read_with(cx, |a, _| a.tag_editor.is_some()),
+        "the usual tag editor"
+    );
+    cx.simulate_input("sky");
+    frames(cx);
+    keys(cx, "enter");
+    click(cx, "tag-done");
+    cx.run_until_parked();
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.tag_editor.is_none()));
+    assert_eq!(mark(&v, 0, cx).unwrap().tags, Some(vec!["sky".to_string()]));
+    assert_eq!(index(&v, cx), 0, "the pass stays on the picture");
+    assert_eq!(library_bytes(&data), before, "not applied");
+    let undo = view.read_with(cx, |a, _| a.undo.depths());
+    assert_eq!(undo, (0, 0), "nothing on the undo stack");
+}
+
+#[gpui_kit::test]
+fn last_picture_opens_the_card(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 2, None);
+    let v = go_through(&view, cx);
+    keys(cx, "enter");
+    assert!(!v.read_with(cx, |v, _| v.pass_card));
+    keys(cx, "delete");
+    assert!(v.read_with(cx, |v, _| v.pass_card), "past the last picture");
+    assert!(cx.debug_bounds("pass-card").is_some());
+    let place = view.read_with(cx, mezzotint_app::qa::walk::place);
+    assert!(place.overlays.contains(&"pass-card"), "{place:?}");
+    // the picture's keys wait under the card
+    keys(cx, "p");
+    assert_eq!(mark(&v, 1, cx).unwrap().star, None);
+}
+
+#[gpui_kit::test]
+fn esc_without_marks_closes(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 3, None);
+    go_through(&view, cx);
+    keys(cx, "enter");
+    keys(cx, "escape");
+    assert!(view.read_with(cx, |a, _| a.viewer.is_none()), "closed as today");
+}
+
+#[gpui_kit::test]
+fn esc_with_marks_opens_the_card(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 3, None);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    keys(cx, "escape");
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+    assert!(view.read_with(cx, |a, _| a.viewer.is_some()));
+    // Done opens it too, and Esc on it is Keep going's way back
+    keys(cx, "escape");
+    assert!(!v.read_with(cx, |v, _| v.pass_card));
+    click(cx, "pass-done");
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+}
+
+#[gpui_kit::test]
+fn apply_is_one_batch_one_undo(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 4, None);
+    let all = shown(&view, cx);
+    let v = go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "4");
+    keys(cx, "shift-t");
+    cx.simulate_input("sky");
+    frames(cx);
+    keys(cx, "enter");
+    click(cx, "tag-done");
+    cx.run_until_parked();
+    frames(cx);
+    keys(cx, "enter");
+    keys(cx, "delete");
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+    assert!(cx.debug_bounds("pass-card").is_some());
+    click(cx, "pass-apply");
+    cx.run_until_parked();
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.viewer.is_none()), "the viewer went");
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (1, 0), "one undo step");
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    let state = |lib: &mezzotint_core::library::OpenLibrary| {
+        let pics = lib.pictures(&folder).unwrap();
+        let starred: Vec<String> = pics.iter().filter(|p| p.starred).map(|p| p.file.clone()).collect();
+        let listed: Vec<String> = pics.iter().map(|p| p.file.clone()).collect();
+        let ratings = lib.picture_ratings().unwrap();
+        let tags = lib.picture_tags(&folder).unwrap();
+        (listed, starred, ratings, tags)
+    };
+    let (listed, starred, ratings, tags) = state(&lib);
+    assert_eq!(listed, all[..3], "the last went to the Trash");
+    assert_eq!(starred, [all[0].clone()]);
+    assert_eq!(ratings.get(&all[1]), Some(&4));
+    assert_eq!(tags.get(&all[2]), Some(&vec!["sky".to_string()]));
+    let toast = view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some("Changed 4 pictures you went through"));
+    let undo = secondary("z", cx);
+    keys(cx, &undo);
+    cx.run_until_parked();
+    frames(cx);
+    let (listed, starred, ratings, tags) = state(&lib);
+    assert_eq!(listed, all, "the picture is back");
+    assert_eq!(starred, Vec::<String>::new());
+    assert!(!ratings.contains_key(&all[1]));
+    assert!(tags.get(&all[2]).is_none_or(Vec::is_empty));
+}
+
+#[gpui_kit::test]
+fn trash_mark_drops_its_other_marks(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 2, None);
+    let all = shown(&view, cx);
+    let v = go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "left");
+    keys(cx, "3");
+    keys(cx, "left");
+    keys(cx, "delete");
+    let edit = v.read_with(cx, |v, _| v.pass.as_ref().unwrap().edit());
+    assert_eq!(
+        edit,
+        Some(Edit::Batch(vec![Edit::SetAside(vec![(
+            folder.clone(),
+            all[0].clone()
+        )])]))
+    );
+    click(cx, "pass-done");
+    click(cx, "pass-apply");
+    cx.run_until_parked();
+    frames(cx);
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    assert!(lib.starred().unwrap().is_empty(), "no star written for it");
+    assert!(lib.picture_ratings().unwrap().is_empty());
+}
+
+#[gpui_kit::test]
+fn forget_writes_nothing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "delete");
+    keys(cx, "escape");
+    click(cx, "pass-forget");
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |a, _| a.viewer.is_none()));
+    assert_eq!(library_bytes(&data), before);
+    assert_eq!(view.read_with(cx, |a, _| a.undo.depths()), (0, 0));
+}
+
+#[gpui_kit::test]
+fn keep_going_returns_to_first_unseen(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 4, None);
+    let v = go_through(&view, cx);
+    keys(cx, "enter");
+    keys(cx, "delete");
+    keys(cx, "home");
+    assert_eq!(index(&v, cx), 0);
+    keys(cx, "escape");
+    assert!(v.read_with(cx, |v, _| v.pass_card));
+    click(cx, "pass-keep-going");
+    assert!(!v.read_with(cx, |v, _| v.pass_card));
+    assert_eq!(index(&v, cx), 3, "the first not shown yet");
+    // every one shown: the last
+    keys(cx, "escape");
+    click(cx, "pass-keep-going");
+    assert_eq!(index(&v, cx), 3);
+}
+
+#[gpui_kit::test]
+fn lock_drops_the_pass_unwritten(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, Some(K1));
+    let before = library_bytes(&data);
+    go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "delete");
+    view.update(cx, MezzotintApp::lock);
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.viewer.is_none() && a.library.is_none()));
+    assert_eq!(library_bytes(&data), before);
+}
+
+#[gpui_kit::test]
+fn panic_drops_the_pass_unwritten(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    go_through(&view, cx);
+    keys(cx, "delete");
+    cx.update(|window, cx| window.dispatch_action(Box::new(mezzotint_app::panic::Panic), cx));
+    frames(cx);
+    assert!(!has_pass(&view, cx), "the pass went");
+    assert_eq!(library_bytes(&data), before);
+}
+
+#[gpui_kit::test]
+fn cover_keeps_the_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 3, None);
+    let before = library_bytes(&data);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    view.update(cx, MezzotintApp::cover);
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.hidden));
+    assert!(has_pass(&view, cx), "the viewer and its pass stay under the cover");
+    assert!(mark(&v, 0, cx).unwrap().trash);
+    assert_eq!(library_bytes(&data), before, "nothing applied while covered");
+}
+
+#[gpui_kit::test]
+fn no_places_written(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, folder) = open(cx, d.path(), 3, None);
+    let places = data.join("mezzotint/places.json");
+    let before = std::fs::read(&places).ok();
+    go_through(&view, cx);
+    keys(cx, "enter");
+    keys(cx, "enter");
+    keys(cx, "escape");
+    view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.places.get(&folder).is_none()), "no place");
+    assert_eq!(std::fs::read(&places).ok(), before);
+}
+
+#[gpui_kit::test]
+fn seen_marked_as_shown(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 3, None);
+    let all = shown(&view, cx);
+    go_through(&view, cx);
+    keys(cx, "enter");
+    keys(cx, "escape");
+    cx.run_until_parked();
+    frames(cx);
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    let (_, pictures) = lib.seen().unwrap();
+    assert!(pictures.contains(&all[0]) && pictures.contains(&all[1]), "{pictures:?}");
+    assert!(!pictures.contains(&all[2]), "never shown");
+}
+
+#[gpui_kit::test]
+fn play_does_nothing_in_a_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, ..) = open(cx, d.path(), 3, None);
+    let v = go_through(&view, cx);
+    cx.update(|window, cx| window.dispatch_action(Box::new(actions::PlayPause), cx));
+    frames(cx);
+    cx.update(|window, cx| window.dispatch_action(Box::new(actions::NextMode), cx));
+    frames(cx);
+    v.read_with(cx, |v, _| {
+        assert!(!v.playing, "no show");
+        assert_eq!(v.mode(), Mode::Single, "one picture at a time");
+    });
+}
+
+#[gpui_kit::test]
+fn keyed_apply_is_sealed(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, data, _) = open(cx, d.path(), 4, Some(K1));
+    let before = library_bytes(&data);
+    go_through(&view, cx);
+    keys(cx, "p");
+    keys(cx, "4");
+    keys(cx, "shift-t");
+    cx.simulate_input("sky");
+    frames(cx);
+    keys(cx, "enter");
+    click(cx, "tag-done");
+    cx.run_until_parked();
+    frames(cx);
+    keys(cx, "enter");
+    keys(cx, "delete");
+    click(cx, "pass-apply");
+    cx.run_until_parked();
+    frames(cx);
+    let after = library_bytes(&data);
+    let written: Vec<_> = after.iter().filter(|(p, b)| before.get(*p) != Some(*b)).collect();
+    assert!(
+        written.len() >= 4,
+        "stars, ratings, tags and the Trash: {written:?}",
+        written = written.iter().map(|w| w.0).collect::<Vec<_>>()
+    );
+    for (path, bytes) in written {
+        assert!(
+            bytes.starts_with(mezzotint_core::sealed::SEALED_MAGIC),
+            "{} isn't sealed",
+            path.display()
+        );
+    }
+}

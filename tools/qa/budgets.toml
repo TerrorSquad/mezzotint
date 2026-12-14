@@ -16,6 +16,12 @@ keys = 0
 clicks = 2
 keys = 0
 
+# go-through: a gallery, its More menu, Go through one by one, then Apply on the card; Delete and 4 decide the
+# fixture gallery's two pictures, and the card comes after the last.
+[go-through]
+clicks = 4
+keys = 2
+
 # make-collages: a gallery's right-click menu on Galleries, Make collages…, then Make with the defaults.
 [make-collages]
 clicks = 3

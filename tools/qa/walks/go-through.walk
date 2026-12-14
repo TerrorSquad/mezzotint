@@ -1,0 +1,13 @@
+# Go through a gallery one picture at a time, then apply what was decided.
+open plain
+note I want to go through this gallery and throw out the bad ones.
+click gallery-card-0
+wait picture-tile-0
+click pictures-more
+click menu:Go through one by one
+key Delete
+key 4
+expect pass-card
+shot pass-card
+click pass-apply
+expect toast

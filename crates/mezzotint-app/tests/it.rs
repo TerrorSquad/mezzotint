@@ -32,6 +32,7 @@ mod fuzz_corpus;
 mod galleries;
 mod gestures;
 mod go_gallery;
+mod going_through;
 mod help;
 mod history;
 mod home;

@@ -3,16 +3,17 @@
 use crate::actions::{AcceptSuggestion, DismissSuggestion};
 use crate::actions::{
     AddBlur, AnimNext, AnimPrev, AnimToggle, CopyShown, CycleFit, Details, Escape, Faster, First, FlipView, Fullscreen,
-    Group, HideControls, Last, LikeThisShown, Next, NextGallery, NextMode, NextTransition, OpenMenu, OpenSourceShown,
-    PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown, ShowKeys, ShowLocation,
-    Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar, VIEWER, VIEWER_MENU,
-    VIEWER_STRIP, cheat_rows,
+    Group, HideControls, KeepShown, Last, LikeThisShown, Next, NextGallery, NextMode, NextTransition, OpenMenu,
+    OpenSourceShown, PlayPause, Prev, PrevGallery, RateShown, RotateCcw, RotateCw, SetAsideShown, SetCoverShown,
+    ShowKeys, ShowLocation, Slower, Star, StripDown, StripUp, TagShown, ToggleLoop, ToggleShuffle, ToggleSidebar,
+    VIEWER, VIEWER_MENU, VIEWER_STRIP, cheat_rows,
 };
 use crate::animation::{Format, Frames, animated};
 use crate::chrome;
 use crate::clipboard::CopyAsk;
 use crate::customise;
 use crate::gestures::{Dir, DoubleClick, GesturePrefs, Swipe, Wheel, wheel_turn};
+use crate::going_through::{Id, Pass};
 use crate::listing::{date_label, web_page};
 use crate::look::{self, Accent};
 use crate::picture_facts::{self, Facts};
@@ -165,6 +166,9 @@ pub enum ViewerEvent {
     },
     /// Something asked for can't happen now: the app says why in its toast.
     Refused(&'static str),
+    /// A pass ended (**Apply**, **Forget the changes**, or **Apply** reading Close): the app lets the viewer go, then
+    /// applies the batch (its words and the edit) when there is one.
+    PassDone(Option<(String, Edit)>),
 }
 
 /// **Add a blur** or **Remove a blur** waiting for the pointer: Add's box from where the press began to where the
@@ -373,6 +377,10 @@ pub struct Viewer {
     facts: Option<Facts>,
     /// Counts the details panel's metadata reads, a test hook.
     pub meta_reads: Arc<AtomicUsize>,
+    /// **Go through one by one**: what was decided for each picture, in memory until **Apply**.
+    pub pass: Option<Pass>,
+    /// The pass's summary card is up (its last picture, **Done**, or Esc with a mark).
+    pub pass_card: bool,
 }
 
 /// The picture on screen's animation.
@@ -746,6 +754,8 @@ impl Viewer {
             reading: Strip::default(),
             view_menu: false,
             scale: window.scale_factor(),
+            pass: None,
+            pass_card: false,
         };
         viewer.reload_tags(cx);
         viewer.go_to(index, cx);
@@ -1078,6 +1088,9 @@ impl Viewer {
     /// is one picture at a time) and lets go of what the new mode doesn't want.
     pub fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
         self.view_menu = false;
+        if self.pass.is_some() && mode != Mode::Single {
+            return;
+        }
         if mode == self.mode || self.items.is_empty() {
             cx.notify();
             return;
@@ -1324,6 +1337,9 @@ impl Viewer {
             self.wheel_acc = 0.0;
         }
         self.index = i;
+        if let Some(pass) = &mut self.pass {
+            pass.saw(i);
+        }
         self.sync_anim(cx);
         self.mark_seen();
         // a blur edit was for the picture before
@@ -1555,7 +1571,7 @@ impl Viewer {
     /// The side arrows: one per direction `step` could go, shown by the stage's hover (style only), the button the
     /// only hit area. Each dispatches `Prev` / `Next`, so a right-to-left spread flips them like the keys.
     fn side_arrows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if !self.bars_shown() || self.playing {
+        if !self.bars_shown() || self.playing || self.pass_card {
             return Vec::new();
         }
         let arrow = |left: bool, cx: &mut Context<Self>| {
@@ -1660,6 +1676,10 @@ impl Viewer {
     /// Play or pause. The pause starts afresh either way; Ken Burns stays where it
     /// is (held while paused) and carries on from there.
     pub fn set_playing(&mut self, on: bool, cx: &mut Context<Self>) {
+        // a pass is one picture at a time, decided by hand
+        if on && self.pass.is_some() {
+            return;
+        }
         if self.ken_burns(cx).is_some() {
             self.kb_from = Some((self.index, self.kb_progress()));
         }
@@ -2493,6 +2513,10 @@ impl Viewer {
 
     /// A new order around the current picture, said in the top bar for `NOTE_FOR`.
     fn set_order(&mut self, order: Order, cx: &mut Context<Self>) {
+        // a pass goes through in the grid's order
+        if self.pass.is_some() {
+            return;
+        }
         self.sequence = Sequence::new(&self.items, order, self.index, self.seed);
         self.reading.reset(self.sequence.pos(self.index));
         self.filmstrip_scroll
@@ -2543,6 +2567,17 @@ impl Viewer {
 
     fn star(&mut self, cx: &mut Context<Self>) {
         let index = self.target();
+        if let Some(pass) = &mut self.pass {
+            let Some((gallery, p)) = Arc::make_mut(&mut self.items).get_mut(index) else {
+                return;
+            };
+            let id = (gallery.clone(), p.file.clone());
+            // a mark is there only while it differs from the picture's own star
+            let was = pass.mark(&id).and_then(|m| m.star).map_or(p.starred, |s| !s);
+            p.starred = !p.starred;
+            pass.set_star(&id, p.starred, was);
+            return self.pass_advance(cx);
+        }
         let Some((gallery, p)) = Arc::make_mut(&mut self.items).get_mut(index) else {
             return;
         };
@@ -2644,14 +2679,26 @@ impl Viewer {
     /// The picture shown's rating.
     #[must_use]
     pub fn rating(&self) -> u8 {
-        self.items
-            .get(self.target())
-            .and_then(|(_, p)| self.ratings.get(&p.file).copied())
-            .unwrap_or(0)
+        let Some((g, p)) = self.items.get(self.target()) else {
+            return 0;
+        };
+        // a pass's rating, not applied yet, over the picture's own
+        let marked = self
+            .pass
+            .as_ref()
+            .and_then(|pass| pass.mark(&(g.clone(), p.file.clone())))
+            .and_then(|m| m.rating);
+        marked.or_else(|| self.ratings.get(&p.file).copied()).unwrap_or(0)
     }
 
     /// Rates the picture shown (`viewer.rate_<n>`; 0 clears).
     pub fn rate(&mut self, stars: u8, cx: &mut Context<Self>) {
+        let at = self.target();
+        if let (Some(pass), Some((g, p))) = (&mut self.pass, self.items.get(at)) {
+            let was = self.ratings.get(&p.file).copied().unwrap_or(0);
+            pass.set_rating(&(g.clone(), p.file.clone()), stars, was);
+            return self.pass_advance(cx);
+        }
         if let Some((_, p)) = self.items.get(self.target()) {
             cx.emit(EditRequest(Edit::Ratings(vec![(
                 Rated::Picture(p.file.clone()),
@@ -2885,6 +2932,12 @@ impl Viewer {
 
     /// Asks the app to set the current picture aside; it leaves the viewer once that worked (`drop_item`).
     pub fn set_aside(&mut self, cx: &mut Context<Self>) {
+        // in a pass a mark, on or off again: nothing goes until Apply
+        let at = self.target();
+        if let (Some(pass), Some((g, p))) = (&mut self.pass, self.items.get(at)) {
+            pass.toggle_trash(&(g.clone(), p.file.clone()));
+            return self.pass_advance(cx);
+        }
         if let Some((g, p)) = self.items.get(self.target()) {
             cx.emit(EditRequest(Edit::SetAside(vec![(g.clone(), p.file.clone())])));
         }
@@ -3135,6 +3188,9 @@ impl Viewer {
     /// The gallery `d` steps from the current one in the galleries grid's order; nothing past either end, or when
     /// the viewer wasn't opened from a gallery.
     fn gallery(&mut self, d: isize, cx: &mut Context<Self>) {
+        if self.pass.is_some() {
+            return;
+        }
         let (Some(names), Some((current, _))) = (&self.gallery_names, self.items.get(self.index)) else {
             return;
         };
@@ -3151,7 +3207,10 @@ impl Viewer {
     /// Esc: the slideshow popover, the key list or details close first, then a zoomed picture goes back to fit, then
     /// the viewer closes.
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.blur_edit.is_some() {
+        if self.pass_card {
+            // the card's way back is Keep going's
+            self.pass_keep_going(cx);
+        } else if self.blur_edit.is_some() {
             self.blur_edit = None;
         } else if self.menu.is_some() {
             self.menu = None;
@@ -3169,7 +3228,90 @@ impl Viewer {
             self.fit = Fit::Fit;
             self.zoomed = false;
         } else {
+            self.leave(cx);
+        }
+        cx.notify();
+    }
+
+    /// Back or Esc: closes, or in a pass with something decided, shows its card first.
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        if self.pass.as_ref().is_some_and(Pass::any) {
+            self.pass_card = true;
+            cx.notify();
+        } else {
             cx.emit(ViewerEvent::Close(self.index));
+        }
+    }
+
+    /// The pass's picture shown.
+    fn pass_id(&self) -> Option<Id> {
+        self.pass.as_ref()?;
+        self.items.get(self.target()).map(|(g, p)| (g.clone(), p.file.clone()))
+    }
+
+    /// After a decision: the next picture, or at the last one the card.
+    fn pass_advance(&mut self, cx: &mut Context<Self>) {
+        if self.items.is_empty() {
+            return;
+        }
+        if self.sequence.pos(self.index) + 1 >= self.sequence.len() {
+            self.pass_card = true;
+        } else {
+            self.step(1, cx);
+        }
+        cx.notify();
+    }
+
+    /// **Keep** (`viewer.keep`, Enter): no longer for the Trash, and on to the next.
+    pub fn keep_shown(&mut self, cx: &mut Context<Self>) {
+        if self.pass_card {
+            return;
+        }
+        let Some(id) = self.pass_id() else { return };
+        if let Some(pass) = &mut self.pass {
+            pass.keep(&id);
+        }
+        self.pass_advance(cx);
+    }
+
+    /// **Done**: the card, whatever was decided.
+    pub fn pass_done(&mut self, cx: &mut Context<Self>) {
+        if self.pass.is_some() {
+            self.pass_card = true;
+            cx.notify();
+        }
+    }
+
+    /// **Keep going**: back to the first picture not shown yet, else the last.
+    pub fn pass_keep_going(&mut self, cx: &mut Context<Self>) {
+        let Some(at) = self.pass.as_ref().map(Pass::resume_at) else {
+            return;
+        };
+        self.pass_card = false;
+        self.go_to(at, cx);
+        cx.notify();
+    }
+
+    /// **Apply** (reading **Close** when nothing changes): the app lets the viewer go and makes the changes as one.
+    pub fn pass_apply(&mut self, cx: &mut Context<Self>) {
+        let Some(pass) = &self.pass else { return };
+        let done = pass.edit().map(|e| (pass.label(), e));
+        cx.emit(ViewerEvent::PassDone(done));
+    }
+
+    /// **Forget the changes**: the viewer goes with nothing written.
+    pub fn pass_forget(&mut self, cx: &mut Context<Self>) {
+        if self.pass.is_some() {
+            cx.emit(ViewerEvent::PassDone(None));
+        }
+    }
+
+    /// The tag editor's Done during a pass: its tags folded into the marks, not applied. The pass stays on the
+    /// picture.
+    pub fn pass_tags(&mut self, list: Vec<(String, String, Vec<String>)>, cx: &mut Context<Self>) {
+        let Some(pass) = &mut self.pass else { return };
+        for (g, f, tags) in list {
+            pass.set_tags(&(g, f), tags);
         }
         cx.notify();
     }
@@ -3599,7 +3741,43 @@ impl Viewer {
     /// The top overlay on its scrim: Back, where we are, then star, play, the slideshow chip, details and full
     /// screen; the progress hairline runs across its top edge while a show plays.
     fn top_bar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let row = div()
+        let row = if self.pass.is_some() {
+            self.pass_row(cx)
+        } else {
+            self.plain_row(cx)
+        };
+        let progress = self.playing.then(|| {
+            div()
+                .id("viewer-progress")
+                .test_support()
+                .absolute()
+                .top_0()
+                .left_0()
+                .h(px(2.))
+                .w(relative(self.progress()))
+                .bg(look::stage_accent(cx).0.opacity(0.7))
+        });
+        let bar = div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(px(SCRIM))
+            // a stronger, even scrim under the bar's own 48 px, so its text reads over a bright picture, then the fade
+            .bg(linear_gradient(
+                180.,
+                linear_color_stop(look::SCRIM_BAR, BAR / SCRIM),
+                linear_color_stop(look::SCRIM_BOTTOM, 1.),
+            ))
+            .text_color(look::CHROME_FG)
+            .child(row)
+            .children(progress);
+        self.faded(bar, "viewer-top-fade", cx)
+    }
+
+    /// The top bar's row out of a pass: Back, where we are, the title, the rating and the owner's buttons.
+    fn plain_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
             .id("viewer-top")
             .test_support()
             // the stage underneath doesn't zoom, drag or take clicks through a bar
@@ -3615,7 +3793,7 @@ impl Viewer {
                     .icon(IconName::ChevronLeft)
                     .label("Back")
                     .tooltip_with_action("Back", &Escape, Some(VIEWER))
-                    .on_click(cx.listener(|v, _, _, cx| cx.emit(ViewerEvent::Close(v.index)))),
+                    .on_click(cx.listener(|v, _, _, cx| v.leave(cx))),
             )
             .child(div().flex_shrink_0().ml_2().child(self.counter()))
             // a paused animation's frame
@@ -3663,34 +3841,170 @@ impl Viewer {
                     .items_center()
                     .gap_1()
                     .children(self.top_actions(cx)),
-            ));
-        let progress = self.playing.then(|| {
-            div()
-                .id("viewer-progress")
-                .test_support()
-                .absolute()
-                .top_0()
-                .left_0()
-                .h(px(2.))
-                .w(relative(self.progress()))
-                .bg(look::stage_accent(cx).0.opacity(0.7))
-        });
-        let bar = div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
-            .h(px(SCRIM))
-            // a stronger, even scrim under the bar's own 48 px, so its text reads over a bright picture, then the fade
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(look::SCRIM_BAR, BAR / SCRIM),
-                linear_color_stop(look::SCRIM_BOTTOM, 1.),
             ))
-            .text_color(look::CHROME_FG)
-            .child(row)
-            .children(progress);
-        self.faded(bar, "viewer-top-fade", cx)
+            .into_any_element()
+    }
+
+    /// The top bar's row in a pass: Back, "Going through · 12 of 80" and what is decided so far, the rating, then
+    /// **Keep**, **Move to Trash** and **Done**.
+    fn pass_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let n = self.items.len();
+        let at = self.sequence.pos(self.index) + 1;
+        let counts = self.pass.as_ref().map_or_default(|p| p.summary().lines().join(" · "));
+        let marked = self
+            .pass_id()
+            .and_then(|id| self.pass.as_ref()?.mark(&id).map(|m| m.trash))
+            .unwrap_or(false);
+        div()
+            .id("viewer-top")
+            .test_support()
+            .occlude()
+            .on_hover(cx.listener(|v, over: &bool, _, cx| v.hover_bar(*over, cx)))
+            .flex()
+            .items_center()
+            .gap_1()
+            .h(px(BAR))
+            .px_2()
+            .child(
+                chrome_button("viewer-close", cx)
+                    .icon(IconName::ChevronLeft)
+                    .label("Back")
+                    .tooltip_with_action("Back", &Escape, Some(VIEWER))
+                    .on_click(cx.listener(|v, _, _, cx| v.leave(cx))),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "pass-meta".into())
+                    .flex_shrink_0()
+                    .ml_2()
+                    .child(observed(&format!("Going through · {at} of {n}"))),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "pass-counts".into())
+                    .min_w_0()
+                    .truncate()
+                    .ml_3()
+                    .text_color(look::CHROME_FG.opacity(0.8))
+                    .child(observed(&counts)),
+            )
+            .child(div().flex_1())
+            .children(
+                crate::rating::stars(
+                    "viewer-top-rating",
+                    self.rating(),
+                    look::mark(look::STAR_RATED, true),
+                    14.,
+                )
+                .map(|s| div().mr_3().child(s)),
+            )
+            .child(
+                on_dark(chrome::action_button("pass-keep", "viewer.keep"), cx)
+                    .label("Keep")
+                    .on_click(cx.listener(|v, _, _, cx| v.keep_shown(cx))),
+            )
+            .child(
+                on_dark(chrome::action_button("pass-trash", "viewer.set_aside"), cx)
+                    .label("Move to Trash")
+                    .toggled(marked)
+                    .on_click(cx.listener(|v, _, _, cx| v.set_aside(cx))),
+            )
+            .child(
+                on_dark(chrome::button("pass-done", crate::qa::Kind::Button), cx)
+                    .label("Done")
+                    .on_click(cx.listener(|v, _, _, cx| v.pass_done(cx))),
+            )
+            .into_any_element()
+    }
+
+    /// "To the Trash" over the stage while the picture shown is marked for it.
+    fn pass_trash_chip(&self) -> Option<AnyElement> {
+        let id = self.pass_id()?;
+        let marked = self.pass.as_ref()?.mark(&id).is_some_and(|m| m.trash);
+        marked.then(|| {
+            div()
+                .absolute()
+                .top(px(BAR + 8.))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .id("pass-trash-chip")
+                        .debug_selector(|| "pass-trash-chip".into())
+                        .test_support()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .px_3()
+                        .py_1()
+                        .rounded_full()
+                        .bg(look::SCRIM_BAR)
+                        .text_color(look::CHROME_FG)
+                        .child(Icon::from(IconName::Trash).small())
+                        .child(observed("To the Trash")),
+                )
+                .into_any_element()
+        })
+    }
+
+    /// The pass's card over the stage: what was gone through and what would change, then **Forget the changes**,
+    /// **Keep going** and **Apply** (**Close** when nothing would change). Dark, as the viewer is.
+    fn pass_card_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let pass = self.pass.as_ref().filter(|_| self.pass_card)?;
+        let title = crate::going_through::card_title(pass.seen(), pass.order.len());
+        let mut lines = pass.summary().lines();
+        let nothing = lines.is_empty();
+        if nothing {
+            lines.push("Nothing to change.".into());
+        }
+        let apply = chrome::button("pass-apply", crate::qa::Kind::Button)
+            .label(if nothing { "Close" } else { "Apply" })
+            .primary()
+            .on_click(cx.listener(|v, _, _, cx| v.pass_apply(cx)));
+        let keep_going = on_dark(chrome::button("pass-keep-going", crate::qa::Kind::Button), cx)
+            .label("Keep going")
+            .on_click(cx.listener(|v, _, _, cx| v.pass_keep_going(cx)));
+        let forget = on_dark(chrome::button("pass-forget", crate::qa::Kind::Button), cx)
+            .label("Forget the changes")
+            .on_click(cx.listener(|v, _, _, cx| v.pass_forget(cx)));
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(look::SCRIM_BAR)
+                .occlude()
+                .child(
+                    div()
+                        .id("pass-card")
+                        .debug_selector(|| "pass-card".into())
+                        .test_support()
+                        .role(Role::Dialog)
+                        .aria_label(SharedString::from(title.clone()))
+                        .w(rems(28.))
+                        .max_w_full()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .p_6()
+                        .rounded(px(8.))
+                        .bg(look::PANEL)
+                        .text_color(look::CHROME_FG)
+                        .child(
+                            div()
+                                .text_size(rems(1.25))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(observed(&title)),
+                        )
+                        .children(lines.iter().map(|l| div().child(observed(l))))
+                        .child(chrome::button_row(vec![forget, keep_going, apply])),
+                )
+                .into_any_element(),
+        )
     }
 
     /// The top bar's buttons on the right.
@@ -4394,7 +4708,8 @@ impl Render for Viewer {
             self.lay_out_strip(cx);
         }
         let stage = self.edged_stage(cx);
-        let bars = self.bars_shown();
+        // the pass's card stands in for the bars while it is up
+        let bars = self.bars_shown() && !self.pass_card;
         let top = self.top_or_note(bars, cx);
         let bottom = bars.then(|| self.bottom_bar(cx));
         let menu = self
@@ -4406,6 +4721,8 @@ impl Render for Viewer {
         let details = self.details.then(|| self.details_panel(cx));
         let keys = self.key_list.then(|| Self::key_list_panel(window));
         let context_menu = self.menu.map(|at| self.menu_panel(at, cx));
+        let trash_chip = self.pass_trash_chip();
+        let pass_card = self.pass_card_panel(cx);
         // the strip adds its own keys' context
         let context = match self.mode {
             Mode::Strip => format!("{VIEWER} {VIEWER_STRIP}"),
@@ -4418,7 +4735,47 @@ impl Render for Viewer {
             .size_full()
             .relative()
             .flex()
-            .bg(look::STAGE)
+            .bg(look::STAGE);
+        // under the pass's card the picture's keys wait: Esc is Keep going's way back
+        let root = if self.pass_card {
+            root.on_action(cx.listener(|v, _: &Escape, window, cx| v.escape(window, cx)))
+        } else {
+            self.viewer_keys(root, cx)
+        };
+        root
+            // the picture area is the whole stage; the bars lie over it
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .relative()
+                    .group("viewer-stage")
+                    .child(stage)
+                    .children(trash_chip)
+                    .children(self.side_arrows(cx))
+                    .children(top)
+                    .children(bottom)
+                    .children(menu)
+                    .children(view_menu)
+                    .children(pass_card),
+            )
+            .children(details)
+            .children(keys)
+            .children(context_menu)
+            .child(pointer_watch(cx.entity().downgrade(), |v: &mut Viewer| &mut v.reveal))
+            .into_any_element()
+    }
+}
+
+impl Viewer {
+    /// Every key the viewer handles, on its root.
+    fn viewer_keys(
+        &self,
+        root: gpui_kit::Stateful<gpui_kit::Div>,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
+        let root = root
             .on_action(cx.listener(|v, _: &Prev, _, cx| v.step(-v.arrow(), cx)))
             .on_action(cx.listener(|v, _: &Next, _, cx| v.step(v.arrow(), cx)))
             .on_action(cx.listener(|v, _: &First, _, cx| v.end(false, cx)))
@@ -4449,29 +4806,11 @@ impl Render for Viewer {
                 let at = v.area.center();
                 v.open_menu(at, window, cx);
             }));
-        let root = self.elsewhere_keys(root, cx);
+        let root = self.elsewhere_keys(root, cx).when(self.pass.is_some(), |d| {
+            d.on_action(cx.listener(|v, _: &KeepShown, _, cx| v.keep_shown(cx)))
+        });
         // offered only while the picture on screen animates
         self.reading_keys(self.anim_keys(Self::picture_keys(root, cx), cx), cx)
-            // the picture area is the whole stage; the bars lie over it
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .relative()
-                    .group("viewer-stage")
-                    .child(stage)
-                    .children(self.side_arrows(cx))
-                    .children(top)
-                    .children(bottom)
-                    .children(menu)
-                    .children(view_menu),
-            )
-            .children(details)
-            .children(keys)
-            .children(context_menu)
-            .child(pointer_watch(cx.entity().downgrade(), |v: &mut Viewer| &mut v.reveal))
-            .into_any_element()
     }
 }
 

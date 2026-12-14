@@ -137,6 +137,10 @@ actions!(viewer, [SetAsideShown, OpenSourceShown, OpenMenu]);
 
 actions!(pictures, [LikeThisSelected, GoGallerySelected]);
 
+// Go through one by one (M47 D1): the pass over a grid's pictures, and its Keep in the viewer
+actions!(pictures, [GoThrough]);
+actions!(viewer, [KeepShown]);
+
 actions!(viewer, [LikeThisShown, ShowLocation, GoGalleryShown]);
 
 actions!(app, [GoDuplicates]);
@@ -827,6 +831,13 @@ table! {
     "gallery.repair" => RepairGallery, Selection, None, [], Some(IconName::RefreshCw),
         "Repair", "Downloads what the picked gallery is missing from its source: pictures that failed or were lost \
         on disk, never ones in the Trash.";
+    "pictures.go_through" => GoThrough, Pictures in [Gallery, Picking], None, [], Some(IconName::ListChecks),
+        "Go through one by one",
+        "Shows the pictures one at a time to keep, star, rate, tag or move to the Trash, then makes every change at \
+        once, with one undo.";
+    // in the viewer's own context: Enter is a text field's key too
+    "viewer.keep" => KeepShown, Viewer, V, ["enter"], Some(IconName::Check),
+        "Keep", "Keeps the picture and shows the next, while going through one by one.";
     "pictures.split" => SplitPictures, Selection + dialog, None, [], Some(IconName::Split),
         "Move to new gallery…", "Moves the picked pictures into a new gallery of their own.";
     "collections.new" => NewCollection, Everywhere, None, [], Some(IconName::Plus),
@@ -1238,7 +1249,14 @@ pub const GALLERY_BULK_MORE: &[&str] = &[
 ];
 
 /// The picture bar's More menu while picking (the … beside Star, Tag and Move to Trash).
-pub const PICTURE_BULK_MORE: &[&str] = &["selection.unstar", "selection.open_source", "-", "pictures.split"];
+pub const PICTURE_BULK_MORE: &[&str] = &[
+    "pictures.go_through",
+    "-",
+    "selection.unstar",
+    "selection.open_source",
+    "-",
+    "pictures.split",
+];
 
 /// A menu's rows from registry ids: `None` is a separator (`"-"`), never first, last or twice in a row, so a list
 /// with rows filtered out still reads; an id not in the registry is left out.

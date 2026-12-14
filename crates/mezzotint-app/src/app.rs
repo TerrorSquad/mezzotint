@@ -22,6 +22,7 @@ use crate::galleries::{
     ShowPictures as ShowPicturesEvent,
 };
 use crate::gestures::GesturePrefs;
+use crate::going_through::Pass;
 use crate::import_view::{ImportView, Imported};
 use crate::instance::{self, LIBRARY_BUSY, LibraryBusy};
 use crate::lock;
@@ -30,7 +31,9 @@ use crate::looks_view::{EmbedFn, LookAsk, LookControls, LookResults, LooksHandle
 use crate::palette::Entry as PaletteEntry;
 use crate::palette_view::Palette;
 use crate::panic::{self, Panic};
-use crate::pictures::{DefaultView, GoToGallery, Item, OpenViewer, PicturesView, PlaySource, Source, StarReverted};
+use crate::pictures::{
+    DefaultView, GoThrough, GoToGallery, Item, OpenViewer, PicturesView, PlaySource, Source, StarReverted,
+};
 use crate::prefs::{AutoLock, HideKey, Prefs};
 use crate::privacy::{self, QuickHide};
 use crate::regroup_dialogs::{RegroupAsk, RegroupClosed, RegroupDialog};
@@ -535,6 +538,10 @@ pub struct MezzotintApp {
     /// The tag editor, while it is open (made anew each time), and its close watch.
     pub tag_editor: Option<Entity<TagEditor>>,
     tag_watch: Option<Subscription>,
+    /// The tag editor is open over a pass's picture: its Done is folded into the pass, not applied.
+    tags_into_pass: bool,
+    /// The viewer's pass card is up (`Viewer::pass_card`, followed by the viewer's watch): a dialog for the keys.
+    pass_card: bool,
     /// Stops the 30-day purge of the library open now: set by a lock, another open and quitting.
     purge_stop: Arc<AtomicBool>,
     /// Search by look while its switch is on: the indexer, its progress and the loaded model; let go with the
@@ -1418,6 +1425,8 @@ impl MezzotintApp {
             palette: None,
             tag_editor: None,
             tag_watch: None,
+            tags_into_pass: false,
+            pass_card: false,
             collections: None,
             collections_read: 0,
             collection_naming: None,
@@ -3264,6 +3273,7 @@ impl MezzotintApp {
     /// Lets the viewer go; its images leave the atlas on the next frame.
     fn retire_viewer(&mut self, cx: &mut App) {
         self.viewer_events.clear();
+        self.pass_card = false;
         if let Some(viewer) = self.viewer.take() {
             self.retired.extend(viewer.update(cx, |v, cx| v.take_images(cx)));
             // closing the viewer writes what it showed
@@ -3282,8 +3292,6 @@ impl MezzotintApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(lib) = self.library.clone() else { return };
-        self.retire_viewer(cx);
         let (items, from_gallery, title, sources) = {
             let g = grid.read(cx);
             let items: Vec<Item> = g.shown.iter().map(|&i| g.items[i].clone()).collect();
@@ -3294,24 +3302,71 @@ impl MezzotintApp {
                 g.sources.clone(),
             )
         };
-        // Shift+← → walk the galleries grid as it's shown now
-        let names = from_gallery.then_some(self.galleries.as_ref()).flatten().map(|g| {
-            let g = g.read(cx);
-            Arc::new(g.shown.iter().map(|&i| g.list[i].name.clone()).collect::<Vec<_>>())
-        });
+        self.open_viewer_on(items, index, play, from_gallery, title, sources, None, window, cx);
+    }
+
+    /// **Go through one by one**: the viewer on the grid's picks in shown order, else every picture shown, with a
+    /// pass. No place is written.
+    fn go_through(&mut self, grid: &Entity<PicturesView>, window: &mut Window, cx: &mut Context<Self>) {
+        let (items, from_gallery, title, sources) = {
+            let g = grid.read(cx);
+            (
+                g.pass_items(),
+                matches!(g.source, Source::Gallery(_)),
+                g.title.clone(),
+                g.sources.clone(),
+            )
+        };
+        if items.is_empty() {
+            return;
+        }
+        let pass = Pass::new(items.iter().map(|(g, p)| (g.clone(), p.file.clone())).collect());
+        self.open_viewer_on(items, 0, false, from_gallery, title, sources, Some(pass), window, cx);
+    }
+
+    /// Opens the viewer at `index` into `items`, with the keyboard on it. Playing, it goes full screen unless the
+    /// window already is. With a pass, the pictures go in the order given and no place is written.
+    #[allow(clippy::too_many_arguments)] // what the viewer opens on, each from the grid
+    fn open_viewer_on(
+        &mut self,
+        items: Vec<Item>,
+        index: usize,
+        play: bool,
+        from_gallery: bool,
+        title: String,
+        sources: Arc<std::collections::HashMap<String, String>>,
+        pass: Option<Pass>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(lib) = self.library.clone() else { return };
+        self.retire_viewer(cx);
+        // Shift+← → walk the galleries grid as it's shown now (never in a pass)
+        let names = (from_gallery && pass.is_none())
+            .then_some(self.galleries.as_ref())
+            .flatten()
+            .map(|g| {
+                let g = g.read(cx);
+                Arc::new(g.shown.iter().map(|&i| g.list[i].name.clone()).collect::<Vec<_>>())
+            });
+        let mut prefs = self.prefs.viewer;
+        if pass.is_some() {
+            // a pass goes through the grid's order, never a shuffle
+            prefs.order = crate::slideshow::Order::Gallery;
+        }
         let open = Opening {
             items: Arc::new(items),
             index,
             gallery_names: names,
             blur: self.prefs.blur,
-            prefs: self.prefs.viewer,
+            prefs,
             play,
             title,
             sources,
         };
         let seen = self.seen.clone();
-        // only a gallery's own viewer leaves a place: not a mix, Starred, a search or a look's results
-        let places = from_gallery.then(|| self.places.clone());
+        // only a gallery's own viewer leaves a place: not a mix, Starred, a search, a look's results or a pass
+        let places = (from_gallery && pass.is_none()).then(|| self.places.clone());
         let gestures = self.prefs.gestures;
         let spread = self.prefs.spread;
         let viewer = cx.new(|cx| {
@@ -3321,6 +3376,7 @@ impl MezzotintApp {
             v.in_gallery = from_gallery;
             v.gestures = gestures;
             v.spread = spread;
+            v.pass = pass;
             v.mark_seen();
             v
         });
@@ -3336,8 +3392,11 @@ impl MezzotintApp {
             cx.subscribe(&viewer, |app, _, EditRequest(edit), cx| {
                 app.apply_edit(edit.clone(), cx);
             }),
-            cx.subscribe_in(&viewer, window, |app, _, TagAsk(target), window, cx| {
+            cx.subscribe_in(&viewer, window, |app, viewer, TagAsk(target), window, cx| {
+                let in_pass = viewer.read(cx).pass.is_some();
                 app.open_tags(target.clone(), window, cx);
+                // set after: opening the editor starts afresh
+                app.tags_into_pass = in_pass;
             }),
             cx.subscribe(&viewer, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
             cx.subscribe_in(
@@ -3348,7 +3407,8 @@ impl MezzotintApp {
                 },
             ),
             // a slideshow playing pauses the look indexer
-            cx.observe(&viewer, |app, _, cx| {
+            cx.observe(&viewer, |app, viewer, cx| {
+                app.pass_card = viewer.read(cx).pass_card;
                 app.sync_looks_pause(cx);
                 app.upscale_yields_to_show(cx);
             }),
@@ -3419,6 +3479,16 @@ impl MezzotintApp {
                 self.remove_face_blur(gallery.clone(), file.clone(), *index, cx);
             }
             ViewerEvent::Refused(why) => self.show_toast((*why).into(), false, cx),
+            ViewerEvent::PassDone(done) => {
+                // the viewer goes as Esc would close it, then the pass's changes are made as one
+                let index = viewer.read(cx).index;
+                self.viewer_event(viewer, &ViewerEvent::Close(index), window, cx);
+                // the card's button had the keyboard: the grid has it again, so Undo is a key away
+                self.refocus = true;
+                if let Some((label, edit)) = done {
+                    self.apply_edit_as(label.clone(), edit.clone(), cx);
+                }
+            }
             ViewerEvent::Fullscreen => {
                 window.toggle_fullscreen();
                 // the person took it over: closing the viewer leaves it as they put it
@@ -3545,6 +3615,9 @@ impl MezzotintApp {
                 cx.subscribe(&grid, |app, _, ExportRequest(g), cx| app.open_export(g.clone(), cx)),
                 cx.subscribe_in(&grid, window, |app, grid, OpenViewer { index, play }, window, cx| {
                     app.show_viewer(grid, *index, *play, window, cx);
+                }),
+                cx.subscribe_in(&grid, window, |app, grid, _: &GoThrough, window, cx| {
+                    app.go_through(grid, window, cx);
                 }),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
@@ -4502,6 +4575,8 @@ impl MezzotintApp {
             || self.collection_picker.is_some()
             // a tour holds the keyboard as a dialog does: keys bound everywhere wait
             || self.tour.is_some()
+            // Go through one by one's card asks what to do with the pass, as a dialog does
+            || self.pass_card
     }
 
     /// The ☰ menu is open with the keyboard in it: a key bound everywhere waits, as under a dialog. A row's own
@@ -4749,12 +4824,19 @@ impl MezzotintApp {
         let editor = cx.new(|cx| TagEditor::new(lib, target, window, cx));
         self.tag_watch = Some(
             cx.subscribe_in(&editor, window, |app, _, TagsClosed(done), window, cx| {
+                let into_pass = std::mem::take(&mut app.tags_into_pass);
                 app.close_tags(Some(window), cx);
-                if let Some((label, edit)) = done {
-                    app.apply_edit_as(label.clone(), edit.clone(), cx);
+                match (done, &app.viewer) {
+                    // a pass's tags wait for its Apply
+                    (Some((_, Edit::PictureTags(list))), Some(viewer)) if into_pass => {
+                        viewer.update(cx, |v, cx| v.pass_tags(list.clone(), cx));
+                    }
+                    (Some((label, edit)), _) if !into_pass => app.apply_edit_as(label.clone(), edit.clone(), cx),
+                    _ => {}
                 }
             }),
         );
+        self.tags_into_pass = false;
         let input = editor.read(cx).input.clone();
         input.update(cx, |s, cx| s.focus(window, cx));
         self.tag_editor = Some(editor);
@@ -8066,6 +8148,10 @@ impl MezzotintApp {
     /// clipboard's wait for the cover to be drawn, the minimise) use the window open now, if any.
     pub fn panic(&mut self, cx: &mut Context<Self>) {
         self.interrupt(true);
+        // a pass is memory only: it goes with nothing written (lock and close let the viewer go anyway)
+        if self.viewer.as_ref().is_some_and(|v| v.read(cx).pass.is_some()) {
+            self.retire_viewer(cx);
+        }
         // where the window has been is memory only, and goes with the rest
         self.drop_trail();
         let encrypted = self.encrypted();

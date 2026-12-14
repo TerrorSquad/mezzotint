@@ -79,6 +79,7 @@ pub fn candidates(p: Place) -> Vec<&'static str> {
             "gallery.unblur_faces",
             "gallery.star",
             "gallery.unstar",
+            "pictures.go_through",
         ],
         Place::Viewer => vec![
             "viewer.star",

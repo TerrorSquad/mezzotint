@@ -1594,9 +1594,29 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("delete picked", trash_picked, "trash.delete_picked"),
         dialog_route!("keep bigger", duplicates, "duplicates.keep_bigger"),
         dialog_route!("app menu", galleries_screen, "app.menu"),
+        // Go through one by one's card (M47 D1): a pass with a picture marked for the Trash, ended with Esc; the
+        // card's Esc is Keep going's way back, so its route is closed by leaving the gallery (the pass then goes
+        // with nothing written), and its buttons are crawled here
+        Route {
+            name: "pass card",
+            enter: pass_card,
+            actions: false,
+            behind: Some(gallery),
+        },
         #[cfg(feature = "plugins")]
         dialog_route!("install plugin", plugins_screen, "plugins.install"),
     ]
+}
+
+/// A pass over the first gallery, its first picture marked for the Trash, at its card. Going to the gallery first lets
+/// a pass left by a step before go, unwritten.
+fn pass_card(w: &mut World) {
+    gallery(w);
+    for id in ["pictures.go_through", "viewer.set_aside", "viewer.escape"] {
+        trail(format!("run {id}"));
+        w.cx.update(|window, cx| actions::run(id, window, cx));
+        frames(w.cx);
+    }
 }
 
 fn settings_about(w: &mut World) {

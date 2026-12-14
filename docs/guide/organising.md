@@ -7,6 +7,9 @@ Shift+click picks a run, and dragging a box over empty space picks what it touch
 A bar then offers **Play** (or **Star**), **Tag…** and **Move to Trash**, with the rest in its More menu;
 right-click gives the same as a menu. Esc stops picking. A new search or sort keeps only the picks still shown.
 
+To decide about many pictures one at a time, star, rate, tag or move each to the Trash, then make it all at once,
+use **Go through one by one**: see [Deciding what to keep](deciding.md).
+
 ## Stars
 
 Star a picture with P in the viewer, or the star on its tile. Star a gallery with the star on its card, or

@@ -69,7 +69,8 @@ icon_assets!(
         Hourglass,
         SkipForward,
         ScrollText,
-        House
+        House,
+        ListChecks
     ]
 );
 
@@ -77,6 +78,7 @@ icon_assets!(
 /// for theirs too (the checkbox's tick, the key field's eye).
 pub const USED: &[&str] = &[
     "icons/house.svg",
+    "icons/list-checks.svg",
     "icons/clock.svg",
     "icons/file.svg",
     "icons/hourglass.svg",

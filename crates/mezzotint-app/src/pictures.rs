@@ -248,6 +248,12 @@ impl EventEmitter<crate::galleries::Open> for PicturesView {}
 /// **Go to gallery**: the app opens this picture's gallery with the picture in view.
 pub struct GoToGallery(pub PictureId);
 
+/// **Go through one by one** (`pictures.go_through`): the app opens the viewer on the picks in shown order, else on
+/// every picture shown, with a pass.
+pub struct GoThrough;
+
+impl EventEmitter<GoThrough> for PicturesView {}
+
 /// Size or Layout chosen outside a gallery: the defaults (Settings › Appearance) change.
 pub struct DefaultView {
     pub size: Option<ThumbSize>,
@@ -759,8 +765,25 @@ impl PicturesView {
                 matches!(self.source, Source::Gallery(_)) && !self.items.is_empty()
             }
             "pictures.select" => !self.items.is_empty(),
+            "pictures.go_through" => !self.shown.is_empty(),
             "pictures.starred_only" => self.source != Source::Starred,
             _ => false,
+        }
+    }
+
+    /// What a pass goes through: the picks in shown order, else every picture shown.
+    #[must_use]
+    pub fn pass_items(&self) -> Vec<Item> {
+        let shown = self.shown.iter().map(|&i| &self.items[i]);
+        let picked: Vec<Item> = shown
+            .clone()
+            .filter(|(g, p)| self.selected.contains(&(g.clone(), p.file.clone())))
+            .cloned()
+            .collect();
+        if picked.is_empty() {
+            shown.cloned().collect()
+        } else {
+            picked
         }
     }
 
@@ -2774,6 +2797,9 @@ impl Render for PicturesView {
             })
             .when(self.available("gallery.edit_note"), |d| {
                 d.on_action(cx.listener(|v, _: &EditNote, window, cx| v.start_note(window, cx)))
+            })
+            .when(self.available("pictures.go_through"), |d| {
+                d.on_action(cx.listener(|_, _: &crate::actions::GoThrough, _, cx| cx.emit(GoThrough)))
             })
             .when(self.available("pictures.split"), |d| {
                 d.on_action(cx.listener(|v, _: &SplitPictures, _, cx| v.split_selected(cx)))
