@@ -960,6 +960,35 @@ fn duplicates_screenshots() {
         std::thread::sleep(std::time::Duration::from_millis(20));
         shot.frames();
     }
+    // the smaller copy tagged, rated and starred: its side's chips say what it has over the bigger one
+    let (_, (g, f)) = view.read_with(&shot.cx, |v, _| {
+        let p = v.pair().unwrap();
+        (p.a.clone(), p.b.clone())
+    });
+    shot.act(|app, cx| {
+        app.apply_edit(
+            mezzotint_core::edits::Edit::Batch(vec![
+                mezzotint_core::edits::Edit::PictureTags(vec![(g.clone(), f.clone(), vec!["harbour".into()])]),
+                mezzotint_core::edits::Edit::Ratings(vec![(mezzotint_core::labels::Rated::Picture(f.clone()), 4)]),
+                mezzotint_core::edits::Edit::Stars(vec![(g.clone(), f.clone(), true)]),
+            ]),
+            cx,
+        );
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while shot.app.read_with(&shot.cx, |app, _| app.undo.busy) || !view.read_with(&shot.cx, |v, _| v.can_decide()) {
+        assert!(std::time::Instant::now() < deadline, "the pair was never read again");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    for _ in 0..5 {
+        shot.frames();
+    }
+    // the edit's toast would cover the pair's foot: the shot is of the chips
+    shot.act(|app, cx| {
+        app.toast = None;
+        cx.notify();
+    });
     shot.twins("duplicates");
     // Compare: the pair at full size side by side, then one over the other at the split
     view.update(

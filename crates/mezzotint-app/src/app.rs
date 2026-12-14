@@ -52,7 +52,7 @@ use crate::stats_screen::{OpenGallery, SearchGalleries, StatsView};
 use crate::tag_editor::{TagAsk, TagEditor, TagTarget, TagsClosed, tag_query};
 use crate::trash_screen::TrashView;
 use crate::tray::{self, Tray, TrayState};
-use crate::undo::{self, EditRequest, Edited, Step, Undo};
+use crate::undo::{self, EditRequest, EditRequestAs, Edited, Step, Undo};
 use crate::viewer::{Opening, Viewer, ViewerEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -2167,6 +2167,9 @@ impl MezzotintApp {
             let view = cx.new(|cx| DuplicatesView::new(lib, blur, window, cx));
             self.duplicates_watch = vec![
                 cx.subscribe(&view, |app, _, EditRequest(edit), cx| app.apply_edit(edit.clone(), cx)),
+                cx.subscribe(&view, |app, _, EditRequestAs(label, edit), cx| {
+                    app.apply_edit_as(label.clone(), edit.clone(), cx);
+                }),
                 cx.subscribe(&view, |app, _, PairSettled(kind, a, b), cx| {
                     app.show_toast(kind.toast().into(), false, cx);
                     if let Some(t) = &mut app.toast {
