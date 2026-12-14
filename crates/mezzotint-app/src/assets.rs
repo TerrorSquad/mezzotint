@@ -70,7 +70,8 @@ icon_assets!(
         SkipForward,
         ScrollText,
         House,
-        ListChecks
+        ListChecks,
+        CheckCheck
     ]
 );
 
@@ -79,6 +80,7 @@ icon_assets!(
 pub const USED: &[&str] = &[
     "icons/house.svg",
     "icons/list-checks.svg",
+    "icons/check-check.svg",
     "icons/clock.svg",
     "icons/file.svg",
     "icons/hourglass.svg",

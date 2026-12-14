@@ -80,6 +80,9 @@ actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
 actions!(app, [GoSites]);
 // Go back and Go forward through the screens visited (M46 decision 6)
 actions!(app, [GoBack, GoForward, GoHome]);
+// New pictures (M47 D2): its screen, and Mark all as seen on it
+actions!(app, [GoNew]);
+actions!(pictures, [MarkAllSeen]);
 
 actions!(history, [ClearHistory]);
 
@@ -526,6 +529,8 @@ pub enum ScreenKind {
     Log,
     /// The Find screen.
     Find,
+    /// New pictures (M47 D2).
+    NewPictures,
 }
 
 pub struct ActionDef {
@@ -594,6 +599,8 @@ table! {
         "Galleries", "Shows every gallery in the library.";
     "app.go_home" => GoHome, Everywhere, None, [], Some(IconName::House),
         "Home", "Shows what to look at next: where you left off, what's new and a surprise.";
+    "app.go_new" => GoNew, Everywhere, None, [], Some(IconName::Inbox),
+        "New pictures", "Shows the pictures you haven't opened yet from the last 30 days.";
     "app.go_starred" => GoStarred, Everywhere, None, ["secondary-2"], Some(IconName::Star),
         "Starred", "Shows every starred picture.";
     "app.go_downloads" => GoDownloads, Everywhere, None, ["secondary-3"], Some(IconName::Download),
@@ -831,13 +838,16 @@ table! {
     "gallery.repair" => RepairGallery, Selection, None, [], Some(IconName::RefreshCw),
         "Repair", "Downloads what the picked gallery is missing from its source: pictures that failed or were lost \
         on disk, never ones in the Trash.";
-    "pictures.go_through" => GoThrough, Pictures in [Gallery, Picking], None, [], Some(IconName::ListChecks),
+    "pictures.go_through" => GoThrough, Pictures in [Gallery, Picking, NewPictures], None, [], Some(IconName::ListChecks),
         "Go through one by one",
         "Shows the pictures one at a time to keep, star, rate, tag or move to the Trash, then makes every change at \
         once, with one undo.";
     // in the viewer's own context: Enter is a text field's key too
     "viewer.keep" => KeepShown, Viewer, V, ["enter"], Some(IconName::Check),
         "Keep", "Keeps the picture and shows the next, while going through one by one.";
+    // not an Edit: seen marks are history (ADR 0017), so it has no undo
+    "pictures.mark_seen" => MarkAllSeen, Pictures in [NewPictures], None, [], Some(IconName::CheckCheck),
+        "Mark all as seen", "Marks every picture on New pictures as seen, so they leave the list.";
     "pictures.split" => SplitPictures, Selection + dialog, None, [], Some(IconName::Split),
         "Move to new gallery…", "Moves the picked pictures into a new gallery of their own.";
     "collections.new" => NewCollection, Everywhere, None, [], Some(IconName::Plus),
@@ -1482,6 +1492,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
         &[
             "app.go_galleries",
             "app.go_home",
+            "app.go_new",
             "app.go_starred",
             "library.statistics",
             "app.go_downloads",

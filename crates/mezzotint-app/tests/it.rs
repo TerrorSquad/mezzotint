@@ -47,6 +47,7 @@ mod log;
 mod looks;
 mod moving_grids;
 mod navigate;
+mod new_pictures;
 mod onboarding;
 mod organise;
 mod out_of_sight;

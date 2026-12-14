@@ -2481,6 +2481,37 @@ fn home_screenshots() {
     shot.twins("home");
 }
 
+/// New pictures (M47 D2) on the fixture, every picture new: `new-pictures.png`, then **Mark all as seen**'s empty
+/// screen, `empty-new-pictures.png`, light and dark.
+#[test]
+fn new_pictures_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::NewPictures, cx));
+    let (count, listed) = shot.app.read_with(&shot.cx, |app, cx| {
+        (
+            app.new_pictures_count(cx),
+            app.pictures.as_ref().map(|p| p.read(cx).items.len()),
+        )
+    });
+    assert!(
+        count.is_some_and(|n| n > 0) && count == listed,
+        "{count:?} new, {listed:?} listed"
+    );
+    shot.twins("new-pictures");
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click("new-mark-seen", cx))
+        .unwrap();
+    shot.frames();
+    // its toast is said in words; the screen is what the shot is for
+    shot.act(|app, _| app.toast = None);
+    assert_eq!(shot.app.read_with(&shot.cx, MezzotintApp::new_pictures_count), Some(0));
+    shot.twins("empty-new-pictures");
+}
+
 /// The History screen (ADR 0035) with an address of each kind and outcome, alpha's hidden: `history.png`, light and
 /// dark. Fixed hosts and a fixed past time, so the pixels hold (the fake site's port changes per run).
 #[test]

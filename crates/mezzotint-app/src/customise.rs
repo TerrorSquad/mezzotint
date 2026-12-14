@@ -212,6 +212,8 @@ pub fn drawn_width(saved: f32, window_rem: f32) -> f32 {
 pub const SECTIONS: &[&str] = &[
     // Home (M46): what to look at next, under Galleries
     "nav.home",
+    // New pictures (M47)
+    "nav.new",
     "nav.starred",
     // Library overview (2026-12-12): Statistics, out of Settings
     "nav.overview",
@@ -334,12 +336,12 @@ pub fn sections(s: &SidebarPrefs) -> Vec<&'static str> {
     all_sections(s).into_iter().filter(|id| s.shows(id)).collect()
 }
 
-/// The small label a sidebar row is grouped under: Library (Galleries, Home, Starred, Overview), Get (Downloads, Sites, Import), Tidy
+/// The small label a sidebar row is grouped under: Library (Galleries, Home, New pictures, Starred, Overview), Get (Downloads, Sites, Import), Tidy
 /// (Duplicates, Trash), Automate (Rules, Plugins). The lists below them have headings of their own.
 #[must_use]
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
-        "nav.home" | "nav.starred" | "nav.overview" => Some("Library"),
+        "nav.home" | "nav.new" | "nav.starred" | "nav.overview" => Some("Library"),
         "nav.downloads" | "nav.sites" | "nav.import" => Some("Get"),
         "nav.duplicates" | "nav.trash" => Some("Tidy"),
         "nav.rules" | "nav.plugins" => Some("Automate"),
@@ -732,6 +734,7 @@ fn toolbars_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEl
 fn section_label(id: &str) -> &'static str {
     match id {
         "nav.home" => "Home",
+        "nav.new" => "New pictures",
         "nav.starred" => "Starred",
         "nav.overview" => "Overview",
         "nav.downloads" => "Downloads",

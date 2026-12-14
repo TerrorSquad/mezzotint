@@ -61,6 +61,14 @@ pub(super) const NEVER_RUN: &[(&str, &str)] = &[
 /// 1's `UNDO_EXEMPT`). Matched against the action id, or the control's id.
 pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
     (
+        "pictures.mark_seen",
+        "seen marks are history (ADR 0017), not an Edit; Settings' Clear what I've seen is the way back",
+    ),
+    (
+        "new-mark-seen",
+        "New pictures' Mark all as seen button, as pictures.mark_seen",
+    ),
+    (
         "Watch this folder",
         "the Find screen's Watch this folder makes a subscription, the engine's record (ADR 0009): the Watching \
          section removes it with its own Undo",
@@ -1132,6 +1140,7 @@ pub(super) fn galleries_routes() -> Vec<Route> {
     vec![
         route("galleries", |w| w.go(Screen::Galleries)),
         route("home", |w| w.go(Screen::Home)),
+        route("new pictures", |w| w.go(Screen::NewPictures)),
         route("galleries picking", picking_galleries),
         route("collection", |w| w.go(Screen::Collection("trips000".into()))),
         route("smart folder", |w| w.go(Screen::SmartFolder("smart000".into()))),
@@ -1697,6 +1706,7 @@ fn routes_cover_every_screen() {
             Screen::Converting => "crawl_closed: converting",
             Screen::Galleries => "galleries",
             Screen::Home => "home",
+            Screen::NewPictures => "new pictures",
             Screen::Gallery(_) => "gallery",
             Screen::Starred => "starred",
             Screen::Overview => "overview",
@@ -1732,6 +1742,7 @@ fn routes_cover_every_screen() {
     let samples = [
         Screen::Galleries,
         Screen::Home,
+        Screen::NewPictures,
         Screen::Gallery(String::new()),
         Screen::Starred,
         Screen::Overview,

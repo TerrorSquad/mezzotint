@@ -208,3 +208,10 @@ keys = 0
 [try-recovery-key]
 clicks = 2
 keys = 1
+
+# sort-what-arrives (M47 D2): Downloads, the address box, Download, then New pictures in the sidebar once its count
+# shows, Go through one by one and Apply on the card; the address typed, then Delete and Enter twice decide the
+# gallery's three pictures (the fixture's own are years old: not new), and the card comes after the last.
+[sort-what-arrives]
+clicks = 6
+keys = 4

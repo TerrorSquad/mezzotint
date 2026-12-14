@@ -64,6 +64,7 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
         ScreenKind::History => &["history"],
         ScreenKind::Log => &["log"],
         ScreenKind::Find => &["find several folders"],
+        ScreenKind::NewPictures => &["new pictures"],
     }
 }
 
@@ -992,6 +993,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "galleries searched",
             "search picking",
             "search viewer",
+            "new pictures",
         ],
     ),
     ("duplicates", &["duplicates", "compare"]),

@@ -143,9 +143,9 @@ shot() { away; sleep "${2:-3}"; import -window root "$out/$1-$theme$suffix.png";
 # two rows (the ☰ beside Find anything, then Privacy, the sharing switch, ? and the gear)
 nav_galleries=(70 49)
 nav_home=(70 84)    # Home, under Galleries
-nav_downloads=(70 218) # under Library's Galleries, Home, Starred and Overview and Get's label
+nav_downloads=(70 253) # under Library's Galleries, Home, New pictures, Starred and Overview and Get's label
 nav_settings=(181 853)
-nav_duplicates=(70 352) # under Home, Overview, Get's Downloads, Sites and Import and Tidy's label
+nav_duplicates=(70 387) # under Home, New pictures, Overview, Get's Downloads, Sites and Import and Tidy's label (New pictures added a row)
 settings_security=(250 250) # Settings' Security page in its list on the left
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 card=(380 160)      # the first gallery card
@@ -153,11 +153,11 @@ tile=(320 160)      # the first picture tile
 paste=(600 110)     # the Downloads address box
 download=(1188 166) # its Download button
 watch_sea=(1110 394) # the Sea and shore job's Watch (bell, with its word) between Open and Show log
-nav_sites=(70 253)  # the sidebar's Sites row, under Get's Downloads
+nav_sites=(70 288)  # the sidebar's Sites row, under Get's Downloads
 site_test_address=(600 80) # the Sites screen's "Try an address" box, first under its toolbar
 site_test=(1240 80) # and its Test button
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-smart_0=(100 610)   # the first smart folder's row in the sidebar, under Home, Overview, Get's Sites, Automate's Rules and Plugins, Collections (its hint) and Smart folders
+smart_0=(100 645)   # the first smart folder's row in the sidebar (New pictures added a row), under Home, New pictures, Overview, Get's Sites, Automate's Rules and Plugins, Collections (its hint) and Smart folders
 editor_text=(580 250) # the definition editor's text
 editor_address=(1115 105) # and its Address box
 : >"$out/app.log"

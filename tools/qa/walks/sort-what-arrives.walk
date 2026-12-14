@@ -1,0 +1,18 @@
+# Sort what arrives (M47 D2): a gallery downloaded, its pictures wait on New pictures; Go through one by one decides
+# each (Delete, then Enter twice to keep), and Apply on the card makes every change at once.
+open plain
+note I downloaded a gallery. Now I want to go through what came and keep the good ones.
+click nav-downloads
+click label:Paste gallery addresses, one per line
+type $SITE/g/walk-3-800-0
+click download-add
+wait new-pictures-badge
+click nav-new
+click new-go-through
+key Delete
+key Return
+key Return
+expect pass-card
+shot pass-card
+click pass-apply
+expect toast

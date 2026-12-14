@@ -32,7 +32,7 @@ use crate::palette::Entry as PaletteEntry;
 use crate::palette_view::Palette;
 use crate::panic::{self, Panic};
 use crate::pictures::{
-    DefaultView, GoThrough, GoToGallery, Item, OpenViewer, PicturesView, PlaySource, Source, StarReverted,
+    DefaultView, GoThrough, GoToGallery, Item, MarkSeen, OpenViewer, PicturesView, PlaySource, Source, StarReverted,
 };
 use crate::prefs::{AutoLock, HideKey, Prefs};
 use crate::privacy::{self, QuickHide};
@@ -155,6 +155,8 @@ pub enum Screen {
     Galleries,
     /// What to look at next: where you left off, what's new, what you starred, a surprise (M46, `home_view.rs`).
     Home,
+    /// Pictures not opened yet from the last 30 days (M47, `new_pictures.rs`).
+    NewPictures,
     Gallery(String),
     Starred,
     /// Library overview: where the library came from, and its numbers (`stats_screen.rs`).
@@ -506,6 +508,11 @@ pub struct MezzotintApp {
     /// Home's view, made when the screen opens and let go (its covers leaving the atlas) when it closes.
     pub home: Option<Entity<crate::home_view::HomeView>>,
     home_watch: Vec<Subscription>,
+    /// New pictures' count for its sidebar badge (M47 D2): made once the open library is synced, counted again with
+    /// Home's shelves (`refresh_shelves`), let go with the library. Memory only; never in the tray, the dock or the
+    /// title.
+    pub new_count: Option<Entity<crate::new_pictures::NewCount>>,
+    new_count_watch: Option<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
     #[cfg(feature = "plugins")]
     pub plugin_host: Option<Arc<mezzotint_plugins::host::PluginHost>>,
@@ -632,6 +639,9 @@ pub struct MezzotintApp {
     about_focus: FocusHandle,
     about_back: Option<FocusHandle>,
     pub about_scroll: gpui_kit::UniformListScrollHandle,
+    /// The sidebar's scrolled rows and lists: a ring on a row below their fold (a small window, Larger text) brings it
+    /// in.
+    sidebar_scroll: gpui_kit::ScrollHandle,
     /// Settings' **Clear what I've seen** is asking first.
     pub clear_seen_ask: bool,
     /// **Set up sign-in…**'s card over Downloads, while it shows (memory only).
@@ -804,6 +814,7 @@ pub fn fullscreen_seen(entered: bool, seen: bool, fullscreen: bool) -> (bool, bo
 /// The sidebar row that grows when `screen` is visited (M46): the rows a new library's sidebar doesn't start with.
 fn row_of_screen(screen: &Screen) -> Option<&'static str> {
     Some(match screen {
+        Screen::NewPictures => "nav.new",
         Screen::Overview => "nav.overview",
         Screen::Sites | Screen::SiteEditor(_) => "nav.sites",
         Screen::Trash => "nav.trash",
@@ -1406,6 +1417,8 @@ impl MezzotintApp {
             stats_watch: Vec::new(),
             home: None,
             home_watch: Vec::new(),
+            new_count: None,
+            new_count_watch: None,
             #[cfg(feature = "plugins")]
             plugin_host: None,
             #[cfg(feature = "plugins")]
@@ -1476,6 +1489,7 @@ impl MezzotintApp {
             about_focus: cx.focus_handle(),
             about_back: None,
             about_scroll: gpui_kit::UniformListScrollHandle::new(),
+            sidebar_scroll: gpui_kit::ScrollHandle::new(),
             clear_seen_ask: false,
             sign_in_help: None,
             clear_seen_back: None,
@@ -1730,6 +1744,7 @@ impl MezzotintApp {
         self.stop_looks(cx);
         self.retire_duplicates(cx);
         self.stop_growth_probe();
+        self.retire_new_count();
         // Try the recovery key's dialog belongs to the library before it, and so does a finished conversion's ask for
         // the check (a conversion's own open sets it again after this call: `conversion_finished`)
         self.recovery = None;
@@ -1977,6 +1992,7 @@ impl MezzotintApp {
         self.stop_looks(cx);
         self.retire_duplicates(cx);
         self.stop_growth_probe();
+        self.retire_new_count();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
@@ -2065,9 +2081,10 @@ impl MezzotintApp {
                         }
                         if let Some(lib) = app.library.clone() {
                             app.start_purge(&lib, cx);
-                            app.start_downloads(lib, cx);
+                            app.start_downloads(lib.clone(), cx);
                             app.start_looks(cx);
                             app.run_face_pass(cx);
+                            app.start_new_count(lib, cx);
                             app.apply_start(start, cx);
                             app.probe_growth(cx);
                             // a window's frame would start them too; with none (`--background`) they start here
@@ -2264,7 +2281,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(true, cx));
         }
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         if any {
             self.probe_growth(cx);
         }
@@ -2903,11 +2920,59 @@ impl MezzotintApp {
         self.home.clone()
     }
 
-    /// Home builds its shelves again (an edit, what was seen written, a download, a narrower or wider view).
-    fn refresh_home(&self, cx: &mut App) {
+    /// Home builds its shelves again and New pictures counts again (an edit, what was seen written, a download, a
+    /// narrower or wider view): both read what is new.
+    fn refresh_shelves(&self, cx: &mut App) {
         if let Some(home) = &self.home {
             home.update(cx, crate::home_view::HomeView::refresh);
         }
+        if let Some(count) = &self.new_count {
+            count.update(cx, crate::new_pictures::NewCount::refresh);
+        }
+    }
+
+    /// New pictures' count, made for the synced library and counted at once; a count above 0 grows its row.
+    fn start_new_count(&mut self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
+        let count = cx.new(|_| crate::new_pictures::NewCount::new(lib));
+        self.new_count_watch = Some(cx.subscribe(&count, |app, _, crate::new_pictures::Counted(n), cx| {
+            if *n > 0 {
+                app.grow("nav.new", cx);
+            }
+            cx.notify();
+        }));
+        count.update(cx, crate::new_pictures::NewCount::refresh);
+        self.new_count = Some(count);
+    }
+
+    /// New pictures' count goes with the library (a count on its way lands nowhere: its entity is gone).
+    fn retire_new_count(&mut self) {
+        self.new_count = None;
+        self.new_count_watch = None;
+    }
+
+    /// The count on New pictures' row: none until one lands, and none with no library.
+    #[must_use]
+    pub fn new_pictures_count(&self, cx: &App) -> Option<usize> {
+        self.library.as_ref()?;
+        self.new_count.as_ref()?.read(cx).count
+    }
+
+    /// **Mark all as seen**: every picture New pictures lists is seen, written at once. Not an `Edit`, no Undo: seen
+    /// marks are history (ADR 0017); Settings' **Clear what I've seen** starts them over.
+    fn mark_all_seen(&mut self, files: &[String], cx: &mut Context<Self>) {
+        if self.library.is_none() || files.is_empty() {
+            return;
+        }
+        for f in files {
+            self.seen.picture(f);
+        }
+        self.flush_seen(cx);
+        let n = files.len();
+        self.show_toast(
+            format!("Marked {} as seen.", crate::listing::plural(n, "picture", "pictures")),
+            false,
+            cx,
+        );
     }
 
     /// Starts the download engine on the open library, off the UI thread (it reads its jobs and settings). An engine
@@ -3049,7 +3114,8 @@ impl MezzotintApp {
                 if let Some(grid) = &app.galleries {
                     grid.update(cx, |g, cx| g.refresh(false, cx));
                 }
-                app.refresh_home(cx);
+                app.refresh_shelves(cx);
+                app.reload_new_pictures(cx);
                 // and the sidebar that grows looks for a gallery and a near-copy pair
                 app.probe_growth(cx);
                 // and the Find screen says the gallery is in the library now
@@ -3578,6 +3644,7 @@ impl MezzotintApp {
                 })
                 .unwrap_or_else(|| self.unlisted_title(name, cx)),
             Source::Starred => "Starred".into(),
+            Source::NewPictures => "New pictures".into(),
             Source::Play(play) => self.play_label(play, cx),
             // the screen's name, whatever is searched: the query shows in the box and its chips, not as a title
             Source::Search(_) => SEARCH_TITLE.into(),
@@ -3590,6 +3657,7 @@ impl MezzotintApp {
         let want = match &self.screen {
             Screen::Gallery(name) => Some(Source::Gallery(name.clone())),
             Screen::Starred => Some(Source::Starred),
+            Screen::NewPictures => Some(Source::NewPictures),
             Screen::Play(play) => Some(Source::Play(play.clone())),
             Screen::Search(text) => Some(Source::Search(text.clone())),
             Screen::Looks(found) => Some(Source::Looks(found.clone())),
@@ -3658,6 +3726,7 @@ impl MezzotintApp {
                 cx.subscribe_in(&grid, window, |app, grid, _: &GoThrough, window, cx| {
                     app.go_through(grid, window, cx);
                 }),
+                cx.subscribe(&grid, |app, _, MarkSeen(files), cx| app.mark_all_seen(files, cx)),
                 cx.subscribe(&grid, |app, _, LookAsk(q), cx| app.look_search(q.clone(), cx)),
                 cx.subscribe(&grid, |app, _, GoToGallery(id), cx| app.go_to_picture(id.clone(), cx)),
                 // a starred gallery's card on Starred
@@ -4404,7 +4473,12 @@ impl MezzotintApp {
         let list = |s: &Screen| {
             matches!(
                 s,
-                Screen::Galleries | Screen::Home | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
+                Screen::Galleries
+                    | Screen::Home
+                    | Screen::NewPictures
+                    | Screen::Starred
+                    | Screen::Collection(_)
+                    | Screen::SmartFolder(_)
             )
         };
         let child = |s: &Screen| matches!(s, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_));
@@ -4473,6 +4547,7 @@ impl MezzotintApp {
             Screen::Sites => "Sites",
             Screen::Galleries => "Galleries",
             Screen::Home => "Home",
+            Screen::NewPictures => "New pictures",
             Screen::Starred => "Starred",
             Screen::Collection(_) => "the collection",
             Screen::SmartFolder(_) => "the smart folder",
@@ -4666,9 +4741,12 @@ impl MezzotintApp {
         self.library.as_ref()?;
         match self.screen {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => Some(Group::Galleries),
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_) => {
-                Some(Group::Pictures)
-            }
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_) => Some(Group::Pictures),
             Screen::Downloads | Screen::Find => Some(Group::Downloads),
             Screen::Duplicates => Some(Group::Duplicates),
             _ => None,
@@ -5526,8 +5604,10 @@ impl MezzotintApp {
         showme::ring(
             self.ring
                 .filter(|r| r.until > cx.background_executor().now() && !listing),
-            // the shown screen's scrolled column, which the ring brings its control into
+            // the scrolled list the ring brings its control into: the sidebar's for a row there, else the shown
+            // screen's column
             match self.screen {
+                _ if self.ring.is_some_and(|r| SIDEBAR_ANCHORS.contains(&r.id)) => Some(self.sidebar_scroll.clone()),
                 Screen::Settings => self.settings.as_ref().map(|s| s.scroll.clone()),
                 Screen::Downloads => self.downloads_view.as_ref().map(|v| v.read(cx).column_scroll.clone()),
                 _ => None,
@@ -5968,7 +6048,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(sync, cx));
         }
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         // a smart folder's change touches no picture: those grids stay as they are (a Save there keeps its place)
         if !leaves.iter().all(|e| matches!(e, Edit::SmartFolders(_))) {
             if let Some(grid) = &self.pictures {
@@ -6098,8 +6178,19 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
-        // New since you last looked and Recently added follow what was seen
-        self.refresh_home(cx);
+        // New since you last looked and Recently added follow what was seen, and New pictures' count
+        self.refresh_shelves(cx);
+        // what was seen leaves New pictures
+        self.reload_new_pictures(cx);
+    }
+
+    /// New pictures' grid lists again, when it is the one up (what was seen written, a download that ended).
+    fn reload_new_pictures(&self, cx: &mut App) {
+        if let Some(grid) = &self.pictures
+            && grid.read(cx).source == Source::NewPictures
+        {
+            grid.update(cx, PicturesView::load);
+        }
     }
 
     /// **Colour label…**: the picker over `galleries`, with the keyboard on it.
@@ -6157,7 +6248,7 @@ impl MezzotintApp {
                 {
                     app.places.load(read);
                     // Continue, if Home was built before the places were read
-                    app.refresh_home(cx);
+                    app.refresh_shelves(cx);
                 }
             });
         })
@@ -6689,7 +6780,7 @@ impl MezzotintApp {
         self.seen.drop_pending();
         self.places.forget();
         // Continue goes at once (the writer holds no place now); the rest follows once the files are cleared
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         let retiring = self.retiring.clone();
         let generation = self.generation;
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -6706,7 +6797,7 @@ impl MezzotintApp {
                     return;
                 }
                 // New since you last looked fills again
-                app.refresh_home(cx);
+                app.refresh_shelves(cx);
                 let text = match done {
                     Ok(()) => "Cleared what you've seen".to_string(),
                     Err(e) => format!("Couldn't clear what you've seen: {}", edit_problem(&e)),
@@ -7178,7 +7269,7 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
-        self.refresh_home(cx);
+        self.refresh_shelves(cx);
         // its pairs are memory only: found again when it next shows
         self.retire_duplicates(cx);
         if let Some(view) = &self.downloads_view {
@@ -8084,6 +8175,7 @@ impl MezzotintApp {
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.stop_growth_probe();
+        self.retire_new_count();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
@@ -8608,6 +8700,19 @@ impl MezzotintApp {
                     )
                     .into_any_element(),
                 ),
+                "nav.new" => {
+                    let new = self.new_pictures_count(cx).filter(|n| *n > 0);
+                    let row = entry("nav-new", "app.go_new", "New pictures", Screen::NewPictures, window, cx)
+                        .when_some(new, |d, n| {
+                            d.aria_label(format!("New pictures, {n}")).child(
+                                div()
+                                    .id("new-pictures-badge")
+                                    .child(Tag::secondary().small().rounded_full().child(n.to_string()))
+                                    .test_support(),
+                            )
+                        });
+                    Some(crate::showme::anchor("nav-new", row).into_any_element())
+                }
                 "nav.starred" => Some(
                     entry("nav-starred", "app.go_starred", "Starred", Screen::Starred, window, cx).into_any_element(),
                 ),
@@ -8755,6 +8860,7 @@ impl MezzotintApp {
                     .flex_col()
                     .gap_1()
                     .overflow_y_scroll()
+                    .track_scroll(&self.sidebar_scroll)
                     .children(items),
             )
             // the right edge drags to resize; a double click puts the width back
@@ -9090,6 +9196,9 @@ impl MezzotintApp {
             .on_action(Self::held(cx, |app, _: &actions::GoHome, _, cx| {
                 app.go(Screen::Home, cx);
             }))
+            .on_action(Self::held(cx, |app, _: &actions::GoNew, _, cx| {
+                app.go(Screen::NewPictures, cx);
+            }))
             .on_action(Self::held(cx, |app, _: &GoDownloads, _, cx| {
                 app.go(Screen::Downloads, cx);
             }))
@@ -9267,7 +9376,7 @@ impl MezzotintApp {
                     picks.update(cx, |g, cx| g.start_selecting(window, cx));
                 }))
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_)
+            Screen::Gallery(_) | Screen::Starred | Screen::NewPictures | Screen::Play(_) | Screen::Search(_)
                 if self.viewer.is_none()
                     && let Some(grid) = &self.pictures =>
             {
@@ -9966,7 +10075,12 @@ impl MezzotintApp {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => {
                 self.galleries.as_ref().map(|g| g.read(cx).focus.clone())
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_)
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_)
                 if self.viewer.is_none() =>
             {
                 self.pictures.as_ref().map(|g| g.read(cx).focus.clone())
@@ -10121,7 +10235,12 @@ impl MezzotintApp {
         self.viewer.is_some()
             && matches!(
                 self.screen,
-                Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_)
+                Screen::Gallery(_)
+                    | Screen::Starred
+                    | Screen::NewPictures
+                    | Screen::Play(_)
+                    | Screen::Search(_)
+                    | Screen::Looks(_)
             )
     }
 
@@ -10327,6 +10446,7 @@ impl MezzotintApp {
                 | Screen::SmartFolder(_)
                 | Screen::Gallery(_)
                 | Screen::Starred
+                | Screen::NewPictures
                 | Screen::Play(_)
                 | Screen::Search(_)
                 | Screen::Looks(_)
@@ -10461,14 +10581,22 @@ impl MezzotintApp {
             Screen::Galleries | Screen::Collection(_) | Screen::SmartFolder(_) => {
                 grid.map_or_else(screens::opening, IntoElement::into_any_element)
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_)
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_)
                 if let Some(viewer) = &self.viewer =>
             {
                 viewer.clone().into_any_element()
             }
-            Screen::Gallery(_) | Screen::Starred | Screen::Play(_) | Screen::Search(_) | Screen::Looks(_) => {
-                pictures.map_or_else(screens::opening, IntoElement::into_any_element)
-            }
+            Screen::Gallery(_)
+            | Screen::Starred
+            | Screen::NewPictures
+            | Screen::Play(_)
+            | Screen::Search(_)
+            | Screen::Looks(_) => pictures.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::Downloads => match (downloads, &self.downloads_problem) {
                 (Some(view), _) => view.into_any_element(),
                 (None, Some(problem)) => match stranded_note(self.inbox.addresses.len()) {
@@ -10625,6 +10753,7 @@ fn sites_page(view: &Entity<DownloadsView>, cx: &mut App) -> gpui_kit::AnyElemen
 pub const SIDEBAR_ANCHORS: &[&str] = &[
     "nav-galleries",
     "nav-home",
+    "nav-new",
     "nav-sites",
     "nav-import",
     "nav-trash",

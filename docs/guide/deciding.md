@@ -1,5 +1,19 @@
 # Deciding what to keep
 
+## New pictures
+
+**New pictures** in the sidebar (also in **Find anything**) lists the pictures you haven't opened in the viewer yet
+whose file was saved in the last 30 days, newest galleries first. Downloads and watched galleries' checks land there,
+and so do imports, dropped pictures and anything else that adds new files. A picture leaves the list once you open it
+in the viewer, or after 30 days; either way it stays in its gallery. Hidden galleries' pictures are never on it, and
+Safe mode shows only the safe galleries' pictures.
+
+The row shows how many pictures wait there. In a new library's sidebar the row appears with the first new picture.
+
+- **Go through one by one** goes through them, as below.
+- **Mark all as seen** takes every picture off the list at once. It has no undo: what you've seen is history;
+  **Clear what I've seen** in Settings starts it over.
+
 ## Go through one by one
 
 **Go through one by one**, in a gallery's More menu (the … button) or in the More menu while picking, shows the

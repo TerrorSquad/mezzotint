@@ -6,6 +6,7 @@ app.quit
 app.quick_hide
 app.go_galleries
 app.go_home
+app.go_new
 app.go_starred
 app.go_downloads
 app.settings
@@ -119,6 +120,7 @@ galleries.merge
 gallery.repair
 pictures.go_through
 viewer.keep
+pictures.mark_seen
 pictures.split
 collections.new
 collections.add

@@ -73,7 +73,8 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-/// `walk.py`'s fixtures, made the same way: a copy of the core's fixture library with short site gaps, past the
+/// `walk.py`'s fixtures, made the same way: a copy of the core's fixture library (its files' times as written) with
+/// short site gaps, past the
 /// welcome for `plain` (and `copies`, with its gallery of near copies, and `visited`, with a place in alpha), its key in the environment for `keyed` (and nowhere for `keyless`).
 fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
     let mut vars = vec![
@@ -90,6 +91,16 @@ fn fixture(name: &str, work: &Path, site: &str) -> Vec<(String, String)> {
         "library-plain"
     };
     copy_tree(&Path::new(FIXTURES).join(src), &data);
+    // each file's time as written (git keeps none), as core's `fixture_library` sets them: the fixture's pictures
+    // are years old, so only what a walk downloads or adds is on New pictures (M47 D2)
+    let times = std::fs::read_to_string(Path::new(FIXTURES).join(format!("{src}.mtimes"))).unwrap();
+    for line in times.lines() {
+        let (path, secs) = line.split_once('\t').unwrap();
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(secs.parse().unwrap());
+        if let Ok(f) = std::fs::File::open(data.join(path)) {
+            f.set_modified(t).unwrap();
+        }
+    }
     std::fs::write(
         data.join("test-downloads.json"),
         r#"{"pageDelayMs":50,"imageDelayMs":10}"#,
@@ -392,5 +403,6 @@ mod click_budgets_hold {
         go_back => "go-back",
         open_home => "open-home",
         try_recovery_key => "try-recovery-key",
+        sort_what_arrives => "sort-what-arrives",
     }
 }

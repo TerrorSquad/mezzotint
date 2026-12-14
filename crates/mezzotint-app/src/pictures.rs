@@ -84,6 +84,9 @@ pub enum Source {
     Search(String),
     /// A look search's ranked hits, in their order.
     Looks(Arc<LookResults>),
+    /// **New pictures** (M47 D2): the library's pictures `new_pictures::QUERY` matches, in library order. No search,
+    /// Filter or Save: its text is fixed.
+    NewPictures,
 }
 
 impl Source {
@@ -253,6 +256,11 @@ pub struct GoToGallery(pub PictureId);
 pub struct GoThrough;
 
 impl EventEmitter<GoThrough> for PicturesView {}
+
+/// **Mark all as seen** on New pictures: these files are seen (not an `Edit`: seen marks are history).
+pub struct MarkSeen(pub Vec<String>);
+
+impl EventEmitter<MarkSeen> for PicturesView {}
 
 /// Size or Layout chosen outside a gallery: the defaults (Settings › Appearance) change.
 pub struct DefaultView {
@@ -472,6 +480,20 @@ impl PicturesView {
                             }
                         }
                         Source::Looks(found) => looked_up(&lib, &found.hits),
+                        // the one evaluator says which, `play` lists them in library order
+                        Source::NewPictures => {
+                            lib.sync()?;
+                            let now = jiff::ZonedDateTime::now();
+                            let new: HashSet<(String, String)> = lib
+                                .pictures_matching(&PictureScope::Library, &crate::new_pictures::query(), &now)?
+                                .into_iter()
+                                .collect();
+                            lib.play(None).map(|all| {
+                                all.into_iter()
+                                    .filter(|(g, p)| new.contains(&(g.clone(), p.file.clone())))
+                                    .collect()
+                            })
+                        }
                     }?;
                     let matched = match search {
                         Some((generation, scope, q)) => {
@@ -766,8 +788,16 @@ impl PicturesView {
             }
             "pictures.select" => !self.items.is_empty(),
             "pictures.go_through" => !self.shown.is_empty(),
+            "pictures.mark_seen" => self.source == Source::NewPictures && !self.items.is_empty(),
             "pictures.starred_only" => self.source != Source::Starred,
             _ => false,
+        }
+    }
+
+    /// **Mark all as seen**: every picture listed, for the app to mark seen and write.
+    pub fn mark_seen(&mut self, cx: &mut Context<Self>) {
+        if self.available("pictures.mark_seen") {
+            cx.emit(MarkSeen(self.items.iter().map(|(_, p)| p.file.clone()).collect()));
         }
     }
 
@@ -2229,6 +2259,16 @@ impl PicturesView {
                         None,
                     ),
                 ),
+                Source::NewPictures => (
+                    "empty-new-pictures",
+                    chrome::empty_state(
+                        IconName::Inbox,
+                        "Nothing new",
+                        "Pictures you download or add wait here until you open them in the viewer. After 30 days \
+                         they leave this list; they stay in their galleries.",
+                        [],
+                    ),
+                ),
                 Source::Play(_) => (
                     "empty-play",
                     chrome::empty_state(
@@ -2528,6 +2568,24 @@ impl PicturesView {
         }
     }
 
+    /// New pictures' own two: go through what came (primary, with its name), or call it all seen.
+    fn new_pictures_buttons(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        let label = actions::find("pictures.go_through").map_or("", |d| d.label);
+        [
+            chrome::action_button("new-go-through", "pictures.go_through")
+                .label(label)
+                .primary()
+                .flex_shrink_0()
+                .disabled(self.shown.is_empty())
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(GoThrough)))
+                .into_any_element(),
+            chrome::action_button("new-mark-seen", "pictures.mark_seen")
+                .flex_shrink_0()
+                .on_click(cx.listener(|v, _, _, cx| v.mark_seen(cx)))
+                .into_any_element(),
+        ]
+    }
+
     /// The toolbar's right side: a star that didn't save, the search, Starred only, Slideshow (or the bulk bar) and
     /// the sort.
     fn toolbar_actions(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -2577,6 +2635,9 @@ impl PicturesView {
                     .on_click(cx.listener(|v, _, window, cx| v.start_save(window, cx)))
                     .into_any_element(),
             );
+        }
+        if self.source == Source::NewPictures && !nothing && !bulk {
+            actions.extend(self.new_pictures_buttons(cx));
         }
         if bulk {
             actions.push(self.bulk_bar(cx));
@@ -2803,6 +2864,9 @@ impl Render for PicturesView {
             })
             .when(self.available("pictures.split"), |d| {
                 d.on_action(cx.listener(|v, _: &SplitPictures, _, cx| v.split_selected(cx)))
+            })
+            .when(self.available("pictures.mark_seen"), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::MarkAllSeen, _, cx| v.mark_seen(cx)))
             })
             .child(toolbar)
             .children(self.collage.as_ref().map(|m| crate::collage_view::banner(m, cx)))
