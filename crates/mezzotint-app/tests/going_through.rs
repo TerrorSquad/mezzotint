@@ -542,6 +542,19 @@ fn keyed_apply_is_sealed(cx: &mut TestAppContext) {
 fn navigation_mid_pass_opens_the_card(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let (view, cx, data, folder) = open(cx, d.path(), 3, None);
+    // every picture tagged, for the details panel's tag chip wherever the pass stands
+    let tagged: serde_json::Map<String, serde_json::Value> = shown(&view, cx)
+        .into_iter()
+        .map(|f| (f, serde_json::json!(["beach"])))
+        .collect();
+    std::fs::write(
+        data.join("images").join(&folder).join("picture-tags.json"),
+        serde_json::Value::Object(tagged).to_string(),
+    )
+    .unwrap();
+    let grid = view.read_with(cx, |a, _| a.pictures.clone()).unwrap();
+    grid.update(cx, mezzotint_app::pictures::PicturesView::load);
+    frames(cx);
     let before = library_bytes(&data);
     let v = go_through(&view, cx);
     // with nothing decided a move leaves as usual; with a mark, Go back, a screen's key and a sidebar row ask first
@@ -557,15 +570,67 @@ fn navigation_mid_pass_opens_the_card(cx: &mut TestAppContext) {
         assert!(mark(&v, 0, cx).unwrap().trash, "{key}: the mark is kept");
         keys(cx, "escape");
     }
+    // a move from elsewhere (a sidebar row): the card comes up with the keyboard on Apply, wherever it was
+    cx.update(gpui_kit::Window::blur);
     view.update(cx, |a, cx| a.go(Screen::Starred, cx));
     frames(cx);
     assert_eq!(
         view.read_with(cx, |a, _| a.screen.clone()),
-        Screen::Gallery(folder),
+        Screen::Gallery(folder.clone()),
         "the screen stays"
     );
     assert!(v.read_with(cx, |v, _| v.pass_card));
+    let on_apply = cx.update(|window, cx| v.read(cx).apply_focus.is_focused(window));
+    assert!(on_apply, "Apply has the keyboard");
+    keys(cx, "escape");
+    // a tag in the details panel searches it elsewhere: the card first
+    keys(cx, "i");
+    click(cx, "viewer-tag-0");
+    assert!(
+        view.read_with(cx, |a, _| a.viewer.is_some()),
+        "a tag: still in the viewer"
+    );
+    assert!(v.read_with(cx, |v, _| v.pass_card), "a tag: the card is up");
+    assert!(mark(&v, 0, cx).unwrap().trash);
+    let grid = view.read_with(cx, |a, _| a.pictures.clone()).unwrap();
+    assert_eq!(grid.read_with(cx, |g, cx| g.search.read(cx).value().to_string()), "");
     assert_eq!(library_bytes(&data), before);
+}
+
+/// An arrival comes in during a pass: it waits on Downloads, the pass and its viewer stay, and no card is raised
+/// unasked.
+#[gpui_kit::test]
+fn arrival_leaves_the_pass_alone(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 3, None);
+    let v = go_through(&view, cx);
+    keys(cx, "delete");
+    let a = mezzotint_app::send::Arrival {
+        addresses: vec!["https://example.org/g/1".into()],
+        ignored: 0,
+    };
+    view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Gallery(folder));
+    assert!(has_pass(&view, cx));
+    assert!(!v.read_with(cx, |v, _| v.pass_card), "no card raised unasked");
+}
+
+/// The window's own moves aren't held: the gallery on screen going to the Trash leaves it, the pass with it.
+#[gpui_kit::test]
+fn trashed_gallery_drops_the_pass(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx, _, folder) = open(cx, d.path(), 3, None);
+    go_through(&view, cx);
+    keys(cx, "delete");
+    view.update(cx, |a, cx| a.apply_edit(Edit::TrashGalleries(vec![folder]), cx));
+    cx.run_until_parked();
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Galleries);
+    assert!(
+        view.read_with(cx, |a, _| a.viewer.is_none()),
+        "the pass went with its gallery"
+    );
 }
 
 #[gpui_kit::test]

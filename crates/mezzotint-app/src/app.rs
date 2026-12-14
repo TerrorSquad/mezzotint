@@ -2235,7 +2235,7 @@ impl MezzotintApp {
     /// An import ended: its undo sets the new galleries aside (the originals of a Move stay removed: the toast says
     /// so), the grid lists them, and the toast says what it made.
     fn imported(&mut self, made: Vec<String>, text: String, cx: &mut Context<Self>) {
-        self.go(Screen::Galleries, cx);
+        self.go_unheld(Screen::Galleries, cx);
         self.galleries_added("Import", made, text, cx);
     }
 
@@ -3270,16 +3270,23 @@ impl MezzotintApp {
         }
     }
 
-    /// A pass with a mark is open in the viewer: its card comes up in place of a move elsewhere (Go back, a sidebar row,
-    /// a key, the palette), so no decision goes unasked. Lock, close, the panic key, the cover and a narrowing let the
-    /// viewer go without asking (`retire_viewer`).
+    /// A pass with a mark is open in the viewer.
+    fn pass_marked(&self, cx: &App) -> bool {
+        self.viewer
+            .as_ref()
+            .is_some_and(|v| v.read(cx).pass.as_ref().is_some_and(Pass::any))
+    }
+
+    /// A pass with a mark is open in the viewer: its card comes up in place of the owner's move elsewhere (Go back, a
+    /// sidebar row, a key, the palette, a tag in the details), so no decision goes unasked. Lock, close, the panic key
+    /// and a narrowing let the viewer go without asking (`retire_viewer`); the cover keeps it, pass and all.
     fn pass_holds(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.pass_marked(cx) {
+            return false;
+        }
         let Some(viewer) = self.viewer.clone() else {
             return false;
         };
-        if !viewer.read(cx).pass.as_ref().is_some_and(Pass::any) {
-            return false;
-        }
         viewer.update(cx, Viewer::pass_done);
         self.pass_card = true;
         cx.notify();
@@ -3531,6 +3538,10 @@ impl MezzotintApp {
                 }
             }
             ViewerEvent::SearchTag(tag) => {
+                // a pass with something decided asks first, as any move elsewhere does
+                if self.pass_holds(cx) {
+                    return;
+                }
                 // the viewer closes, as Esc would, and the grid under it searches the tag
                 let index = viewer.read(cx).index;
                 self.viewer_event(viewer, &ViewerEvent::Close(index), window, cx);
@@ -4272,6 +4283,10 @@ impl MezzotintApp {
     fn take_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.activate(true);
         window.activate_window();
+        // a pass with something decided stays as it is, card unasked: the arrival waits on Downloads
+        if self.pass_marked(cx) {
+            return;
+        }
         if self.viewer.is_some() && self.entered_fullscreen && window.is_fullscreen() {
             window.toggle_fullscreen();
         }
@@ -4285,11 +4300,19 @@ impl MezzotintApp {
         }
     }
 
+    /// Shows `screen`: the owner's move (a sidebar row, a key, the palette, a link on a screen). A pass with something
+    /// decided holds it behind its card (`pass_holds`).
     pub fn go(&mut self, screen: Screen, cx: &mut Context<Self>) {
         // a pass with something decided isn't left by a move: its card asks first
         if self.pass_holds(cx) {
             return;
         }
+        self.go_unheld(screen, cx);
+    }
+
+    /// `go` for the window's own moves, not the owner's (an import's end, the gallery on screen trashed, a tour's end,
+    /// the open's start screen): never held by a pass, which goes with the viewer, unwritten.
+    pub(crate) fn go_unheld(&mut self, screen: Screen, cx: &mut Context<Self>) {
         // "a gallery" (Show me into a gallery's screen): the one on screen, else the first listed
         let screen = match screen {
             Screen::Gallery(name) if name.is_empty() => match &self.screen {
@@ -4469,7 +4492,10 @@ impl MezzotintApp {
     /// **Go to gallery**: the picture's gallery, with the keyboard on the picture and its tile in view (the viewer
     /// closes with the move). A gallery out of sight says it isn't available, as any stale route to it does.
     pub fn go_to_picture(&mut self, id: (String, String), cx: &mut Context<Self>) {
-        self.go(Screen::Gallery(id.0.clone()), cx);
+        if self.pass_holds(cx) {
+            return;
+        }
+        self.go_unheld(Screen::Gallery(id.0.clone()), cx);
         self.go_to = Some(id);
     }
 
@@ -5636,7 +5662,7 @@ impl MezzotintApp {
         cx.set_global(crate::tour_view::TourDrawn::default());
         if back && self.library.is_some() {
             self.stepping = true;
-            self.go(t.start, cx);
+            self.go_unheld(t.start, cx);
             self.stepping = false;
             if let Some(focus) = t.back {
                 self.refocus = false;
@@ -5887,8 +5913,9 @@ impl MezzotintApp {
             _ => false,
         });
         if trashed {
-            // the gallery on screen went to the Trash (or merged into another)
-            self.go(Screen::Galleries, cx);
+            // the gallery on screen went to the Trash (or merged into another): a pass over its pictures goes with
+            // the viewer, unwritten, since what it decided about is gone
+            self.go_unheld(Screen::Galleries, cx);
         }
         if step == Step::New
             && let Some((how, depth)) = extra.made
@@ -6140,7 +6167,10 @@ impl MezzotintApp {
     /// **Continue where I was** on gallery `name`: its grid, then its viewer at its place in its mode.
     fn continue_gallery(&mut self, name: &str, cx: &mut Context<Self>) {
         let Some(place) = self.places.get(name) else { return };
-        self.go(Screen::Gallery(name.to_string()), cx);
+        if self.pass_holds(cx) {
+            return;
+        }
+        self.go_unheld(Screen::Gallery(name.to_string()), cx);
         self.continue_at = Some(place);
     }
 
@@ -7754,7 +7784,7 @@ impl MezzotintApp {
         {
             // the open's own landing, not a move the owner made: nothing goes on the trails
             self.stepping = true;
-            self.go(screen, cx);
+            self.go_unheld(screen, cx);
             self.stepping = false;
         }
     }

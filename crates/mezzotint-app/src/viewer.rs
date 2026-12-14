@@ -385,6 +385,9 @@ pub struct Viewer {
     pub apply_focus: FocusHandle,
     /// The card's **Keep going** and **Forget the changes**, for Tab and Enter.
     card_focus: [FocusHandle; 2],
+    /// The card came up from elsewhere (**Done**, or a move the pass held): Apply takes the keyboard from wherever it
+    /// was on the next frame.
+    card_wants_focus: bool,
 }
 
 /// The picture on screen's animation.
@@ -762,6 +765,7 @@ impl Viewer {
             pass_card: false,
             apply_focus: cx.focus_handle(),
             card_focus: [cx.focus_handle(), cx.focus_handle()],
+            card_wants_focus: false,
         };
         viewer.reload_tags(cx);
         viewer.go_to(index, cx);
@@ -3284,6 +3288,7 @@ impl Viewer {
     pub fn pass_done(&mut self, cx: &mut Context<Self>) {
         if self.pass.is_some() {
             self.pass_card = true;
+            self.card_wants_focus = true;
             cx.notify();
         }
     }
@@ -4722,7 +4727,10 @@ impl Render for Viewer {
         }
         self.sync_slide_menu(window, cx);
         // the card's Apply has the keyboard while it is up; the viewer has it again once it goes
-        if self.pass_card && !self.apply_focus.contains_focused(window, cx) && self.focus.is_focused(window) {
+        if self.pass_card
+            && !self.apply_focus.contains_focused(window, cx)
+            && (std::mem::take(&mut self.card_wants_focus) || self.focus.is_focused(window))
+        {
             self.apply_focus.focus(window, cx);
         } else if !self.pass_card
             && [&self.apply_focus, &self.card_focus[0], &self.card_focus[1]]
