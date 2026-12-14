@@ -5,6 +5,20 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.10.0
+
+- **Home** shows what to look at next: galleries to continue, new since you last looked, recently added, starred,
+  and **Surprise me**. A new library starts there, with a short sidebar that adds rows as you use them.
+- **Go back** and **Go forward** (Alt+Left and Alt+Right, or the mouse's side buttons) step through the screens you
+  visited.
+- Drop folders or pictures on the window to bring them in, and paste a copied picture or a list of addresses.
+- A download that failed says why in plain words (needs a sign-in, a bot check, asked to slow down, the site may have
+  changed, gone) with one button for what to do; **Set up sign-in…** walks you through **Import cookies.txt…**.
+- **Try the recovery key…** checks, a week after encrypting or any time from Settings › Security, that your saved
+  recovery key or passphrase still opens the library.
+- Settings › Viewer has **Opens at** (**Fit** or **Actual size**), **Zoom when you move on** (keep a hand zoom on the
+  next picture) and **After a star or rating** (**Show the next picture**).
+
 ## 0.9.0
 
 - **Make collages…** in a gallery's menu lays its pictures out as new pictures (a grid, a wall of rows, a scatter, a

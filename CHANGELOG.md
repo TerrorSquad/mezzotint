@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.10.0](https://github.com/TerrorSquad/mezzotint/compare/v0.9.0...v0.10.0) (2026-12-14)
+
+
+### Features
+
+* **app:** a new library's sidebar grows with use ([95a31d8](https://github.com/TerrorSquad/mezzotint/commit/95a31d835c4f73ecb55c9dfd4826a9f0d8ad9261))
+* **app:** Go back and Go forward step through the screens visited ([3b2b380](https://github.com/TerrorSquad/mezzotint/commit/3b2b3807a36682bdf6c018b2a841a59cfca281df))
+* **app:** Home, a screen of what to look at next ([0f41128](https://github.com/TerrorSquad/mezzotint/commit/0f411284cf3625648ef09d4d0ef1b1248ef72305))
+* **app:** try the recovery key, asked a week after a new key ([bc3ccab](https://github.com/TerrorSquad/mezzotint/commit/bc3ccab2f262214917bd52f6bcdc63f4d8abc126))
+* **downloads:** name why a download failed, by cause, with one button ([2dac162](https://github.com/TerrorSquad/mezzotint/commit/2dac162841f240d7e5989f36cd9f63578d302453))
+* **downloads:** Set up sign-in… opens a help card with Import cookies.txt…; rows say when a sign-in may have expired ([77c5fa0](https://github.com/TerrorSquad/mezzotint/commit/77c5fa0489d61df17c6c2ddc4229cb61689e892a))
+* **import:** drop folders or pictures on the window, paste addresses or a picture on a grid ([981d856](https://github.com/TerrorSquad/mezzotint/commit/981d856e518789e1c8e8fce462141f5629969c25))
+* M46 easier at first sight ([98cb1aa](https://github.com/TerrorSquad/mezzotint/commit/98cb1aadb7a3fef1c27a26b1cf0a8e0a6933cfb0))
+* **viewer:** Opens at, Zoom when you move on and After a star or rating ([d3cf614](https://github.com/TerrorSquad/mezzotint/commit/d3cf614f5984ff261fea0b69b3bd7d99a9625247))
+* **viewer:** Opens at, Zoom when you move on, After a star or rating ([ce872ad](https://github.com/TerrorSquad/mezzotint/commit/ce872ad9a31ef6b2cad693fb3fed510e3c506bd4))
+
+
+### Bug Fixes
+
+* **app:** "Couldn't …" reads changed, deleted, untagged and the rules' batch as the thing to do ([6c70a10](https://github.com/TerrorSquad/mezzotint/commit/6c70a1032ab285beb9c07d8f92bc8cbc6ef8dd60))
+* **app:** About's Check now stays in its row; the status beside it wraps ([5c038dd](https://github.com/TerrorSquad/mezzotint/commit/5c038ddf00629d81f14bcbf0d7261d87c5f80173))
+* **app:** cookies import and drops only reach the library still open and shown ([1bfc4e4](https://github.com/TerrorSquad/mezzotint/commit/1bfc4e4ce733c58638e9b7345afb8217fc420e28))
+* **app:** every edit's label reads right in "Couldn't …" and "Undone: …" ([4888867](https://github.com/TerrorSquad/mezzotint/commit/488886757aac336e65798f71642e768be62e4f32))
+* **app:** Go back waits under a tour, look results leave the trails when looks turn off; guide keys per platform ([f776a47](https://github.com/TerrorSquad/mezzotint/commit/f776a477b0905412c36da39b4c66c6c521ee0bb4))
+* **app:** Home follows cleared history and late-read places, coalesces its builds ([04c726e](https://github.com/TerrorSquad/mezzotint/commit/04c726ec14e3b69c745def74afb6fd869ccdf387))
+* **app:** one sidebar probe at a time, none under the cover; hidden galleries aren't a new library ([a5f9d4d](https://github.com/TerrorSquad/mezzotint/commit/a5f9d4d13a19d2d6cebc3e0a162caa8ad032108a))
+* **app:** sign-in and bot check rows drop the old Retry note; the recovery check's answer in text colour ([8cc359a](https://github.com/TerrorSquad/mezzotint/commit/8cc359addd5059e4149a5189fa41ff200dacf561))
+* **app:** trails, recovery check and QA fixes from the M46 review ([801ae4e](https://github.com/TerrorSquad/mezzotint/commit/801ae4ed0acf8971bf3cc7b2b01e7c2ac84e5c17))
+* **downloads:** plain count words for slowed pictures; guide says what Retry all retries ([676f21a](https://github.com/TerrorSquad/mezzotint/commit/676f21aaadd1a572e2bc887e48bd430f91fca537))
+* **import:** short undo words for drops, edit extras carried with the edit, newest plan wins ([3e6860a](https://github.com/TerrorSquad/mezzotint/commit/3e6860a4b4654c56e0690bc2ee97a2def5757320))
+* **smoke:** the install smoke no longer expects the pre-M26 desktop entry to be tidied ([bd57197](https://github.com/TerrorSquad/mezzotint/commit/bd57197980c8faff24accb562fc798f3cffc0e16))
+* **viewer:** a slideshow started from an open viewer plays at fit ([966d82b](https://github.com/TerrorSquad/mezzotint/commit/966d82bc868c22ea9a17de696a61d541c45f1345))
+
 ## [0.9.0](https://github.com/TerrorSquad/mezzotint/compare/v0.8.0...v0.9.0) (2026-12-12)
 
 
