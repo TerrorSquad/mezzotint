@@ -65,6 +65,8 @@ pub enum Op {
     /// `tour`: starts the first-look tour, goes on a step and ends it with Esc: a tour is a look around, so the
     /// window is back where it stood, nothing picked or changed.
     Tour,
+    /// `back` / `forward`: Go back or Go forward (M46 decision 6), by the registry's action.
+    Step(bool),
 }
 
 impl Op {
@@ -117,6 +119,8 @@ impl fmt::Display for Op {
             Op::Palette => write!(f, "palette"),
             Op::Lock => write!(f, "lock"),
             Op::Tour => write!(f, "tour"),
+            Op::Step(true) => write!(f, "back"),
+            Op::Step(false) => write!(f, "forward"),
         }
     }
 }
@@ -158,6 +162,8 @@ impl std::str::FromStr for Op {
             "palette" => Op::Palette,
             "lock" => Op::Lock,
             "tour" => Op::Tour,
+            "back" => Op::Step(true),
+            "forward" => Op::Step(false),
             _ => return Err(bad()),
         })
     }
@@ -239,7 +245,13 @@ pub struct Model {
     /// Each step's words and the library before it.
     pub undo: Vec<(String, Library)>,
     pub redo: Vec<(String, Library)>,
+    /// Go back's and Go forward's trails: each a screen and its gallery, newest last.
+    pub trail_back: Vec<(&'static str, Option<String>)>,
+    pub trail_fwd: Vec<(&'static str, Option<String>)>,
 }
+
+/// The model's `TRAIL_MAX`.
+const TRAIL_MAX: usize = crate::app::TRAIL_MAX;
 
 impl Model {
     /// A model of the Galleries screen over `lib`, nothing picked, nothing to undo.
@@ -255,7 +267,35 @@ impl Model {
             lib,
             undo: Vec::new(),
             redo: Vec::new(),
+            trail_back: Vec::new(),
+            trail_fwd: Vec::new(),
         }
+    }
+
+    /// Where Go back (`back`) or Go forward would land: the newest step of its trail that isn't the screen on show.
+    #[must_use]
+    pub fn step_target(&self, back: bool) -> Option<&(&'static str, Option<String>)> {
+        let trail = if back { &self.trail_back } else { &self.trail_fwd };
+        trail.iter().rev().find(|(s, o)| *s != self.screen || *o != self.open)
+    }
+
+    /// Go back or Go forward: the screen on show goes on the other trail.
+    fn step(&mut self, back: bool) {
+        let (from, to) = if back {
+            (&mut self.trail_back, &mut self.trail_fwd)
+        } else {
+            (&mut self.trail_fwd, &mut self.trail_back)
+        };
+        let here = (self.screen, self.open.clone());
+        let Some(visit) = std::iter::from_fn(|| from.pop()).find(|v| *v != here) else {
+            return;
+        };
+        to.push(here);
+        if to.len() > TRAIL_MAX {
+            to.remove(0);
+        }
+        self.screen = visit.0;
+        self.open = visit.1;
     }
 
     /// The live galleries a listing shows now.
@@ -360,11 +400,12 @@ impl Model {
                 .live
                 .iter()
                 .any(|(n, g)| g.hidden && before.live.get(n).is_some_and(|b| !b.hidden));
-        if narrowed {
-            self.narrow();
-        }
+        // the window leaves a gallery gone to the Trash before it narrows (which forgets the trails)
         if self.open.as_ref().is_some_and(|g| !self.lib.live.contains_key(g)) {
             self.go("galleries", None);
+        }
+        if narrowed {
+            self.narrow();
         }
         let sight: BTreeSet<String> = self.in_sight().into_iter().collect();
         self.picked.retain(|g| sight.contains(g));
@@ -375,10 +416,21 @@ impl Model {
         if self.open.is_some() {
             self.go("galleries", None);
         }
+        // a step back may name a gallery now out of sight: both trails go
+        self.trail_back.clear();
+        self.trail_fwd.clear();
     }
 
     /// The Galleries grid is kept while another screen shows, its picks with it (they show again on the way back).
+    /// A move to another screen goes on Go back's trail and forgets Go forward's.
     fn go(&mut self, screen: &'static str, open: Option<String>) {
+        if (screen, &open) != (self.screen, &self.open) {
+            self.trail_back.push((self.screen, self.open.clone()));
+            if self.trail_back.len() > TRAIL_MAX {
+                self.trail_back.remove(0);
+            }
+            self.trail_fwd.clear();
+        }
         self.screen = screen;
         self.open = open;
     }
@@ -425,6 +477,7 @@ impl Model {
                 self.picked.retain(|g| sight.contains(g));
             }
             Op::Palette => self.palette = !self.palette,
+            Op::Step(back) if !held => self.step(*back),
             Op::Lock => {
                 *self = Model::new(self.lib.clone());
             }

@@ -1514,7 +1514,7 @@ impl Conversion {
             }
             let notice = (!lines.is_empty()).then(|| SharedString::from(lines.join(" ")));
             let key = Key::parse(&new.to_text()).expect("ours");
-            let _ = app.update(cx, |app, cx| app.conversion_ended(Some(key), notice, cx));
+            let _ = app.update(cx, |app, cx| app.conversion_finished(key, notice, cx));
         })
         .detach();
         cx.notify();

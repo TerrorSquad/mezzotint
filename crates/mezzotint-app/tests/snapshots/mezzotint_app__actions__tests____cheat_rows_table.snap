@@ -6,6 +6,7 @@ Galleries
 Ctrl+F           Search galleries: Puts the cursor in the galleries search.
 Esc              Stop selecting: Stops picking galleries.
 Ctrl+A           Select all galleries: Picks every gallery shown, or none when all were picked.
+Ctrl+V           Paste: Adds the addresses on the clipboard to the arrivals panel, or a copied picture as a gallery.
 
 Viewer
 Left             Previous picture: Shows the previous picture.

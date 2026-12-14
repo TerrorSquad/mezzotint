@@ -3299,11 +3299,18 @@ impl Viewer {
             // the mouse's side buttons: back is the previous picture, forward the next
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
-                cx.listener(|v, _: &MouseDownEvent, _, cx| v.go(Dir::Prev, cx)),
+                cx.listener(|v, _: &MouseDownEvent, _, cx| {
+                    // the root's Go back would close the viewer
+                    cx.stop_propagation();
+                    v.go(Dir::Prev, cx);
+                }),
             )
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Forward),
-                cx.listener(|v, _: &MouseDownEvent, _, cx| v.go(Dir::Next, cx)),
+                cx.listener(|v, _: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    v.go(Dir::Next, cx);
+                }),
             )
             .on_mouse_down(
                 MouseButton::Left,

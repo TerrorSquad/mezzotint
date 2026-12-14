@@ -25,6 +25,20 @@ action: type a few letters and press Enter. With nothing typed, actions that qui
 come last, so Enter alone never runs one. Before a library opens it lists only actions. It keeps no record of what
 you open.
 
+## Paste
+
+Ctrl+V on Galleries or a gallery (**Paste**) brings in what you copied in another program: web addresses go to the
+panel above the Downloads box, and a picture becomes a gallery (see [Drop or paste](import-export.md#drop-or-paste)).
+In a text field it pastes into the field.
+
+## Back and forward
+
+**Go back**, Alt+Left or Ctrl+[ (Cmd+[ on a Mac), steps back to the screen you were on before, and **Go forward**,
+Alt+Right or Ctrl+] (Cmd+] on a Mac), steps forward again, as a browser does: a gallery comes back at the picture you
+were on. In the viewer Go back closes it first. In a text field all four keys stay the field's: on a Mac Alt+Left and
+Alt+Right move its cursor by a word, and elsewhere they do nothing there; Ctrl+[ and Ctrl+] (Cmd on a Mac) move lines in
+and out in the definition editor and do nothing in other fields. Esc goes up a level, not back.
+
 ## Without a mouse
 
 Tab moves to the next control and Shift+Tab back; the control with the keyboard is ringed. Enter or Space presses

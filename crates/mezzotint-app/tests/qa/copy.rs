@@ -65,7 +65,7 @@ const PROPER: &[&str] = &[
     "Plugins",
     "Collections",
     "Smart folders",
-    // Settings' page, which Needs attention's Open Sign-ins goes to
+    // Settings' page, which a failed row's Set up sign-in… goes to
     "Sign-ins",
     // the Downloads screen's list of folders read before, which a row's Remove from Read before names
     "Read before",
@@ -81,13 +81,14 @@ const VERBS: &[&str] = &[
     "Merge", "Move", "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove",
     "Rename", "Repair", "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search",
     "Select", "Send", "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take",
-    "Test", "Tick", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
+    "Test", "Tick", "Try", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
 ];
 
 /// Buttons and rows that keep a noun: places the sidebar and menus go to, on/off modes named by the state they turn
 /// on, the viewer's steps named by where they land, and menu buttons.
 const NOUN_OK: &[(&str, &str)] = &[
     ("Galleries", "a place"),
+    ("Home", "a place"),
     ("Starred", "a place"),
     ("Downloads", "a place"),
     ("Settings", "a place"),

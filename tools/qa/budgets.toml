@@ -44,6 +44,13 @@ keys = 0
 clicks = 4
 keys = 2
 
+# sign-in-help (M46 T3): Downloads, the address box, the address typed, Download, the failed row's Set up sign-in…,
+# the card's Import cookies.txt…, and the picker's own click (`pick` counts as one). The brief said 4; the box needs its
+# click to take the typing (as failed-download's does) and the pick is a click.
+[sign-in-help]
+clicks = 6
+keys = 1
+
 [find-by-tag]
 clicks = 2
 keys = 1
@@ -173,3 +180,25 @@ keys = 1
 [rebuild]
 clicks = 3
 keys = 5
+
+# paste-address (M46 T4): Escape to the grid, then ctrl+v; the address waits in the arrivals panel. Dropping a folder
+# or pictures (the same task by the mouse) has no walk: the step language can't drag files from another program.
+[paste-address]
+clicks = 0
+keys = 2
+
+# go-back (M46 T5): a gallery's card, Downloads in the sidebar, then Alt+Left back to the gallery and Alt+Right
+# forward to Downloads again.
+[go-back]
+clicks = 2
+keys = 2
+
+# open-home (M46 T6): Home in the sidebar, then the first Continue card: the gallery's viewer at its place.
+[open-home]
+clicks = 2
+keys = 0
+
+# try-recovery-key (M46 T8): the Galleries banner's Try the recovery key…, the key typed, Try.
+[try-recovery-key]
+clicks = 2
+keys = 1

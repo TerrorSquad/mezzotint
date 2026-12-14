@@ -355,6 +355,16 @@ pub(super) fn open_world_at<'a>(
     let vars: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let (view, cx) = start(cx, env(dir, &vars));
     view.update(cx, |a, _| a.prefs.welcomed = true);
+    // Linux's ☰ menu whatever the system (`QaKnobs::menu_button`), so a Mac walks the window CI walks: on macOS the
+    // menu bar holds what the ☰ offers (Import from…, Open a rebuild file…), which the test platform doesn't draw
+    cx.update(|_, cx| {
+        let mut knobs = cx
+            .try_global::<mezzotint_app::thumbs::QaKnobs>()
+            .cloned()
+            .unwrap_or_default();
+        knobs.menu_button = Some(true);
+        cx.set_global(knobs);
+    });
     // the test platform's window starts inactive; the owner's is active, and some fields act only then
     cx.update(|window, _| window.activate_window());
     frames(cx);
@@ -509,6 +519,17 @@ impl World<'_> {
                 a.set_sidebar(out, cx);
             }
         });
+        // and with Galleries' search empty: the grid lives across screens, and a step before (Home's Show all puts
+        // `unseen` in it) would leave a route's picked gallery filtered out once a step marks it seen
+        let grid = self.view.read_with(self.cx, |a, _| a.galleries.clone());
+        if let Some(grid) = grid
+            && grid.read_with(self.cx, |g, cx| !g.search.read(cx).value().is_empty())
+        {
+            trail("empty the Galleries search");
+            self.cx
+                .update(|window, cx| grid.update(cx, |g, cx| g.clear_search(window, cx)));
+            frames(self.cx);
+        }
         (route.enter)(self);
         self.answer_prompts();
     }
@@ -1101,6 +1122,7 @@ macro_rules! dialog_route {
 pub(super) fn galleries_routes() -> Vec<Route> {
     vec![
         route("galleries", |w| w.go(Screen::Galleries)),
+        route("home", |w| w.go(Screen::Home)),
         route("galleries picking", picking_galleries),
         route("collection", |w| w.go(Screen::Collection("trips000".into()))),
         route("smart folder", |w| w.go(Screen::SmartFolder("smart000".into()))),
@@ -1385,6 +1407,39 @@ fn find_folders(w: &mut World) {
     frames(w.cx);
 }
 
+/// Downloads with a failed row that needs a sign-in, as the engine would list it (the crawl library has no fake site).
+fn downloads_sign_in_row(w: &mut World) {
+    use mezzotint_core::download::job::{Counts, FailReason, JobStatus, JobSummary};
+    w.go(Screen::Downloads);
+    trail("a download that needs a sign-in");
+    let v = w.view.read_with(w.cx, |a, _| a.downloads_view.clone()).unwrap();
+    v.update(w.cx, |v, cx| {
+        v.rows.insert(
+            0,
+            JobSummary {
+                id: "crawl-sign-in".into(),
+                url: "https://example.org/members/1".into(),
+                title: "A members gallery".into(),
+                status: JobStatus::Failed,
+                error: None,
+                reason: Some(FailReason::Blocked),
+                stated: None,
+                counts: Counts::default(),
+                confirm: None,
+                bot_check: Some("https://example.org/login".into()),
+                sign_in: true,
+                retry_at: None,
+                notes: vec![],
+                warnings: vec![],
+                updated_at: String::new(),
+                repair: false,
+            },
+        );
+        v.recount(true, cx);
+    });
+    frames(w.cx);
+}
+
 /// Downloads with a failed row whose pictures didn't all arrive, its Details open: the crawl library has no fake site, so
 /// the row and the list are put in as the engine would list them.
 fn download_details(w: &mut World) {
@@ -1415,6 +1470,7 @@ fn download_details(w: &mut World) {
                 counts,
                 confirm: None,
                 bot_check: None,
+                sign_in: false,
                 retry_at: None,
                 notes: vec![],
                 warnings: vec![],
@@ -1531,6 +1587,7 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("export to", galleries_screen, "library.export_to"),
         dialog_route!("address list", downloads_screen, "downloads.open_list"),
         dialog_route!("import site", downloads_screen, "sites.import"),
+        dialog_route!("sign-in help", downloads_sign_in_row, "downloads.sign_in_help"),
         dialog_route!("start over", settings_about, "app.start_over"),
         dialog_route!("open rebuild file", galleries_screen, "library.open_rebuild"),
         dialog_route!("empty trash", trash_screen, "trash.empty"),
@@ -1610,6 +1667,7 @@ fn routes_cover_every_screen() {
             Screen::Problem(_) => "crawl_closed: problem",
             Screen::Converting => "crawl_closed: converting",
             Screen::Galleries => "galleries",
+            Screen::Home => "home",
             Screen::Gallery(_) => "gallery",
             Screen::Starred => "starred",
             Screen::Overview => "overview",
@@ -1644,6 +1702,7 @@ fn routes_cover_every_screen() {
     .concat();
     let samples = [
         Screen::Galleries,
+        Screen::Home,
         Screen::Gallery(String::new()),
         Screen::Starred,
         Screen::Overview,
@@ -1704,6 +1763,7 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("export to", "library.export_to"),
         ("address list", "downloads.open_list"),
         ("import site", "sites.import"),
+        ("sign-in help", "downloads.sign_in_help"),
         ("start over", "app.start_over"),
         ("open rebuild file", "library.open_rebuild"),
         ("empty trash", "trash.empty"),
@@ -1779,8 +1839,42 @@ fn crawl_encrypted_library(cx: &mut TestAppContext) {
         route("trash", |w| w.go(Screen::Trash)),
         // passphrase first: Change passphrase…, Remove, and Show the recovery key… (its passphrase never typed)
         settings_route!("settings security", 4),
+        // Try the recovery key's dialog (M46 decision 9), from Security and from Galleries' banner (a keyed library
+        // with no record is asked at once): its field, Try with nothing typed and Close
+        Route {
+            name: "recovery check",
+            enter: recovery_check,
+            actions: false,
+            behind: Some(security),
+        },
+        Route {
+            name: "recovery check from galleries",
+            enter: recovery_check_banner,
+            actions: false,
+            behind: Some(galleries_screen),
+        },
     ];
     crawl_group(cx, "encrypted", Some(K1), &routes);
+}
+
+fn security(w: &mut World) {
+    settings_at(w, 4);
+}
+
+fn recovery_check(w: &mut World) {
+    security(w);
+    trail("click recovery-try");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, "recovery-try", cx));
+    frames(w.cx);
+}
+
+fn recovery_check_banner(w: &mut World) {
+    // asked again, whatever the galleries route's Dismiss or a passed try left
+    w.view.update(w.cx, |a, _| a.prefs.security.recovery_check = None);
+    galleries_screen(w);
+    trail("click recovery-banner-try");
+    w.cx.update(|window, cx| gpui_kit::test::TestWindowExt::click(window, "recovery-banner-try", cx));
+    frames(w.cx);
 }
 
 /// An empty plain library's Galleries (review 2026-12-07): its Go to Downloads, Import pictures… and Encrypt this

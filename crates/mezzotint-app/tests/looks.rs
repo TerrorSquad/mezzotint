@@ -88,7 +88,7 @@ fn painted(cx: &mut VisualTestContext) -> String {
 }
 
 /// Waits (the indexer is a real thread) until `done` holds, drawing meanwhile.
-fn until(cx: &mut VisualTestContext, what: &str, done: impl Fn(&mut VisualTestContext) -> bool) {
+pub(crate) fn until(cx: &mut VisualTestContext, what: &str, done: impl Fn(&mut VisualTestContext) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(30);
     while !done(cx) {
         assert!(Instant::now() < deadline, "timed out waiting: {what}");
@@ -116,7 +116,7 @@ fn done(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> usize {
     view.read_with(cx, |app, _| app.looks.as_ref().map_or(0, |h| h.shared.done()))
 }
 
-fn indexed(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> bool {
+pub(crate) fn indexed(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> bool {
     view.read_with(cx, |app, _| {
         app.looks
             .as_ref()
@@ -148,7 +148,7 @@ fn embed(delay: Duration) -> EmbedFn {
 }
 
 /// Pictures alternating red and blue, each with one pixel of its own colour in a corner, so no two share a file.
-fn red_and_blue(dir: &Path, key: Option<&str>, galleries: &[(&str, usize)]) -> PathBuf {
+pub(crate) fn red_and_blue(dir: &Path, key: Option<&str>, galleries: &[(&str, usize)]) -> PathBuf {
     library_painted(dir, key, galleries, &|i, own| {
         let rgb = if i % 2 == 0 { RED } else { BLUE };
         let mut p = image::RgbImage::from_pixel(8, 6, image::Rgb(rgb));
@@ -171,7 +171,7 @@ fn open<'a>(
     (view, cx)
 }
 
-fn turn_on(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, embed: Option<EmbedFn>) {
+pub(crate) fn turn_on(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, embed: Option<EmbedFn>) {
     view.update(cx, |app, cx| {
         app.looks_embed = embed;
         app.set_looks(true, cx);
@@ -179,12 +179,12 @@ fn turn_on(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, embed: Optio
     frames(cx);
 }
 
-fn screen(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Screen {
+pub(crate) fn screen(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Screen {
     view.read_with(cx, |app, _| app.screen.clone())
 }
 
 /// The results grid once it has listed: its header and (gallery, file) in order.
-fn results(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> (String, Vec<(String, String)>) {
+pub(crate) fn results(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> (String, Vec<(String, String)>) {
     until(cx, "the results screen", |cx| {
         matches!(screen(view, cx), Screen::Looks(_))
     });
@@ -462,7 +462,7 @@ fn like_this_from_viewer(cx: &mut TestAppContext) {
 }
 
 /// Every file under `dir`.
-fn files_under(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn files_under(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut todo = vec![dir.to_path_buf()];
     while let Some(d) = todo.pop() {

@@ -3,17 +3,21 @@
 //! harness, so this parser is the language's definition and `walk_dsl_parses` holds every script to it.
 //!
 //! - `open <fixture>`: start the window on a fixture (`plain`, `copies`: `plain` with a gallery of two near copies
-//!   from `tools/qa/fixtures/copies`, `fresh` with the welcome still up, `keyed`, `keyless`: the keyed library with
+//!   from `tools/qa/fixtures/copies`, `visited`: `plain` with a place left in alpha (Home's Continue), `fresh` with
+//!   the welcome still up, `keyed`, `keyless`: the keyed library with
 //!   its key nowhere, `none`);
 //!   first in every script.
 //! - `click <id>`, `right-click <id>`: a control by its registry id (`qa::socket`'s `where`), an observed element's id
 //!   (`gallery-card-0`), `menu:<row label>` or `label:<accessible name>` (these two may hold spaces).
 //! - `key <keys>`: xdotool key names, space-separated (`ctrl+k Return`); each is one key press.
 //! - `type <text>`: typed into the focused field: one entry, no clicks.
+//! - `clip <text>`: the clipboard set to the text (`$SITE` the fake site), as if copied in another program: no click,
+//!   no key (the harness writes the clipboard; `walk.py` uses `xclip`).
 //! - `wait <id>`: until the control is drawn (up to 10 s); `expect <id>` / `expect-not <id>`: it is / isn't, now.
 //! - `pick <folder>`: the desktop's folder picker, answered with `empty` (a new empty folder), `library` (another
 //!   library) `zed-theme` (a file: a Zed theme family written for the tests) or `rebuild-file` (a
-//!   rebuild file of one gallery on the fake site, sealed with `correct horse battery`): the harness answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
+//!   rebuild file of one gallery on the fake site, sealed with `correct horse battery`) or `cookies` (a cookies.txt
+//!   file of one throwaway cookie): the harness answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
 //!   under Xvfb, so a real walk ends there. One click: the picker's own button.
 //! - `shot <name>`, `note <text>`: a screenshot; what a newcomer is trying to do (the report's narration).
 //! - `stall <text>`: where a first-time user would stall here, written down by the script's author.
@@ -21,10 +25,10 @@
 //! Counting (decision 6): a `click` is one click, each key of a `key` one key; a `type` is one key (an entry).
 
 /// Fixtures `open` knows.
-pub const FIXTURES: &[&str] = &["plain", "copies", "fresh", "keyed", "keyless", "none"];
+pub const FIXTURES: &[&str] = &["plain", "copies", "visited", "fresh", "keyed", "keyless", "none"];
 
 /// Folders `pick` answers the desktop's picker with.
-pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file"];
+pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file", "cookies"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -33,6 +37,7 @@ pub enum Step {
     RightClick(String),
     Key(Vec<String>),
     Type(String),
+    Clip(String),
     Pick(String),
     Wait(String),
     Expect(String),
@@ -86,6 +91,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "shot" => Step::Shot(rest.into()),
             "key" => Step::Key(rest.split_whitespace().map(String::from).collect()),
             "type" => Step::Type(rest.into()),
+            "clip" => Step::Clip(rest.into()),
             "note" => Step::Note(rest.into()),
             "stall" => Step::Stall(rest.into()),
             _ => return bad("unknown step"),

@@ -1,0 +1,17 @@
+# A download needs a sign-in (M46 T3): paste a members-only gallery, wait for its row's Set up sign-in…, read the
+# card, import a cookies.txt. The fake site sends guests of /members/ to its /login page.
+open plain
+note A gallery wants me signed in. How do I give Mezzotint my browser's sign-in?
+click nav-downloads
+click label:Paste gallery addresses, one per line
+type $SITE/members/1
+click download-add
+wait label:Set up sign-in…
+shot sign-in-row
+click label:Set up sign-in…
+expect sign-in-help
+shot sign-in-help
+click sign-in-help-import
+pick cookies
+expect toast
+shot sign-in-imported

@@ -45,6 +45,9 @@ pub enum ItemStatus {
 #[serde(rename_all = "kebab-case")]
 pub enum FailReason {
     Blocked,
+    /// The site asked us to slow down: a page's 429 or 503 past its retries, or a picture's 429 (a picture's 503 is
+    /// `Server`). Its pace eases; a later try may get through.
+    SlowDown,
     /// A job's page that robots.txt keeps scrapers from (pictures say `Blocked`).
     Robots,
     Missing,
@@ -64,9 +67,10 @@ pub enum FailReason {
 
 impl FailReason {
     /// Every reason, in the order a tie between two is settled.
-    pub const ALL: [FailReason; 13] = [
+    pub const ALL: [FailReason; 14] = [
         FailReason::Missing,
         FailReason::Blocked,
+        FailReason::SlowDown,
         FailReason::Robots,
         FailReason::Timeout,
         FailReason::NotImage,
@@ -87,6 +91,7 @@ impl FailReason {
         match self {
             FailReason::Missing => "not found on the site",
             FailReason::Blocked => "refused by the site",
+            FailReason::SlowDown => "asked to slow down by the site",
             FailReason::Robots => "kept out by the site's robots.txt",
             FailReason::Timeout => "timed out",
             FailReason::NotImage if n == 1 => "not a picture",
@@ -286,6 +291,10 @@ pub struct Job {
     pub retries: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot_check: Option<String>,
+    /// The check `bot_check` names is one a sign-in gets past (a login wall, a refusal), not a captcha. Mezzotint's
+    /// own job file only; a file written before it reads false (ADR 0040).
+    #[serde(default, rename = "botSignIn", skip_serializing_if = "std::ops::Not::not")]
+    pub bot_sign_in: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate: Option<Estimate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -584,6 +593,8 @@ pub struct JobSummary {
     pub confirm: Option<Ask>,
     /// The address that showed a bot check: the job waits for you to get past it.
     pub bot_check: Option<String>,
+    /// That check is one a sign-in gets past (`Job::bot_sign_in`).
+    pub sign_in: bool,
     pub retry_at: Option<String>,
     pub notes: Vec<String>,
     pub warnings: Vec<String>,
@@ -600,6 +611,56 @@ pub fn retryable(s: &JobSummary) -> bool {
         JobStatus::Failed => s.bot_check.is_none(),
         JobStatus::Done => s.counts.failed + s.counts.waiting > 0,
         _ => false,
+    }
+}
+
+/// A download that failed before finding a picture, for no reason the network or the site gave: the gallery page
+/// showed none (a page built by JavaScript, a definition that reads nothing there).
+#[must_use]
+pub fn found_no_pictures(s: &JobSummary) -> bool {
+    s.status == JobStatus::Failed && s.bot_check.is_none() && s.reason.is_none() && s.counts.total == 0
+}
+
+/// Why a download failed, by cause: what the Downloads row says and offers (ADR 0040). Read from the summary's typed
+/// fields, never from its words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Failure {
+    /// A login wall or a refusal: a sign-in gets past it.
+    SignIn,
+    /// A captcha or bot check: a browser's cookies get past most.
+    Check,
+    /// The site asked us to slow down.
+    SlowDown,
+    /// The gallery page showed no pictures, or a site plugin failed reading it: the site may have changed.
+    SiteChanged,
+    /// The gallery is gone from the site.
+    Gone,
+    /// The site's robots.txt keeps programs out.
+    KeptOut,
+    /// A full disk or a missing library folder.
+    Library,
+    Other,
+}
+
+impl Failure {
+    /// The cause of a failed download; none for one that didn't fail.
+    #[must_use]
+    pub fn of(s: &JobSummary) -> Option<Failure> {
+        if s.status != JobStatus::Failed {
+            return None;
+        }
+        if s.bot_check.is_some() {
+            return Some(if s.sign_in { Failure::SignIn } else { Failure::Check });
+        }
+        Some(match s.reason {
+            Some(FailReason::SlowDown) => Failure::SlowDown,
+            Some(FailReason::Plugin | FailReason::PluginLimit) => Failure::SiteChanged,
+            _ if found_no_pictures(s) => Failure::SiteChanged,
+            Some(FailReason::Missing) => Failure::Gone,
+            Some(FailReason::Robots) => Failure::KeptOut,
+            Some(FailReason::DiskFull | FailReason::Folder) => Failure::Library,
+            _ => Failure::Other,
+        })
     }
 }
 
@@ -690,6 +751,7 @@ pub fn summarize(job: &Job) -> JobSummary {
         },
         // shown on screen: without its query values (a site may put a session in one)
         bot_check: job.bot_check.as_deref().map(crate::download::sites::def::redact),
+        sign_in: job.bot_sign_in,
         retry_at: job.retry_at.clone(),
         notes: job.notes.clone(),
         warnings: job.warnings.clone(),

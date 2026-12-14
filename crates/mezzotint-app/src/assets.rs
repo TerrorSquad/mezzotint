@@ -68,13 +68,15 @@ icon_assets!(
         File,
         Hourglass,
         SkipForward,
-        ScrollText
+        ScrollText,
+        House
     ]
 );
 
 /// Every icon path the app draws, so a test catches an icon added without its SVG. gpui-kit's own components ask
 /// for theirs too (the checkbox's tick, the key field's eye).
 pub const USED: &[&str] = &[
+    "icons/house.svg",
     "icons/clock.svg",
     "icons/file.svg",
     "icons/hourglass.svg",
@@ -109,6 +111,8 @@ pub const USED: &[&str] = &[
     "icons/monitor-off.svg",
     "icons/lock.svg",
     "icons/chevron-left.svg",
+    "icons/arrow-left.svg",
+    "icons/arrow-right.svg",
     "icons/pause.svg",
     "icons/timer.svg",
     "icons/repeat.svg",

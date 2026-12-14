@@ -1,0 +1,8 @@
+# Home (M46 T6): the sidebar's Home, then the first Continue card resumes the gallery in its viewer where it was left.
+open visited
+note I looked at a gallery last time. Where do I pick up where I left off?
+click nav-home
+shot home
+click home-card-continue-0
+wait viewer-stage
+shot continued

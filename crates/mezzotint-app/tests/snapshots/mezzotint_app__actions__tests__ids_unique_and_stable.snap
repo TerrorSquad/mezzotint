@@ -5,9 +5,12 @@ expression: "ids.join(\"\\n\")"
 app.quit
 app.quick_hide
 app.go_galleries
+app.go_home
 app.go_starred
 app.go_downloads
 app.settings
+app.go_back
+app.go_forward
 app.help
 app.keys
 app.back
@@ -175,6 +178,7 @@ editor.test
 editor.save
 editor.close
 downloads.open_list
+downloads.sign_in_help
 downloads.watch
 downloads.forget_folder
 address.open
@@ -192,6 +196,7 @@ viewer.strip_down
 viewer.strip_up
 gallery.continue
 library.surprise
+library.paste
 pictures.open
 selection.hide
 selection.unhide

@@ -85,6 +85,7 @@ fn sections_table() {
     assert_eq!(
         sections(&s),
         [
+            "nav.home",
             "nav.overview",
             "nav.downloads",
             "nav.sites",
@@ -114,6 +115,19 @@ fn sections_table() {
         ..SidebarPrefs::default()
     };
     assert_eq!(sections(&before), SECTIONS);
+    // a save from before Home was a row (M46): Home comes in first, under Galleries, and the rest keep their order
+    let no_home = SidebarPrefs {
+        order: strings(&["nav.trash", "nav.starred", "smart"]),
+        ..SidebarPrefs::default()
+    };
+    assert_eq!(customise::all_sections(&no_home)[0], "nav.home");
+    assert_eq!(
+        customise::all_sections(&no_home)
+            .iter()
+            .position(|id| *id == "nav.trash"),
+        Some(1),
+        "the saved order follows it"
+    );
     assert!(!SECTIONS.contains(&"searches") && before.shows("smart") && !before.is_collapsed("smart"));
     assert!(group_labels(&sections(&before)).is_some());
     // the width is kept inside its range when read
@@ -537,6 +551,7 @@ fn sidebar_flow(cx: &mut TestAppContext) {
     assert_eq!(
         view.read_with(cx, |a, _| sections(&a.prefs.sidebar)),
         [
+            "nav.home",
             "nav.starred",
             "nav.overview",
             "nav.duplicates",
@@ -551,8 +566,8 @@ fn sidebar_flow(cx: &mut TestAppContext) {
     );
     wait_saved(&data, cx, |p| {
         p["sidebar"]["hidden"] == json!(["nav.trash"])
-            && p["sidebar"]["order"][0] == json!("nav.starred")
-            && p["sidebar"]["order"][2] == json!("nav.duplicates")
+            && p["sidebar"]["order"][0] == json!("nav.home")
+            && p["sidebar"]["order"][3] == json!("nav.duplicates")
     });
 }
 
@@ -773,6 +788,7 @@ fn group_labels_follow_the_order() {
         Some(vec![
             None,
             None,
+            None,
             Some("Get"),
             None,
             None,
@@ -783,7 +799,7 @@ fn group_labels_follow_the_order() {
             None,
             None
         ]),
-        "Starred and Overview under Library, which is drawn over Galleries"
+        "Home, Starred and Overview under Library, which is drawn over Galleries"
     );
     // Trash above Duplicates and Starred hidden: still whole groups
     assert_eq!(

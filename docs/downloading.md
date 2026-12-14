@@ -23,11 +23,12 @@ a job with progress and Stop, Resume, Retry and Remove; jobs survive a restart a
 - **Sign-ins.** Settings › Sign-ins imports a cookies.txt your browser exports and files each cookie under its own
   site; **Forget** removes a site's. The cookies live in `<data>/mezzotint/cookies.json` (mode 0600, sealed in an
   encrypted library), go only to their own site, and their values are never shown, logged or written into a job.
-- **When something goes wrong.** A **Needs attention** strip on Downloads counts what needs you (a site asking for
-  a check, a download that found no pictures, failed pictures, a full disk) with the button that deals with it;
-  **Retry all** tries every failed download again, leaving the ones a site's check holds. **Log** shows each
-  download's requests and answers step by step (a row's **Show log** for one), and **Copy for a bug report** copies
-  them with every address replaced.
+- **When something goes wrong.** A **Needs attention** strip on Downloads counts what needs you (a sign-in, a bot
+  check, a site asking to slow down, a download that found no pictures, a gallery gone from the site, failed
+  pictures, a full disk) with a **Show** for each cause, and each failed row names its cause with the one button that
+  deals with it; **Retry all** tries every failed download again, leaving the ones a site's check holds. **Log**
+  shows each download's requests and answers step by step (a row's **Show log** for one), and **Copy for a bug
+  report** copies them with every address replaced.
 - **History.** Every address you downloaded, found galleries in or watched, with what came of it, kept after its
   gallery is gone and sealed in an encrypted library; **Download again** or **Find again** from its row, **Clear
   history…** to forget it.

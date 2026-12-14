@@ -11,7 +11,7 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, OpenSignIns, PatternChanged, Retiring, ShowJobLog};
+use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, PatternChanged, Retiring, ShowJobLog, TestOnSites};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
@@ -59,11 +59,11 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, PathPromptOptions, Render, RenderImage, Role,
-    ScrollEvent, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    TestSupportExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowOptions, anchored, canvas,
-    deferred, div, px, rems,
+    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, ExternalPaths, FocusHandle,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, NavigationDirection,
+    ParentElement as _, PathPromptOptions, Render, RenderImage, Role, ScrollEvent, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, TitlebarOptions, WeakEntity,
+    Window, WindowAppearance, WindowOptions, anchored, canvas, deferred, div, px, rems,
 };
 use mezzotint_core::download::Stop;
 use mezzotint_core::download::job::JobStatus;
@@ -150,6 +150,8 @@ pub enum Screen {
     },
     Problem(String),
     Galleries,
+    /// What to look at next: where you left off, what's new, what you starred, a surprise (M46, `home_view.rs`).
+    Home,
     Gallery(String),
     Starred,
     /// Library overview: where the library came from, and its numbers (`stats_screen.rs`).
@@ -192,12 +194,54 @@ pub enum Screen {
     SiteEditor(Option<PathBuf>),
 }
 
+/// The most screens **Go back** (and **Go forward**) remember: the oldest goes first.
+pub const TRAIL_MAX: usize = 50;
+
+/// One step of the back and forward trails: a screen, for a gallery the picture the keyboard was on, and where its
+/// **Back** went and which list's row was current (a gallery or search opened from a list keeps them when stepped
+/// back to from anywhere).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Visit {
+    pub screen: Screen,
+    pub picture: Option<(String, String)>,
+    pub back_to: Option<Screen>,
+    pub from_root: Option<Screen>,
+}
+
+/// Whether a move to or from `screen` goes on the trails: not the start screen, Key needed, a problem, a conversion,
+/// a mix playing or the definition editor (left only through its own Leave).
+#[must_use]
+pub fn on_trail(screen: &Screen) -> bool {
+    !matches!(
+        screen,
+        Screen::Start(_)
+            | Screen::KeyNeeded { .. }
+            | Screen::Problem(_)
+            | Screen::Converting
+            | Screen::Play(_)
+            | Screen::SiteEditor(_)
+    )
+}
+
+/// What an edit carries beside its undo entry's words: a longer toast for when it is first made (what a drop left
+/// out), and how a gallery it makes came, for the rules (a plugin's at its depth, or a drop's or paste's: an import).
+/// Carried with the edit, so an edit that fails or waits its turn keeps its own.
+#[derive(Debug, Default, Clone)]
+pub struct EditExtra {
+    pub toast: Option<String>,
+    pub made: Option<(mezzotint_core::rules::events::How, u8)>,
+}
+
+/// A new edit waiting its turn: its undo entry's words, the edit and what it carries.
+type NewEdit = (String, Edit, EditExtra);
+
 /// An edit back from the background: which way it ran, its words, what was asked, what happened, and how many
 /// galleries it left alone because a download is writing to them.
 struct EditDone {
     step: Step,
     label: String,
     edit: Edit,
+    extra: EditExtra,
     got: Result<Applied, LibraryError>,
     busy: usize,
 }
@@ -237,6 +281,13 @@ pub struct MezzotintApp {
     /// The list (Galleries, Starred, a collection or smart folder) that `back_to`'s trail began on: its sidebar row
     /// stays the current one under the screens opened from it (`here`).
     from_root: Option<Screen>,
+    /// **Go back**'s trail (M46 decision 6): the screens left, newest last, at most `TRAIL_MAX`; memory only, dropped
+    /// at a lock, a close, the panic key and a narrowing view.
+    trail_back: Vec<Visit>,
+    /// **Go forward**'s trail: what Go back stepped back from, newest last; a new move forgets it.
+    trail_fwd: Vec<Visit>,
+    /// Go back or Go forward is moving: `go` doesn't record that move as a new one.
+    stepping: bool,
     pub library: Option<Arc<OpenLibrary>>,
     pub prefs: Prefs,
     /// Quick-hide is on: the window shows only the cover.
@@ -361,10 +412,21 @@ pub struct MezzotintApp {
     /// The Downloads screen, made on the first frame after the engine starts.
     pub downloads_view: Option<Entity<DownloadsView>>,
     downloads_watch: Option<Subscription>,
+    /// The Downloads rows read for the sidebar that grows: Sites joins with the first (M46).
+    downloads_grow_watch: Option<Subscription>,
+    /// What grows the sidebar, asked off the UI thread (`probe_growth`): the one running, stopped only when the
+    /// library goes (a stopped hash of pictures keeps nothing, so a newer ask never stops it). None starts under the
+    /// cover, but one already running when the cover goes up keeps hashing under it (it shows nothing; what it finds
+    /// grows rows drawn once the cover lifts).
+    growth_probe: Option<Stop>,
+    /// A probe was asked while one ran or under the cover: it runs once more when that lands or the cover lifts.
+    probe_again: bool,
+    /// Probes that have landed (for the tests).
+    probes_landed: usize,
     /// A finished download's Open: its gallery's screen.
     open_gallery_watch: Option<Subscription>,
-    /// Needs attention's Open Sign-ins.
-    sign_ins_watch: Option<Subscription>,
+    /// A failed row's Test on Sites: the Sites screen, its Test box filled.
+    test_on_sites_watch: Option<Subscription>,
     /// The Find screen's asks: show it, Esc back to Downloads, Save to Settings.
     find_watch: Option<Subscription>,
     pattern_watch: Option<Subscription>,
@@ -422,7 +484,7 @@ pub struct MezzotintApp {
     pub toast: Option<Toast>,
     /// New edits, undos and redos asked for while one runs, run in turn after it: one edit at a time. An undo
     /// pressed during a long set-aside waits for it and then takes it back, rather than doing nothing.
-    queued: Vec<(Step, Option<(String, Edit)>)>,
+    queued: Vec<(Step, Option<NewEdit>)>,
     /// A Starred smart folder's text, for the Starred grid about to be made.
     pending_query: Option<String>,
     /// The Trash screen, made when it opens and let go when it closes.
@@ -438,6 +500,9 @@ pub struct MezzotintApp {
     /// Library overview's view, made when the screen opens and let go (its read stopped) when it closes.
     pub stats: Option<Entity<StatsView>>,
     stats_watch: Vec<Subscription>,
+    /// Home's view, made when the screen opens and let go (its covers leaving the atlas) when it closes.
+    pub home: Option<Entity<crate::home_view::HomeView>>,
+    home_watch: Vec<Subscription>,
     /// The open library's plugin host (ADR 0023), made when first needed and let go with the library.
     #[cfg(feature = "plugins")]
     pub plugin_host: Option<Arc<mezzotint_plugins::host::PluginHost>>,
@@ -502,8 +567,6 @@ pub struct MezzotintApp {
     pub rules_read: u64,
     /// The Rules screen while it shows, and its change watch.
     pub rules_view: Option<(Entity<crate::rules_screen::RulesView>, Subscription)>,
-    /// The depth of each plugin edit waiting that makes a gallery, in order (for `GalleryAdded { Plugin }`).
-    plugin_made: std::collections::VecDeque<u8>,
     /// The open library's tag groups, read as the collections are; none until read.
     pub tag_groups: Option<Vec<TagGroup>>,
     pub tag_groups_read: u64,
@@ -550,6 +613,13 @@ pub struct MezzotintApp {
     pub rebuild: Option<(Entity<crate::rebuild_view::RebuildDialog>, Subscription)>,
     /// Choose folder's **Rebuild from a file…**: the dialog opens once the new library is open and downloading.
     pub rebuild_after_open: bool,
+    /// **Try the recovery key…**'s dialog (M46 decision 9), and its watch.
+    pub recovery: Option<(Entity<crate::recovery_check::RecoveryDialog>, Subscription)>,
+    /// A finished Encrypt or Rotate is reopening the library: the recovery key check is due a week after it opens.
+    recovery_after_convert: bool,
+    /// The open library has a passphrase, for the recovery banner's words: read off the UI thread at open and each
+    /// time Galleries shows (Settings › Security may have set or removed one meanwhile).
+    recovery_passphrase: bool,
     /// The licence or the third-party list, in its dialog; where the keyboard was before it opened.
     pub about_text: Option<crate::about::Shown>,
     about_focus: FocusHandle,
@@ -557,6 +627,8 @@ pub struct MezzotintApp {
     pub about_scroll: gpui_kit::UniformListScrollHandle,
     /// Settings' **Clear what I've seen** is asking first.
     pub clear_seen_ask: bool,
+    /// **Set up sign-in…**'s card over Downloads, while it shows (memory only).
+    pub sign_in_help: Option<crate::sign_in_help::Card>,
     /// What had the keyboard when Clear what I've seen asked: it has it again after the answer.
     clear_seen_back: Option<FocusHandle>,
     /// Delete now… or Empty the Trash… is asking first (ADR 0029): what it would delete for good.
@@ -660,12 +732,14 @@ struct Copied {
     revealed: bool,
 }
 
-/// What an open hands back: the library, its prefs, the folder's lock and its imported themes.
+/// What an open hands back: the library, its prefs, the folder's lock, its imported themes and whether `prefs.json`
+/// was there (with no galleries, none makes a new library: its sidebar grows with use).
 type Opened = (
     Arc<OpenLibrary>,
     Prefs,
     Option<std::fs::File>,
     Vec<crate::themes::Imported>,
+    bool,
 );
 
 /// A panic or a screen lock that came for the open of `generation` before it (or its engine) landed: a keyed
@@ -720,10 +794,26 @@ pub fn fullscreen_seen(entered: bool, seen: bool, fullscreen: bool) -> (bool, bo
     }
 }
 
+/// The sidebar row that grows when `screen` is visited (M46): the rows a new library's sidebar doesn't start with.
+fn row_of_screen(screen: &Screen) -> Option<&'static str> {
+    Some(match screen {
+        Screen::Overview => "nav.overview",
+        Screen::Sites | Screen::SiteEditor(_) => "nav.sites",
+        Screen::Trash => "nav.trash",
+        Screen::Duplicates => "nav.duplicates",
+        Screen::Rules => "nav.rules",
+        #[cfg(feature = "plugins")]
+        Screen::Plugins => "nav.plugins",
+        _ => return None,
+    })
+}
+
 /// The screen to open on for `want` (`customise::start` with every place assumed there): None for Galleries, and for
 /// a collection or smart folder that is gone. Reads the lists from disk: off the UI thread.
 fn start_screen(lib: &OpenLibrary, want: StartScreen) -> Option<Screen> {
     match want {
+        // with no galleries Home has nothing to show: Galleries' empty state offers samples and Import
+        StartScreen::Home => lib.galleries().is_ok_and(|g| !g.is_empty()).then_some(Screen::Home),
         StartScreen::Starred => Some(Screen::Starred),
         StartScreen::Downloads => Some(Screen::Downloads),
         StartScreen::Collection { id } => lib
@@ -1249,8 +1339,12 @@ impl MezzotintApp {
             downloads: None,
             downloads_view: None,
             downloads_watch: None,
+            downloads_grow_watch: None,
+            growth_probe: None,
+            probe_again: false,
+            probes_landed: 0,
             open_gallery_watch: None,
-            sign_ins_watch: None,
+            test_on_sites_watch: None,
             find_watch: None,
             pattern_watch: None,
             downloads_problem: None,
@@ -1270,6 +1364,9 @@ impl MezzotintApp {
             settings_stale: false,
             settings_category: settings::Category::default(),
             back_to: None,
+            trail_back: Vec::new(),
+            trail_fwd: Vec::new(),
+            stepping: false,
             from_root: None,
             open_encrypt: Cell::new(false),
             system,
@@ -1300,6 +1397,8 @@ impl MezzotintApp {
             duplicates_watch: Vec::new(),
             stats: None,
             stats_watch: Vec::new(),
+            home: None,
+            home_watch: Vec::new(),
             #[cfg(feature = "plugins")]
             plugin_host: None,
             #[cfg(feature = "plugins")]
@@ -1331,7 +1430,6 @@ impl MezzotintApp {
             rule_list: None,
             rules_read: 0,
             rules_view: None,
-            plugin_made: std::collections::VecDeque::new(),
             tag_groups: None,
             tag_groups_read: 0,
             tag_group_naming: None,
@@ -1361,12 +1459,16 @@ impl MezzotintApp {
             rebuild_writes: crate::rebuild_view::Writes::default(),
             rebuild_watch: None,
             rebuild: None,
+            recovery: None,
+            recovery_after_convert: false,
+            recovery_passphrase: false,
             rebuild_after_open: false,
             about_text: None,
             about_focus: cx.focus_handle(),
             about_back: None,
             about_scroll: gpui_kit::UniformListScrollHandle::new(),
             clear_seen_ask: false,
+            sign_in_help: None,
             clear_seen_back: None,
             delete_now_ask: None,
             delete_now_back: None,
@@ -1503,10 +1605,11 @@ impl MezzotintApp {
         self.retire_grid(cx);
         self.retire_views(cx);
         self.downloads_watch = None;
+        self.downloads_grow_watch = None;
         self.open_gallery_watch = None;
         self.show_log_watch = None;
         self.log = None;
-        self.sign_ins_watch = None;
+        self.test_on_sites_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
@@ -1521,6 +1624,7 @@ impl MezzotintApp {
         self.restore_focus = None;
         self.colour_picker = None;
         self.clear_seen_ask = false;
+        self.sign_in_help = None;
         self.delete_now_ask = None;
         self.keep_bigger_ask = None;
         self.about_text = None;
@@ -1612,9 +1716,18 @@ impl MezzotintApp {
     fn open_with(&mut self, data_dir: PathBuf, typed: Option<Key>, cx: &mut Context<Self>) {
         // whatever opens next, the grid on screen and the downloads belong to the library before it
         self.retire_grid(cx);
+        self.retire_home(cx);
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.retire_duplicates(cx);
+        self.stop_growth_probe();
+        // Try the recovery key's dialog belongs to the library before it, and so does a finished conversion's ask for
+        // the check (a conversion's own open sets it again after this call: `conversion_finished`)
+        self.recovery = None;
+        self.recovery_after_convert = false;
+        self.recovery_passphrase = false;
+        // where the window has been was in the library before it
+        self.drop_trail();
         // let go first: reopening this same library takes the lock again
         self.library_lock = None;
         self.stop_purge();
@@ -1659,7 +1772,7 @@ impl MezzotintApp {
                     // processes' index opens safe meanwhile (an open writes the index only: its label and seen
                     // cache), and no library file is written before this
                     let lock = instance::lock_library(&dir)?;
-                    let prefs = Prefs::load(&lib);
+                    let (prefs, prefs_found) = Prefs::load_noting(&lib);
                     // a blurred gallery's first thumbnails are drawn in the library's style
                     crate::face_blur::set_style(prefs.face_blur.style());
                     // safe mode applies before anything lists; every open starts with hidden galleries hidden
@@ -1672,7 +1785,7 @@ impl MezzotintApp {
                         eprintln!("mezzotint: themes.json didn't open; Mezzotint's own theme is used");
                         Vec::new()
                     });
-                    Ok::<_, OpenFailed>((Arc::new(lib), prefs, lock, themes))
+                    Ok::<_, OpenFailed>((Arc::new(lib), prefs, lock, themes, prefs_found))
                 })
                 .await;
             let _ = this.update(cx, |app, cx| {
@@ -1691,7 +1804,7 @@ impl MezzotintApp {
         match opened {
             // the panic, or a screen lock with its setting on, came first: let it go before anything lists, as a
             // lock does (the instance lock with it)
-            Ok((lib, prefs, _, _))
+            Ok((lib, prefs, _, _, _))
                 if interrupted.is_some_and(|i| i.pause || prefs.auto_lock.on_screen_lock)
                     && lib.key_state() == KeyState::Ok =>
             {
@@ -1725,7 +1838,7 @@ impl MezzotintApp {
                     cx,
                 );
             }
-            Ok((lib, prefs, lock, themes)) => {
+            Ok((lib, prefs, lock, themes, prefs_found)) => {
                 if interrupted.is_some_and(|i| !i.pause && prefs.auto_lock.on_screen_lock) {
                     self.cover(cx);
                 }
@@ -1750,12 +1863,21 @@ impl MezzotintApp {
                 let first_run = prefs.last_version.is_none();
                 actions::rebind(&prefs.keys, cx);
                 self.prefs = prefs;
+                // the open a finished Encrypt or Rotate asked for: the new key is checked a week from now
+                let recheck = std::mem::take(&mut self.recovery_after_convert) && lib.key_state() == KeyState::Ok;
+                if recheck {
+                    self.prefs.security.recovery_check = Some(crate::recovery_check::after_conversion(undo::now_ms()));
+                }
                 cx.set_global(crate::themes::Installed(themes));
                 cx.set_global(self.prefs.toolbars.clone());
                 look::apply(self.prefs.appearance.clone(), self.system, cx);
                 self.key_message = None;
                 self.screen = Screen::Galleries;
                 self.library = Some(lib.clone());
+                self.read_recovery_passphrase(cx);
+                if recheck {
+                    self.save_prefs(cx);
+                }
                 self.start_rules(&lib, cx);
                 // a panic while it opened: Pause everything, as the panic sets it on an open library
                 if interrupted.is_some_and(|i| i.pause) {
@@ -1790,7 +1912,7 @@ impl MezzotintApp {
                     }
                 })
                 .detach();
-                self.sync(lib, cx);
+                self.sync(lib, !prefs_found, cx);
             }
             Err(OpenFailed::Library(LibraryError::Locked(state))) => {
                 // a typed key that doesn't open it is the typed key's fault, not the one Mezzotint found; a Delete this
@@ -1826,8 +1948,10 @@ impl MezzotintApp {
     /// An open or sync that failed: the old library is let go too, so the sidebar can't lead back to it.
     fn fail(&mut self, screen: Screen, cx: &mut App) {
         self.busy = false;
+        self.drop_trail();
         self.stop_purge();
         self.retire_trash(cx);
+        self.retire_home(cx);
         self.stats = None;
         self.stats_watch.clear();
         self.retire_transfers();
@@ -1835,18 +1959,20 @@ impl MezzotintApp {
         self.update_watch = None;
         self.rebuild_watch = None;
         self.rebuild_after_open = false;
+        self.recovery_after_convert = false;
+        self.recovery = None;
         self.open_first = None;
         self.open_encrypt.set(false);
         self.retire_grid(cx);
         self.retire_downloads(cx);
         self.stop_looks(cx);
         self.retire_duplicates(cx);
+        self.stop_growth_probe();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
         self.stop_rules(false);
         self.rules_carried = carried;
-        self.plugin_made.clear();
         self.library = None;
         self.library_lock = None;
         self.reveal_prompt = None;
@@ -1899,26 +2025,42 @@ impl MezzotintApp {
     /// and reads nothing until it ends.
     /// The start screen is chosen with it (a collection or smart folder is looked for on disk), so the window goes
     /// straight there when the sync ends, with no Galleries drawn first.
-    fn sync(&self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
+    /// `no_prefs`: the library had no `prefs.json`; with no galleries either it is a new one, which opens on Home
+    /// from now on and whose sidebar grows with use (M46): both saved once it is synced.
+    fn sync(&self, lib: Arc<OpenLibrary>, no_prefs: bool, cx: &mut Context<Self>) {
         let generation = self.generation;
         let want = customise::start(&self.prefs.start_screen, self.prefs.last_screen.as_ref(), |_| true);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let synced = cx
-                .background_spawn(async move { lib.sync().map(|_| start_screen(&lib, want)) })
+                .background_spawn(async move {
+                    lib.sync().map(|_| {
+                        // every gallery, hidden ones too: a library of hidden galleries isn't a new one (and one
+                        // that won't list isn't either)
+                        let new = no_prefs && lib.every_gallery().is_ok_and(|g| g.is_empty());
+                        let want = if new { StartScreen::Home } else { want };
+                        (start_screen(&lib, want), new)
+                    })
+                })
                 .await;
             let _ = this.update(cx, |app, cx| {
                 if app.generation != generation {
                     return;
                 }
                 match synced {
-                    Ok(start) => {
+                    Ok((start, new)) => {
                         app.busy = false;
+                        if new && app.library.is_some() {
+                            app.prefs.sidebar.grown = Some(Vec::new());
+                            app.prefs.start_screen = StartScreen::Home;
+                            app.save_prefs(cx);
+                        }
                         if let Some(lib) = app.library.clone() {
                             app.start_purge(&lib, cx);
                             app.start_downloads(lib, cx);
                             app.start_looks(cx);
                             app.run_face_pass(cx);
                             app.apply_start(start, cx);
+                            app.probe_growth(cx);
                             // a window's frame would start them too; with none (`--background`) they start here
                             app.watch_idle(cx);
                             app.watch_screen();
@@ -2105,14 +2247,17 @@ impl MezzotintApp {
     ) {
         let any = !made.is_empty();
         if any {
-            let label = format!(
-                "{verb} {}",
-                undo::describe(&Edit::TrashGalleries(made.to_vec())).trim_start_matches("Set aside ")
-            );
+            // "Import 2 galleries": read in "Undone: …" and "Couldn't …" as every label is
+            let n = made.len();
+            let label = format!("{verb} {n} {}", if n == 1 { "gallery" } else { "galleries" });
             self.undo.record(label, undo);
         }
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(true, cx));
+        }
+        self.refresh_home(cx);
+        if any {
+            self.probe_growth(cx);
         }
         self.show_toast(text, any, cx);
     }
@@ -2406,10 +2551,12 @@ impl MezzotintApp {
         let Some(run) = self.plugin_run.take() else { return };
         match got {
             Ok(Some(edit)) => {
-                if undo::leaves(&edit).iter().any(|e| matches!(e, Edit::Imported { .. })) {
-                    self.plugin_made.push_back(run.depth);
-                }
-                self.apply_edit_as(run.label, edit, cx);
+                let made = undo::leaves(&edit)
+                    .iter()
+                    .any(|e| matches!(e, Edit::Imported { .. }))
+                    .then_some((mezzotint_core::rules::events::How::Plugin, run.depth));
+                let extra = EditExtra { toast: None, made };
+                self.apply_edit_with(run.label, edit, extra, cx);
             }
             Ok(None) => {
                 let text = done.unwrap_or_else(|| format!("{}: nothing to change", run.label));
@@ -2705,6 +2852,55 @@ impl MezzotintApp {
         self.trash.clone()
     }
 
+    /// Lets Home go; its covers leave the atlas on the next frame.
+    fn retire_home(&mut self, cx: &mut App) {
+        self.home_watch.clear();
+        if let Some(home) = self.home.take() {
+            let thumbs = home.read(cx).thumbs.clone();
+            self.retired.extend(thumbs.update(cx, |t, _| t.take_images()));
+        }
+    }
+
+    /// Home while it shows, made once the library is synced; let go off its screen.
+    fn home_screen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<crate::home_view::HomeView>> {
+        use crate::home_view::{ContinueGallery, HomeView, OpenGallery as HomeOpen, ShowAll};
+        if self.screen != Screen::Home {
+            self.retire_home(cx);
+            return None;
+        }
+        if self.home.is_none()
+            && !self.busy
+            && let Some(lib) = self.library.clone()
+        {
+            let (places, blur) = (self.places.clone(), self.prefs.blur);
+            let view = cx.new(|cx| HomeView::new(lib, places, blur, window, cx));
+            self.home_watch = vec![
+                cx.subscribe(&view, |app, _, HomeOpen(name), cx| {
+                    app.go(Screen::Gallery(name.clone()), cx);
+                }),
+                cx.subscribe(&view, |app, _, ContinueGallery(name), cx| {
+                    app.continue_gallery(name, cx);
+                }),
+                cx.subscribe_in(&view, window, |app, _, ShowAll(query), window, cx| {
+                    app.search_galleries(query, window, cx);
+                }),
+            ];
+            self.home = Some(view);
+        }
+        self.home.clone()
+    }
+
+    /// Home builds its shelves again (an edit, what was seen written, a download, a narrower or wider view).
+    fn refresh_home(&self, cx: &mut App) {
+        if let Some(home) = &self.home {
+            home.update(cx, crate::home_view::HomeView::refresh);
+        }
+    }
+
     /// Starts the download engine on the open library, off the UI thread (it reads its jobs and settings). An engine
     /// that comes back for a library no longer open is shut down at once.
     fn start_downloads(&mut self, lib: Arc<OpenLibrary>, cx: &mut Context<Self>) {
@@ -2771,8 +2967,9 @@ impl MezzotintApp {
     /// stop and saves them as queued).
     fn retire_downloads(&mut self, cx: &mut App) {
         self.downloads_watch = None;
+        self.downloads_grow_watch = None;
         self.open_gallery_watch = None;
-        self.sign_ins_watch = None;
+        self.test_on_sites_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
@@ -2832,11 +3029,20 @@ impl MezzotintApp {
                     app.save_prefs(cx);
                 }
             }));
+            // the first row on Downloads grows Sites into a sidebar that grows
+            self.downloads_grow_watch = Some(cx.observe(&view, |app, view, cx| {
+                if !view.read(cx).rows.is_empty() {
+                    app.grow("nav.sites", cx);
+                }
+            }));
             // a download that ended may have added a gallery or pictures: the grid lists again
             self.downloads_watch = Some(cx.subscribe(&view, |app, view, JobEnded, cx| {
                 if let Some(grid) = &app.galleries {
                     grid.update(cx, |g, cx| g.refresh(false, cx));
                 }
+                app.refresh_home(cx);
+                // and the sidebar that grows looks for a gallery and a near-copy pair
+                app.probe_growth(cx);
                 // and the Find screen says the gallery is in the library now
                 view.update(cx, DownloadsView::refresh_known);
             }));
@@ -2846,9 +3052,19 @@ impl MezzotintApp {
             self.show_log_watch = Some(cx.subscribe(&view, |app, _, ShowJobLog { id, title }, cx| {
                 app.show_log(Some((id.clone(), title.clone())), cx);
             }));
-            self.sign_ins_watch = Some(cx.subscribe(&view, |app, _, OpenSignIns, cx| {
-                app.open_settings(settings::Category::SignIns, cx);
-            }));
+            self.test_on_sites_watch =
+                Some(
+                    cx.subscribe_in(&view, window, |app, view, TestOnSites(address), window, cx| {
+                        app.go(Screen::Sites, cx);
+                        if matches!(app.screen, Screen::Sites) {
+                            let sites = view.read(cx).sites.clone();
+                            sites.update(cx, |s, cx| {
+                                s.show(cx);
+                                s.prefill_test(address, window, cx);
+                            });
+                        }
+                    }),
+                );
             let find = view.read(cx).find_screen.clone();
             self.find_watch = Some(
                 cx.subscribe_in(&find, window, |app, _, e: &FindEvent, window, cx| match e {
@@ -3477,6 +3693,12 @@ impl MezzotintApp {
                 cx.subscribe_in(&grid, window, |app, _, ColourAsk(names), window, cx| {
                     app.open_colour_picker(names.clone(), window, cx);
                 }),
+                // the first gallery grows Overview into a sidebar that grows
+                cx.observe(&grid, |app, grid, cx| {
+                    if !grid.read(cx).list.is_empty() {
+                        app.grow("nav.overview", cx);
+                    }
+                }),
             ];
             self.galleries = Some(grid);
             self.load_collections(cx);
@@ -3785,6 +4007,139 @@ impl MezzotintApp {
         cx.notify();
     }
 
+    /// Whether a drop on the main area or a paste on a grid may bring anything in now: a library open and shown, not
+    /// under the cover, locked, opening, converting, behind a dialog or in the viewer (M46 decision 5). Not on a screen
+    /// that isn't the library's: Start (Switch library…), a problem, Key needed, Converting or the definition editor.
+    #[must_use]
+    pub fn takes_drops(&self) -> bool {
+        let library_screen = !matches!(
+            self.screen,
+            Screen::Start(_)
+                | Screen::Problem(_)
+                | Screen::KeyNeeded { .. }
+                | Screen::Converting
+                | Screen::SiteEditor(_)
+        );
+        self.library.is_some()
+            && !self.hidden
+            && !self.locked
+            && !self.busy
+            && !self.starting_over
+            && library_screen
+            && self.viewer.is_none()
+            && !self.dialog_open()
+    }
+
+    /// Files or folders dropped on the main area (M46 decision 5). Folders open the Import screen planned from them
+    /// (Import still waits for its own click); picture files are read into memory off the UI thread and land as one
+    /// edit: into the gallery on screen, else a new gallery named after their folder. Refused silently when
+    /// `takes_drops` says no. No temporary file, and no path recorded or shown.
+    pub fn dropped(&mut self, paths: &ExternalPaths, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.takes_drops() {
+            return;
+        }
+        let paths = paths.paths().to_vec();
+        let generation = self.generation;
+        let on = match &self.screen {
+            Screen::Gallery(g) => Some(g.clone()),
+            _ => None,
+        };
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let (dirs, read, title) = cx
+                .background_spawn(async move {
+                    let (dirs, files) = crate::bring_in::split(&paths);
+                    let read = (!files.is_empty()).then(|| crate::bring_in::read_pictures(&files));
+                    (dirs, read, crate::bring_in::title_for(&files))
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                // a lock, another library, the cover or the viewer meanwhile: nothing comes in
+                if app.generation != generation || !app.takes_drops() {
+                    return;
+                }
+                // folders take the screen to Import, so loose pictures beside them make their own gallery
+                let on = if dirs.is_empty() { on } else { None };
+                let importing = app.import.as_ref().is_some_and(|v| v.read(cx).progress.is_some());
+                if !dirs.is_empty() && importing {
+                    // the running import's rows stay: the folders wait for it to end
+                    app.show_toast(crate::bring_in::IMPORT_RUNNING.into(), false, cx);
+                } else if !dirs.is_empty() {
+                    app.go(Screen::Import, cx);
+                    if let Some(view) = app.import_screen(cx) {
+                        view.update(cx, |v, cx| v.plan_many(dirs, cx));
+                    }
+                }
+                match read {
+                    None => {}
+                    Some(Err(crate::bring_in::TooMany)) => {
+                        app.show_toast(crate::bring_in::TOO_MANY.into(), false, cx);
+                    }
+                    Some(Ok((pictures, left_out))) if pictures.is_empty() => {
+                        app.show_toast(crate::bring_in::left_out_text(left_out), false, cx);
+                    }
+                    Some(Ok((pictures, left_out))) => {
+                        let came = crate::bring_in::Came::Dropped;
+                        app.bring_in(came, on.as_deref(), &title, pictures, left_out, cx);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// `library.paste` on a grid (M46 decision 5): a copied picture comes in as one dropped file would (into the
+    /// gallery on screen, else a new "Pasted picture" gallery); otherwise the addresses in the clipboard's text go to
+    /// the arrivals panel, where they wait for Download as any arrival does. Nothing usable says so.
+    pub fn paste_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.takes_drops() {
+            return;
+        }
+        let item = cx.read_from_clipboard();
+        let entries = item.as_ref().map_or(&[][..], gpui_kit::ClipboardItem::entries);
+        let picture = entries.iter().find_map(|e| match e {
+            gpui_kit::ClipboardEntry::Image(img) => crate::bring_in::pasted_picture(&img.bytes),
+            _ => None,
+        });
+        if let Some(picture) = picture {
+            let on = match &self.screen {
+                Screen::Gallery(g) => Some(g.clone()),
+                _ => None,
+            };
+            let came = crate::bring_in::Came::Pasted;
+            return self.bring_in(came, on.as_deref(), crate::bring_in::PASTED_TITLE, vec![picture], 0, cx);
+        }
+        // one address alone comes in too: a grid has no box for it to stay in, as the Downloads box keeps it
+        let text = item.and_then(|i| i.text());
+        if text.as_ref().is_some_and(|t| t.len() > crate::send::MAX_TEXT) {
+            return self.show_toast(crate::bring_in::TOO_MUCH_TEXT.into(), false, cx);
+        }
+        match text.map(|t| crate::send::parse_text(&t)) {
+            Some(a) if !a.addresses.is_empty() => self.receive(a, window, cx),
+            _ => self.show_toast(crate::bring_in::NOTHING_TO_PASTE.into(), false, cx),
+        }
+    }
+
+    /// Dropped or pasted pictures as one edit through `apply_edit`, its toast saying what came in and what was left
+    /// out. A new gallery reaches the rules as an import's does.
+    fn bring_in(
+        &mut self,
+        came: crate::bring_in::Came,
+        on: Option<&str>,
+        title: &str,
+        pictures: Vec<mezzotint_core::edits::PictureBytes>,
+        left_out: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let n = pictures.len();
+        // the undo entry keeps the short words; the toast says what was left out too
+        let label = crate::bring_in::done_label(came, on.is_some(), n);
+        let toast = crate::bring_in::done_text(came, on.is_some(), n, left_out, self.prefs.safe_mode);
+        let edit = crate::bring_in::edit_for(on, title, pictures);
+        let made = matches!(edit, Edit::Imported { .. }).then_some((mezzotint_core::rules::events::How::Import, 0));
+        let toast = (toast != label).then_some(toast);
+        self.apply_edit_with(label, edit, EditExtra { toast, made }, cx);
+    }
+
     /// Hands the inbox to the arrivals panel when it can be shown. Only addresses the panel didn't already list take
     /// over the screen; the same link sent again just updates the panel. When downloading didn't start, the
     /// addresses wait and the Downloads screen says why, taking over the screen once for each new one.
@@ -3855,6 +4210,17 @@ impl MezzotintApp {
             self.site_editor = None;
             self.editor_seed = None;
         }
+        // a real move between navigable screens goes on Go back's trail, and forgets Go forward's (a tour's moves
+        // are its own: it ends where it began)
+        if !self.stepping && self.tour.is_none() && self.screen != screen && on_trail(&self.screen) && on_trail(&screen)
+        {
+            let here = self.visit_here(cx);
+            self.trail_back.push(here);
+            if self.trail_back.len() > TRAIL_MAX {
+                self.trail_back.remove(0);
+            }
+            self.trail_fwd.clear();
+        }
         // only a real move takes the keyboard back: an arrival's go(Downloads) while the owner types in the
         // addresses box must leave the box focused
         self.refocus |= self.screen != screen || self.viewer.is_some();
@@ -3863,6 +4229,7 @@ impl MezzotintApp {
         if self.screen != screen {
             self.cheat_sheet = false;
             self.tours_card = false;
+            self.sign_in_help = None;
         }
         self.retire_viewer(cx);
         // a look now, rather than at the next slow poll
@@ -3878,6 +4245,16 @@ impl MezzotintApp {
         }
         self.note_parent(&screen);
         self.screen = screen;
+        // the recovery banner names the passphrase only while the library has one (Settings may have changed it)
+        if self.screen == Screen::Galleries {
+            self.read_recovery_passphrase(cx);
+        }
+        // a screen visited by any route (its row, the palette, a key, a link) grows its row; a tour's steps don't
+        if self.tour.is_none()
+            && let Some(row) = row_of_screen(&self.screen)
+        {
+            self.grow(row, cx);
+        }
         // remembered only for "The last screen I used": otherwise a trail of screens on disk for nothing
         if self.library.is_some()
             && self.prefs.start_screen == StartScreen::Last
@@ -3899,7 +4276,7 @@ impl MezzotintApp {
         let list = |s: &Screen| {
             matches!(
                 s,
-                Screen::Galleries | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
+                Screen::Galleries | Screen::Home | Screen::Starred | Screen::Collection(_) | Screen::SmartFolder(_)
             )
         };
         let child = |s: &Screen| matches!(s, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_));
@@ -3967,6 +4344,7 @@ impl MezzotintApp {
             Screen::Downloads => "Downloads",
             Screen::Sites => "Sites",
             Screen::Galleries => "Galleries",
+            Screen::Home => "Home",
             Screen::Starred => "Starred",
             Screen::Collection(_) => "the collection",
             Screen::SmartFolder(_) => "the smart folder",
@@ -3988,6 +4366,105 @@ impl MezzotintApp {
     pub fn go_to_picture(&mut self, id: (String, String), cx: &mut Context<Self>) {
         self.go(Screen::Gallery(id.0.clone()), cx);
         self.go_to = Some(id);
+    }
+
+    /// The screen on show as a step of the trails: a gallery keeps the picture its grid's keyboard is on.
+    fn visit_here(&self, cx: &App) -> Visit {
+        let picture = match &self.screen {
+            Screen::Gallery(name) => self
+                .pictures
+                .as_ref()
+                .and_then(|g| g.read(cx).cursor.clone())
+                .filter(|(g, _)| g == name),
+            _ => None,
+        };
+        Visit {
+            screen: self.screen.clone(),
+            picture,
+            back_to: self.back_to.clone(),
+            from_root: self.from_root.clone(),
+        }
+    }
+
+    /// How many screens **Go back** and **Go forward** would step through now.
+    #[must_use]
+    pub fn trail_lens(&self) -> (usize, usize) {
+        (self.trail_back.len(), self.trail_fwd.len())
+    }
+
+    /// Forgets both trails: a lock, a close, the panic key and a narrowing view (memory only, and a step back may
+    /// name a gallery now out of sight).
+    fn drop_trail(&mut self) {
+        self.trail_back.clear();
+        self.trail_fwd.clear();
+    }
+
+    /// Forgets the look searches' results on both trails (Search by look turned off: they are stale).
+    pub(crate) fn drop_look_visits(&mut self) {
+        for trail in [&mut self.trail_back, &mut self.trail_fwd] {
+            trail.retain(|v| !matches!(v.screen, Screen::Looks(_)));
+        }
+    }
+
+    /// **Go back** (`back`) or **Go forward**: in the viewer Go back closes it first (zoomed or not); else the
+    /// last screen of one trail shows (a gallery with the keyboard on its picture again) and the screen left goes on
+    /// the other. A gallery since gone says it isn't available, as any stale route to it does.
+    pub fn step_trail(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        // a tour moves the window itself and returns to its own place when it ends
+        if self.tour.is_some() {
+            return;
+        }
+        if back && self.viewer_shown() {
+            if let Some(viewer) = self.viewer.clone() {
+                let index = viewer.read(cx).index;
+                self.viewer_event(&viewer, &ViewerEvent::Close(index), window, cx);
+                self.refocus = true;
+            }
+            return;
+        }
+        let from = if back {
+            &mut self.trail_back
+        } else {
+            &mut self.trail_fwd
+        };
+        // a step to the screen already on show (reached by a move the trail doesn't hold) is no step
+        let Some(visit) = std::iter::from_fn(|| from.pop()).find(|v| v.screen != self.screen) else {
+            return;
+        };
+        let here = on_trail(&self.screen).then(|| self.visit_here(cx));
+        self.stepping = true;
+        self.go(visit.screen.clone(), cx);
+        self.stepping = false;
+        if self.screen != visit.screen {
+            // the definition editor asked to keep its unsaved text: nothing moved, the step stays
+            let from = if back {
+                &mut self.trail_back
+            } else {
+                &mut self.trail_fwd
+            };
+            from.push(visit);
+            return;
+        }
+        if let Some(here) = here {
+            let to = if back {
+                &mut self.trail_fwd
+            } else {
+                &mut self.trail_back
+            };
+            to.push(here);
+            if to.len() > TRAIL_MAX {
+                to.remove(0);
+            }
+        }
+        // a gallery or search keeps where its Back went and its list's row, whatever screen the step came from
+        if matches!(visit.screen, Screen::Gallery(_) | Screen::Search(_) | Screen::Looks(_)) {
+            self.back_to = visit.back_to;
+            self.from_root = visit.from_root;
+        }
+        if let Some(picture) = visit.picture {
+            // the gallery's grid is made anew on the next frame, opening with the keyboard on it (`go_to`)
+            self.go_to = Some(picture);
+        }
     }
 
     /// The cheat-sheet or the Tours card is up: one is open and no viewer is (the viewer keeps its own dark list of
@@ -4014,10 +4491,12 @@ impl MezzotintApp {
             || self.smart_dialog.is_some()
             || self.colour_picker.is_some()
             || self.clear_seen_ask
+            || self.sign_in_help.is_some()
             || self.delete_now_ask.is_some()
             || self.keep_bigger_ask.is_some()
             || self.start_over.is_some()
             || self.rebuild.is_some()
+            || self.recovery.is_some()
             || self.about_text.is_some()
             || self.reveal_prompt.is_some()
             || self.collection_picker.is_some()
@@ -4349,12 +4828,16 @@ impl MezzotintApp {
         let waiting = self
             .queued
             .iter()
-            .any(|(_, e)| matches!(e, Some((_, Edit::Collections(_)))));
+            .any(|(_, e)| matches!(e, Some((_, Edit::Collections(_), _))));
         if regrouped && !waiting {
             self.load_collections(cx);
         }
         // an undo of a smart folder or tag group change: the list as the file has it now, unless another waits
-        let queued = |f: fn(&Edit) -> bool| self.queued.iter().any(|(_, e)| e.as_ref().is_some_and(|(_, e)| f(e)));
+        let queued = |f: fn(&Edit) -> bool| {
+            self.queued
+                .iter()
+                .any(|(_, e)| e.as_ref().is_some_and(|(_, e, _)| f(e)))
+        };
         let smart = |e: &Edit| matches!(e, Edit::SmartFolders(_));
         let groups = |e: &Edit| matches!(e, Edit::TagGroups(_));
         let rules = |e: &Edit| matches!(e, Edit::Rules(_));
@@ -5035,7 +5518,9 @@ impl MezzotintApp {
         self.privacy_open = false;
         cx.set_global(crate::tour_view::TourDrawn::default());
         if back && self.library.is_some() {
+            self.stepping = true;
             self.go(t.start, cx);
+            self.stepping = false;
             if let Some(focus) = t.back {
                 self.refocus = false;
                 self.restore_focus = Some(focus);
@@ -5055,16 +5540,21 @@ impl MezzotintApp {
 
     /// `apply_edit` with the toast's and the undo entry's words given ("Made a smart folder").
     pub fn apply_edit_as(&mut self, label: String, edit: Edit, cx: &mut Context<Self>) {
+        self.apply_edit_with(label, edit, EditExtra::default(), cx);
+    }
+
+    /// `apply_edit_as` with what the edit carries beside its words (`EditExtra`).
+    pub fn apply_edit_with(&mut self, label: String, edit: Edit, extra: EditExtra, cx: &mut Context<Self>) {
         if self.screen == Screen::Converting {
             return;
         }
         let (undo, redo) = self.undo.depths();
         crate::diary::edit("edit", undo, redo);
         if self.undo.busy {
-            self.queued.push((Step::New, Some((label, edit))));
+            self.queued.push((Step::New, Some((label, edit, extra))));
             return;
         }
-        self.run_edit(Step::New, label, edit, cx);
+        self.run_edit(Step::New, label, edit, extra, cx);
     }
 
     /// Takes back the last edit (`edit.undo`); while one runs, after it.
@@ -5088,7 +5578,7 @@ impl MezzotintApp {
         if self.undo.busy {
             self.queued.push((Step::Undo, None));
         } else if let Some(e) = self.undo.take_undo() {
-            self.run_edit(Step::Undo, e.label, e.edit, cx);
+            self.run_edit(Step::Undo, e.label, e.edit, EditExtra::default(), cx);
         }
     }
 
@@ -5102,11 +5592,11 @@ impl MezzotintApp {
         if self.undo.busy {
             self.queued.push((Step::Redo, None));
         } else if let Some(e) = self.undo.take_redo() {
-            self.run_edit(Step::Redo, e.label, e.edit, cx);
+            self.run_edit(Step::Redo, e.label, e.edit, EditExtra::default(), cx);
         }
     }
 
-    fn run_edit(&mut self, step: Step, label: String, edit: Edit, cx: &mut Context<Self>) {
+    fn run_edit(&mut self, step: Step, label: String, edit: Edit, extra: EditExtra, cx: &mut Context<Self>) {
         let Some(lib) = self.library.clone() else { return };
         self.undo.busy = true;
         let generation = self.generation;
@@ -5160,6 +5650,7 @@ impl MezzotintApp {
                 step,
                 label,
                 edit,
+                extra,
                 got,
                 busy,
             };
@@ -5181,7 +5672,7 @@ impl MezzotintApp {
         // the next waiting one, if any: each runs only once the one before has finished
         while !self.undo.busy && !self.queued.is_empty() {
             match self.queued.remove(0) {
-                (Step::New, Some((label, edit))) => self.apply_edit_as(label, edit, cx),
+                (Step::New, Some((label, edit, extra))) => self.apply_edit_with(label, edit, extra, cx),
                 (Step::Undo, _) => self.undo_last(cx),
                 (Step::Redo, _) => self.redo_last(cx),
                 (Step::New, None) => {}
@@ -5196,34 +5687,44 @@ impl MezzotintApp {
         let leaves = undo::leaves(&edit);
         if leaves.iter().any(|e| matches!(e, Edit::SmartFolders(_))) {
             self.queued
-                .retain(|(_, e)| !matches!(e, Some((_, Edit::SmartFolders(_)))));
+                .retain(|(_, e)| !matches!(e, Some((_, Edit::SmartFolders(_), _))));
             self.load_smart_folders(cx);
         }
         if leaves.iter().any(|e| matches!(e, Edit::TagGroups(_))) {
-            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::TagGroups(_)))));
+            self.queued
+                .retain(|(_, e)| !matches!(e, Some((_, Edit::TagGroups(_), _))));
             self.load_tag_groups(cx);
         }
         if leaves.iter().any(|e| matches!(e, Edit::Rules(_))) {
-            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::Rules(_)))));
+            self.queued.retain(|(_, e)| !matches!(e, Some((_, Edit::Rules(_), _))));
             self.load_rules(cx);
         }
-        if step == Step::New && leaves.iter().any(|e| matches!(e, Edit::Imported { .. })) {
-            self.plugin_made.pop_front();
-        }
-        match step {
-            Step::New => {}
-            Step::Undo => self.undo.redone(label.clone(), edit),
-            Step::Redo => self.undo.undone(label.clone(), edit),
-        }
-        let mut what = if label == SAVED_AS_SMART {
+        let what = if label == SAVED_AS_SMART {
             "save the search".to_string()
         } else {
-            label
+            undo::as_failed(&label)
         };
-        if let Some(first) = what.get(..1) {
-            what.replace_range(..1, &first.to_lowercase());
+        match step {
+            Step::New => {}
+            Step::Undo => self.undo.redone(label, edit),
+            Step::Redo => self.undo.undone(label, edit),
         }
         self.show_toast(format!("Couldn't {what}: {}", edit_problem(e)), false, cx);
+    }
+
+    /// Galleries an edit made (a plugin's, a drop's or a paste's): the rules hear of them, and the sidebar that grows
+    /// looks for what they bring, as after an import.
+    fn made_galleries(
+        &mut self,
+        made: &[String],
+        how: mezzotint_core::rules::events::How,
+        depth: u8,
+        cx: &mut Context<Self>,
+    ) {
+        self.publish_made_galleries(made, how, depth);
+        if !made.is_empty() {
+            self.probe_growth(cx);
+        }
     }
 
     fn edit_finished(&mut self, done: EditDone, cx: &mut Context<Self>) {
@@ -5231,6 +5732,7 @@ impl MezzotintApp {
             step,
             label,
             edit,
+            extra,
             got,
             busy,
         } = done;
@@ -5244,7 +5746,12 @@ impl MezzotintApp {
         let leaves = undo::leaves(&edit);
         // what a toast offers Undo for: a set-aside, and the organising edits (tags, notes, covers)
         let set_aside = leaves.iter().any(|e| offers_undo(e)) && !applied.undo.is_empty();
-        let mut text = undo::outcome(step, &label, &edit, &applied, busy);
+        // a new edit's toast may say more than its undo entry (what a drop left out); an undo or redo says the entry
+        let words = match (&extra.toast, step) {
+            (Some(toast), Step::New) => toast.as_str(),
+            _ => label.as_str(),
+        };
+        let mut text = undo::outcome(step, words, &edit, &applied, busy);
         if applied.done == 0 && busy > 0 {
             // left alone only because a download is writing: the entry stays, to try again once it has finished
             match step {
@@ -5266,9 +5773,11 @@ impl MezzotintApp {
             // the gallery on screen went to the Trash (or merged into another)
             self.go(Screen::Galleries, cx);
         }
-        if step == Step::New && leaves.iter().any(|e| matches!(e, Edit::Imported { .. })) {
-            // a plugin made galleries: the rules hear of them (their undo trashes them, so it names them)
-            let depth = self.plugin_made.pop_front().unwrap_or(0);
+        if step == Step::New
+            && let Some((how, depth)) = extra.made
+        {
+            // a plugin, a drop or a paste made galleries: the rules hear of them (their undo trashes them, so it
+            // names them)
             let made: Vec<String> = undo::leaves(&applied.undo)
                 .into_iter()
                 .filter_map(|e| match e {
@@ -5277,7 +5786,15 @@ impl MezzotintApp {
                 })
                 .flatten()
                 .collect();
-            self.publish_plugin_galleries(&made, depth);
+            self.made_galleries(&made, how, depth, cx);
+        }
+        // something put in the Trash grows its row into a sidebar that grows
+        if applied.done > 0
+            && leaves
+                .iter()
+                .any(|e| matches!(e, Edit::SetAside(_) | Edit::TrashGalleries(_)))
+        {
+            self.grow("nav.trash", cx);
         }
         let applied_undo = applied.undo.clone();
         if !applied.undo.is_empty() {
@@ -5307,6 +5824,7 @@ impl MezzotintApp {
         if let Some(grid) = &self.galleries {
             grid.update(cx, |g, cx| g.refresh(sync, cx));
         }
+        self.refresh_home(cx);
         // a smart folder's change touches no picture: those grids stay as they are (a Save there keeps its place)
         if !leaves.iter().all(|e| matches!(e, Edit::SmartFolders(_))) {
             if let Some(grid) = &self.pictures {
@@ -5436,6 +5954,8 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
+        // New since you last looked and Recently added follow what was seen
+        self.refresh_home(cx);
     }
 
     /// **Colour label…**: the picker over `galleries`, with the keyboard on it.
@@ -5486,12 +6006,14 @@ impl MezzotintApp {
         let (lib, generation) = (lib.clone(), self.generation);
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let read = cx.background_spawn(async move { lib.places() }).await;
-            let _ = this.update(cx, |app, _| {
+            let _ = this.update(cx, |app, cx| {
                 if app.generation == generation
                     && app.library.is_some()
                     && let Ok(read) = read
                 {
                     app.places.load(read);
+                    // Continue, if Home was built before the places were read
+                    app.refresh_home(cx);
                 }
             });
         })
@@ -5828,6 +6350,97 @@ impl MezzotintApp {
         .detach();
     }
 
+    /// Reads whether the open library has a passphrase (a plain file, off the UI thread) for the recovery banner.
+    fn read_recovery_passphrase(&mut self, cx: &mut Context<Self>) {
+        let Some(own) = self
+            .library
+            .as_ref()
+            .filter(|_| self.encrypted())
+            .map(|l| l.paths().own_dir.clone())
+        else {
+            return;
+        };
+        let generation = self.generation;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let has = cx
+                .background_spawn(async move { mezzotint_core::passphrase::has_passphrase(&own) })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation == generation && app.recovery_passphrase != has {
+                    app.recovery_passphrase = has;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Whether Galleries shows the recovery key check's banner (M46 decision 9): an encrypted library open and
+    /// uncovered, and the check due.
+    #[must_use]
+    pub fn recovery_banner_shown(&self) -> bool {
+        self.screen == Screen::Galleries
+            && !self.busy
+            && !self.hidden
+            && crate::recovery_check::due(
+                self.prefs.security.recovery_check.as_ref(),
+                self.encrypted(),
+                undo::now_ms(),
+            )
+    }
+
+    /// **Try the recovery key…** (the Galleries banner, Settings › Security): the dialog, only for an encrypted
+    /// library open and unlocked, never under the cover.
+    pub fn open_recovery_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::recovery_check::{RecoveryDialog, RecoveryEvent};
+        if self.hidden || self.recovery.is_some() || !self.encrypted() {
+            return;
+        }
+        let Some(dir) = self.library.as_ref().map(|l| l.paths().data_dir.clone()) else {
+            return;
+        };
+        let dialog = cx.new(|cx| RecoveryDialog::new(dir, window, cx));
+        let focus = dialog.read(cx).field.clone();
+        focus.update(cx, |s, cx| s.focus(window, cx));
+        let watch = cx.subscribe_in(&dialog, window, |app, dialog, e: &RecoveryEvent, window, cx| {
+            match e {
+                RecoveryEvent::Close => {
+                    if let Some(back) = dialog.read(cx).back.clone() {
+                        back.focus(window, cx);
+                    } else {
+                        app.refocus = true;
+                    }
+                    app.recovery = None;
+                }
+                RecoveryEvent::Passed => app.recovery_check_passed(cx),
+            }
+            cx.notify();
+        });
+        self.recovery = Some((dialog, watch));
+        cx.notify();
+    }
+
+    /// A try passed: noted, and the banner goes for good (until the next Encrypt or Rotate).
+    fn recovery_check_passed(&mut self, cx: &mut Context<Self>) {
+        if !self.encrypted() {
+            return;
+        }
+        let check = self.prefs.security.recovery_check;
+        self.prefs.security.recovery_check = Some(crate::recovery_check::passed(check, undo::now_ms()));
+        self.save_prefs(cx);
+    }
+
+    /// The banner's **Dismiss**: asked again in 30 days.
+    pub fn dismiss_recovery_check(&mut self, cx: &mut Context<Self>) {
+        if !self.encrypted() {
+            return;
+        }
+        let check = self.prefs.security.recovery_check;
+        self.prefs.security.recovery_check = Some(crate::recovery_check::dismissed(check, undo::now_ms()));
+        self.save_prefs(cx);
+        cx.notify();
+    }
+
     /// `library.open_rebuild` (the ☰ menu, the palette) and Choose folder's **Rebuild from a file…** once the new
     /// library opens: the dialog, only with a library open and unlocked, never under the cover or converting.
     pub fn open_rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -5928,6 +6541,8 @@ impl MezzotintApp {
         };
         self.seen.drop_pending();
         self.places.forget();
+        // Continue goes at once (the writer holds no place now); the rest follows once the files are cleared
+        self.refresh_home(cx);
         let retiring = self.retiring.clone();
         let generation = self.generation;
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -5943,6 +6558,8 @@ impl MezzotintApp {
                 if app.generation != generation {
                     return;
                 }
+                // New since you last looked fills again
+                app.refresh_home(cx);
                 let text = match done {
                     Ok(()) => "Cleared what you've seen".to_string(),
                     Err(e) => format!("Couldn't clear what you've seen: {}", edit_problem(&e)),
@@ -6006,6 +6623,79 @@ impl MezzotintApp {
             });
         })
         .detach();
+    }
+
+    /// **Set up sign-in…** (`downloads.sign_in_help`): the card over Downloads. Only on Downloads with the engine up
+    /// and nothing covering the window; it names no site.
+    pub fn open_sign_in_help(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.locked || self.downloads.is_none() || self.screen != Screen::Downloads {
+            return;
+        }
+        if self.sign_in_help.is_none() {
+            self.sign_in_help = Some(crate::sign_in_help::Card {
+                back: window.focused(cx),
+                ..Default::default()
+            });
+            self.colour_focus.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The card's Close, Esc or a press outside: the keyboard goes back to where it was.
+    pub fn close_sign_in_help(&mut self, cx: &mut Context<Self>) {
+        let Some(card) = self.sign_in_help.take() else { return };
+        match card.back {
+            Some(back) => self.restore_focus = Some(back),
+            None => self.refocus = true,
+        }
+        cx.notify();
+    }
+
+    /// The card's **Import cookies.txt…**: Settings' picker and import; the card closes on a file that came in (a
+    /// toast says what), and says a refused file's plain words on itself.
+    pub fn import_from_help(&mut self, cx: &mut Context<Self>) {
+        if self.downloads.is_none() {
+            return;
+        }
+        let Some(card) = self.sign_in_help.as_mut() else { return };
+        if card.busy {
+            return;
+        }
+        card.busy = true;
+        card.message = None;
+        let generation = self.generation;
+        let task = crate::sign_ins_view::pick_and_import(generation, cx);
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let got = task.await;
+            let _ = this.update(cx, |app, cx| {
+                if app.generation != generation {
+                    return;
+                }
+                match got {
+                    Some(Ok(got)) => {
+                        app.close_sign_in_help(cx);
+                        app.show_toast(crate::sign_ins_view::imported_text(&got), false, cx);
+                    }
+                    other => {
+                        if let Some(card) = app.sign_in_help.as_mut() {
+                            card.busy = false;
+                            if let Some(Err(e)) = other {
+                                card.message = Some(e.into());
+                            }
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn sign_in_help_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        self.sign_in_help
+            .as_ref()
+            .map(|card| crate::sign_in_help::dialog(&self.colour_focus, card, cx))
     }
 
     fn delete_now_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
@@ -6296,6 +6986,8 @@ impl MezzotintApp {
             if crate::out_of_sight::leaves_on_narrowing(&self.screen) {
                 self.go(Screen::Galleries, cx);
             }
+            // a step back or forward may name a gallery now out of sight
+            self.drop_trail();
             // what was opened under the wider view may name a gallery now out of sight: it goes (an export stops)
             self.regroup = None;
             self.upscale.drop_work();
@@ -6339,6 +7031,7 @@ impl MezzotintApp {
             let lib = lib.clone();
             stats.update(cx, |s, cx| s.read(lib, cx));
         }
+        self.refresh_home(cx);
         // its pairs are memory only: found again when it next shows
         self.retire_duplicates(cx);
         if let Some(view) = &self.downloads_view {
@@ -6513,6 +7206,10 @@ impl MezzotintApp {
             self.retry_plugin_pictures(cx);
             // the face pass carries on where it stopped
             self.run_face_pass(cx);
+            // and the sidebar's look asked for under the cover runs now
+            if std::mem::take(&mut self.probe_again) {
+                self.probe_growth(cx);
+            }
         }
         // the tray's counts go with the cover at once, not at its next tick
         self.refresh_tray(cx);
@@ -6520,6 +7217,8 @@ impl MezzotintApp {
             // quick-hide drops what was seen since the last write, as a lock does, and the places set
             self.seen.drop_pending();
             self.places.drop_pending();
+            // Home showed the places just dropped: it goes, built again when the cover comes down
+            self.retire_home(cx);
             // a Play all or Continue still waiting for its grid doesn't open under the cover
             self.open_first = None;
             self.continue_at = None;
@@ -6528,6 +7227,7 @@ impl MezzotintApp {
             self.collage.drop_work();
             self.colour_picker = None;
             self.clear_seen_ask = false;
+            self.sign_in_help = None;
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
             self.delete_now_ask = None;
             self.keep_bigger_ask = None;
@@ -6539,6 +7239,8 @@ impl MezzotintApp {
             self.start_over = None;
             // the rebuild dialog too: nothing downloaded, the typed passphrase gone with its field
             self.rebuild = None;
+            // and Try the recovery key's, whatever was typed gone with its field
+            self.recovery = None;
             self.about_text = None;
             // a toast names what was just done: it goes with the cover, never waiting behind it to show again
             self.toast = None;
@@ -6648,6 +7350,12 @@ impl MezzotintApp {
                 cx.notify();
             });
         }
+        if let Some(view) = &self.home {
+            view.update(cx, |v, cx| {
+                v.reveal.blur = blur;
+                cx.notify();
+            });
+        }
         self.save_prefs(cx);
         cx.notify();
     }
@@ -6741,6 +7449,106 @@ impl MezzotintApp {
         }
     }
 
+    /// A row grows into a sidebar that grows (`SidebarPrefs::grow`, M46): saved only when that changed anything, and
+    /// never for a sidebar that doesn't grow.
+    pub fn grow(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.library.is_some() && self.prefs.sidebar.grow(id) {
+            self.save_prefs(cx);
+            cx.notify();
+        }
+    }
+
+    /// What the open library already holds that grows a row not grown yet: a gallery (Overview), something in the
+    /// Trash, a rule, an installed plugin, a near-copy pair (Duplicates). Asked off the UI thread at open and after an
+    /// import or a download ends, and only while one of them hasn't grown.
+    /// One at a time: asked while one runs (or under the cover) it runs once more after (`probe_again`), so a stream
+    /// of downloads never restarts the hashing.
+    pub fn probe_growth(&mut self, cx: &mut Context<Self>) {
+        let side = &self.prefs.sidebar;
+        if side.grown.is_none() {
+            return;
+        }
+        if self.hidden || self.growth_probe.is_some() {
+            self.probe_again = true;
+            return;
+        }
+        let want = |id: &str| !side.is_grown(id);
+        let rows = [
+            "nav.overview",
+            "nav.trash",
+            "nav.rules",
+            "nav.plugins",
+            "nav.duplicates",
+        ];
+        let wanted: Vec<&'static str> = rows
+            .into_iter()
+            .filter(|id| cfg!(feature = "plugins") || *id != "nav.plugins")
+            .filter(|id| want(id))
+            .collect();
+        let Some(lib) = self.library.clone().filter(|_| !wanted.is_empty()) else {
+            return;
+        };
+        let stop = Stop::new();
+        self.growth_probe = Some(stop.clone());
+        let generation = self.generation;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let found = cx
+                .background_spawn(async move {
+                    wanted
+                        .into_iter()
+                        .filter(|id| match *id {
+                            "nav.overview" => lib.galleries().is_ok_and(|g| !g.is_empty()),
+                            "nav.trash" => lib
+                                .trash()
+                                .is_ok_and(|t| !t.galleries.is_empty() || !t.pictures.is_empty()),
+                            "nav.rules" => lib.rules().is_ok_and(|r| !r.is_empty()),
+                            #[cfg(feature = "plugins")]
+                            "nav.plugins" => {
+                                mezzotint_plugins::grants::Installed::read(&lib).is_ok_and(|i| !i.plugins.is_empty())
+                            }
+                            // the near index hashes every picture not hashed yet first (kept for the next ask);
+                            // only the pairing stops at one. A lock or close stops the hashing
+                            "nav.duplicates" => lib
+                                .duplicate_pairs_capped(1, &stop)
+                                .is_ok_and(|p| p.is_some_and(|(pairs, _)| !pairs.is_empty())),
+                            _ => false,
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                // a probe of a library let go lands nowhere (the next open's own may be running)
+                if app.generation != generation {
+                    return;
+                }
+                app.growth_probe = None;
+                app.probes_landed += 1;
+                for id in found {
+                    app.grow(id, cx);
+                }
+                if std::mem::take(&mut app.probe_again) {
+                    app.probe_growth(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The running probe stops (the library goes): it holds the library while it hashes.
+    fn stop_growth_probe(&mut self) {
+        self.probe_again = false;
+        if let Some(stop) = self.growth_probe.take() {
+            stop.stop(mezzotint_core::download::StopWhy::Stop);
+        }
+    }
+
+    /// The sidebar probe's state, for the tests: (one running, one more asked, how many have landed).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn growth_probing(&self) -> (bool, bool, usize) {
+        (self.growth_probe.is_some(), self.probe_again, self.probes_landed)
+    }
+
     /// Settings › Sidebar (and a fold or a resize): the sidebar as it is now, drawn at once and saved.
     pub fn set_sidebar(&mut self, sidebar: SidebarPrefs, cx: &mut Context<Self>) {
         let sidebar = sidebar.clamped();
@@ -6811,6 +7619,7 @@ impl MezzotintApp {
     fn start_of(screen: &Screen) -> Option<StartScreen> {
         match screen {
             Screen::Galleries => Some(StartScreen::Galleries),
+            Screen::Home => Some(StartScreen::Home),
             Screen::Starred => Some(StartScreen::Starred),
             Screen::Downloads => Some(StartScreen::Downloads),
             Screen::Collection(id) => Some(StartScreen::Collection { id: id.clone() }),
@@ -6826,7 +7635,10 @@ impl MezzotintApp {
             && self.screen == Screen::Galleries
             && self.viewer.is_none()
         {
+            // the open's own landing, not a move the owner made: nothing goes on the trails
+            self.stepping = true;
             self.go(screen, cx);
+            self.stepping = false;
         }
     }
 
@@ -7079,6 +7891,9 @@ impl MezzotintApp {
         self.places.forget();
         self.surprised.clear();
         self.continue_at = None;
+        self.drop_trail();
+        // a finished conversion's ask for the recovery key check belongs to the open it asked of
+        self.recovery_after_convert = false;
         // a picture of the library let go leaves the clipboard (if it is still ours), and one on its way never lands
         self.copying = None;
         self.stop_face_pass();
@@ -7093,6 +7908,7 @@ impl MezzotintApp {
         }
         self.colour_picker = None;
         self.clear_seen_ask = false;
+        self.sign_in_help = None;
         self.delete_now_ask = None;
         self.keep_bigger_ask = None;
         self.start_over = None;
@@ -7120,12 +7936,12 @@ impl MezzotintApp {
         // the Downloads and Find views, and the engine (shut down off the UI thread, running jobs saved as queued)
         self.retire_downloads(cx);
         self.stop_looks(cx);
+        self.stop_growth_probe();
         self.retire_plugins(cx);
         // the bus and what waits on it go (a conversion carries them: `begin_conversion`)
         let carried = std::mem::take(&mut self.rules_carried);
         self.stop_rules(false);
         self.rules_carried = carried;
-        self.plugin_made.clear();
         self.library = None;
         // the keys and toolbars go back to the defaults until a library's own are read again
         actions::rebind(&actions::Overrides::new(), cx);
@@ -7154,9 +7970,11 @@ impl MezzotintApp {
         self.regroup = None;
         self.start_over = None;
         self.rebuild = None;
+        self.recovery = None;
         self.collection_picker = None;
         self.retire_duplicates(cx);
         self.retire_trash(cx);
+        self.retire_home(cx);
         self.stats = None;
         self.stats_watch.clear();
         self.rules_view = None;
@@ -7209,6 +8027,14 @@ impl MezzotintApp {
         cx.notify();
     }
 
+    /// A finished Encrypt or Rotate: the library opens with the new key, and the recovery key check is due a week
+    /// after (M46 decision 9).
+    pub(crate) fn conversion_finished(&mut self, key: Key, notice: Option<SharedString>, cx: &mut Context<Self>) {
+        self.conversion_ended(Some(key), notice, cx);
+        // after the call: nothing in it lands before its open does
+        self.recovery_after_convert = true;
+    }
+
     /// The conversion ended (finished, or never began): the Converting screen and its instance lock go, then the
     /// library opens with `key` (the new one, or the old one again), with `notice` on top.
     pub(crate) fn conversion_ended(&mut self, key: Option<Key>, notice: Option<SharedString>, cx: &mut Context<Self>) {
@@ -7240,6 +8066,8 @@ impl MezzotintApp {
     /// clipboard's wait for the cover to be drawn, the minimise) use the window open now, if any.
     pub fn panic(&mut self, cx: &mut Context<Self>) {
         self.interrupt(true);
+        // where the window has been is memory only, and goes with the rest
+        self.drop_trail();
         let encrypted = self.encrypted();
         let window = self.window;
         for step in panic::steps(encrypted) {
@@ -7603,12 +8431,32 @@ impl MezzotintApp {
         });
         let mut footer = self.sidebar_footer(window, cx);
         let mut downloads = Some(downloads);
-        let shown = customise::sections(&self.prefs.sidebar);
+        // a row not grown yet that a Show me ring or the tour's step stands on is drawn for that span, saving nothing
+        let held = [
+            self.ring.map(|r| r.id),
+            self.tour.as_ref().and_then(|t| t.steps.get(t.at)).map(|s| s.anchor),
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(customise::row_of_anchor)
+        .collect::<Vec<_>>();
+        let side = &self.prefs.sidebar;
+        let shown: Vec<&'static str> = customise::all_sections(side)
+            .into_iter()
+            .filter(|id| side.shows(id) || (held.contains(id) && !side.hidden.iter().any(|h| h == id)))
+            .collect();
         // the group labels, unless the owner's order mixes the groups (then none: see `group_labels`)
         let labels = customise::group_labels(&shown);
         let mut items: Vec<gpui_kit::AnyElement> = Vec::new();
         for (i, id) in shown.into_iter().enumerate() {
             let row = match id {
+                "nav.home" => Some(
+                    crate::showme::anchor(
+                        "nav-home",
+                        entry("nav-home", "app.go_home", "Home", Screen::Home, window, cx),
+                    )
+                    .into_any_element(),
+                ),
                 "nav.starred" => Some(
                     entry("nav-starred", "app.go_starred", "Starred", Screen::Starred, window, cx).into_any_element(),
                 ),
@@ -7966,7 +8814,7 @@ impl MezzotintApp {
     fn on_actions(&self, root: Stateful<gpui_kit::Div>, cx: &mut Context<Self>) -> Stateful<gpui_kit::Div> {
         let root = root
             .track_focus(&self.focus)
-            .key_context("Mezzotint")
+            .key_context(actions::ROOT)
             // the guide is on the site, opened in the browser (ADR 0036)
             .on_action(Self::held(cx, |app, _: &Help, _, cx| {
                 crate::site::open(app, "index", cx);
@@ -8060,10 +8908,37 @@ impl MezzotintApp {
                     app.release_notes(cx);
                 }))
             })
+            // Go back and Go forward (M46 decision 6): the keys in the root's context, so a text field keeps its own
+            .on_action(Self::held(cx, |app, _: &actions::GoBack, window, cx| {
+                app.step_trail(true, window, cx);
+            }))
+            .on_action(Self::held(cx, |app, _: &actions::GoForward, window, cx| {
+                app.step_trail(false, window, cx);
+            }))
+            // the mouse's side buttons do the same outside the viewer (whose stage keeps them for its pictures)
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|app, _: &MouseDownEvent, window, cx| {
+                    if !app.viewer_shown() {
+                        window.dispatch_action(Box::new(actions::GoBack), cx);
+                    }
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|app, _: &MouseDownEvent, window, cx| {
+                    if !app.viewer_shown() {
+                        window.dispatch_action(Box::new(actions::GoForward), cx);
+                    }
+                }),
+            )
             .on_action(Self::held(cx, |app, _: &GoGalleries, _, cx| {
                 app.go(Screen::Galleries, cx);
             }))
             .on_action(Self::held(cx, |app, _: &GoStarred, _, cx| app.go(Screen::Starred, cx)))
+            .on_action(Self::held(cx, |app, _: &actions::GoHome, _, cx| {
+                app.go(Screen::Home, cx);
+            }))
             .on_action(Self::held(cx, |app, _: &GoDownloads, _, cx| {
                 app.go(Screen::Downloads, cx);
             }))
@@ -8117,6 +8992,27 @@ impl MezzotintApp {
             .on_action(Self::held(cx, |app, _: &ImportFolder, _, cx| {
                 app.go(Screen::Import, cx);
             }))
+            // Paste on a grid (its key is the grids' context, so a text field's own Paste comes first); not over the
+            // viewer, whose screen is a grid's
+            .when(
+                self.library.is_some()
+                    && self.viewer.is_none()
+                    && matches!(
+                        self.screen,
+                        Screen::Galleries
+                            | Screen::Collection(_)
+                            | Screen::SmartFolder(_)
+                            | Screen::Gallery(_)
+                            | Screen::Starred
+                            | Screen::Search(_)
+                            | Screen::Looks(_)
+                    ),
+                |r| {
+                    r.on_action(Self::held(cx, |app, _: &actions::PasteIn, window, cx| {
+                        app.paste_in(window, cx);
+                    }))
+                },
+            )
             .on_action(Self::held(cx, |app, _: &OpenSettings, _, cx| {
                 app.go(Screen::Settings, cx);
             }))
@@ -8271,6 +9167,9 @@ impl MezzotintApp {
                 let can_retry = view.read(cx).can_retry();
                 r.on_action(Self::held(cx, move |_, _: &actions::OpenAddressList, _, cx| {
                     view.update(cx, DownloadsView::open_list);
+                }))
+                .on_action(Self::held(cx, |app, _: &actions::SignInHelp, window, cx| {
+                    app.open_sign_in_help(window, cx);
                 }))
                 .on_action(Self::held(cx, move |_, a: &actions::WatchGallery, _, cx| {
                     let url = a.url.clone();
@@ -9007,6 +9906,11 @@ impl MezzotintApp {
         notices.extend(self.notice.clone().map(|text| screens::notice(text, cx)));
         notices.extend(self.verify_banner(cx));
         notices.extend(self.update_banner(cx));
+        let passphrase = self.recovery_passphrase;
+        notices.extend(
+            self.recovery_banner_shown()
+                .then(|| crate::recovery_check::banner(passphrase, cx)),
+        );
         notices.extend(self.searching_row(cx));
         notices.extend(crate::upscale_view::banner(self, cx));
         notices.extend(crate::faces_view::banner(self, cx));
@@ -9016,6 +9920,18 @@ impl MezzotintApp {
         // stays put as it comes and goes: M31 decision 1, the owner's note)
         let toast = self.toast_slot(cx).map(Self::toast_at_foot);
         let pill = crate::upscale_view::viewer_pill(self, cx);
+        // files dragged from another program (M46 decision 5): ringed while over the main area, brought in on the
+        // drop. The ring is its own layer over the column, so it moves nothing; the drop is the column's, under
+        // every control's own (the search box's search by picture stops it there)
+        let takes = self.takes_drops();
+        let ring = takes.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .border_2()
+                .border_color(gpui_kit::transparent_black())
+                .drag_over::<ExternalPaths>(|s, _, _, cx| s.border_color(cx.theme().ring))
+        });
         // min_w_0: the column takes the width left by the sidebar, never its content's, so a toolbar too wide for it
         // shrinks instead of pushing its buttons out of the window; and the screen takes the height the notices
         // leave (min_h_0), so a short window still scrolls its list into view rather than out of the window
@@ -9025,10 +9941,14 @@ impl MezzotintApp {
             .flex_col()
             .flex_1()
             .min_w_0()
+            .when(takes, |d| {
+                d.on_drop(cx.listener(|app, paths: &ExternalPaths, window, cx| app.dropped(paths, window, cx)))
+            })
             .children(notices)
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
             .children(pill)
             .children(toast)
+            .children(ring)
     }
 
     /// The toast floating at the foot of what it is drawn over, centred.
@@ -9192,6 +10112,8 @@ impl MezzotintApp {
             (self.reveal_prompt.is_some(), "reveal-prompt"),
             (self.start_over.is_some(), "start-over"),
             (self.rebuild.is_some(), "rebuild"),
+            (self.recovery.is_some(), "recovery-check"),
+            (self.sign_in_help.is_some(), "sign-in-help"),
             (self.delete_now_ask.is_some(), "delete-now"),
             (self.keep_bigger_ask.is_some(), "keep-bigger"),
         ];
@@ -9297,6 +10219,7 @@ impl MezzotintApp {
         let history = self.history_screen(window, cx);
         let log = self.log_screen(window, cx);
         let trash = self.trash_screen(cx);
+        let home = self.home_screen(window, cx);
         self.stats_screen(window, cx);
         let rules = self.rules_screen(cx);
         let duplicates = self.duplicates_screen(window, cx);
@@ -9410,6 +10333,7 @@ impl MezzotintApp {
             },
             Screen::Settings => settings::render(self, window, cx),
             Screen::Trash => trash.map_or_else(screens::opening, IntoElement::into_any_element),
+            Screen::Home => home.map_or_else(screens::opening, IntoElement::into_any_element),
             Screen::Overview => self
                 .stats
                 .clone()
@@ -9456,10 +10380,17 @@ impl MezzotintApp {
             .chain(self.smart_dialog.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))
+            .chain(self.sign_in_help_overlay(cx))
             .chain(self.delete_now_overlay(cx))
             .chain(self.keep_bigger_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))
             .chain(self.rebuild.as_ref().map(|(d, _)| d.clone().into_any_element()))
+            .chain(
+                self.recovery
+                    .as_ref()
+                    .filter(|_| !self.hidden && self.library.is_some())
+                    .map(|(d, _)| d.clone().into_any_element()),
+            )
             .chain(
                 self.about_text
                     .map(|t| crate::about::dialog(t, &self.about_focus, &self.about_scroll, cx)),
@@ -9542,6 +10473,7 @@ fn sites_page(view: &Entity<DownloadsView>, cx: &mut App) -> gpui_kit::AnyElemen
 /// and holds this list to it. Not the ☰ (`app-menu`): folded, it sits in the toolbar, where the ring finds it.
 pub const SIDEBAR_ANCHORS: &[&str] = &[
     "nav-galleries",
+    "nav-home",
     "nav-sites",
     "nav-import",
     "nav-trash",

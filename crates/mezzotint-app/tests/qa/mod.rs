@@ -50,6 +50,7 @@ fn needs(screen: &Screen) -> Needs {
         Screen::Looks(_) => Needs::LookResults,
         Screen::Collection(_) | Screen::SmartFolder(_) => Needs::Made,
         Screen::Galleries
+        | Screen::Home
         | Screen::Gallery(_)
         | Screen::Starred
         | Screen::Overview

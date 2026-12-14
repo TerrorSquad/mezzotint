@@ -238,6 +238,15 @@ fn every_action_dispatches(cx: &mut TestAppContext) {
         if id == "app.back" {
             assert!(run("app.keys", cx));
         }
+        // Go back needs a screen left behind, Go forward one stepped back from
+        if id == "app.go_back" || id == "app.go_forward" {
+            view.update(cx, |a, cx| a.go(Screen::Trash, cx));
+            view.update(cx, |a, cx| a.go(Screen::Galleries, cx));
+            frames(cx);
+        }
+        if id == "app.go_forward" {
+            assert!(run("app.go_back", cx));
+        }
         // Hide again is there only while hidden galleries are revealed
         if id == "library.hide_again" {
             view.update(cx, |a, cx| a.set_reveal(true, cx));

@@ -117,7 +117,9 @@ fn section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<Si
 }
 
 fn open_section(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Entity<SitesSection> {
-    click(cx, "nav-sites");
+    // the row's action (a new empty library's sidebar grows Sites only with a download's row, M46)
+    cx.update(|window, cx| assert!(mezzotint_app::actions::run("app.go_sites", window, cx)));
+    frame(cx);
     section(view, cx)
 }
 
@@ -192,6 +194,26 @@ fn new_tested(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, f: &Fixtu
     assert_eq!(pages(&f.site), 0, "typing asked for nothing");
     click(cx, "editor-test");
     e
+}
+
+/// Cmd/Ctrl+[ in the definition editor is still its outdent: only Go back's binding is taken from fields.
+#[gpui_kit::test]
+fn bracket_key_still_outdents_in_the_editor(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (view, cx) = open(cx, &f);
+    open_section(&view, cx);
+    click(cx, "sites-new");
+    let e = editor(&view, cx);
+    type_text(cx, &e, "a = 1\n    b = 2");
+    let before = e.read_with(cx, |e, cx| e.text.read(cx).value().to_string());
+    cx.simulate_keystrokes("secondary-[");
+    settle(cx);
+    let after = e.read_with(cx, |e, cx| e.text.read(cx).value().to_string());
+    assert_eq!(screen(&view, cx), Screen::SiteEditor(None), "no step");
+    assert!(
+        after.starts_with("a = 1\n") && after.len() < before.len() && after.ends_with("b = 2"),
+        "{before:?} -> {after:?}"
+    );
 }
 
 #[gpui_kit::test]

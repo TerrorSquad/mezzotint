@@ -18,9 +18,29 @@ finished** takes the done and failed ones off the list (their galleries stay). D
 
 When pictures don't arrive, the row says why in plain words ("3 not found on the site", "kept out by the site's
 robots.txt", "too small"). **Details** lists each with its reason, and **Retry** tries them again. A strip above
-the list says what needs you (a site asking for a check, downloads that found nothing, a full disk, a big download
-waiting for your yes), and the sidebar's Downloads row counts them; its **Retry all** tries every failed one again.
-How Mezzotint reads each site, and how each site's downloads went, is on [Sites](sites.md).
+the list says what needs you, one line per cause (below), plus a full disk or a big download waiting for your yes,
+and the sidebar's Downloads row counts them. Each cause's **Show** lists only its downloads; **Retry all** tries
+every failed download again, except those waiting on a sign-in or bot check. How Mezzotint reads each site, and how
+each site's downloads went, is on [Sites](sites.md).
+
+## When a download fails
+
+A download that fails says why in plain words, with the one button that helps:
+
+- "Needs a sign-in": the site sent Mezzotint to its sign-in page, or refused it. **Set up sign-in…** opens a card
+  that walks you through bringing your browser's sign-in to Mezzotint (see [Sign-ins](sign-ins.md)).
+- "The site showed a bot check": a captcha or a check page. **Set up sign-in…** too: a browser's cookies get past
+  most checks.
+- "The site asked us to slow down": **Retry** tries again; when it is already set to try again at night, the row
+  says "Tries again tonight" and offers nothing.
+- "Found no pictures: the site may have changed": the page showed none, or a site plugin failed reading it. **Test
+  on Sites** opens [Sites](sites.md) with the address in its Test box; nothing is asked of the site until you press
+  **Test**.
+- "Gone from the site": the gallery isn't there any more. **Remove** takes it off the list.
+- "The site's robots.txt asks programs to stay out": Mezzotint keeps to it, so there is nothing to press.
+- A full disk, a missing library folder or anything else keeps its own words and **Retry**.
+
+A row that reads Hidden gallery says its cause too, but never the address, and offers no **Test on Sites**.
 
 ## Addresses
 
@@ -30,6 +50,9 @@ waiting above the box, **Watching**, **Read before**, the panel finding a folder
 log's lines and a picture's **Source** in the viewer's details. A plain click opens nothing. Only web addresses
 (http and https) open, one per click, and nothing opens or copies under the cover or while Mezzotint is locked. A
 row that reads Hidden gallery offers neither.
+
+Copied addresses can also be pasted on Galleries or a gallery with Ctrl+V (**Paste**): they wait in the same panel
+above the box for **Download**, as if you had pasted them there.
 
 ## Full size only
 

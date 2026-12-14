@@ -77,6 +77,10 @@ and building from source: [docs/install.md](docs/install.md).
 
 ### Browse and view
 
+- **Home:** where you left off, galleries new since you last looked, the newest and the starred, and a surprise. A
+  new library's sidebar starts small and grows as you use it.
+- **Back and forward** through the screens you visited, as a browser does: Alt+Left and Alt+Right, or the mouse's
+  side buttons.
 - **Big libraries, smooth.** Grids stay responsive at 50,000+ pictures: only visible rows are built, thumbnails
   decode off the UI thread, nearest first.
 - **Grids your way:** squares, each picture's own shape, or justified rows, remembered per gallery; animations play
@@ -103,6 +107,8 @@ and building from source: [docs/install.md](docs/install.md).
 - **Library overview:** where the library came from, site by site, with each site's share, its watched galleries and
   how downloading from it has gone lately; the largest galleries and growth month by month, each a click from its
   galleries.
+- **Drop or paste pictures in:** folders dropped on the window open Import; pictures dropped or pasted become a
+  gallery in one step Undo takes back, and copied addresses wait for **Download**.
 - **Everything can be undone,** and what you set aside waits in the Trash for 30 days.
 
   ![The filter bar open over the Galleries grid, its chips written into the search](docs/screenshots/filter.png)
@@ -114,6 +120,8 @@ and building from source: [docs/install.md](docs/install.md).
 - **Find a favourites folder's galleries,** several folders or organizers at once, then watch a gallery or a folder
   for what's new.
 - **Signed in where you are,** from a cookies.txt your browser exports (Settings › Sign-ins).
+- **Failures in plain words:** a failed download says why ("Needs a sign-in", "Found no pictures: the site may have
+  changed") with the one button that helps, and **Set up sign-in…** walks you through bringing your browser's sign-in.
 - **Problems in one place:** a **Needs attention** strip on Downloads, **Retry all**, a **History** of every address
   you worked with, and a **Log** of each download's requests, with a copy for bug reports that hides every address.
 - **Knows the software galleries run** (WordPress, Lychee, Piwigo), and a small TOML file teaches it another site,

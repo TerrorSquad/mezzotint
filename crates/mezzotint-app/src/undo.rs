@@ -203,6 +203,58 @@ pub fn describe(edit: &Edit) -> String {
     format!("{verb} {n} {noun}{to}")
 }
 
+/// An edit's label as "Couldn't …" reads it: lower-case, no closing period, and a label told as done ("Moved 3
+/// pictures to the Trash", "Renamed the gallery") said as the thing to do ("move 3 pictures to the Trash").
+#[must_use]
+pub fn as_failed(label: &str) -> String {
+    const PAST: &[(&str, &str)] = &[
+        ("Added", "add"),
+        ("Changed", "change"),
+        ("Cleared", "clear"),
+        ("Deleted", "delete"),
+        ("Hid", "hide"),
+        ("Imported", "import"),
+        ("Kept", "keep"),
+        ("Labelled", "label"),
+        ("Made", "make"),
+        ("Marked", "mark"),
+        ("Merged", "merge"),
+        ("Moved", "move"),
+        ("Rated", "rate"),
+        ("Removed", "remove"),
+        ("Renamed", "rename"),
+        ("Restored", "restore"),
+        ("Saved", "save"),
+        ("Starred", "star"),
+        ("Tagged", "tag"),
+        ("Took", "take"),
+        ("Turned", "turn"),
+        ("Unhid", "unhide"),
+        ("Unmarked", "unmark"),
+        ("Unstarred", "unstar"),
+        ("Untagged", "untag"),
+    ];
+    let label = label.trim_end_matches('.');
+    // the rules' batch is labelled "Rules: a, b" (core `rules::plan`), a name and no verb: give it one
+    if let Some(names) = label.strip_prefix("Rules: ") {
+        return format!("run the rules {names}");
+    }
+    let (first, rest) = label.split_once(' ').unwrap_or((label, ""));
+    let verb = PAST.iter().find(|(past, _)| *past == first).map_or_else(
+        || {
+            let mut c = first.chars();
+            c.next()
+                .map_or_else(String::new, |f| f.to_lowercase().chain(c).collect())
+        },
+        |(_, now)| (*now).to_string(),
+    );
+    if rest.is_empty() {
+        verb
+    } else {
+        format!("{verb} {rest}")
+    }
+}
+
 /// Which way an edit runs: a new action, or an entry of the undo or redo stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -310,9 +362,46 @@ pub fn outcome(step: Step, label: &str, edit: &Edit, a: &Applied, busy: usize) -
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{Edit, Step, UNDO_DEPTH, Undo, describe, outcome, without_busy};
+    use super::{Edit, Step, UNDO_DEPTH, Undo, as_failed, describe, outcome, without_busy};
     use mezzotint_core::edits::Applied;
     use std::collections::HashSet;
+
+    /// "Couldn't …" reads every label as the thing to do, with no stray period.
+    #[test]
+    fn failed_words_read_as_to_do() {
+        for (label, want) in [
+            ("Add 3 pictures to this gallery", "add 3 pictures to this gallery"),
+            (
+                "Added a gallery from the dropped picture.",
+                "add a gallery from the dropped picture",
+            ),
+            ("Moved 2 pictures to the Trash", "move 2 pictures to the Trash"),
+            ("Renamed the gallery", "rename the gallery"),
+            (
+                "Took the colour label off 1 gallery",
+                "take the colour label off 1 gallery",
+            ),
+            ("Unhid 1 gallery", "unhide 1 gallery"),
+            ("Star 3 pictures", "star 3 pictures"),
+            ("Set aside 1 picture", "set aside 1 picture"),
+            ("Imported", "import"),
+            ("Changed the cover", "change the cover"),
+            ("Deleted 2 pictures", "delete 2 pictures"),
+            ("Untagged 1 gallery", "untag 1 gallery"),
+            ("Rules: Sort cats, Tag dogs", "run the rules Sort cats, Tag dogs"),
+        ] {
+            assert_eq!(as_failed(label), want, "{label}");
+        }
+        // every label `describe` makes reads right too
+        for e in [
+            Edit::SetAside(vec![("g".into(), "a.png".into())]),
+            Edit::Hide(vec![("g".into(), true)]),
+            Edit::GalleryStars(vec![("g".into(), false)]),
+        ] {
+            let words = as_failed(&describe(&e));
+            assert!(!words.contains("ed ") || words.starts_with("set aside"), "{words}");
+        }
+    }
 
     fn applied(done: usize, skipped: usize, already: usize) -> Applied {
         Applied {

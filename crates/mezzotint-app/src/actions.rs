@@ -42,7 +42,10 @@ actions!(pictures, [StarredOnly, SearchPictures]);
 
 actions!(galleries, [ShowPictures]);
 
-actions!(downloads, [FocusAddresses, OpenAddressList, ClearFinished, RetryAll]);
+actions!(
+    downloads,
+    [FocusAddresses, OpenAddressList, ClearFinished, RetryAll, SignInHelp]
+);
 
 /// Watches a finished download's gallery (by its address) for new pictures.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -75,6 +78,8 @@ pub struct ForgetFolder {
 actions!(app, [Palette, GoTrash, GoHistory, GoLog]);
 // Sites, its own screen since the review of 2026-12-11 (L1)
 actions!(app, [GoSites]);
+// Go back and Go forward through the screens visited (M46 decision 6)
+actions!(app, [GoBack, GoForward, GoHome]);
 
 actions!(history, [ClearHistory]);
 
@@ -261,6 +266,8 @@ actions!(viewer, [NextMode, StripDown, StripUp]);
 
 actions!(gallery, [ContinueGallery]);
 actions!(library, [Surprise]);
+// Paste on a grid (M46 decision 5): the addresses on the clipboard to the arrivals panel, or a copied picture in.
+actions!(library, [PasteIn]);
 actions!(pictures, [OpenPicture]);
 
 /// Opens one page of the guide in the browser (by its name, `site::GUIDE`).
@@ -376,6 +383,10 @@ pub struct EditSmartFolder {
 pub struct DeleteSmartFolder {
     pub id: String,
 }
+
+/// The key context the root view sets: always on the focus path, and shallower than any text field, so a key bound
+/// here never takes a field's own key (Go back's Alt+Left).
+pub const ROOT: &str = "Mezzotint";
 
 /// The key context the galleries grid sets while it has focus.
 pub const GALLERIES: &str = "Galleries";
@@ -577,12 +588,19 @@ table! {
         "Hide now", "Covers the window at once, until the same key brings it back.";
     "app.go_galleries" => GoGalleries, Everywhere, None, ["secondary-1"], Some(IconName::Images),
         "Galleries", "Shows every gallery in the library.";
+    "app.go_home" => GoHome, Everywhere, None, [], Some(IconName::House),
+        "Home", "Shows what to look at next: where you left off, what's new and a surprise.";
     "app.go_starred" => GoStarred, Everywhere, None, ["secondary-2"], Some(IconName::Star),
         "Starred", "Shows every starred picture.";
     "app.go_downloads" => GoDownloads, Everywhere, None, ["secondary-3"], Some(IconName::Download),
         "Downloads", "Shows the downloads and the box for gallery addresses.";
     "app.settings" => OpenSettings, Everywhere, None, ["secondary-,"], Some(IconName::Settings),
         "Settings", "Opens Settings.";
+    // in the root's context: Alt+Left and Cmd+[ are a text field's own keys too, and the field is deeper, so it keeps them
+    "app.go_back" => GoBack, Everywhere, Some(ROOT), ["alt-left", "secondary-["], Some(IconName::ArrowLeft),
+        "Go back", "Goes back to the screen you were on before.";
+    "app.go_forward" => GoForward, Everywhere, Some(ROOT), ["alt-right", "secondary-]"], Some(IconName::ArrowRight),
+        "Go forward", "Goes forward again after Go back.";
     "app.help" => Help, Everywhere, None, ["f1"], Some(IconName::CircleQuestionMark),
         "Help", "Opens the guide on Mezzotint's website, in your browser.";
     "app.keys" => ShowKeys, Everywhere, None, ["?", "shift-/"], None,
@@ -948,6 +966,8 @@ table! {
     "downloads.open_list" => OpenAddressList, Downloads + dialog, None, [], Some(IconName::FileText),
         "Open a list of addresses…", "Reads a text file's web addresses into the list to pick from; nothing \
         downloads until you press Download.";
+    "downloads.sign_in_help" => SignInHelp, Downloads + dialog, None, [], Some(IconName::KeyRound),
+        "Set up sign-in…", "Shows how to bring your browser's sign-in to Mezzotint with a cookies.txt file.";
     "downloads.watch" => WatchGallery::default(), Downloads, None, [], Some(IconName::Bell),
         "Watch", "Checks a downloaded gallery every day and downloads the pictures added to it.";
     "downloads.forget_folder" => ForgetFolder::default(), Downloads, None, [], Some(IconName::Close),
@@ -986,6 +1006,9 @@ table! {
         "Opens the picked gallery's viewer at the picture you last looked at there, the way you looked at it.";
     "library.surprise" => Surprise, Everywhere, None, [], Some(IconName::Shuffle),
         "Surprise me", "Opens a gallery picked at random, more likely one you haven't seen yet.";
+    // on a grid only: a text field's own Paste is deeper and wins there
+    "library.paste" => PasteIn, Galleries in [Galleries, Gallery], G, ["secondary-v"], None,
+        "Paste", "Adds the addresses on the clipboard to the arrivals panel, or a copied picture as a gallery.";
     "pictures.open" => OpenPicture, Pictures, P, ["enter"], None,
         "Open picture", "Opens the picture the keyboard is on in the viewer.";
     "selection.hide" => HideSelected, Selection, None, [], Some(IconName::EyeOff),
@@ -1440,6 +1463,7 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
         "Go",
         &[
             "app.go_galleries",
+            "app.go_home",
             "app.go_starred",
             "library.statistics",
             "app.go_downloads",
@@ -1449,6 +1473,8 @@ pub const MENU_BAR: &[(&str, &[&str])] = &[
             "rules.open",
             "app.plugins",
             "-",
+            "app.go_back",
+            "app.go_forward",
             "app.back",
             "-",
             "gallery.continue",
@@ -1534,6 +1560,25 @@ pub fn bindings(cx: &App) -> Vec<KeyBinding> {
             .into_iter()
             .map(|k| KeyBinding::new(k, NoAction, Some(TEXT_FIELD))),
     );
+    // Alt+Left and Alt+Right move a field's cursor a word on macOS; elsewhere the fields bind neither, so Go back's
+    // keys would reach the root from a field: there they are bound to nothing, and the field keeps them
+    if host_os() != OperatingSystem::Mac {
+        all.extend(["alt-left", "alt-right"].map(|k| KeyBinding::new(k, NoAction, Some(TEXT_FIELD))));
+    }
+    // Cmd/Ctrl+[ and ] are a field's outdent and indent (gpui-kit's): a multi-line field uses them, a single-line one
+    // passes them on, and from there they would reach Go back's keys. Taken from Go back and Go forward only (never
+    // `NoAction`, which would take the indent from the multi-line fields too), so every field keeps them.
+    let field = Rc::new(KeyBindingContextPredicate::parse(TEXT_FIELD).expect("a context name"));
+    for (key, make) in [
+        (
+            "secondary-[",
+            (|| Box::new(GoBack) as Box<dyn Action>) as fn() -> Box<dyn Action>,
+        ),
+        ("secondary-]", || Box::new(GoForward)),
+    ] {
+        let unbind = Box::new(Unbind(make().name().into()));
+        all.extend(KeyBinding::load(key, unbind, Some(field.clone()), false, None, cx).ok());
+    }
     all
 }
 
@@ -2000,11 +2045,11 @@ pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'
 #[cfg(test)]
 mod tests {
     use super::{
-        ACTIONS, ActionDef, GALLERY_MENU, Group, NoAction, PICTURE_MENU, TEXT_FIELD, VIEWER_MENU, bindings, cheat_rows,
-        fill_keys, find, hide_bindings,
+        ACTIONS, ActionDef, GALLERY_MENU, GoBack, GoForward, Group, NoAction, PICTURE_MENU, TEXT_FIELD, Unbind,
+        VIEWER_MENU, bindings, cheat_rows, fill_keys, find, hide_bindings,
     };
     use crate::prefs::HideKey;
-    use gpui_kit::{Keystroke, OperatingSystem, TestAppContext};
+    use gpui_kit::{Action as _, Keystroke, OperatingSystem, TestAppContext};
 
     /// The entry `action` comes from. A payload action matches only with the payload its entry makes.
     fn of(action: &dyn gpui_kit::Action) -> Option<&'static ActionDef> {
@@ -2114,18 +2159,33 @@ mod tests {
                 named += 1;
             }
         }
-        let masks: Vec<_> = all.iter().skip(named).collect();
+        // the fields' masks: the typed keys (and Alt+Left/Right off the Mac) bound to nothing there, and Cmd/Ctrl+[
+        // and ] taken from Go back and Go forward only, so a multi-line field keeps its outdent and indent
+        let (unbinds, masks): (Vec<_>, Vec<_>) =
+            all.iter().skip(named).partition(|b| b.action().as_any().is::<Unbind>());
+        let alt = if os == OperatingSystem::Mac { 0 } else { 2 };
         assert_eq!(
             masks.len(),
             super::TYPED
                 .iter()
                 .map(|id| find(id).unwrap().keys.len())
-                .sum::<usize>(),
+                .sum::<usize>()
+                + alt,
             "the letter keys typed in fields, nothing else"
         );
         for mask in masks {
             assert!(mask.action().partial_eq(&NoAction));
             assert_eq!(context(mask).as_deref(), Some(TEXT_FIELD));
+        }
+        assert_eq!(unbinds.len(), 2, "Go back's and Go forward's bracket keys");
+        for (b, key, action) in [
+            (unbinds[0], "secondary-[", GoBack.name()),
+            (unbinds[1], "secondary-]", GoForward.name()),
+        ] {
+            let typed = Keystroke::parse_with_os(key, os).unwrap();
+            assert_eq!(b.match_keystrokes(std::slice::from_ref(&typed)), Some(false), "{key}");
+            assert_eq!(context(b).as_deref(), Some(TEXT_FIELD));
+            assert!(b.action().partial_eq(&Unbind(action.into())), "{key} unbinds {action}");
         }
     }
 

@@ -339,8 +339,36 @@ fn convert_rows(
         .into_any_element();
     let mut rows = vec![row];
     rows.extend(show.1);
+    if app.encrypted() {
+        rows.push(recovery_try_row(cx));
+    }
     rows.extend(crate::converting::panel(&state, cx));
     rows
+}
+
+/// What the recovery key check's row says.
+pub const RECOVERY_TRY_STATUS: &str = "Make sure the copy you saved opens this library";
+
+/// An encrypted library's **Try the recovery key…**, under **Show the recovery key…** (M46 decision 9): at any time,
+/// whether or not Galleries is asking.
+fn recovery_try_row(cx: &mut Context<MezzotintApp>) -> AnyElement {
+    list_row("row-recovery-try", cx)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child("Check the recovery key".test_text("Check the recovery key"))
+                .child(meta(RECOVERY_TRY_STATUS, cx)),
+        )
+        .child(
+            div().flex_none().child(
+                crate::chrome::row_action("recovery-try", crate::recovery_check::TRY_LABEL)
+                    .on_click(cx.listener(|app, _, window, cx| app.open_recovery_check(window, cx))),
+            ),
+        )
+        .into_any_element()
 }
 
 /// Encrypt's and Rotate's dialog state, kept with the window while Settings shows.

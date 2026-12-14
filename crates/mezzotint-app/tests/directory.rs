@@ -231,6 +231,19 @@ fn installed(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Install
     })
 }
 
+/// Without a test source the directory is closed, and Plugins draws neither tab.
+#[gpui_kit::test]
+fn tab_hidden_while_closed(cx: &mut TestAppContext) {
+    assert!(!directory_view::open());
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), false);
+    view.update(cx, |a, cx| a.go(Screen::Plugins, cx));
+    frames(cx);
+    assert!(drawn(cx, "plugins-install"), "the Plugins screen");
+    assert!(!drawn(cx, "plugins-tab-directory"), "no Directory tab");
+    assert!(!drawn(cx, "plugins-tab-installed"), "no tab row at all");
+}
+
 /// Switched off in this build: Plugins draws no Directory tab, the palette offers none of its actions, and one
 /// dispatched anyway asks nothing and remembers nothing.
 #[gpui_kit::test]

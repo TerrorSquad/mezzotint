@@ -27,3 +27,7 @@ paths = [
   '''(?:^|/)fuzz/seeds/''',
   '''(?:^|/)crates/mezzotint-core/tests/fixtures/(?:sealed-\d+\.bin|key-check-k1|library-keyed/)''',
 ]
+
+[[allowlists]]
+description = "The sign-in help walk's cookies.txt: one cookie for example.org whose value says it isn't real"
+paths = ['''(?:^|/)crates/mezzotint-app/tests/fixtures/cookies\.txt$''']

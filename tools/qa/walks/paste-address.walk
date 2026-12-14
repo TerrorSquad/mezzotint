@@ -1,0 +1,9 @@
+# Paste an address on a grid (M46 T4): copied in a browser, pasted on Galleries, it waits in the arrivals panel for
+# Download. Escape first puts the keyboard on the grid, wherever it was.
+open plain
+note I copied a gallery's address in my browser. Can I just paste it here?
+clip $SITE/g/a-3-800-0
+key Escape
+key ctrl+v
+expect arrived-download
+shot paste-arrivals

@@ -442,6 +442,8 @@ pub fn drop_target(el: AnyElement, controls: &Entity<LookControls>, cx: &App) ->
         .border_color(transparent_black())
         .drag_over::<ExternalPaths>(|s, _, _, cx| s.border_color(cx.theme().ring))
         .on_drop(move |paths: &ExternalPaths, _, cx| {
+            // the box's search by picture, never also the main area's drop to import (M46 decision 5)
+            cx.stop_propagation();
             let _ = controls.update(cx, |c, cx| c.dropped(paths, cx));
         })
         .test_support()
@@ -652,6 +654,8 @@ impl MezzotintApp {
             self.start_looks(cx);
         } else {
             self.stop_looks(cx);
+            // a look search's ranked results are stale once looks are off: no step back to them
+            self.drop_look_visits();
             cx.notify();
         }
     }

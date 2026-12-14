@@ -11,6 +11,8 @@ Mezzotint offers three choices: **Start a new library** makes the folder it sugg
 library…** picks one you already have, and **Rebuild from a file…** makes a new library from a
 [rebuild file](backup.md#the-rebuild-file).
 
+A new library's empty Galleries offers **Add sample pictures**: 92 public-domain artworks in 7 galleries (about 30 MB), downloaded from Mezzotint's release page only when you click it, checked against a fixed size and fingerprint, then imported like any folder; Undo takes them out.
+
 ## When the library isn't there
 
 Mezzotint opens the library it used last. When that folder isn't where it was left, it says so: "Mezzotint can't
@@ -40,15 +42,23 @@ A new library isn't encrypted. While Galleries is empty it offers to encrypt it:
 
 ## Getting around
 
-The sidebar takes you round: **Galleries** (every gallery), **Starred** (every starred picture), **Overview** (where the library came from), **Downloads** (paste
+The sidebar takes you round: **Galleries** (every gallery), **Home** (where you left off and what's new: see
+[Home](home.md)), **Starred** (every starred picture), **Overview** (where the library came from), **Downloads** (paste
 gallery addresses), **Sites** (how each site is read), **Import**, **Duplicates**, **Trash**, **Rules** and **Plugins**
-(under Automate) and **Settings**. Settings › Customise hides the rows you don't use. Privacy, Help and **Find
-anything** sit at its foot. **Find anything** (Ctrl+K) finds an action, a gallery or a setting by typing: see
+(under Automate) and **Settings**. Privacy, Help and **Find anything** sit at its foot. **Find anything** (Ctrl+K) finds an action, a gallery or a setting by typing: see
 [Keyboard](keyboard.md).
+
+A new library's sidebar starts with **Galleries**, **Home**, **Starred**, **Downloads**, **Import**, **Collections**
+and **Smart folders**; **Overview**, **Sites**, **Duplicates**, **Trash**, **Rules** and **Plugins** appear once you
+have something there (or open them from **Find anything**), and stay. Settings › Customise shows or hides any row.
 
 A screen opened from another (History and Log from Downloads, a picture search, the definition editor, a rule being
 edited) has a **Back** arrow at the start of its toolbar, and the sidebar keeps the
 row it came from highlighted.
+
+**Go back**, Alt+Left or Ctrl+[ (Cmd+[ on a Mac), and **Go forward**, Alt+Right or Ctrl+] (Cmd+] on a Mac), step
+through the screens you visited, as a browser does; the mouse's side buttons do the same outside the viewer. Esc
+still goes up a level.
 
 On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button at the foot
 of the sidebar, or F10.

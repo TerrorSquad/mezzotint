@@ -11,6 +11,7 @@ Keys are written as they come; on a Mac, Ctrl is Cmd. Press **?** in Mezzotint f
 
 ## Look at your pictures
 
+- [Home](home.md): where you left off, what's new and a surprise.
 - [Finding and searching](searching.md): the search box, its fields and the filter bar.
 - [The viewer](viewer.md): zoom, details, animations, spreads and strips.
 - [Slideshows](slideshow.md)

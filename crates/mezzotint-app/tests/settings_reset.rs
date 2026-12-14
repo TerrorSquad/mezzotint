@@ -22,7 +22,9 @@ use mezzotint_core::download::own_prefs::Smallest;
 use mezzotint_core::download::settings::RetryMode;
 use mezzotint_core::looks::faces::Style;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(target_os = "linux")]
+use std::time::Instant;
 
 type State = (Prefs, DesktopPrefs, bool);
 
@@ -33,6 +35,7 @@ fn frames(cx: &mut VisualTestContext) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn until(cx: &mut VisualTestContext, what: &str, f: impl Fn(&mut VisualTestContext) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(20);
     while !f(cx) {
@@ -177,6 +180,7 @@ fn changes() -> Vec<(Category, Change)> {
                     hidden: vec!["nav.import".into()],
                     collapsed: vec!["collections".into()],
                     folded: false,
+                    grown: a.prefs.sidebar.grown.clone(),
                 },
                 cx,
             );

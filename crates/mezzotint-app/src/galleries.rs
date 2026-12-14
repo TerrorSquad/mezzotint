@@ -1875,8 +1875,8 @@ impl Render for GalleriesView {
                  they arrive here; or import a folder of pictures you already have.",
             );
             let mut actions = vec![go, import];
-            // only while the sample pictures may be fetched (`demo::ENABLED`, or a test's source). The guide gets its
-            // line in the release that flips `ENABLED`: until then the button is never drawn.
+            // shown whenever the sample pictures may be fetched (`demo::Source::current().open()`: `demo::ENABLED`,
+            // on since the `demo-1` release asset, or a test's source). The guide's getting-started page names it.
             if self.downloads.is_some() && mezzotint_core::demo::Source::current().open() {
                 let adding = self.adding.is_some();
                 actions.push(

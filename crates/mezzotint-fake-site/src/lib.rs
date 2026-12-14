@@ -609,6 +609,10 @@ async fn route(path: &str, headers: &[(String, String)], knobs: &Knobs, count: u
         }
         return r;
     }
+    // a members-only gallery: guests are sent to the sign-in page (`/login`, the album site's)
+    if bare.starts_with("/members/") {
+        return redirect("/login".into());
+    }
     if let Some(n) = bare.strip_prefix("/redir/") {
         return match n.parse::<u32>() {
             Ok(0) => html("Arrived"),

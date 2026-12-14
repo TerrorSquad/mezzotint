@@ -1232,7 +1232,7 @@ fn slideshow_screenshots() {
     shot.twins("slideshow-kenburns");
 }
 
-/// The Downloads screen with one done, one stopped and one failed download, from the local fake site.
+/// The Downloads screen with one done, one stopped and one gone download, from the local fake site.
 #[test]
 fn downloads_screenshot() {
     use mezzotint_core::download::queue::Action;
@@ -1278,7 +1278,8 @@ fn downloads_screenshot() {
             .collect()
     });
     assert_eq!(lines.len(), 3, "{lines:?}");
-    for want in ["Done", "Stopped", "Failed"] {
+    // the address the site doesn't have: gone from it (ADR 0040)
+    for want in ["Done", "Stopped", "Gone from the site"] {
         assert!(lines.iter().any(|l| l.starts_with(want)), "{want} in {lines:?}");
     }
     let (w, h) = downloads.dimensions();
@@ -1880,6 +1881,41 @@ fn security_passphrase_screenshot() {
     shot.twins("security-passphrase");
 }
 
+/// Galleries of a keyed library encrypted before M46 (no `security.recoveryCheck`): the recovery key check's banner;
+/// then its dialog after a right try (M46 decision 9).
+#[test]
+fn recovery_check_screenshots() {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(&d.path().join("lib"), Some(K1), &[("alpha", 2), ("beta", 2)]);
+    welcomed(&data, Some(K1));
+    let vars = [("DATA_DIR", data.to_str().unwrap()), ("MEZZOTINT_KEY", K1)];
+    let Some(mut shot) = Shot::start(env(d.path(), &vars)) else {
+        return;
+    };
+    shot.twins("recovery-banner");
+    let window = shot.window;
+    shot.cx
+        .update_window(window, |_, w, cx| w.click("recovery-banner-try", cx))
+        .unwrap();
+    shot.frames();
+    let dialog = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.recovery.as_ref().unwrap().0.clone());
+    shot.cx
+        .update_window(window, |_, w, cx| {
+            dialog.update(cx, |d, cx| {
+                d.field.update(cx, |i, cx| i.set_value(K1.to_string(), w, cx));
+            });
+        })
+        .unwrap();
+    shot.frames();
+    shot.cx
+        .update_window(window, |_, w, cx| w.click("recovery-try-go", cx))
+        .unwrap();
+    shot.frames();
+    shot.twins("recovery-check");
+}
+
 /// Settings › Security of a keyed library with a damaged picture listed by Verify; Settings › Backup after a backup
 /// with a backup's galleries listed for Restore; the Import screen with a folder's galleries.
 #[test]
@@ -2366,6 +2402,43 @@ fn overview_screenshots() {
     shot.twins("overview");
 }
 
+/// Home (M46) on the fixture: gamma left at a place (Continue), beta starred, alpha looked at (Recently added), the
+/// rest new: `home.png`, light and dark.
+#[test]
+fn home_screenshots() {
+    use mezzotint_core::edits::Edit;
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let lib = OpenLibrary::open(data.clone(), &|_: &str| None, None).unwrap();
+    let file = lib.pictures("gamma").unwrap()[0].file.clone();
+    lib.apply(&Edit::GalleryStars(vec![("beta".into(), true)]), 0).unwrap();
+    let seen = mezzotint_core::seen::SeenWriter::default();
+    seen.gallery("alpha");
+    seen.flush(&lib).unwrap();
+    drop(lib);
+    std::fs::write(
+        data.join("mezzotint/places.json"),
+        serde_json::json!({"galleries": {"gamma": {"file": file, "mode": "single"}}}).to_string(),
+    )
+    .unwrap();
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    shot.act(|app, cx| app.go(Screen::Home, cx));
+    let kinds = shot.app.read_with(&shot.cx, |app, cx| {
+        app.home
+            .as_ref()
+            .unwrap()
+            .read(cx)
+            .shelves
+            .iter()
+            .map(|s| s.kind)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(kinds.len(), 4, "every shelf: {kinds:?}");
+    shot.twins("home");
+}
+
 /// The History screen (ADR 0035) with an address of each kind and outcome, alpha's hidden: `history.png`, light and
 /// dark. Fixed hosts and a fixed past time, so the pixels hold (the fake site's port changes per run).
 #[test]
@@ -2768,6 +2841,132 @@ fn make_it_yours_screenshots() {
         }
     }
     shot.twins("settings-theme-zed");
+}
+
+/// Downloads with one failed download per cause, each row in its own words with its one button, and Needs
+/// attention's line per cause (`downloads-failures.png`), light and dark. Real failures from the local fake site.
+#[test]
+fn downloads_failures_screenshot() {
+    use mezzotint_fake_site::Fault;
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "autoRetry": { "mode": "off" } }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21109));
+    // a bot check and a sign-in each hold their site's other downloads (`pausedSites`), so the sign-in comes from a
+    // second site, `localhost`, and the bot check is the last on the first
+    let members = rt.block_on(mezzotint_fake_site::start_on("localhost", 21110));
+    site.set(|k| {
+        k.robots = "User-agent: *\nDisallow: /kept/\n".into();
+        k.busy_times = 1000;
+        k.retry_after = Some("0".into());
+    });
+    site.fault(
+        "/g/err-",
+        Fault::Status {
+            code: 500,
+            retry_after: None,
+        },
+        None,
+    );
+    let vars = [
+        ("DATA_DIR", data.to_str().unwrap()),
+        ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),
+    ];
+    let Some(mut shot) = Shot::start_sized(env(d.path(), &vars), size(px(1024.), px(1000.))) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
+    // one at a time, newest first on screen
+    for url in [
+        site.url("/g/err-3-800-0"),
+        site.url("/kept/1-3-800-0"),
+        site.url("/no-such-gallery"),
+        site.url("/page/1"),
+        site.url("/busy"),
+        site.url("/b/check-3-800-0"),
+        members.url("/members/1"),
+    ] {
+        assert!(dl.add(std::slice::from_ref(&url))[0].is_ok(), "{url}");
+        assert!(dl.wait_idle(std::time::Duration::from_secs(30)), "{url}");
+    }
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    let lines: Vec<String> = shot.app.read_with(&shot.cx, |app, cx| {
+        let view = app.downloads_view.clone().unwrap();
+        view.read(cx)
+            .rows
+            .iter()
+            .map(mezzotint_app::downloads::status_line)
+            .collect()
+    });
+    assert_eq!(
+        lines,
+        [
+            "Needs a sign-in",
+            "The site showed a bot check",
+            "The site asked us to slow down",
+            "Found no pictures: the site may have changed",
+            "Gone from the site",
+            "The site's robots.txt asks programs to stay out",
+            "Failed: The site had a problem (HTTP 500)",
+        ]
+    );
+    shot.twins("downloads-failures");
+}
+
+/// A download that needs a sign-in, and the card its **Set up sign-in…** opens over Downloads
+/// (`sign-in-help.png`), light and dark. A real failure from the local fake site.
+#[test]
+fn sign_in_help_screenshot() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "autoRetry": { "mode": "off" } }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let site = rt.block_on(mezzotint_fake_site::start_on("127.0.0.1", 21140));
+    let vars = [
+        ("DATA_DIR", data.to_str().unwrap()),
+        ("MEZZOTINT_ALLOW_PRIVATE_NETWORK", "1"),
+    ];
+    let Some(mut shot) = Shot::start_sized(env(d.path(), &vars), size(px(1024.), px(800.))) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    let dl = shot.app.read_with(&shot.cx, |app, _| app.downloads.clone()).unwrap();
+    assert!(dl.add(&[site.url("/members/1")])[0].is_ok());
+    assert!(dl.wait_idle(std::time::Duration::from_secs(30)));
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    shot.app.update(&mut shot.cx, |app, cx| {
+        let view = app.downloads_view.clone().unwrap();
+        view.update(cx, mezzotint_app::downloads::DownloadsView::refresh);
+    });
+    shot.frames();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("row-sign-in", 0usize), cx))
+        .unwrap();
+    shot.frames();
+    assert!(shot.app.read_with(&shot.cx, |app, _| app.sign_in_help.is_some()));
+    shot.twins("sign-in-help");
 }
 
 /// Downloads with Pause everything on and two downloads waiting: the banner, "Paused" on their rows

@@ -73,7 +73,9 @@ fn sites_health_rows(cx: &mut TestAppContext) {
     }
     frame(cx);
 
-    click(cx, "nav-sites");
+    // the row's action (a new empty library's sidebar grows Sites only with a download's row, M46)
+    cx.update(|window, cx| assert!(mezzotint_app::actions::run("app.go_sites", window, cx)));
+    frame(cx);
     let s = section(&view, cx);
     let health = s.read_with(cx, |s, _| s.health.clone());
     assert_eq!(health.len(), 1, "{health:?}");

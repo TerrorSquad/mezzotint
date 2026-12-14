@@ -156,6 +156,49 @@ fn empty_import_list_and_forget(cx: &mut TestAppContext) {
     assert!(painted(&view, cx).contains(EMPTY), "empty again");
 }
 
+/// The shared picker and import (`pick_and_import`) still serve Settings: its button picks, imports and toasts.
+#[gpui_kit::test]
+fn settings_import_still_works(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), None);
+    import(cx, cookies_txt(d.path()));
+    let text = painted(&view, cx);
+    assert!(text.contains("Imported 3 cookies for 2 sites."), "{text}");
+    assert!(text.contains("a.example") && text.contains("b.example"), "{text}");
+    // a cancelled picker changes nothing and leaves the button usable
+    click(cx, "sign-ins-import-button");
+    cx.simulate_path_prompt_response(|_| None);
+    frames(cx);
+    let dl = view.read_with(cx, |a, _| a.downloads.clone()).unwrap();
+    assert_eq!(dl.sign_ins().len(), 2);
+    import(cx, cookies_txt(d.path()));
+}
+
+/// A lock while the picker is up: the picker holds no engine (it goes with the lock), and the file picked after
+/// imports nothing into the closed library.
+#[gpui_kit::test]
+fn lock_while_picking_imports_nothing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), Some(K1));
+    let file = cookies_txt(d.path());
+    let jar = d.path().join("data/mezzotint/cookies.json");
+    let before = std::fs::read(&jar).ok();
+    let engine = std::sync::Arc::downgrade(&view.read_with(cx, |a, _| a.downloads.clone()).unwrap());
+    click(cx, "sign-ins-import-button");
+    assert!(cx.did_prompt_for_paths(), "a file picker");
+    view.update(cx, MezzotintApp::lock);
+    frames(cx);
+    assert!(engine.upgrade().is_none(), "the pending picker holds no engine");
+    cx.simulate_path_prompt_response(move |_| Some(vec![file]));
+    frames(cx);
+    assert_eq!(
+        std::fs::read(&jar).ok(),
+        before,
+        "nothing written into the locked library"
+    );
+    assert!(!painted(&view, cx).contains("Imported"), "no toast");
+}
+
 #[gpui_kit::test]
 fn refused_file_said_plainly(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();

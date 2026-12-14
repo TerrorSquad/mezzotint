@@ -126,17 +126,17 @@ next_arrow=(1255 400) # the viewer's arrow to the next picture: its 40 px button
 paste=(600 130)     # the Downloads address box (inside it with or without the Needs attention strip)
 download=(1205 166) # its Download button
 job_watch=(1121 264) # the first job row's Watch (bell) button, left of Show log (Sites left the column for its own screen)
-nav_overview=(70 119) # the sidebar's Overview row, under Library's Galleries and Starred
-nav_sites=(70 218)  # the sidebar's Sites row, under Get's Downloads (Overview added a row above it: +35)
+nav_overview=(70 154) # the sidebar's Overview row, under Library's Galleries, Home and Starred (Home added a row: +35)
+nav_sites=(70 253)  # the sidebar's Sites row, under Get's Downloads (Overview and Home each added a row above it)
 site_test_address=(600 80) # the Sites screen's "Try an address" box, first under its toolbar
 site_test=(1240 80) # and its Test button
-nav_duplicates=(70 317) # under Overview, Get's Downloads, Sites and Import and Tidy's label
+nav_duplicates=(70 352) # under Home, Overview, Get's Downloads, Sites and Import and Tidy's label
 duplicates_find=(1207 24) # the Duplicates toolbar's Find duplicates
 plugin_row=(330 130) # the Plugins screen's first installed plugin (under the Installed / Directory tabs)
 search_save=(973 23) # Galleries' Save (the bookmark) beside the search, left of the sort
 edit_tags=(260 68)  # a gallery's Edit tags, first in its header row while it has no tags
-collection_new=(179 487) # the + beside Collections, under Overview, Tidy's Duplicates and Trash and Automate's Rules and Plugins
-collection_0=(100 516) # the first collection's row
+collection_new=(179 522) # the + beside Collections, under Home, Overview, Tidy's Duplicates and Trash and Automate's Rules and Plugins
+collection_0=(100 551) # the first collection's row
 smart_as_text=(853 182) # the new smart folder dialog's Edit as text (the dialog sits under the toolbar)
 smart_text=(640 216) # and its text field then
 galleries_more=(1255 24) # Galleries' More (the … button), last on its toolbar
@@ -156,8 +156,8 @@ key_field_first=(640 363) # Key needed's field on the first start (read off x-pa
 menu_hide=(420 405) # Hide in the first card's right-click menu (opened at the card), after Play, Continue and the Star, Tag... group
 # Settings is a list of pages on its left: Security, Desktop and Customise there
 settings_security=(250 250)
-settings_desktop=(250 390)
-settings_customise=(250 461)
+settings_desktop=(250 426)
+settings_customise=(250 496)
 tour_first=(640 330) # the Tours card's first row, First look (the card is centred in the window)
 # a palette entry run: Ctrl+K, the words, Enter
 palette() {

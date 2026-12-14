@@ -288,6 +288,9 @@ impl MezzotintApp {
                     return;
                 }
                 app.rule_list = got.as_ref().ok().cloned();
+                if got.as_ref().is_ok_and(|l| !l.is_empty()) {
+                    app.grow("nav.rules", cx);
+                }
                 if let Err(e) = got {
                     app.show_toast(format!("Couldn't read the rules: {e}"), false, cx);
                 }
@@ -301,6 +304,10 @@ impl MezzotintApp {
     pub fn change_rules(&mut self, label: String, list: Vec<Rule>, cx: &mut Context<Self>) {
         self.rules_read += 1;
         self.rule_list = Some(list.clone());
+        // a rule grows its row into a sidebar that grows (M46)
+        if !list.is_empty() {
+            self.grow("nav.rules", cx);
+        }
         self.apply_edit_as(label, Edit::Rules(list), cx);
         cx.notify();
     }
@@ -330,14 +337,14 @@ impl MezzotintApp {
         }
     }
 
-    /// Galleries a plugin's edit made reach the rules as `GalleryAdded { Plugin }`, `depth` deep.
-    pub(crate) fn publish_plugin_galleries(&self, made: &[String], depth: u8) {
-        use mezzotint_core::rules::events::How;
+    /// Galleries an edit made (a plugin's, or a drop's or paste's) reach the rules as `GalleryAdded { how }`, `depth`
+    /// deep.
+    pub(crate) fn publish_made_galleries(&self, made: &[String], how: mezzotint_core::rules::events::How, depth: u8) {
         let Some(run) = &self.rules else { return };
         for g in made {
             run.bus.publish(Event::GalleryAdded {
                 gallery: g.clone(),
-                how: How::Plugin,
+                how,
                 depth,
             });
         }

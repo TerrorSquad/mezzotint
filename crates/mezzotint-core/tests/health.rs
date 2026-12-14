@@ -304,6 +304,7 @@ fn cause_is_typed() {
         url: "u".into(),
         kind: Kind::Page,
         refused,
+        sign_in: refused,
     };
     for (e, want) in [
         (NetError::Blocked("words".into(), Refusal::Robots), Cause::Robots),

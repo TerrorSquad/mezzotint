@@ -209,6 +209,8 @@ pub fn drawn_width(saved: f32, window_rem: f32) -> f32 {
 /// Privacy are always there, and so are the chips that say hidden galleries are shown and Safe mode is on (ADR 0019):
 /// a privacy state is never out of sight.
 pub const SECTIONS: &[&str] = &[
+    // Home (M46): what to look at next, under Galleries
+    "nav.home",
     "nav.starred",
     // Library overview (2026-12-12): Statistics, out of Settings
     "nav.overview",
@@ -237,6 +239,11 @@ pub struct SidebarPrefs {
     pub collapsed: Vec<String>,
     /// Folded away whole (`app.toggle_sidebar`): the main area takes the window's width, everywhere but the viewer.
     pub folded: bool,
+    /// A sidebar that grows with use (M46, ADR 0040): `None` (every library made before M46) shows every row; a new
+    /// empty library starts with `Some([])`, showing `ALWAYS`, and a row joins once there is something on its screen
+    /// or its screen was visited. A row that grew stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grown: Option<Vec<String>>,
 }
 
 impl Default for SidebarPrefs {
@@ -247,6 +254,7 @@ impl Default for SidebarPrefs {
             hidden: Vec::new(),
             collapsed: Vec::new(),
             folded: false,
+            grown: None,
         }
     }
 }
@@ -269,11 +277,53 @@ impl SidebarPrefs {
         self.collapsed.iter().any(|c| c == id)
     }
 
-    /// Whether `id` shows.
+    /// Whether `id` shows: not hidden by the owner, and (in a sidebar that grows) always there or grown.
     #[must_use]
     pub fn shows(&self, id: &str) -> bool {
-        !self.hidden.iter().any(|h| h == id)
+        !self.hidden.iter().any(|h| h == id) && self.is_grown(id)
     }
+
+    /// Whether `id` has its place in a sidebar that grows: always, when it doesn't grow (`None`), for `ALWAYS`'s rows
+    /// and for those that grew.
+    #[must_use]
+    pub fn is_grown(&self, id: &str) -> bool {
+        self.grown
+            .as_ref()
+            .is_none_or(|g| ALWAYS.contains(&id) || g.iter().any(|r| r == id))
+    }
+
+    /// `id` grows into the sidebar; true when that changed anything (a sidebar that doesn't grow never changes).
+    pub fn grow(&mut self, id: &str) -> bool {
+        match &mut self.grown {
+            Some(g) if !ALWAYS.contains(&id) && !g.iter().any(|r| r == id) => {
+                g.push(id.to_string());
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+/// The rows a sidebar that grows always shows (decision 8 of M46): Home, Starred, Downloads, Import (the welcome and
+/// the empty Galleries name it), Collections and Smart folders. Galleries and the foot aren't `SECTIONS`: always there.
+pub const ALWAYS: &[&str] = &[
+    "nav.home",
+    "nav.starred",
+    "nav.downloads",
+    "nav.import",
+    "collections",
+    "smart",
+];
+
+/// The sidebar row a Show me anchor stands on (`nav-trash` is `nav.trash`), for a ring or a tour step that draws a row
+/// not grown yet.
+#[must_use]
+pub fn row_of_anchor(anchor: &str) -> Option<&'static str> {
+    let rest = anchor.strip_prefix("nav-")?;
+    SECTIONS
+        .iter()
+        .copied()
+        .find(|id| id.strip_prefix("nav.") == Some(rest))
 }
 
 /// `SECTIONS` in the saved order, hidden ones out; one the save doesn't name goes in after the row it follows by
@@ -283,12 +333,12 @@ pub fn sections(s: &SidebarPrefs) -> Vec<&'static str> {
     all_sections(s).into_iter().filter(|id| s.shows(id)).collect()
 }
 
-/// The small label a sidebar row is grouped under: Library (Galleries, Starred, Overview), Get (Downloads, Sites, Import), Tidy
+/// The small label a sidebar row is grouped under: Library (Galleries, Home, Starred, Overview), Get (Downloads, Sites, Import), Tidy
 /// (Duplicates, Trash), Automate (Rules, Plugins). The lists below them have headings of their own.
 #[must_use]
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
-        "nav.starred" | "nav.overview" => Some("Library"),
+        "nav.home" | "nav.starred" | "nav.overview" => Some("Library"),
         "nav.downloads" | "nav.sites" | "nav.import" => Some("Get"),
         "nav.duplicates" | "nav.trash" => Some("Tidy"),
         "nav.rules" | "nav.plugins" => Some("Automate"),
@@ -365,6 +415,8 @@ pub fn all_sections(s: &SidebarPrefs) -> Vec<&'static str> {
 pub enum StartScreen {
     #[default]
     Galleries,
+    /// Home (M46): opens Galleries instead while the library has no galleries.
+    Home,
     Starred,
     Downloads,
     Collection {
@@ -678,6 +730,7 @@ fn toolbars_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEl
 /// A sidebar row's name in Settings.
 fn section_label(id: &str) -> &'static str {
     match id {
+        "nav.home" => "Home",
         "nav.starred" => "Starred",
         "nav.overview" => "Overview",
         "nav.downloads" => "Downloads",
@@ -706,14 +759,18 @@ fn sidebar_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEle
                         *side
                             == SidebarPrefs {
                                 folded: side.folded,
+                                grown: side.grown.clone(),
                                 ..SidebarPrefs::default()
                             },
                     )
                     .on_click(cx.listener(|app, _, _, cx| {
+                        // and what grew stays grown: Reset isn't a way to every row at once
                         let folded = app.prefs.sidebar.folded;
+                        let grown = app.prefs.sidebar.grown.clone();
                         app.set_sidebar(
                             SidebarPrefs {
                                 folded,
+                                grown,
                                 ..SidebarPrefs::default()
                             },
                             cx,
@@ -753,13 +810,16 @@ fn sidebar_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEle
                                 .on_click(cx.listener(move |app, _, _, cx| app.set_sidebar(moved(app, i + 1), cx))),
                         )
                         .child(
+                            // shown and grown; turning it on pins a row not grown yet
                             Switch::new(SharedString::from(format!("sb-show-{id}")))
                                 .checked(side.shows(id))
                                 .accessibility_label(format!("Show {}", section_label(id)))
                                 .on_click(cx.listener(move |app, on: &bool, _, cx| {
                                     let mut s = app.prefs.sidebar.clone();
                                     s.hidden.retain(|h| h != id);
-                                    if !*on {
+                                    if *on {
+                                        s.grow(id);
+                                    } else {
                                         s.hidden.push(id.to_string());
                                     }
                                     app.set_sidebar(s, cx);
@@ -783,6 +843,7 @@ fn start_section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyEleme
     let now = &app.prefs.start_screen;
     let mut choices: Vec<(SharedString, String, StartScreen)> = vec![
         ("start-galleries".into(), "Galleries".into(), StartScreen::Galleries),
+        ("start-home".into(), "Home".into(), StartScreen::Home),
         ("start-starred".into(), "Starred".into(), StartScreen::Starred),
         ("start-downloads".into(), "Downloads".into(), StartScreen::Downloads),
     ];

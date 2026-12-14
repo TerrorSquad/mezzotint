@@ -83,6 +83,8 @@ pub struct ImportView {
     pub progress: Option<Arc<Progress>>,
     pub message: Option<SharedString>,
     poll: Option<Task<()>>,
+    /// Counts plans asked for (a folder chosen, folders dropped): only the newest lands.
+    plans: u64,
 }
 
 impl EventEmitter<Imported> for ImportView {}
@@ -107,6 +109,7 @@ impl ImportView {
             progress: None,
             message: None,
             poll: None,
+            plans: 0,
         }
     }
 
@@ -128,9 +131,15 @@ impl ImportView {
         .detach();
     }
 
-    /// Lists what `dir` would make, off the UI thread.
+    /// Lists what `dir` would make, off the UI thread. Ignored while an import runs, and a plan that lands once one has
+    /// started is dropped: the running import's rows stay as they are.
     pub fn plan(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        if self.progress.is_some() {
+            return;
+        }
         self.message = Some("Looking in the folder…".into());
+        self.plans += 1;
+        let at = self.plans;
         // a format an on decoder plugin reads is taken too, only while that decoder is on
         let claimed = self.lib.decoders().map_or_else(Default::default, |d| d.extensions());
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -138,6 +147,9 @@ impl ImportView {
                 .background_spawn(async move { plan_import_claiming(&dir, &claimed) })
                 .await;
             let _ = this.update(cx, |v, cx| {
+                if at != v.plans || v.progress.is_some() {
+                    return;
+                }
                 match plan {
                     Ok(plan) => {
                         v.message = plan.is_empty().then(|| NOTHING_TO_IMPORT.into());
@@ -150,6 +162,61 @@ impl ImportView {
                         v.ticked.clear();
                     }
                 }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Folders dropped on the window (M46 decision 5): each folder's plan, off the UI thread, joined into one (a
+    /// gallery two folders both list, one inside the other, once), and the folders that won't read named by their
+    /// names alone. Import still waits for its own click. Ignored while an import runs, and dropped if one starts
+    /// before it lands.
+    pub fn plan_many(&mut self, dirs: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if self.progress.is_some() {
+            return;
+        }
+        self.message = Some("Looking in the folders…".into());
+        self.plans += 1;
+        let at = self.plans;
+        let claimed = self.lib.decoders().map_or_else(Default::default, |d| d.extensions());
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let (plan, unread) = cx
+                .background_spawn(async move {
+                    let (mut plan, mut unread) = (Vec::<PlannedGallery>::new(), Vec::new());
+                    for dir in &dirs {
+                        match plan_import_claiming(dir, &claimed) {
+                            Ok(found) => {
+                                for g in found {
+                                    if !plan.iter().any(|p| p.source == g.source) {
+                                        plan.push(g);
+                                    }
+                                }
+                            }
+                            Err(_) => unread.push(
+                                dir.file_name()
+                                    .map_or_else(|| "a folder".into(), |n| n.to_string_lossy().into_owned()),
+                            ),
+                        }
+                    }
+                    (plan, unread)
+                })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                // an older drop's plan, slower than a newer one: the newer stands; an import started meanwhile keeps
+                // its rows
+                if at != v.plans || v.progress.is_some() {
+                    return;
+                }
+                v.message = match (unread.as_slice(), plan.is_empty()) {
+                    ([], true) => Some(NOTHING_TO_IMPORT.into()),
+                    ([], false) => None,
+                    ([one], _) => Some(format!("{one} can't be read.").into()),
+                    (many, _) => Some(format!("These folders can't be read: {}.", many.join(", ")).into()),
+                };
+                v.ticked = vec![true; plan.len()];
+                v.plan = plan;
                 cx.notify();
             });
         })

@@ -152,9 +152,11 @@ pub fn copy(page: Category, from: &Values, to: &mut Values) {
         }
         Category::Customise => {
             to.toolbars = from.toolbars.clone();
-            // folding away is the sidebar's own switch (as the Sidebar section's Reset keeps it)
+            // folding away is the sidebar's own switch, and what grew stays grown (as the Sidebar section's Reset
+            // keeps both)
             to.sidebar = SidebarPrefs {
                 folded: to.sidebar.folded,
+                grown: to.sidebar.grown.clone(),
                 ..from.sidebar.clone()
             };
             to.start_screen = from.start_screen.clone();
@@ -306,6 +308,13 @@ mod tests {
             (crate::customise::SIDEBAR_DEFAULT_REM, true),
             "folding stays"
         );
+        // what grew in a sidebar that grows stays grown (M46): a reset isn't a way to every row
+        let mut growing = fresh();
+        growing.sidebar.grown = Some(vec!["nav.trash".into()]);
+        growing.sidebar.hidden = vec!["nav.starred".into()];
+        let d = defaults(Category::Customise, &growing);
+        assert_eq!(d.sidebar.grown, growing.sidebar.grown, "grown stays");
+        assert!(d.sidebar.hidden.is_empty(), "hidden rows come back");
         // pages without the button change nothing
         for page in Category::ALL.into_iter().filter(|p| !resets(*p)) {
             let mut to = v.clone();
