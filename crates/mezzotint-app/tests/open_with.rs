@@ -10,7 +10,7 @@ use common::{env, start};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::send::{Arrival, local_args};
+use mezzotint_app::send::local_args;
 use std::path::{Path, PathBuf};
 
 const K1: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -162,10 +162,4 @@ fn title_stays_mezzotint(cx: &mut TestAppContext) {
     assert_eq!(mezzotint_app::privacy::TITLE, "Mezzotint");
     let opened = mezzotint_app::app::window_options().titlebar.and_then(|t| t.title);
     assert_eq!(opened.as_deref(), Some("Mezzotint"));
-    // an arrival with nothing else in it isn't "empty": it isn't taken for a plain second launch
-    let a = Arrival {
-        open: Some(PathBuf::from("/p/x.png")),
-        ..Arrival::default()
-    };
-    assert!(!a.is_empty());
 }

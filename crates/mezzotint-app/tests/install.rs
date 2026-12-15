@@ -482,6 +482,32 @@ fn desktop_entry_lists_picture_types() {
     assert_eq!(install::PICTURE_UTIS.len(), install::PICTURE_TYPES.len());
 }
 
+/// The AppImage's own entry (`packaging/linux/`) offers "Open with" for the same pictures as the installed one: the
+/// same `MimeType` line, and nothing in it that would set a default.
+#[test]
+fn packaged_entry_lists_same_types() {
+    let packaged = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../packaging/linux")
+            .join(install::desktop_name()),
+    )
+    .unwrap();
+    let installed = install::desktop_entry(Path::new("/usr/bin/mezzotint"));
+    let mime = |entry: &str| -> Vec<String> {
+        entry
+            .lines()
+            .filter_map(|l| l.strip_prefix("MimeType="))
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(mime(&packaged), mime(&installed));
+    assert_eq!(mime(&packaged).len(), 1, "one MimeType line");
+    // a desktop entry can't make itself the default; nothing here tries (no mimeapps keys, no InitialPreference)
+    for key in ["InitialPreference", "Default Applications", "Added Associations"] {
+        assert!(!packaged.contains(key), "{key}");
+    }
+}
+
 /// A program on `PATH` standing in for a desktop helper: it appends its name and arguments to `log`.
 #[cfg(target_os = "linux")]
 fn fake_helper(bin: &Path, name: &str, log: &Path) {
