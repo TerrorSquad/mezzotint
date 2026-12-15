@@ -1,5 +1,6 @@
 ---
 source: crates/mezzotint-app/src/actions.rs
+assertion_line: 2182
 expression: "ids.join(\"\\n\")"
 ---
 app.quit
@@ -199,6 +200,7 @@ editor.save
 editor.close
 downloads.open_list
 downloads.sign_in_help
+downloads.report_site
 downloads.watch
 downloads.forget_folder
 address.open
