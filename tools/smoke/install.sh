@@ -3,7 +3,10 @@
 # installed program opens the one window, a mezzotint:// link opened the way a browser opens it (xdg-open, through the
 # entry) reaches that window as one ticked row and asks the site for nothing, Download fetches only that gallery,
 # `--background` beside a running Mezzotint leaves it alone, and `--uninstall-desktop` removes it all (Start at
-# login's autostart entry too, only when marked ours). Screenshots: target/smoke/x-arrivals.png, x-arrived-done.png.
+# login's autostart entry too, only when marked ours). The install never makes Mezzotint the default for pictures, a
+# picture opened through the installed entry shows the plain viewer once, and Firefox's host manifest is written only
+# when ~/.mozilla is there, and goes with the uninstall. Screenshots: target/smoke/x-arrivals.png,
+# x-arrived-done.png, x-open-with.png.
 # Everything runs in a temporary HOME and XDG folders, so the machine's own desktop is never touched.
 # Needs xvfb, xdotool, imagemagick, mesa-vulkan-drivers, desktop-file-utils and xdg-utils.
 set -euo pipefail
@@ -49,6 +52,17 @@ for f in 16x16/apps/mezzotint.png 512x512/apps/mezzotint.png symbolic/apps/mezzo
 done
 handler=$(xdg-mime query default x-scheme-handler/mezzotint)
 [ "$handler" = io.github.TerrorSquad.Mezzotint.desktop ] || fail "xdg-mime says the mezzotint:// handler is '$handler'"
+# listed for pictures (Open with), never their default
+png=$(xdg-mime query default image/png || true)
+[ "$png" != io.github.TerrorSquad.Mezzotint.desktop ] || fail "the install made Mezzotint the default for image/png"
+
+# 1b. the browsers: Firefox's host manifest only once its folder is there, written by installing again
+firefox=$HOME/.mozilla/native-messaging-hosts/io.github.terrorsquad.mezzotint.json
+[ ! -e "$firefox" ] || fail "a Firefox host manifest with no ~/.mozilla"
+[ ! -e "$HOME/.mozilla" ] || fail "the install made ~/.mozilla"
+mkdir -p "$HOME/.mozilla"
+"$exe" --install-desktop >/dev/null
+[ -f "$firefox" ] || fail "no Firefox host manifest with ~/.mozilla there"
 
 # 2. the installed program, as the entry names it (the Exec line without its %u)
 exec_line=$(sed -n 's/^Exec=//p' "$entry")
@@ -121,6 +135,24 @@ stray=$(tail -n +2 "$work/site.txt" |
 [ -z "$stray" ] || fail "the site saw requests outside the gallery: $stray"
 grep -q '^/p/' "$work/site.txt" || fail "no picture was fetched"
 
+# 6b. Open with: a picture handed to the installed entry's program (as a file manager runs its Exec line) reaches the
+# running window, which shows it in the plain viewer (dark over the light screen), and the second process exits
+convert -size 320x200 xc:steelblue "$work/picture.png"
+"$prog" "$work/picture.png"
+for _ in $(seq 20); do
+  [ "$(pgrep -fc "^$prog( |$)" || true)" -le 1 ] && break
+  sleep 0.1
+done
+[ "$(pgrep -fc "^$prog( |$)" || true)" -le 1 ] || fail "the second Mezzotint was still running after 2 s"
+sleep 2
+windows=$(xdotool search --name '^Mezzotint$' | wc -l)
+[ "$windows" -eq 1 ] || fail "Open with made $windows windows named Mezzotint, not one"
+import -window root "$out/x-open-with.png"
+# below the picture, where Downloads is light: the plain viewer's dark stage
+dark=$(convert "$out/x-open-with.png" -crop 100x60+300+700 +repage -colorspace gray -format '%[fx:int(255*mean)]' info:)
+[ "$dark" -lt 100 ] || fail "no plain viewer over the window (the stage is $dark of 255 bright)"
+xdotool key --window "$wid" Escape
+
 # 7. the uninstall: the entry, the icons and Start at login's autostart entry (marked ours, as Settings writes it)
 # are gone
 kill "${pids[@]}" 2>/dev/null || true
@@ -130,6 +162,8 @@ printf '[Desktop Entry]\nType=Application\nName=Mezzotint\nExec=%s --background\
 "$exe" --uninstall-desktop
 [ ! -e "$entry" ] || fail "the entry is still there"
 [ ! -e "$autostart" ] || fail "our autostart entry is still there"
+[ ! -e "$firefox" ] || fail "the Firefox host manifest is still there"
+[ -d "$HOME/.mozilla" ] || fail "the uninstall removed ~/.mozilla"
 # one without our mark is left alone
 printf '[Desktop Entry]\nType=Application\nName=Mine\nExec=mezzotint\n' >"$autostart"
 "$exe" --uninstall-desktop >/dev/null
@@ -150,4 +184,4 @@ env -i PATH="$PATH" VK_DRIVER_FILES="$lvp" BROWSER=false \
   MEZZOTINT_DATA_DIR="$work/data" MEZZOTINT_ENV_FILE="$home/empty.env" MEZZOTINT_ALLOW_PRIVATE_NETWORK=1 \
   xvfb-run -a -s '-screen 0 1280x800x24' \
   "$work/run.sh" "$PWD/target/release/mezzotint" "$work/data" "$PWD/$out" "$PWD/target/debug/examples/serve" "$work"
-echo "install: $out/x-arrivals.png $out/x-arrived-done.png"
+echo "install: $out/x-arrivals.png $out/x-arrived-done.png $out/x-open-with.png"

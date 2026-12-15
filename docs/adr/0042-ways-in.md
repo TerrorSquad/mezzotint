@@ -35,8 +35,8 @@ It amends four lines:
   - Read with `roxmltree` (MIT or Apache-2.0, DTDs refused by default): at most 1 MiB a file, both the element form
     and the attribute form (`xmp:Rating="3"`, as darktable writes it), a rejected rating (-1) as 0 and above 5 as 5.
 - **Import reads what other programs leave beside pictures, and Eagle libraries.**
-  - Beside `X.ext`: `X.ext.xmp` or `X.xmp`; Hydrus's `X.ext.txt` (a line `web_address` accepts is the source, every
-    other line a tag); gallery-dl's `X.ext.json` (only `tags`); a folder's `gallery.xmp`. A sidecar that won't parse
+  - Beside `X.ext`: `X.ext.xmp` or `X.xmp`; Hydrus's `X.ext.txt` (the first line `web_address` accepts is the source,
+    a later address is dropped, every other line a tag); gallery-dl's `X.ext.json` (only `tags`); a folder's `gallery.xmp`. A sidecar that won't parse
     is skipped and counted, never an error. Tags are joined, rating, star and source come from the XMP first.
   - An Eagle `.library` (metadata JSON, one `images/<ID>.info/` folder a picture): each folder a gallery titled
     "Parent / Child", items in no folder in a gallery named after the library, an item in its first listed folder

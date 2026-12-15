@@ -42,4 +42,5 @@ but doesn't answer, the button shows an exclamation mark: close it and try again
 When the browsers aren't connected, or Mezzotint isn't running, the extension opens the same `mezzotint://` link the
 bookmarklet uses, in the tab. The browser asks you before it hands the link to Mezzotint, and Mezzotint starts if it
 wasn't running. Browsers installed as a Flatpak or a Snap can't reach the connection and always use that link, as do
-Brave, Edge, Vivaldi and Safari.
+Brave, Edge, Vivaldi and Safari. Until the extension is in the Chrome Web Store, Chrome loaded unpacked always uses
+that link too.

@@ -94,6 +94,8 @@ and building from source: [docs/install.md](docs/install.md).
 - **Collages:** **Make collages…** lays a gallery's pictures out as new pictures (a grid, a mosaic, a scatter, a ring
   or one picture repeated) in a new gallery beside it; **Make again** draws a new set from the same recipe.
 - **Upscale…** adds a copy of a picture two or four times as big, made on your computer.
+- **Open with Mezzotint** from your file manager: any picture shows in a plain viewer, library or not, and nothing of
+  it is kept.
 
   ![Home: shelves of covers, the gallery last looked at under Continue and the rest under New since you last looked](docs/screenshots/home.png)
 
@@ -111,6 +113,8 @@ and building from source: [docs/install.md](docs/install.md).
 - **Library overview:** where the library came from, site by site, with each site's share, its watched galleries and
   how downloading from it has gone lately; the largest galleries and growth month by month, each a click from its
   galleries.
+- **Bring your library along:** imports read the tags, ratings and sources digiKam, darktable, Lightroom, Hydrus and
+  gallery-dl leave beside pictures, and whole Eagle libraries; a folder export writes them back out as XMP files.
 - **Drop or paste pictures in:** folders dropped on the window open Import; pictures dropped or pasted become a
   gallery in one step Undo takes back, and copied addresses wait for **Download**.
 - **New pictures** in the sidebar: what arrived in the last 30 days that you haven't opened yet.
@@ -136,7 +140,9 @@ and building from source: [docs/install.md](docs/install.md).
   you worked with, and a **Log** of each download's requests, with a copy for bug reports that hides every address.
 - **Knows the software galleries run** (WordPress, Lychee, Piwigo), and a small TOML file teaches it another site,
   written and tested in the window. The **Sites** screen shows how each site is read and tries an address.
-- **A "Send to Mezzotint" bookmark** lists a page's galleries in the window; nothing is fetched until you click.
+- **A "Send to Mezzotint" bookmark** lists a page's galleries in the window, and **the browser extension** for
+  Firefox and Chrome sends a page or a link in one click; nothing is fetched until you click in Mezzotint.
+- **Report this site…** on a download that stopped working opens a filled-in GitHub issue, every address replaced.
 - **Your rules for saving:** a speed limit and download hours, the smallest picture worth keeping, WebP and
   camera-data removal, similar pictures skipped, night retries, and a download archive so a picture you deleted is
   never fetched again.
