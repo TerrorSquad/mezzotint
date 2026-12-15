@@ -127,9 +127,10 @@ fn never_hands_a_file() {
     );
     assert_eq!(reply, json!({ "ok": true, "sent": 1, "ignored": 3 }));
     assert_eq!(got.join().unwrap(), format!("{HELLO}https://example.org/g/1\n"));
-    // nothing but a file: nothing handed on, the socket isn't even opened
-    let reply = answer(&urls(&[&file_url]), Some(Path::new("/nonexistent")));
-    assert_eq!(reply, json!({ "ok": true, "sent": 0, "ignored": 1 }));
+    // nothing but files: each counted, nothing handed on, the socket isn't even opened
+    let other = format!("file://{}", d.path().join("b.jpg").display());
+    let reply = answer(&urls(&[&file_url, &other]), Some(Path::new("/nonexistent")));
+    assert_eq!(reply, json!({ "ok": true, "sent": 0, "ignored": 2 }));
 }
 
 #[test]

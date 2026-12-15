@@ -98,8 +98,13 @@ pub fn answer(msg: &[u8], dir: Option<&Path>) -> Value {
         return refused("bad-message");
     };
     let arrival = send::parse_args(&urls);
-    // a picture to open comes only from the window's own command line, never from a browser
-    let ignored = arrival.ignored + usize::from(arrival.open.is_some());
+    // a picture to open comes only from the window's own command line, never from a browser: every one is dropped
+    // (parse_args keeps only the last, so they are counted one by one)
+    let files = urls
+        .iter()
+        .filter(|u| send::parse_args(std::slice::from_ref(*u)).open.is_some())
+        .count();
+    let ignored = arrival.ignored + files;
     let addresses = arrival.addresses;
     if addresses.is_empty() {
         return json!({ "ok": true, "sent": 0, "ignored": ignored });

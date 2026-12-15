@@ -907,14 +907,11 @@ fn viewer_rows_found() {
 
 /// Waits for Connect or Disconnect browsers' write off the UI thread.
 fn browsers_written(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) {
-    for _ in 0..200 {
-        frames(cx);
-        if !view.read_with(cx, |app, _| app.browsers_writing) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    panic!("the browsers' write never finished");
+    frames(cx);
+    assert!(
+        !view.read_with(cx, |app, _| app.browsers_writing),
+        "the browsers' write never finished"
+    );
 }
 
 fn toast(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<String> {
@@ -993,4 +990,23 @@ fn connect_row_shown_without_tray(cx: &mut TestAppContext) {
     assert!(cx.update(|window, _| window.try_find("connect-browsers").is_some()));
     assert!(cx.update(|window, _| window.try_find("keep-running-switch").is_none()));
     assert!(cx.update(|window, _| window.try_find("learn-browser-extension").is_some()));
+}
+
+/// The Browser extension row's line names the browsers connected; Connect's toast names them the same way.
+#[test]
+fn browser_lines_name_the_browsers() {
+    use mezzotint_app::install::Browser::{Chrome, Chromium, Firefox};
+    use mezzotint_app::settings::{connected_line, connected_words};
+    assert_eq!(connected_line(&[Firefox]), "Firefox can send addresses here.");
+    assert_eq!(
+        connected_line(&[Firefox, Chrome]),
+        "Firefox and Chrome can send addresses here."
+    );
+    assert_eq!(
+        connected_line(&[Firefox, Chrome, Chromium]),
+        "Firefox, Chrome and Chromium can send addresses here."
+    );
+    assert_eq!(connected_line(&[Chromium]), "Chromium can send addresses here.");
+    assert_eq!(connected_words(&[Chrome, Chromium]), "Connected Chrome and Chromium.");
+    assert_eq!(connected_words(&[]), "No Firefox, Chrome or Chromium found.");
 }

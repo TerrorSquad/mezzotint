@@ -784,7 +784,8 @@ fn host_manifests_name_program_and_ids() {
         );
         assert!(m.get("allowed_extensions").is_none());
     }
-    // the program a browser starts is the stable one (a PATH link over Homebrew's versioned copy)
+    // what connect writes names the program it was given when there is no stable link to it (stable_exe's own
+    // cases are `stable_exe_prefers_path_link`'s)
     let d = tempfile::tempdir().unwrap();
     browser_there(d.path(), Browser::Chrome);
     install::connect_browsers(&env(d.path()), Path::new("/nowhere/mezzotint")).unwrap();

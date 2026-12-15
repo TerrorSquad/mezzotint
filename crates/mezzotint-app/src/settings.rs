@@ -2183,7 +2183,7 @@ fn moving_rows(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> (AnyElemen
 }
 
 /// Settings › Desktop: keep running in the tray and the plain tray icon where a panel shows the tray, start at login
-/// where there is a login item to write. None when none applies.
+/// where there is a login item to write, and the browser extension's row everywhere.
 fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
     let d = app.desktop;
     let switch = |id: &'static str,
@@ -2248,9 +2248,9 @@ fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
 fn browser_extension(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
     let connected = !app.browsers.is_empty();
     let line = if connected {
-        "Firefox and Chrome can send addresses here."
+        connected_line(&app.browsers)
     } else {
-        "Lets the Mezzotint browser extension send addresses here."
+        "Lets the Mezzotint browser extension send addresses here.".to_owned()
     };
     let button = if connected {
         crate::chrome::row_action("disconnect-browsers", "Disconnect browsers")
@@ -2294,15 +2294,29 @@ pub const START_AT_LOGIN: &str = "Start at login";
 pub const PLAIN_TRAY_ICON: &str = "Plain tray icon";
 pub const BROWSER_EXTENSION: &str = "Browser extension";
 
+/// The browsers' names as a list: "Firefox", "Firefox and Chrome", "Firefox, Chrome and Chromium".
+fn browser_names(browsers: &[crate::install::Browser]) -> String {
+    let names: Vec<&str> = browsers.iter().map(|b| b.name()).collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [one] => (*one).to_owned(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
 /// What Connect browsers says it did: the browsers named, or that none was found.
 #[must_use]
 pub fn connected_words(browsers: &[crate::install::Browser]) -> String {
-    let names: Vec<&str> = browsers.iter().map(|b| b.name()).collect();
-    match names.as_slice() {
-        [] => "No Firefox, Chrome or Chromium found.".to_owned(),
-        [one] => format!("Connected {one}."),
-        [rest @ .., last] => format!("Connected {} and {last}.", rest.join(", ")),
+    if browsers.is_empty() {
+        return "No Firefox, Chrome or Chromium found.".to_owned();
     }
+    format!("Connected {}.", browser_names(browsers))
+}
+
+/// Browser extension's line once connected: the browsers that are.
+#[must_use]
+pub fn connected_line(browsers: &[crate::install::Browser]) -> String {
+    format!("{} can send addresses here.", browser_names(browsers))
 }
 
 impl MezzotintApp {
