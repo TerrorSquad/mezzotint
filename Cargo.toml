@@ -50,6 +50,8 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 bytes = "1.12.2"
 url = "2.5.9"
+# XMP sidecars, read only (mezzotint-core sidecars.rs); DTDs are refused by default
+roxmltree = "0.21"
 # decodeURIComponent for mezzotint:// links; already in the lock through url
 percent-encoding = "2.3.2"
 regex = "1.13.2"

@@ -130,6 +130,28 @@ pub fn sealed_open(data: &[u8]) {
     }
 }
 
+/// Every sidecar reader on the same bytes: none panics, and what comes out is within its caps.
+pub fn sidecar(data: &[u8]) {
+    use mezzotint_core::organise::MAX_TAGS;
+    use mezzotint_core::sidecars::{
+        read_eagle_folders, read_eagle_item, read_json_tags, read_txt, read_xmp_gallery, read_xmp_picture,
+    };
+    let mut pictures = vec![read_txt(data)];
+    pictures.extend(read_xmp_picture(data));
+    pictures.extend(read_json_tags(data));
+    for p in pictures {
+        assert!(p.tags.len() <= MAX_TAGS && p.rating <= 5);
+        assert!(p.source.is_none_or(|s| s.starts_with("http")));
+    }
+    if let Some(g) = read_xmp_gallery(data) {
+        assert!(g.tags.len() <= MAX_TAGS && g.rating <= 5);
+    }
+    if let Some(i) = read_eagle_item(data) {
+        assert!(!i.file.contains('/') && !i.file.contains('\\') && i.rating <= 5);
+    }
+    let _ = read_eagle_folders(data);
+}
+
 /// A paste, a `mezzotint://send` link and arguments: only http(s) addresses, within the caps.
 pub fn send_parse(data: &[u8]) {
     use mezzotint_core::send::{MAX_ADDRESS, MAX_ADDRESSES, parse_args, parse_send, parse_text};
@@ -198,6 +220,7 @@ pub const TARGETS: &[Target] = &[
     ("decoder_output", decoder_output),
     ("sealed_open", sealed_open),
     ("send_parse", send_parse),
+    ("sidecar", sidecar),
 ];
 
 /// Runs every seed of every target in `TARGETS` (`fuzz/seeds/<target>/`), naming the one that panics.

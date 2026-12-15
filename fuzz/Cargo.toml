@@ -86,6 +86,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "sidecar"
+path = "fuzz_targets/sidecar.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "plugin_manifest"
 path = "fuzz_targets/plugin_manifest.rs"
 required-features = ["plugins"]

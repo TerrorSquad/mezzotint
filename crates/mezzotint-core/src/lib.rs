@@ -40,6 +40,7 @@ pub mod sealed;
 pub mod seen;
 pub mod send;
 pub mod shown;
+pub mod sidecars;
 pub mod smart;
 pub mod start_over;
 pub mod stats;

@@ -67,6 +67,7 @@ mod rules;
 mod sealed;
 mod seen;
 mod shown;
+mod sidecars;
 mod similar;
 mod site_edit;
 mod site_hook;

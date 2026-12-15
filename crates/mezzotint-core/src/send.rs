@@ -59,7 +59,7 @@ impl Arrival {
 /// The address, written out by the URL parser (so nothing odd is shown as typed), when it is `http` or `https`,
 /// at most `MAX_ADDRESS` long, and carries no user name or password: `https://bank.com@evil.org/` reads as one
 /// site and goes to another.
-fn web_address(text: &str) -> Option<String> {
+pub fn web_address(text: &str) -> Option<String> {
     Url::parse(text)
         .ok()
         .filter(|u| matches!(u.scheme(), "http" | "https") && u.username().is_empty() && u.password().is_none())

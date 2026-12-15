@@ -25,6 +25,7 @@ jobs:
           - decoder_output
           - sealed_open
           - send_parse
+          - sidecar
           - theme_import
     steps:
       - uses: actions/checkout@v4
