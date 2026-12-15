@@ -2128,6 +2128,9 @@ pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'
     ACTIONS
         .iter()
         .filter(|d| d.group == group)
+        // the plain viewer's rows are its own: no sheet opens over it, and the library viewer's isn't the place for
+        // them (the guide's keyboard page lists them)
+        .filter(|d| !d.applies.contains(&ScreenKind::Loose))
         .filter(|d| {
             let text = crate::palette::fold(&format!("{} {}", d.label, d.description));
             words.iter().all(|w| text.contains(w.as_str()))
@@ -2142,8 +2145,8 @@ pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'
 #[cfg(test)]
 mod tests {
     use super::{
-        ACTIONS, ActionDef, GALLERY_MENU, GoBack, GoForward, Group, NoAction, PICTURE_MENU, TEXT_FIELD, Unbind,
-        VIEWER_MENU, bindings, cheat_rows, fill_keys, find, hide_bindings,
+        ACTIONS, ActionDef, GALLERY_MENU, GoBack, GoForward, Group, NoAction, PICTURE_MENU, ScreenKind, TEXT_FIELD,
+        Unbind, VIEWER_MENU, bindings, cheat_rows, fill_keys, find, hide_bindings,
     };
     use crate::prefs::HideKey;
     use gpui_kit::{Action as _, Keystroke, OperatingSystem, TestAppContext};
@@ -2406,7 +2409,7 @@ mod tests {
         });
         let viewer_keyed = ACTIONS
             .iter()
-            .filter(|d| d.group == Group::Viewer && !d.keys.is_empty())
+            .filter(|d| d.group == Group::Viewer && !d.keys.is_empty() && !d.applies.contains(&ScreenKind::Loose))
             .count();
         assert_eq!(
             cx.update(|window, _| cheat_rows(Group::Viewer, "", window).len()),

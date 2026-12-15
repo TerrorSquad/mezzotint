@@ -4510,6 +4510,10 @@ impl MezzotintApp {
         }
         // a tour's card would hold the keyboard under it: the tour ends, back where it began
         self.end_tour(true, cx);
+        // a slideshow under it stops, so no tick moves on (or marks a picture seen) behind the plain viewer
+        if let Some(viewer) = &self.viewer {
+            viewer.update(cx, |v, cx| v.set_playing(false, cx));
+        }
         if let Some(loose) = &self.loose {
             loose.update(cx, |l, cx| l.open(path, cx));
         } else {
@@ -4545,16 +4549,18 @@ impl MezzotintApp {
     }
 
     /// **Import this folder**: the viewer closes and Import opens with `folder` planned; nothing is copied until
-    /// Import is pressed there. A pass with a mark holds the move behind its card, as every move elsewhere.
+    /// Import is pressed there. A pass with a mark holds the move behind its card, as every move elsewhere: the plain
+    /// viewer then stays (drawn again once the card is answered), so Import this folder can be pressed again.
     fn loose_import(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
-        self.retire_loose(cx);
         if !self.loose_imports() {
             return;
         }
         self.go(Screen::Import, cx);
         if self.screen != Screen::Import {
+            cx.notify();
             return;
         }
+        self.retire_loose(cx);
         if self.import.as_ref().is_some_and(|v| v.read(cx).progress.is_some()) {
             // the running import's rows stay
             self.show_toast(crate::bring_in::IMPORT_RUNNING.into(), false, cx);
@@ -10735,7 +10741,9 @@ impl MezzotintApp {
         // the library has just opened, its engine started or the cover come down: what arrived meanwhile shows
         self.deliver(window, cx);
         // the plain viewer is drawn alone over everything, the screen and its dialogs waiting underneath as they were
-        if let Some(loose) = self.loose.clone() {
+        // a pass's card that came up for Import this folder shows first: the plain viewer waits under it
+        let card = self.viewer.as_ref().is_some_and(|v| v.read(cx).pass_card);
+        if let Some(loose) = self.loose.clone().filter(|_| !card) {
             let can = self.loose_imports();
             loose.update(cx, |l, cx| l.set_can_import(can, cx));
             let focus = loose.read(cx).focus.clone();
@@ -10751,6 +10759,10 @@ impl MezzotintApp {
                 .track_focus(&self.focus)
                 .key_context(actions::ROOT)
                 .font_family(cx.theme().font_family.clone())
+                // a Lock key the owner bound works over it too (an encrypted library only, as elsewhere)
+                .when(self.encrypted(), |r| {
+                    r.on_action(cx.listener(|app, _: &actions::LockNow, _, cx| app.lock(cx)))
+                })
                 .children(watch)
                 .child(loose)
                 .into_any_element();

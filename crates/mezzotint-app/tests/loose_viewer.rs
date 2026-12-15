@@ -466,15 +466,105 @@ fn pass_stays_under_it(cx: &mut TestAppContext) {
         view.read_with(cx, |a, cx| a.viewer.as_ref().is_some_and(|v| v.read(cx).pass_card))
     };
     assert!(!card(&view, cx), "and its card unasked");
-    // Import this folder: the viewer goes, and the card asks before anything leaves the pass
+    // Import this folder: the card asks before anything leaves the pass, and the plain viewer waits under it
     launch(&view, cx, &dir.join("a.png"));
     cx.update(|window, cx| window.click("loose-import", cx));
     frame(cx);
-    assert!(loose(&view, cx).is_none());
     assert!(card(&view, cx), "the pass's card comes up");
+    assert!(!drawn(cx, "loose-viewer"), "drawn over by nothing: the card shows");
+    assert!(loose(&view, cx).is_some(), "the request isn't lost");
     assert!(matches!(
         view.read_with(cx, |a, _| a.screen.clone()),
         Screen::Gallery(_)
     ));
     assert_eq!(marked(&view, cx), Some(true));
+    // Keep going: the card goes, the plain viewer is back, and asking again asks again
+    cx.update(|window, cx| window.click("pass-keep-going", cx));
+    frame(cx);
+    assert!(!card(&view, cx) && drawn(cx, "loose-viewer"));
+    assert_eq!(at(&view, cx).0, "a.png", "where it was");
+    // the pass settled (Forget the changes), Import this folder goes on to Import
+    let v = view.read_with(cx, |a, _| a.viewer.clone()).unwrap();
+    v.update(cx, mezzotint_app::viewer::Viewer::pass_forget);
+    frame(cx);
+    assert!(drawn(cx, "loose-viewer"));
+    cx.update(|window, cx| window.click("loose-import", cx));
+    frame(cx);
+    assert!(loose(&view, cx).is_none());
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Import);
+}
+
+/// A slideshow playing under it stops as it opens: nothing moves on (or is marked seen) behind the plain viewer.
+#[gpui_kit::test]
+fn pauses_a_slideshow_under_it(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let dir = folder(d.path());
+    let (view, cx) = open(cx, &d, None);
+    let alpha = view.read_with(cx, |a, cx| a.galleries.as_ref().unwrap().read(cx).list[0].name.clone());
+    view.update(cx, |a, cx| a.go(Screen::Gallery(alpha), cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(("picture-tile", 0usize), cx));
+    frame(cx);
+    let v = view.read_with(cx, |a, _| a.viewer.clone()).expect("the viewer");
+    v.update(cx, |v, cx| v.set_playing(true, cx));
+    frame(cx);
+    assert!(v.read_with(cx, |v, _| v.playing), "playing");
+    launch(&view, cx, &dir.join("a.png"));
+    assert!(!v.read_with(cx, |v, _| v.playing), "stopped as the plain viewer opens");
+    let at = v.read_with(cx, |v, _| v.index);
+    cx.executor().advance_clock(std::time::Duration::from_secs(60));
+    frame(cx);
+    assert_eq!(v.read_with(cx, |v, _| v.index), at, "no tick moved it on");
+}
+
+/// A Lock key the owner bound works over the plain viewer, which the lock then takes.
+#[gpui_kit::test]
+fn bound_lock_key_works_over_it(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let dir = folder(d.path());
+    let (view, cx) = open(cx, &d, Some(K1));
+    cx.update(|_, cx| {
+        cx.bind_keys([gpui_kit::KeyBinding::new("ctrl-alt-l", actions::LockNow, None)]);
+    });
+    launch(&view, cx, &dir.join("a.png"));
+    press(cx, "ctrl-alt-l");
+    assert!(
+        view.read_with(cx, |a, _| a.library.is_none()
+            && matches!(a.screen, Screen::KeyNeeded { after_lock: true, .. })),
+        "locked"
+    );
+    assert!(loose(&view, cx).is_none(), "and the plain viewer went with it");
+}
+
+/// While a conversion runs (the Converting screen), the bar says to open a library in place of the button.
+#[gpui_kit::test]
+fn import_needs_no_conversion(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let dir = folder(d.path());
+    let data = crate::convert::half_converted(d.path());
+    crate::convert::keychain(cx);
+    let (view, cx) = start(cx, env(&home(d.path()), &[("DATA_DIR", data.to_str().unwrap())]));
+    frame(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Converting);
+    launch(&view, cx, &dir.join("a.png"));
+    assert!(drawn(cx, "loose-no-library") && !drawn(cx, "loose-import"));
+    assert!(!cx.update(|window, cx| actions::run("loose.import", window, cx)));
+}
+
+/// The panic key on a plain library (no lock step) still takes the plain viewer showing.
+#[gpui_kit::test]
+fn panic_on_a_plain_library_takes_it(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let dir = folder(d.path());
+    let (view, cx) = open(cx, &d, None);
+    launch(&view, cx, &dir.join("a.png"));
+    let held = shown(&view, cx).downgrade();
+    cx.update(|window, cx| window.dispatch_action(Box::new(Panic), cx));
+    frame(cx);
+    assert!(
+        view.read_with(cx, |a, _| a.library.is_some()),
+        "a plain library stays open"
+    );
+    assert!(loose(&view, cx).is_none(), "the panic key takes it");
+    assert!(held.upgrade().is_none(), "let go");
 }
