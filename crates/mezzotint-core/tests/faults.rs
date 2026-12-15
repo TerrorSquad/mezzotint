@@ -694,3 +694,35 @@ fn import_io_error_with_sidecars() {
         whole(&data, None);
     }
 }
+
+/// A landing of carried tags that fails (a disk fault at its first write) still leaves the gallery made, listed for
+/// the import's undo, and the rules hear of it; nothing carried is counted.
+#[test]
+fn failed_landing_still_publishes() {
+    use mezzotint_core::import::{Mode, plan_import};
+    use mezzotint_core::rules::events::{Bus, Event};
+    use mezzotint_core::sidecars::{GalleryCarried, write_gallery_xmp};
+    let d = tempfile::tempdir().unwrap();
+    let data = d.path().join("data");
+    std::fs::create_dir_all(data.join("images")).unwrap();
+    let src = d.path().join("Trip");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("a.png"), common::ways_in::shade_png(70)).unwrap();
+    let gallery = GalleryCarried {
+        tags: vec!["trip".into()],
+        ..GalleryCarried::default()
+    };
+    std::fs::write(src.join("gallery.xmp"), write_gallery_xmp(&gallery)).unwrap();
+    let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
+    let bus = Arc::new(Bus::new());
+    lib.set_rules_bus(Some(bus.clone()));
+    let plan = plan_import(&src).unwrap();
+    let faults = Faults::under(&data);
+    // the picture and gallery.json take the first writes; tags.json's open is where it fails
+    faults.add(&[Op::Open, Op::Write, Op::Rename, Op::Link], 6, None, Fault::Io);
+    let r = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
+    faults.clear();
+    assert!(r.error.is_some(), "{r:?}");
+    assert_eq!((r.made.len(), r.carried), (1, 0), "{r:?}");
+    assert!(matches!(&bus.drain()[..], [Event::GalleryAdded { gallery, .. }] if *gallery == r.made[0]));
+}

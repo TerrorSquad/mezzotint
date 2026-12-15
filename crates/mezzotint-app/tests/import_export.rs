@@ -488,11 +488,19 @@ fn bring_switch_only_with_carried(cx: &mut TestAppContext) {
     };
     assert!(!drawn(cx), "no switch with nothing to bring");
     click(cx, "import-choose");
-    answer_picker(cx, src);
+    answer_picker(cx, src.clone());
     assert!(drawn(cx), "{BRING}");
     assert!(import_view(&view, cx).read_with(cx, |v, _| v.bring), "on by default");
     click(cx, "import-bring");
     assert!(!import_view(&view, cx).read_with(cx, |v, _| v.bring));
+    // a new plan turns it on again
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    assert!(
+        import_view(&view, cx).read_with(cx, |v, _| v.bring),
+        "on again for a new plan"
+    );
+    click(cx, "import-bring");
     click(cx, "import-start");
     assert_eq!(toast_text(&view, cx), "Made 1 gallery, 2 pictures.");
     let lib = lib(&view, cx);
@@ -529,4 +537,24 @@ fn dropped_eagle_library_plans_as_eagle(cx: &mut TestAppContext) {
         import_view(&view, cx).read_with(cx, |v, _| v.plan.iter().map(|g| g.title.clone()).collect());
     assert_eq!(titles, ["Trips", "Trips / Beach", "Pictures"]);
     assert!(painted(cx).iter().any(|t| t == EAGLE_LINE));
+}
+
+/// A sidecar that won't read is skipped, and the notice counts it.
+#[gpui_kit::test]
+fn import_counts_unread_tag_files(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let src = d.path().join("Odd");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("a.png"), png(40)).unwrap();
+    std::fs::write(src.join("a.png.xmp"), "<not xml").unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    click(cx, "import-start");
+    assert_eq!(
+        toast_text(&view, cx),
+        "Made 1 gallery, 1 picture. 1 tag file couldn't be read and was skipped."
+    );
 }

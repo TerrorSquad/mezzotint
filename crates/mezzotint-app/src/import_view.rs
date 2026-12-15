@@ -93,6 +93,14 @@ pub fn done_text(r: &ImportReport, mode: Mode, stopped: bool) -> String {
             plural(r.notes_left_out, "Eagle picture note", "Eagle picture notes")
         );
     }
+    if r.sidecars_unread > 0 {
+        let _ = write!(
+            text,
+            " {} couldn't be read and {} skipped.",
+            plural(r.sidecars_unread, "tag file", "tag files"),
+            if r.sidecars_unread == 1 { "was" } else { "were" }
+        );
+    }
     if r.exif_kept_out > 0 {
         let _ = write!(
             text,
@@ -271,8 +279,10 @@ impl ImportView {
         cx.notify();
     }
 
-    /// A plan landed: an Eagle library's is copied, never moved, so Move goes off with it.
+    /// A plan landed: an Eagle library's is copied, never moved, so Move goes off with it; **Bring tags, ratings and
+    /// notes** is on again for every new plan.
     fn set_plan(&mut self, plan: Vec<PlannedGallery>) {
+        self.bring = true;
         if plan.iter().any(|g| g.copy_only) {
             self.mode = Mode::Copy;
         }

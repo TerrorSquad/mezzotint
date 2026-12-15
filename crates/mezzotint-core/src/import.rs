@@ -109,7 +109,7 @@ pub struct ImportReport {
     pub exif_kept_out: usize,
     /// On a Move, the originals removed (each after its copy read back as itself).
     pub removed: usize,
-    /// Pictures that brought tags, a rating, a star or a source along.
+    /// Pictures that brought tags, a rating or a star along (a source alone isn't counted: it is no tag or rating).
     pub carried: usize,
     /// Eagle picture notes (annotations) not kept: Mezzotint keeps notes per gallery.
     pub notes_left_out: usize,
@@ -595,18 +595,21 @@ impl OpenLibrary {
                 self.sync_gallery(&gallery)?;
                 // a whole gallery from here on: listed, so the import's undo can take it whatever follows
                 report.made.push(gallery.clone());
-                if bring {
-                    report.carried += carried.len();
-                    report.notes_left_out += g.notes_left_out;
-                    self.land(&gallery, &g.carried, &carried, now)?;
-                }
                 report.sidecars_unread += g.sidecars_unread;
-                // for rules (ADR 0025): only when the window set a bus
+                let landed = if bring {
+                    self.land(&gallery, g, &carried, now, report)
+                } else {
+                    Ok(())
+                };
+                // for rules (ADR 0025): only when the window set a bus; a gallery whose carried data didn't land is
+                // still made (listed, and the import's undo takes it), so the rules hear of it too
                 self.publish(crate::rules::events::Event::GalleryAdded {
                     gallery: gallery.clone(),
                     how: crate::rules::events::How::Import,
                     depth: 0,
                 });
+                // the landing failed: the import ends here, a Move's originals kept
+                landed?;
                 report.removed += self.remove_originals(&dir, originals)?;
             }
             if let Some(e) = failure {
@@ -631,21 +634,28 @@ impl OpenLibrary {
     }
 
     /// What a new gallery carried, as one edit applied here, before the rules hear of the gallery (so a rule on a
-    /// carried tag sees it, ADR 0025). Its undo isn't kept: the import's own undo moves the gallery to the Trash.
+    /// carried tag sees it, ADR 0025), and counted once it landed. Its undo isn't kept: the import's own undo moves
+    /// the gallery to the Trash.
     fn land(
         &self,
         gallery: &str,
-        carried: &GalleryCarried,
+        g: &PlannedGallery,
         pictures: &[(String, &PictureCarried)],
         now: u64,
+        report: &mut ImportReport,
     ) -> Result<(), LibraryError> {
-        let Some(edit) = crate::carried::landing(gallery, carried, pictures) else {
-            return Ok(());
-        };
-        match self.apply(&edit, now)?.stopped {
-            Some(e) => Err(e),
-            None => Ok(()),
+        if let Some(edit) = crate::carried::landing(gallery, &g.carried, pictures)
+            && let Some(e) = self.apply(&edit, now)?.stopped
+        {
+            return Err(e);
         }
+        // a source alone isn't "tags and ratings": only what the toast says came along is counted
+        report.carried += pictures
+            .iter()
+            .filter(|(_, p)| !p.tags.is_empty() || p.rating > 0 || p.starred)
+            .count();
+        report.notes_left_out += g.notes_left_out;
+        Ok(())
     }
 }
 
@@ -663,15 +673,19 @@ struct How {
     bring: bool,
 }
 
-/// A plan's exact files (an Eagle library's) still to bring in, each a picture by its name in a folder that isn't a
-/// link (never followed, as the plan found them); those that no longer are count as `failed`.
+/// A plan's exact files (an Eagle library's) still to bring in, each a picture by its name in an item folder and an
+/// `images` folder that aren't links (never followed, as the plan found them); those that no longer are count as
+/// `failed`.
 fn exact_files(list: &[PathBuf], claimed: &BTreeSet<String>, failed: &mut usize) -> Vec<Found> {
     let found: Vec<Found> = list
         .iter()
         .filter(|p| {
-            p.parent()
-                .and_then(|d| std::fs::symlink_metadata(d).ok())
-                .is_some_and(|m| m.file_type().is_dir())
+            let dir = |d: Option<&Path>| {
+                d.and_then(|d| std::fs::symlink_metadata(d).ok())
+                    .is_some_and(|m| m.file_type().is_dir())
+            };
+            let item = p.parent();
+            dir(item) && dir(item.and_then(Path::parent))
         })
         .filter_map(|p| Some((p.clone(), mime_of(p.file_name()?.to_str()?, claimed)?, 0)))
         .collect();

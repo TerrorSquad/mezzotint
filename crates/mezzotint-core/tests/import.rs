@@ -1057,3 +1057,39 @@ fn undo_import_trashes_gallery_with_its_tags() {
         "the tags went with it"
     );
 }
+
+/// A source address alone isn't "tags and ratings": it lands as the picture's page, but isn't counted as carried.
+#[test]
+fn source_only_not_counted_as_carried() {
+    let d = tempfile::tempdir().unwrap();
+    let src = d.path().join("Sources");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("a.png"), png(41)).unwrap();
+    std::fs::write(
+        src.join("a.png.xmp"),
+        picture_xmp(&[], 0, false, Some("https://example.org/p/1")),
+    )
+    .unwrap();
+    let (_, lib) = empty_library(d.path(), false);
+    let r = imported(&lib, &src, true);
+    assert_eq!(r.carried, 0, "{r:?}");
+    let p = lib.pictures(&r.made[0]).unwrap().remove(0);
+    assert_eq!(p.page.as_deref(), Some("https://example.org/p/1"));
+}
+
+/// An Eagle library's `images` folder swapped for a link after the plan: nothing in it is read.
+#[cfg(unix)]
+#[test]
+fn eagle_images_link_not_followed() {
+    let d = tempfile::tempdir().unwrap();
+    let (lib_dir, plan) = eagle_plan(d.path());
+    let moved = d.path().join("elsewhere");
+    std::fs::rename(lib_dir.join("images"), &moved).unwrap();
+    std::os::unix::fs::symlink(&moved, lib_dir.join("images")).unwrap();
+    // a linked `images` isn't a library's: planned again it is no Eagle library
+    assert!(plan_import(&lib_dir).unwrap().iter().all(|g| !g.copy_only));
+    let (_, lib) = empty_library(d.path(), false);
+    let r = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
+    assert_eq!((r.imported, r.failed), (0, 4), "{r:?}");
+    assert_eq!(r.made, Vec::<String>::new());
+}
