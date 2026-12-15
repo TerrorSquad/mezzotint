@@ -48,6 +48,7 @@ mod looks;
 mod looks_model;
 mod loose;
 mod meta_read;
+mod native_host;
 mod net;
 mod organise;
 mod packaging;

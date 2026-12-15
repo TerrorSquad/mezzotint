@@ -14,6 +14,12 @@ checks go on after you close the window. Open it again from the tray or by start
 galleries are hidden again when the window closes, and an idle encrypted library still locks. **Start at login**
 starts Mezzotint in the tray, with no window, when you log in.
 
+## The browser extension
+
+**Connect browsers** (the Desktop page of Settings) lets the Mezzotint [browser extension](browser-extension.md) in
+Firefox, Chrome and Chromium send addresses here; it writes a small file into each of those browsers' folders that
+are on this computer, and nothing else. **Disconnect browsers** removes those files again.
+
 ## Progress on the Dock
 
 While downloads run, the Dock icon (a Mac) or the launcher (KDE Plasma, Dash to Dock, Plank) shows the overall

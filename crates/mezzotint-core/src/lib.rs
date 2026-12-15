@@ -27,6 +27,7 @@ mod limits;
 pub mod looks;
 pub mod loose;
 pub mod meta_read;
+pub mod native_host;
 pub mod organise;
 pub mod packaging;
 pub mod passphrase;

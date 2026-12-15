@@ -8,6 +8,7 @@ use mezzotint_app::install;
 use mezzotint_app::instance::{self, HandOff, InstanceError};
 use mezzotint_app::startup::{self, DataDir};
 use mezzotint_app::tray;
+use mezzotint_core::native_host;
 use mezzotint_core::paths::remembered_data_dir;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,6 +37,16 @@ fn main() {
             .ok();
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // a browser starting the extension's host: one framed message handed over the socket, one framed answer, and
+    // nothing else on stdout (it is the browser's channel); before anything else reads the arguments or prints
+    if native_host::launched_by_browser(&args) {
+        let dir = instance::runtime_dir(&|k: &str| std::env::var(k).ok()).ok();
+        std::process::exit(native_host::serve(
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+            dir.as_deref(),
+        ));
+    }
     if args.iter().any(|a| a == "--help") {
         println!("{USAGE}");
         return;

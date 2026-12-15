@@ -12,6 +12,7 @@ pub const PREFIX: &str = "https://mezzotint.goranninkovic.com/";
 pub const GUIDE: &[&str] = &[
     "appearance",
     "backup",
+    "browser-extension",
     "collages",
     "deciding",
     "desktop",

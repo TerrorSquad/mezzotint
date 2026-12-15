@@ -3,6 +3,7 @@
 //! folders are written (the XDG data folder, `~/Applications` or the folder named with `--to`), never a system one,
 //! and the helpers run afterwards (`update-desktop-database`, `xdg-mime`, `codesign`, `lsregister`) are best effort.
 
+use mezzotint_core::native_host::{FIREFOX_ID, HOST_NAME};
 use mezzotint_core::packaging::Install;
 use std::ffi::OsStr;
 use std::io;
@@ -258,8 +259,159 @@ pub fn entry_program(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> PathB
     }
 }
 
+/// The Chrome extension's id, the one origin Chrome's and Chromium's host manifests allow. A placeholder until the
+/// owner pins it from the Chrome Web Store's key (M48's Owner steps 1); until then no store extension reaches the host
+/// through Chrome, and the extension falls back to the `mezzotint://` link.
+pub const CHROME_EXTENSION_ID: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+/// The browsers whose native-messaging folder Mezzotint registers its host in (M48 decision 6). Others (Brave, Edge,
+/// Vivaldi, Safari, Flatpak or Snap browsers) use the extension's fallback link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Browser {
+    Firefox,
+    Chrome,
+    Chromium,
+}
+
+impl Browser {
+    pub const ALL: [Browser; 3] = [Browser::Firefox, Browser::Chrome, Browser::Chromium];
+
+    /// The name people know it by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Browser::Firefox => "Firefox",
+            Browser::Chrome => "Chrome",
+            Browser::Chromium => "Chromium",
+        }
+    }
+
+    /// The browser's own folder for this user: present once it has run here. Nothing is written for a browser
+    /// without one.
+    pub fn root(self, env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+        if cfg!(target_os = "macos") {
+            let support = home(env)?.join("Library/Application Support");
+            return Ok(support.join(match self {
+                Browser::Firefox => "Mozilla",
+                Browser::Chrome => "Google/Chrome",
+                Browser::Chromium => "Chromium",
+            }));
+        }
+        Ok(match self {
+            Browser::Firefox => home(env)?.join(".mozilla"),
+            Browser::Chrome => config_home(env)?.join("google-chrome"),
+            Browser::Chromium => config_home(env)?.join("chromium"),
+        })
+    }
+
+    /// Where the browser looks for host manifests.
+    pub fn host_dir(self, env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+        let root = self.root(env)?;
+        Ok(match self {
+            Browser::Firefox if !cfg!(target_os = "macos") => root.join("native-messaging-hosts"),
+            _ => root.join("NativeMessagingHosts"),
+        })
+    }
+
+    /// Our manifest's path in `host_dir`.
+    pub fn manifest_path(self, env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+        Ok(self.host_dir(env)?.join(format!("{HOST_NAME}.json")))
+    }
+}
+
+/// The host manifest for `b`: the program the browser starts (`entry_program`'s, the AppImage itself from one) and
+/// the one extension allowed to (Firefox's by id, Chrome's and Chromium's by origin).
+#[must_use]
+pub fn host_manifest(b: Browser, program: &Path) -> String {
+    let mut manifest = serde_json::json!({
+        "name": HOST_NAME,
+        "description": "Hands addresses from the Mezzotint extension to Mezzotint",
+        "path": program.to_string_lossy(),
+        "type": "stdio",
+    });
+    if b == Browser::Firefox {
+        manifest["allowed_extensions"] = serde_json::json!([FIREFOX_ID]);
+    } else {
+        manifest["allowed_origins"] = serde_json::json!([format!("chrome-extension://{CHROME_EXTENSION_ID}/")]);
+    }
+    let mut text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
+    text.push('\n');
+    text
+}
+
+/// What is at `path`: nothing (None), our manifest (`Some(true)`), or another file under our name (`Some(false)`,
+/// kept).
+fn manifest_there(path: &Path) -> io::Result<Option<bool>> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(
+            serde_json::from_slice::<serde_json::Value>(&bytes).is_ok_and(|v| v["name"] == HOST_NAME),
+        )),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Registers the host with every browser whose folder exists (`Browser::root`), one manifest each, atomically; a
+/// note for each browser not found, and a file under our name that isn't ours is kept with a note. Running it again
+/// rewrites the same bytes.
+pub fn connect_browsers(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io::Result<Installed> {
+    if exe.to_str().is_none() {
+        return Err(io::Error::other("the program's path isn't valid text"));
+    }
+    let program = entry_program(env, exe);
+    let mut out = Installed::default();
+    for b in Browser::ALL {
+        if !b.root(env)?.is_dir() {
+            out.notes.push(format!("{} not found; skipped", b.name()));
+            continue;
+        }
+        let path = b.manifest_path(env)?;
+        if manifest_there(&path)? == Some(false) {
+            out.notes
+                .push(format!("kept {}: Mezzotint didn't write it", path.display()));
+            continue;
+        }
+        write_atomic(&path, host_manifest(b, &program).as_bytes())?;
+        out.written.push(path);
+    }
+    Ok(out)
+}
+
+/// Removes our manifest from every browser's folder: only a file that parses with our `name` (another is kept, with
+/// a note). `written` lists what was removed.
+pub fn disconnect_browsers(env: &impl Fn(&str) -> Option<String>) -> io::Result<Installed> {
+    let mut out = Installed::default();
+    for b in Browser::ALL {
+        let path = b.manifest_path(env)?;
+        match manifest_there(&path)? {
+            Some(true) => {
+                std::fs::remove_file(&path)?;
+                out.written.push(path);
+            }
+            Some(false) => out
+                .notes
+                .push(format!("kept {}: Mezzotint didn't write it", path.display())),
+            None => {}
+        }
+    }
+    Ok(out)
+}
+
+/// The browsers our manifest is registered with now.
+#[must_use]
+pub fn browsers_connected(env: &impl Fn(&str) -> Option<String>) -> Vec<Browser> {
+    Browser::ALL
+        .into_iter()
+        .filter(|b| {
+            b.manifest_path(env)
+                .is_ok_and(|p| manifest_there(&p).ok().flatten() == Some(true))
+        })
+        .collect()
+}
+
 /// `--install-desktop`: the desktop entry and the icons under the user's data folder, then the desktop database and
-/// the `mezzotint://` handler updated. Running it again rewrites the same bytes.
+/// the `mezzotint://` handler updated, and the browsers found connected (`connect_browsers`). Running it again
+/// rewrites the same bytes.
 pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io::Result<Installed> {
     if cfg!(target_os = "macos") {
         return Err(io::Error::other("On macOS use --install-app"));
@@ -297,6 +449,9 @@ pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io:
         "xdg-mime",
         &["default".as_ref(), file.as_ref(), handler.as_ref()],
     ));
+    let browsers = connect_browsers(env, exe)?;
+    out.written.extend(browsers.written);
+    out.notes.extend(browsers.notes);
     Ok(out)
 }
 
@@ -337,6 +492,9 @@ pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<In
     let mut out = Installed::default();
     remove_entry(&apps.join(desktop_name()), MARKER, &mut out)?;
     remove_files(&data, SCHEME, &mut out)?;
+    let browsers = disconnect_browsers(env)?;
+    out.written.extend(browsers.written);
+    out.notes.extend(browsers.notes);
     // Start at login's autostart entry, when it is ours
     if let Some(login) = crate::background::login_item(env) {
         remove_entry(&login, crate::background::login_mark(), &mut out)?;
@@ -485,7 +643,15 @@ pub fn install_app(env: &impl Fn(&str) -> Option<String>, exe: &Path, to: Option
         out.notes
             .push(helper(env, LSREGISTER, &["-f".as_ref(), app.as_os_str()]));
     }
+    let program = app.join("Contents/MacOS").join(SCHEME);
     out.written.push(app);
+    // the release bundle is built with --to: only an install for this user connects its browsers, to the bundle's
+    // own program (the one run here may be a build folder's)
+    if register {
+        let browsers = connect_browsers(env, &program)?;
+        out.written.extend(browsers.written);
+        out.notes.extend(browsers.notes);
+    }
     Ok(out)
 }
 

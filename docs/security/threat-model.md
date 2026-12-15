@@ -89,6 +89,15 @@ in the arrivals panel, and arrivals wait behind quick-hide's cover
 ([ADR 0022](../adr/0022-on-the-desktop.md)).
 Held by: `arrival_requests_nothing`, `list_page_waits_for_click`, `arrivals_wait_behind_cover`.
 
+### The browser extension's host
+
+A browser starts Mezzotint as the extension's native host only with its own two launch shapes (Chrome's caller
+origin, Firefox's extension id), and the host's manifest allows only Mezzotint's extension. It reads one message of at
+most 1 MiB, keeps only `http` and `https` addresses, hands them over the same socket a second launch uses (where they
+wait for a click like any arrival) and exits: never a local file, never a window, and nothing on its output but the
+answer. No cookie reaches it.
+Held by: `never_hands_a_file`, `launched_by_browser_shapes`, `oversized_frame_refused`, `writes_nothing_but_frames`.
+
 ### A hostile site
 
 Every request goes through one network path that refuses private and local addresses at every hop, obeys

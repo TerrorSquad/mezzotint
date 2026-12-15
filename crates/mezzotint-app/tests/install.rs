@@ -194,7 +194,8 @@ fn install_desktop_writes_only_these() {
     let exe = Path::new("/opt/still room/mezzotint");
     let done = install::install_desktop(&env(d.path()), exe).unwrap();
     assert_eq!(done.written.len(), 14);
-    assert_eq!(done.notes.len(), 2, "{:?}", done.notes);
+    // the two helpers, and the three browsers not found here
+    assert_eq!(done.notes.len(), 5, "{:?}", done.notes);
     let data = d.path().join("data");
     assert_eq!(ours(&data), expected(exe));
     assert!(outside_data(d.path()).is_empty(), "{:?}", outside_data(d.path()));
@@ -684,5 +685,216 @@ fn metainfo_releases_match_changelog() {
     assert!(
         newest.starts_with(&format!("## [{}]", attr("version"))) && newest.ends_with(&format!("({})", attr("date"))),
         "the newest release is the changelog's newest: {newest}"
+    );
+}
+
+/// A browser's own folder, as it is once the browser has run here.
+fn browser_there(home: &Path, b: install::Browser) {
+    std::fs::create_dir_all(b.root(&env(home)).unwrap()).unwrap();
+}
+
+fn manifest(home: &Path, b: install::Browser) -> serde_json::Value {
+    let path = b.manifest_path(&env(home)).unwrap();
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// Connect browsers writes a manifest only into a browser folder that is already there, each in that browser's own
+/// host folder; the rest get a note. Again, the same bytes.
+#[test]
+fn connect_writes_only_for_present_browsers() {
+    use install::Browser;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    browser_there(home, Browser::Firefox);
+    browser_there(home, Browser::Chromium);
+    let before = ours(home);
+    let exe = Path::new("/usr/bin/mezzotint");
+    let done = install::connect_browsers(&env(home), exe).unwrap();
+    let want = [Browser::Firefox, Browser::Chromium].map(|b| b.manifest_path(&env(home)).unwrap());
+    assert_eq!(done.written, want);
+    assert_eq!(done.notes, ["Chrome not found; skipped"]);
+    assert!(
+        !Browser::Chrome.root(&env(home)).unwrap().exists(),
+        "no folder made for a browser not here"
+    );
+    if cfg!(target_os = "macos") {
+        assert!(want[0].ends_with(
+            "Library/Application Support/Mozilla/NativeMessagingHosts/io.github.terrorsquad.mezzotint.json"
+        ));
+        assert!(want[1].ends_with(
+            "Library/Application Support/Chromium/NativeMessagingHosts/io.github.terrorsquad.mezzotint.json"
+        ));
+    } else {
+        assert_eq!(
+            want[0],
+            home.join(".mozilla/native-messaging-hosts/io.github.terrorsquad.mezzotint.json")
+        );
+        assert_eq!(
+            want[1],
+            home.join("config/chromium/NativeMessagingHosts/io.github.terrorsquad.mezzotint.json")
+        );
+    }
+    let after = ours(home);
+    assert_eq!(
+        after.len(),
+        before.len() + 2,
+        "only the two manifests: {:?}",
+        after.keys()
+    );
+    assert_eq!(
+        install::browsers_connected(&env(home)),
+        [Browser::Firefox, Browser::Chromium]
+    );
+    install::connect_browsers(&env(home), exe).unwrap();
+    assert_eq!(ours(home), after, "a second run changes nothing");
+    // no browser at all: nothing written, three notes
+    let bare = tempfile::tempdir().unwrap();
+    let done = install::connect_browsers(&env(bare.path()), exe).unwrap();
+    assert_eq!(done.written, Vec::<PathBuf>::new());
+    assert_eq!(done.notes.len(), 3);
+    assert!(ours(bare.path()).is_empty());
+}
+
+/// Each manifest names the host, the program and the one extension allowed: Firefox's by id, Chrome's and
+/// Chromium's by origin.
+#[test]
+fn host_manifests_name_program_and_ids() {
+    use install::Browser;
+    let program = Path::new("/opt/my apps/mezzotint");
+    let firefox: serde_json::Value = serde_json::from_str(&install::host_manifest(Browser::Firefox, program)).unwrap();
+    assert_eq!(
+        firefox,
+        serde_json::json!({
+            "name": "io.github.terrorsquad.mezzotint",
+            "description": "Hands addresses from the Mezzotint extension to Mezzotint",
+            "path": "/opt/my apps/mezzotint",
+            "type": "stdio",
+            "allowed_extensions": ["mezzotint@terrorsquad.github.io"],
+        })
+    );
+    assert_eq!(install::CHROME_EXTENSION_ID.len(), 32);
+    for b in [Browser::Chrome, Browser::Chromium] {
+        let m: serde_json::Value = serde_json::from_str(&install::host_manifest(b, program)).unwrap();
+        assert_eq!(m["name"], mezzotint_core::native_host::HOST_NAME);
+        assert_eq!(m["path"], "/opt/my apps/mezzotint");
+        assert_eq!(m["type"], "stdio");
+        assert_eq!(
+            m["allowed_origins"],
+            serde_json::json!([format!("chrome-extension://{}/", install::CHROME_EXTENSION_ID)])
+        );
+        assert!(m.get("allowed_extensions").is_none());
+    }
+    // the program a browser starts is the stable one (a PATH link over Homebrew's versioned copy)
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), Browser::Chrome);
+    install::connect_browsers(&env(d.path()), Path::new("/nowhere/mezzotint")).unwrap();
+    assert_eq!(manifest(d.path(), Browser::Chrome)["path"], "/nowhere/mezzotint");
+}
+
+/// From an AppImage the browsers start the AppImage itself, not the program inside its mount.
+#[test]
+fn appimage_manifest_names_the_appimage() {
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), install::Browser::Firefox);
+    let home = env(d.path());
+    let image = "/home/u/Apps/Mezzotint.AppImage";
+    let appimage = move |k: &str| match k {
+        "APPIMAGE" => Some(image.to_string()),
+        _ => home(k),
+    };
+    install::connect_browsers(&appimage, Path::new("/tmp/.mount_MezX/usr/bin/mezzotint")).unwrap();
+    assert_eq!(manifest(d.path(), install::Browser::Firefox)["path"], image);
+}
+
+/// `--install-desktop` connects the browsers found too, and says which weren't.
+#[cfg(target_os = "linux")]
+#[test]
+fn install_desktop_connects_browsers() {
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), install::Browser::Chrome);
+    let done = install::install_desktop(&env(d.path()), Path::new("/usr/bin/mezzotint")).unwrap();
+    let chrome = install::Browser::Chrome.manifest_path(&env(d.path())).unwrap();
+    assert!(done.written.contains(&chrome), "{:?}", done.written);
+    assert!(
+        done.notes.contains(&"Firefox not found; skipped".to_owned()),
+        "{:?}",
+        done.notes
+    );
+    assert_eq!(
+        manifest(d.path(), install::Browser::Chrome)["path"],
+        "/usr/bin/mezzotint"
+    );
+}
+
+/// The release bundle is built with `--install-app --to`: that connects no browser of the machine building it.
+#[cfg(target_os = "macos")]
+#[test]
+fn install_app_to_folder_connects_none() {
+    let d = tempfile::tempdir().unwrap();
+    for b in install::Browser::ALL {
+        browser_there(d.path(), b);
+    }
+    let exe = d.path().join("mezzotint-bin");
+    std::fs::write(&exe, b"not really").unwrap();
+    let done = install::install_app(&env(d.path()), &exe, Some(&d.path().join("apps"))).unwrap();
+    assert_eq!(done.written, [d.path().join("apps/Mezzotint.app")]);
+    assert_eq!(install::browsers_connected(&env(d.path())), []);
+}
+
+/// Disconnect removes our manifest only: a file under our name that another program wrote (another `name`, or not
+/// JSON) is kept, and Connect doesn't write over it either.
+#[test]
+fn disconnect_removes_only_ours() {
+    use install::Browser;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    for b in Browser::ALL {
+        browser_there(home, b);
+    }
+    let foreign = Browser::Chrome.manifest_path(&env(home)).unwrap();
+    std::fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+    let theirs = r#"{"name":"com.example.other","path":"/x","type":"stdio"}"#;
+    std::fs::write(&foreign, theirs).unwrap();
+    let done = install::connect_browsers(&env(home), Path::new("/usr/bin/mezzotint")).unwrap();
+    assert_eq!(done.written.len(), 2);
+    assert_eq!(std::fs::read_to_string(&foreign).unwrap(), theirs, "connect keeps it");
+    assert_eq!(
+        install::browsers_connected(&env(home)),
+        [Browser::Firefox, Browser::Chromium]
+    );
+    let done = install::disconnect_browsers(&env(home)).unwrap();
+    assert_eq!(
+        done.written,
+        [Browser::Firefox, Browser::Chromium].map(|b| b.manifest_path(&env(home)).unwrap())
+    );
+    assert_eq!(done.notes.len(), 1, "{:?}", done.notes);
+    assert_eq!(
+        std::fs::read_to_string(&foreign).unwrap(),
+        theirs,
+        "disconnect keeps it"
+    );
+    assert_eq!(install::browsers_connected(&env(home)), []);
+    // nothing left: a second run removes nothing
+    std::fs::write(&foreign, b"not json").unwrap();
+    let done = install::disconnect_browsers(&env(home)).unwrap();
+    assert_eq!(done.written, Vec::<PathBuf>::new());
+    assert_eq!(std::fs::read(&foreign).unwrap(), b"not json");
+}
+
+/// `--uninstall-desktop` disconnects the browsers too.
+#[test]
+fn uninstall_disconnects() {
+    use install::Browser;
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), Browser::Firefox);
+    install::connect_browsers(&env(d.path()), Path::new("/usr/bin/mezzotint")).unwrap();
+    let path = Browser::Firefox.manifest_path(&env(d.path())).unwrap();
+    assert!(path.exists());
+    let done = install::uninstall_desktop(&env(d.path())).unwrap();
+    assert!(done.written.contains(&path), "{:?}", done.written);
+    assert!(!path.exists());
+    assert!(
+        Browser::Firefox.root(&env(d.path())).unwrap().is_dir(),
+        "the browser's own folder stays"
     );
 }

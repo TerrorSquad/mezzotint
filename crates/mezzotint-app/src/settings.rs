@@ -307,6 +307,7 @@ pub const ENTRIES: &[Entry] = &[
     entry(KEEP_RUNNING, Category::Desktop, "keep-running", Only::Tray),
     entry(START_AT_LOGIN, Category::Desktop, "start-at-login", Only::LoginItem),
     entry(PLAIN_TRAY_ICON, Category::Desktop, "plain-tray-icon", Only::Tray),
+    entry(BROWSER_EXTENSION, Category::Desktop, "browser-extension", Only::Always),
     entry("Keyboard shortcuts", Category::Keyboard, "keys-section", Only::Always),
     entry("Toolbars", Category::Customise, "toolbars-section", Only::Always),
     entry("Sidebar", Category::Customise, "sidebar-section", Only::Always),
@@ -2183,7 +2184,7 @@ fn moving_rows(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> (AnyElemen
 
 /// Settings › Desktop: keep running in the tray and the plain tray icon where a panel shows the tray, start at login
 /// where there is a login item to write. None when none applies.
-fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElement> {
+fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
     let d = app.desktop;
     let switch = |id: &'static str,
                   label: &'static str,
@@ -2229,21 +2230,55 @@ fn desktop(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> Option<AnyElem
         );
         rows.push(anchor("plain-tray-icon", row(PLAIN_TRAY_ICON, plain, cx)).into_any_element());
     }
-    if rows.is_empty() {
-        return None;
+    rows.push(browser_extension(app, cx));
+    anchor(
+        "desktop-section",
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(section_title_help("Desktop", "desktop"))
+            .child(boxed_list(None, rows, cx)),
+    )
+    .into_any_element()
+}
+
+/// Browser extension: what the extension can do here now, and Connect browsers or Disconnect browsers (the host's
+/// manifests in each present browser's folder, `install::connect_browsers`), with Learn more.
+fn browser_extension(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
+    let connected = !app.browsers.is_empty();
+    let line = if connected {
+        "Firefox and Chrome can send addresses here."
+    } else {
+        "Lets the Mezzotint browser extension send addresses here."
+    };
+    let button = if connected {
+        crate::chrome::row_action("disconnect-browsers", "Disconnect browsers")
+    } else {
+        crate::chrome::row_action("connect-browsers", "Connect browsers")
     }
-    Some(
-        anchor(
-            "desktop-section",
+    .disabled(app.browsers_writing)
+    .on_click(cx.listener(move |app, _, _, cx| app.connect_browsers(!connected, cx)));
+    let row = list_row(SharedString::from(format!("row-{BROWSER_EXTENSION}")), cx)
+        .child(
             div()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .flex_col()
-                .gap_2()
-                .child(section_title_help("Desktop", "desktop"))
-                .child(boxed_list(None, rows, cx)),
+                .child(BROWSER_EXTENSION.test_text(BROWSER_EXTENSION))
+                .child(crate::chrome::meta(line, cx)),
         )
-        .into_any_element(),
-    )
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(crate::chrome::learn_more("browser-extension"))
+                .child(button),
+        );
+    anchor("browser-extension", row).into_any_element()
 }
 
 /// Under Security's Locking rows: what a lock does to the key, for an encrypted library.
@@ -2257,6 +2292,18 @@ pub const SCREEN_LOCK_PLAIN: &str = "Covers the window (this library isn't encry
 pub const KEEP_RUNNING: &str = "Keep running in the tray when the window closes";
 pub const START_AT_LOGIN: &str = "Start at login";
 pub const PLAIN_TRAY_ICON: &str = "Plain tray icon";
+pub const BROWSER_EXTENSION: &str = "Browser extension";
+
+/// What Connect browsers says it did: the browsers named, or that none was found.
+#[must_use]
+pub fn connected_words(browsers: &[crate::install::Browser]) -> String {
+    let names: Vec<&str> = browsers.iter().map(|b| b.name()).collect();
+    match names.as_slice() {
+        [] => "No Firefox, Chrome or Chromium found.".to_owned(),
+        [one] => format!("Connected {one}."),
+        [rest @ .., last] => format!("Connected {} and {last}.", rest.join(", ")),
+    }
+}
 
 impl MezzotintApp {
     /// Whether a row of this kind is drawn here and now (Search settings offers only those).
@@ -2275,12 +2322,51 @@ impl MezzotintApp {
         }
     }
 
-    /// Whether `category` has anything to show: Downloads needs the engine, Desktop a tray or a login item.
+    /// **Connect browsers** (`connect`) or **Disconnect browsers**: the host's manifests written to (or removed from)
+    /// each present browser's folder under the home folder, off the UI thread, then a toast saying what was done.
+    pub fn connect_browsers(&mut self, connect: bool, cx: &mut Context<MezzotintApp>) {
+        if self.browsers_writing {
+            return;
+        }
+        self.browsers_writing = true;
+        let env = self.env.clone();
+        cx.spawn(
+            async move |this: gpui_kit::WeakEntity<MezzotintApp>, cx: &mut gpui_kit::AsyncApp| {
+                let (done, now) = cx
+                    .background_spawn(async move {
+                        let env = |k: &str| env(k);
+                        let done = if connect {
+                            std::env::current_exe().and_then(|exe| crate::install::connect_browsers(&env, &exe))
+                        } else {
+                            crate::install::disconnect_browsers(&env)
+                        };
+                        (done.map(|d| d.written.len()), crate::install::browsers_connected(&env))
+                    })
+                    .await;
+                let _ = this.update(cx, |app, cx| {
+                    app.browsers_writing = false;
+                    let words = match done {
+                        Err(e) if connect => format!("Browsers weren't connected: {e}"),
+                        Err(e) => format!("Browsers weren't disconnected: {e}"),
+                        Ok(_) if connect => connected_words(&now),
+                        Ok(_) => "Disconnected.".to_owned(),
+                    };
+                    app.browsers = now;
+                    app.show_toast(words, false, cx);
+                    cx.notify();
+                });
+            },
+        )
+        .detach();
+        cx.notify();
+    }
+
+    /// Whether `category` has anything to show: Downloads and Sign-ins need the engine.
     #[must_use]
     pub fn settings_category_shown(&self, category: Category) -> bool {
         match category {
             Category::Downloads | Category::SignIns => self.settings_row_shown(Only::Engine),
-            Category::Desktop => self.settings_row_shown(Only::Tray) || self.settings_row_shown(Only::LoginItem),
+            // Browser extension's row is everywhere
             _ => true,
         }
     }
@@ -2392,7 +2478,7 @@ fn sections(
         }
         Category::SignIns => crate::sign_ins_view::section(app, window, cx).into_iter().collect(),
         Category::Looks => vec![crate::looks_settings::section(app, cx)],
-        Category::Desktop => desktop(app, cx).into_iter().collect(),
+        Category::Desktop => vec![desktop(app, cx)],
         Category::Keyboard => crate::keys_settings::section(app, window, cx).into_iter().collect(),
         Category::Customise => {
             std::iter::once(section_title_help("Customise", "appearance#customise").into_any_element())

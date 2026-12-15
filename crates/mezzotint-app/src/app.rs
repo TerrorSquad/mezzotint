@@ -367,6 +367,10 @@ pub struct MezzotintApp {
     pub desktop: crate::background::DesktopPrefs,
     /// Our start-at-login file is there (read at start, changed by Settings' switch).
     pub start_at_login: bool,
+    /// The browsers the extension's host is registered with (read at start, changed by Settings' Connect browsers).
+    pub browsers: Vec<crate::install::Browser>,
+    /// A Connect or Disconnect browsers write is under way.
+    pub browsers_writing: bool,
     /// Closing the window ended the app (no tray, the setting off, or no library open).
     pub quitting: bool,
     /// The galleries grid, made once the library is open and synced, kept while it stays open.
@@ -1309,6 +1313,7 @@ impl MezzotintApp {
         look::apply(Look::default(), system, cx);
         let desktop = crate::background::load(&|k: &str| env(k));
         let start_at_login = crate::background::starts_at_login(&|k: &str| env(k));
+        let browsers = crate::install::browsers_connected(&|k: &str| env(k));
         let mut app = MezzotintApp {
             screen: Screen::Galleries,
             library: None,
@@ -1349,6 +1354,8 @@ impl MezzotintApp {
             window_watch: Vec::new(),
             desktop,
             start_at_login,
+            browsers,
+            browsers_writing: false,
             quitting: false,
             unlocking: false,
             galleries: None,
