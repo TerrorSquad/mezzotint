@@ -52,9 +52,11 @@ for f in 16x16/apps/mezzotint.png 512x512/apps/mezzotint.png symbolic/apps/mezzo
 done
 handler=$(xdg-mime query default x-scheme-handler/mezzotint)
 [ "$handler" = io.github.TerrorSquad.Mezzotint.desktop ] || fail "xdg-mime says the mezzotint:// handler is '$handler'"
-# listed for pictures (Open with), never their default
-png=$(xdg-mime query default image/png || true)
-[ "$png" != io.github.TerrorSquad.Mezzotint.desktop ] || fail "the install made Mezzotint the default for image/png"
+# listed for pictures (Open with), never their default: no picture type in the mimeapps.list the install writes to
+# (`xdg-mime query default image/png` can't say this: with no other viewer installed it falls back to the one
+# entry listing the type, which is the desktop's own pick, not a default written)
+! grep -qs '^image/' "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" "$XDG_DATA_HOME/applications/mimeapps.list" ||
+  fail "the install wrote a default for a picture type"
 
 # 1b. the browsers: Firefox's host manifest only once its folder is there, written by installing again
 firefox=$HOME/.mozilla/native-messaging-hosts/io.github.terrorsquad.mezzotint.json
@@ -148,9 +150,10 @@ sleep 2
 windows=$(xdotool search --name '^Mezzotint$' | wc -l)
 [ "$windows" -eq 1 ] || fail "Open with made $windows windows named Mezzotint, not one"
 import -window root "$out/x-open-with.png"
-# below the picture, where Downloads is light: the plain viewer's dark stage
-dark=$(convert "$out/x-open-with.png" -crop 100x60+300+700 +repage -colorspace gray -format '%[fx:int(255*mean)]' info:)
-[ "$dark" -lt 100 ] || fail "no plain viewer over the window (the stage is $dark of 255 bright)"
+# the plain viewer's top bar between the count and its buttons, where Downloads' toolbar is light (the picture
+# itself fills the stage, so the stage can't tell)
+dark=$(convert "$out/x-open-with.png" -crop 300x16+400+12 +repage -colorspace gray -format '%[fx:int(255*mean)]' info:)
+[ "$dark" -lt 100 ] || fail "no plain viewer over the window (its bar is $dark of 255 bright)"
 xdotool key --window "$wid" Escape
 
 # 7. the uninstall: the entry, the icons and Start at login's autostart entry (marked ours, as Settings writes it)
