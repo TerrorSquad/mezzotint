@@ -472,7 +472,7 @@ fn export(lib: &OpenLibrary, names: &[&str], to: &Path) -> Result<Out, Fail> {
     let mut text = String::new();
     let mut rows = Vec::new();
     for g in chosen {
-        let made = lib.export(&g.name, to, Format::Folder, &Progress::default())?;
+        let made = lib.export(&g.name, to, Format::Folder, false, &Progress::default())?;
         let files = lib.pictures(&g.name)?.len();
         let _ = writeln!(text, "{}\t{files} pictures\t{}", g.name, made.display());
         rows.push(json!({ "gallery": g.name, "files": files }));

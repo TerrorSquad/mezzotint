@@ -39,3 +39,19 @@ order, hidden ones are left out, and nothing already there is overwritten.
 
 An export is a plain copy anyone who can open the folder can see. From an encrypted library Mezzotint says so every
 time, and **Export anyway** goes ahead. **Export to…** does the same with a plugin that exports.
+
+## Tags and notes in XMP files
+
+A folder export also writes **Write tags, ratings and notes as XMP files**, on by default and shown only while Folder
+is chosen. Each picture that has tags, a rating, a star or a source address gets a file named after it (`0001.jpg.xmp`
+beside `0001.jpg`), and the gallery gets `gallery.xmp` with its title, tags, note, rating and source address. A picture
+with none of those gets no file.
+
+Programs that read XMP files beside pictures, such as digiKam, darktable and Lightroom, pick up the tags and the
+rating. A ZIP or CBZ has no XMP files: those formats hold only the pictures.
+
+What is never written: whether a gallery or picture is hidden or safe, what you have seen, a collection, a colour label,
+face blur, or where the library is. Pictures left out of the export (hidden or set aside) get no file.
+
+The files are plain text. From an encrypted library the warning says so too: its tags, ratings and notes go with the
+copy, readable by anyone who can open the folder. Untick the box to export pictures only.

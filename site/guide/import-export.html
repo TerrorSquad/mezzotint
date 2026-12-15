@@ -85,6 +85,11 @@
 <h2 id="export">Export</h2>
 <p>Pick galleries and choose <strong>Export…</strong> from the bar's More menu (or a right-click, or <strong>Export gallery…</strong> in a gallery's More menu). Choose a folder, a ZIP or a CBZ and where to put it. Pictures are numbered in the gallery's order, hidden ones are left out, and nothing already there is overwritten.</p>
 <p>An export is a plain copy anyone who can open the folder can see. From an encrypted library Mezzotint says so every time, and <strong>Export anyway</strong> goes ahead. <strong>Export to…</strong> does the same with a plugin that exports.</p>
+<h2 id="tags-and-notes-in-xmp-files">Tags and notes in XMP files</h2>
+<p>A folder export also writes <strong>Write tags, ratings and notes as XMP files</strong>, on by default and shown only while Folder is chosen. Each picture that has tags, a rating, a star or a source address gets a file named after it (<code>0001.jpg.xmp</code> beside <code>0001.jpg</code>), and the gallery gets <code>gallery.xmp</code> with its title, tags, note, rating and source address. A picture with none of those gets no file.</p>
+<p>Programs that read XMP files beside pictures, such as digiKam, darktable and Lightroom, pick up the tags and the rating. A ZIP or CBZ has no XMP files: those formats hold only the pictures.</p>
+<p>What is never written: whether a gallery or picture is hidden or safe, what you have seen, a collection, a colour label, face blur, or where the library is. Pictures left out of the export (hidden or set aside) get no file.</p>
+<p>The files are plain text. From an encrypted library the warning says so too: its tags, ratings and notes go with the copy, readable by anyone who can open the folder. Untick the box to export pictures only.</p>
 <nav class="pager" aria-label="Previous and next">
 <a rel="prev" href="history-and-log.html"><small>Previous</small>History and the log</a>
 <a rel="next" href="plugins.html"><small>Next</small>Plugins</a>

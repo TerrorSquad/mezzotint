@@ -10,7 +10,7 @@ use gpui_kit::base::test_support::{begin_frame, texts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::export_view::WARNING;
+use mezzotint_app::export_view::{WARNING, WARNING_SIDECARS};
 use mezzotint_core::library::OpenLibrary;
 use std::path::{Path, PathBuf};
 
@@ -237,7 +237,11 @@ fn export_plain_no_warning(cx: &mut TestAppContext) {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names, ["0001.png", "0002.png"]);
+    assert_eq!(
+        names,
+        ["0001.png", "0001.png.xmp", "0002.png", "0002.png.xmp", "gallery.xmp"],
+        "the XMP files are on by default"
+    );
 }
 
 /// An AVIF with EXIF can't have it taken out: the toast says it was left out, and why, in plain words.
@@ -347,4 +351,52 @@ fn export_from_chooser_takes_esc(cx: &mut TestAppContext) {
         Screen::Settings,
         "and only it"
     );
+}
+
+/// The XMP box is on by default, drawn only while Folder is chosen, and ticking it off or choosing ZIP changes
+/// what is written.
+#[gpui_kit::test]
+fn export_dialog_sidecars_box_only_for_folder(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    export_all(cx);
+    let drawn = |cx: &mut VisualTestContext| cx.update(|window, _| window.try_find("export-sidecars").is_some());
+    assert!(drawn(cx), "Folder is the default");
+    let label = cx.update(|window, _| {
+        window
+            .try_find("export-sidecars")
+            .and_then(|e| e.label().map(String::from))
+    });
+    assert_eq!(label.as_deref(), Some("Write tags, ratings and notes as XMP files"));
+    assert!(
+        view.read_with(cx, |a, cx| a.export.as_ref().unwrap().read(cx).sidecars),
+        "on by default"
+    );
+    click(cx, "export-sidecars");
+    assert!(!view.read_with(cx, |a, cx| a.export.as_ref().unwrap().read(cx).sidecars));
+    click(cx, "export-zip");
+    assert!(!drawn(cx), "ZIP has none");
+    click(cx, "export-cbz");
+    assert!(!drawn(cx), "CBZ has none");
+    click(cx, "export-folder");
+    assert!(drawn(cx));
+}
+
+/// An encrypted library's warning also says the XMP files are plain, while the box is ticked and Folder chosen.
+#[gpui_kit::test]
+fn encrypted_warning_names_sidecars(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), Some(K1), &[("alpha", 1)]);
+    let (_view, cx) = open(cx, &data, d.path(), Some(K1));
+    export_all(cx);
+    let says = |cx: &mut VisualTestContext| painted(cx).iter().any(|t| t == WARNING_SIDECARS);
+    assert!(says(cx), "ticked, Folder");
+    click(cx, "export-sidecars");
+    assert!(!says(cx), "unticked");
+    click(cx, "export-sidecars");
+    assert!(says(cx));
+    click(cx, "export-zip");
+    assert!(!says(cx), "ZIP writes none");
+    assert!(painted(cx).iter().any(|t| t == WARNING), "the plain-copy warning stays");
 }
