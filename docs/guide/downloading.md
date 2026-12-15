@@ -72,7 +72,8 @@ and 06:00, once an hour, up to ten times. All of this can be slowed further in
 On Downloads, press **Browser button…**, then **Copy bookmarklet**, and paste it as a bookmark's address. On a
 gallery the bookmark sends that gallery; on a page of galleries, every gallery link that looks like **Gallery links
 look like**; on a favourites folder, the folder. What arrives waits on Downloads with a tick beside each address:
-nothing downloads until you press **Download**.
+nothing downloads until you press **Download**. The [browser extension](browser-extension.md) does the same from a
+toolbar button and the right-click menu.
 
 ## Pictures you deleted before
 

@@ -71,6 +71,21 @@ fn icons_fresh() {
             &name,
         );
     }
+    // the browser extension's icons, from the same two SVGs
+    let extension = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extension/icons");
+    for size in make_icon::EXTENSION_SIZES {
+        let name = format!("icon-{size}.png");
+        let svg = if size <= make_icon::SMALL_UP_TO {
+            &small[..]
+        } else {
+            ICON_SVG
+        };
+        same_png(
+            &make_icon::render(svg, size),
+            &std::fs::read(extension.join(&name)).unwrap(),
+            &format!("extension/icons/{name}"),
+        );
+    }
     // the tray glyph and its plain alternative (a dot in a ring), each at the tray's sizes
     for glyph in ["tray", "tray-plain"] {
         let svg = std::fs::read(assets.join(format!("{glyph}.svg"))).unwrap();

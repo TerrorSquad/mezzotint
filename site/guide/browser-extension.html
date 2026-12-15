@@ -73,9 +73,18 @@
 </details>
 <p class="lede"><a href="./">Guide</a></p>
 <h1>The browser extension</h1>
-<p>The Mezzotint extension for Firefox and Chrome sends the page you are on, or a link you right-click, to Mezzotint with one click. The addresses wait in the arrivals panel on Downloads like any others: nothing downloads until you press Download there. The extension sees only the page you click it on, and nothing of your cookies or history.</p>
-<p>For the extension to reach Mezzotint, Mezzotint registers itself with the browsers on this computer: press <strong>Connect browsers</strong> on the Desktop page of Settings. <code>mezzotint --install-desktop</code> and <code>mezzotint --install-app</code> do the same. <strong>Disconnect browsers</strong> takes that away again. Without it the extension still works, through a <code>mezzotint://</code> link the browser asks you about first.</p>
-<p>The extension isn't in the browsers' stores yet.</p>
+<p>The Mezzotint extension for Firefox and Chrome sends the page you are on, or a link you right-click, to Mezzotint with one click. The addresses wait in the arrivals panel on Downloads like any others: nothing downloads until you press <strong>Download</strong> there. The extension sees only the page you click it on, and nothing of your cookies or history. It collects nothing and sends addresses only to Mezzotint on this computer.</p>
+<h2 id="install-it">Install it</h2>
+<p>The extension isn't in the Firefox Add-ons site or the Chrome Web Store yet: it is coming soon. Until then you can load it unpacked to try it: run <code>mise run extension</code> in a copy of the source, then in Firefox open <code>about:debugging#/runtime/this-firefox</code> and load <code>target/extension/firefox/manifest.json</code> as a temporary add-on, or in Chrome open <code>chrome://extensions</code>, turn on Developer mode and load <code>target/extension/chrome</code>. Once it is in a store, you install it there like any extension. The <code>extension/</code> folder's README says what each permission is for.</p>
+<h2 id="connect-browsers">Connect browsers</h2>
+<p>For the extension to reach Mezzotint, Mezzotint registers itself with the browsers on this computer: press <strong>Connect browsers</strong> on the Desktop page of Settings. <code>mezzotint --install-desktop</code> and <code>mezzotint --install-app</code> do the same. <strong>Disconnect browsers</strong> takes that away again. It writes only for Firefox, Chrome and Chromium, and only when that browser is already installed on this computer, one small file each under your home folder.</p>
+<h2 id="three-ways-to-send">Three ways to send</h2>
+<ul><li>The toolbar button sends what the bookmarklet does (see <a href="downloading.html">Downloading</a>): the page, when it is a gallery or a page of a favourites folder; on a page of galleries, every gallery link on it that looks like the default gallery pattern; on any other page, the page itself. It doesn't know the pattern you set under <strong>Gallery links look like</strong>; for your own, use the bookmarklet.</li><li>Right-click a link, then "Send link to Mezzotint".</li><li>Right-click a page, then "Send page to Mezzotint".</li></ul>
+<p>The button shows how many addresses it sent, for three seconds. At most 1000 go at once.</p>
+<h2 id="where-they-land">Where they land</h2>
+<p>The addresses wait in the arrivals panel on Downloads, each with a tick, and nothing downloads until you press <strong>Download</strong> or <strong>Find its galleries</strong> there. If Mezzotint isn't open, the extension opens the link described below, which starts it. If Mezzotint is open but doesn't answer, the button shows an exclamation mark: close it and try again.</p>
+<h2 id="without-the-connection">Without the connection</h2>
+<p>When the browsers aren't connected, or Mezzotint isn't running, the extension opens the same <code>mezzotint://</code> link the bookmarklet uses, in the tab. The browser asks you before it hands the link to Mezzotint, and Mezzotint starts if it wasn't running. Browsers installed as a Flatpak or a Snap can't reach the connection and always use that link, as do Brave, Edge, Vivaldi and Safari.</p>
 <nav class="pager" aria-label="Previous and next">
 <a rel="prev" href="desktop.html"><small>Previous</small>On the desktop</a>
 </nav>

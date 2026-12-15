@@ -24,6 +24,7 @@ mod dock;
 mod downloads;
 mod drop_paste;
 mod duplicates;
+mod extension;
 mod face_blur;
 mod faces;
 mod filter;

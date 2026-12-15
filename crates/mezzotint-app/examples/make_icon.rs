@@ -1,7 +1,8 @@
 //! Renders `assets/icon.svg` (`icon-small.svg` up to `SMALL_UP_TO`) into the app icons committed beside it: `icon-<size>.png` for every size in `SIZES`
 //! (the Linux desktop entry's hicolor icons, and the window's) and `Mezzotint.icns` (the macOS bundle's), assembled by
 //! hand so no icon tool is needed; and `assets/tray.svg` into `tray-<size>.png` (the menu bar / tray template glyph),
-//! `assets/tray-plain.svg` (Plain tray icon's dot in a ring) into `tray-plain-<size>.png`.
+//! `assets/tray-plain.svg` (Plain tray icon's dot in a ring) into `tray-plain-<size>.png`, and the browser extension's
+//! `extension/icons/icon-<size>.png` for `EXTENSION_SIZES`.
 //! Run `cargo run -p mezzotint-app --example make_icon` after changing the SVG;
 //! `tests/install.rs` renders them again and fails when the committed files differ.
 
@@ -12,6 +13,9 @@ pub const SIZES: [u32; 10] = [16, 22, 24, 32, 48, 64, 128, 256, 512, 1024];
 
 /// The sizes drawn from `assets/icon-small.svg` instead: at these few pixels the master's margin and glow blur it.
 pub const SMALL_UP_TO: u32 = 32;
+
+/// The browser extension's icon sizes, written to `extension/icons/` at the repository root.
+pub const EXTENSION_SIZES: [u32; 4] = [16, 32, 48, 128];
 
 /// The tray glyph's PNG sizes: a Linux panel's, and 44 for a Retina menu bar.
 pub const TRAY_SIZES: [u32; 4] = [16, 22, 24, 44];
@@ -67,6 +71,12 @@ fn main() {
     for size in SIZES {
         let from = if size <= SMALL_UP_TO { &small } else { &svg };
         std::fs::write(assets.join(format!("icon-{size}.png")), render(from, size)).expect("written");
+    }
+    let extension = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extension/icons");
+    std::fs::create_dir_all(&extension).expect("extension/icons");
+    for size in EXTENSION_SIZES {
+        let from = if size <= SMALL_UP_TO { &small } else { &svg };
+        std::fs::write(extension.join(format!("icon-{size}.png")), render(from, size)).expect("written");
     }
     for glyph in ["tray", "tray-plain"] {
         let svg = std::fs::read(assets.join(format!("{glyph}.svg"))).expect("the tray glyph");
