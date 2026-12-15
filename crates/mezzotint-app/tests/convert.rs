@@ -67,7 +67,7 @@ fn shows(cx: &mut VisualTestContext, text: &str) -> bool {
 }
 
 /// The memory keychain in place of the test platform's (which keeps nothing).
-fn keychain(cx: &mut TestAppContext) -> MemoryKeychain {
+pub(crate) fn keychain(cx: &mut TestAppContext) -> MemoryKeychain {
     let m = MemoryKeychain::default();
     let g = m.clone();
     cx.update(|cx| cx.set_global(g));
@@ -319,7 +319,7 @@ fn env_file_other_lines_kept(cx: &mut TestAppContext) {
 }
 
 /// A run stopped as a quit would leave it, with the new key nowhere Mezzotint looks.
-fn half_converted(d: &Path) -> PathBuf {
+pub(crate) fn half_converted(d: &Path) -> PathBuf {
     let data = common::library(d, None, &[("alpha", 2), ("beta", 2)]);
     convert::begin(&data, &|_| None, Kind::Encrypt, None, &k(K2)).unwrap();
     let p = Progress::default();

@@ -64,6 +64,17 @@ pub fn bookmarklet_code(pattern: &str) -> String {
     format!("javascript:{}", encode_uri_component(&js))
 }
 
+/// `extension/gallery.js`: the default gallery pattern and the list pages as two constants, for the browser extension
+/// (which can't know the owner's own pattern). A test keeps the committed file equal to this text.
+#[must_use]
+pub fn extension_constants() -> String {
+    format!(
+        "const GALLERY = {};\nconst LISTS = {};\n",
+        json(&gallery_pattern(DEFAULT_PATTERN)),
+        json(&LIST_SOURCES)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

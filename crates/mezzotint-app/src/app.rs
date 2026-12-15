@@ -11,7 +11,9 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, PatternChanged, Retiring, ShowJobLog, TestOnSites};
+use crate::downloads::{
+    DownloadsView, JobEnded, OpenJobGallery, PatternChanged, ReportSite, Retiring, ShowJobLog, TestOnSites,
+};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
@@ -367,6 +369,10 @@ pub struct MezzotintApp {
     pub desktop: crate::background::DesktopPrefs,
     /// Our start-at-login file is there (read at start, changed by Settings' switch).
     pub start_at_login: bool,
+    /// The browsers the extension's host is registered with (read at start, changed by Settings' Connect browsers).
+    pub browsers: Vec<crate::install::Browser>,
+    /// A Connect or Disconnect browsers write is under way.
+    pub browsers_writing: bool,
     /// Closing the window ended the app (no tray, the setting off, or no library open).
     pub quitting: bool,
     /// The galleries grid, made once the library is open and synced, kept while it stays open.
@@ -444,6 +450,17 @@ pub struct MezzotintApp {
     /// What arrived from outside (a `mezzotint://` link, a second launch) and waits, in memory only, for the library
     /// to open and the cover to come down before it goes to the arrivals panel.
     pub inbox: Arrival,
+    /// The plain viewer (M48): a picture opened from outside the library ("Open with"), drawn over the screen and
+    /// every dialog, under the cover. It holds no library and writes nothing.
+    pub loose: Option<Entity<crate::loose_viewer::LooseViewer>>,
+    loose_watch: Option<Subscription>,
+    /// **Report this site…**'s preview over Downloads (M48), and the focus to give back when it closes. Closed by the
+    /// cover (and so the panic key), a lock and a close; let go in `detach`.
+    pub report: Option<Entity<crate::report_site::ReportSiteView>>,
+    report_watch: Option<Subscription>,
+    report_back: Option<FocusHandle>,
+    /// A failed row's **Report this site…**: the preview for that download.
+    report_row_watch: Option<Subscription>,
     /// How many of the inbox's addresses the Downloads screen has already said can't be acted on (the engine didn't
     /// start), so only new ones take over the screen again.
     stranded: usize,
@@ -1305,6 +1322,7 @@ impl MezzotintApp {
         look::apply(Look::default(), system, cx);
         let desktop = crate::background::load(&|k: &str| env(k));
         let start_at_login = crate::background::starts_at_login(&|k: &str| env(k));
+        let browsers = crate::install::browsers_connected(&|k: &str| env(k));
         let mut app = MezzotintApp {
             screen: Screen::Galleries,
             library: None,
@@ -1345,6 +1363,8 @@ impl MezzotintApp {
             window_watch: Vec::new(),
             desktop,
             start_at_login,
+            browsers,
+            browsers_writing: false,
             quitting: false,
             unlocking: false,
             galleries: None,
@@ -1374,6 +1394,12 @@ impl MezzotintApp {
             downloads_problem: None,
             retiring: Arc::default(),
             inbox: Arrival::default(),
+            loose: None,
+            report: None,
+            report_watch: None,
+            report_back: None,
+            report_row_watch: None,
+            loose_watch: None,
             stranded: 0,
             library_lock: None,
             menus_checked: None,
@@ -1625,6 +1651,10 @@ impl MezzotintApp {
         self.app_menu = None;
         self.window_watch.clear();
         self.panel_to_inbox(cx);
+        // the plain viewer and a picture waiting for it go with the window, as does Report this site…'s preview
+        self.retire_loose(cx);
+        self.retire_report();
+        self.report_row_watch = None;
         // the viewer and the definition editor's unsaved text aren't rebuilt: the window comes back on Galleries
         if self.viewer.is_some() || matches!(self.screen, Screen::SiteEditor(_)) {
             self.screen = Screen::Galleries;
@@ -3057,6 +3087,7 @@ impl MezzotintApp {
         self.downloads_grow_watch = None;
         self.open_gallery_watch = None;
         self.test_on_sites_watch = None;
+        self.report_row_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
@@ -3153,6 +3184,9 @@ impl MezzotintApp {
                         }
                     }),
                 );
+            self.report_row_watch = Some(cx.subscribe_in(&view, window, |app, _, ReportSite(job), window, cx| {
+                app.open_report(Some(job), window, cx);
+            }));
             let find = view.read(cx).find_screen.clone();
             self.find_watch = Some(
                 cx.subscribe_in(&find, window, |app, _, e: &FindEvent, window, cx| match e {
@@ -4310,8 +4344,9 @@ impl MezzotintApp {
 
     /// Something arrived from outside: the addresses go to the arrivals panel once the library is open, its engine
     /// runs and the cover is down (at once, or whenever that is last), and only new ones bring the window forward.
-    /// An empty arrival (a plain second launch) only brings the window forward. Nothing here downloads or requests
-    /// anything.
+    /// An empty arrival (a plain second launch) only brings the window forward. A picture file (`open`) goes to the
+    /// plain viewer before the addresses, whatever the library's state, once the cover is down (`deliver`). Nothing
+    /// here downloads or requests anything.
     pub fn receive(&mut self, a: Arrival, window: &mut Window, cx: &mut Context<Self>) {
         // behind the cover nothing comes forward: a page sending link after link mustn't keep taking the focus
         if a.is_empty() && !self.hidden {
@@ -4460,6 +4495,14 @@ impl MezzotintApp {
     /// over the screen; the same link sent again just updates the panel. When downloading didn't start, the
     /// addresses wait and the Downloads screen says why, taking over the screen once for each new one.
     fn deliver(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // a picture file opens whatever the library's state (none, locked, converting), but never under the cover
+        if !self.hidden
+            && let Some(path) = self.inbox.open.take()
+        {
+            cx.activate(true);
+            window.activate_window();
+            self.open_loose(path, window, cx);
+        }
         if self.inbox.is_empty() || self.hidden || self.busy || self.library.is_none() {
             return;
         }
@@ -4480,6 +4523,83 @@ impl MezzotintApp {
         if added > 0 {
             self.take_over(window, cx);
         }
+    }
+
+    /// Opens a picture file from outside the library in the plain viewer, with the keyboard in it, whatever the
+    /// library's state. What it covers stays as it was underneath (a go-through pass included, marks and all), and
+    /// shows again as it closes. A second picture opens in the same viewer. The one exception: addresses arriving
+    /// with the picture (`deliver`) take the screen underneath to Downloads, as any arrival does, closing a library
+    /// viewer or slideshow there; they wait in the arrivals panel, under the plain viewer, for a click.
+    pub fn open_loose(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden {
+            // never under the cover: it waits in the inbox like an arrival (`deliver` takes it once the cover is down)
+            self.inbox.open = Some(path);
+            return;
+        }
+        // a tour's card would hold the keyboard under it: the tour ends, back where it began
+        self.end_tour(true, cx);
+        // a slideshow under it stops, so no tick moves on (or marks a picture seen) behind the plain viewer
+        if let Some(viewer) = &self.viewer {
+            viewer.update(cx, |v, cx| v.set_playing(false, cx));
+        }
+        if let Some(loose) = &self.loose {
+            loose.update(cx, |l, cx| l.open(path, cx));
+        } else {
+            let loose = cx.new(|cx| crate::loose_viewer::LooseViewer::new(path, cx));
+            self.loose_watch = Some(
+                cx.subscribe(&loose, |app, _, e: &crate::loose_viewer::LooseEvent, cx| match e {
+                    crate::loose_viewer::LooseEvent::Close => app.retire_loose(cx),
+                    crate::loose_viewer::LooseEvent::Import(folder) => app.loose_import(folder.clone(), cx),
+                }),
+            );
+            self.loose = Some(loose);
+        }
+        if let Some(loose) = &self.loose {
+            loose.read(cx).focus.clone().focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Lets the plain viewer go, and a picture still waiting for it; its decodes leave the atlas on the next frame.
+    /// What it covered has the keyboard again.
+    pub(crate) fn retire_loose(&mut self, cx: &mut App) {
+        self.inbox.open = None;
+        self.loose_watch = None;
+        if let Some(loose) = self.loose.take() {
+            self.retired.extend(loose.update(cx, |l, _| l.take_images()));
+            // Report this site…'s preview under it takes the keyboard back, so its Esc still closes it
+            match &self.report {
+                Some(report) => self.restore_focus = Some(report.read(cx).focus.clone()),
+                None => self.refocus = true,
+            }
+        }
+    }
+
+    /// The plain viewer's **Import this folder** can show: a library open, unlocked and not converting.
+    fn loose_imports(&self) -> bool {
+        self.library.is_some() && !self.locked && !self.busy && self.screen != Screen::Converting
+    }
+
+    /// **Import this folder**: the viewer closes and Import opens with `folder` planned; nothing is copied until
+    /// Import is pressed there. A pass with a mark holds the move behind its card, as every move elsewhere: the plain
+    /// viewer then stays (drawn again once the card is answered), so Import this folder can be pressed again.
+    fn loose_import(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        if !self.loose_imports() {
+            return;
+        }
+        self.go(Screen::Import, cx);
+        if self.screen != Screen::Import {
+            cx.notify();
+            return;
+        }
+        self.retire_loose(cx);
+        if self.import.as_ref().is_some_and(|v| v.read(cx).progress.is_some()) {
+            // the running import's rows stay
+            self.show_toast(crate::bring_in::IMPORT_RUNNING.into(), false, cx);
+        } else if let Some(view) = self.import_screen(cx) {
+            view.update(cx, |v, cx| v.plan(folder, cx));
+        }
+        cx.notify();
     }
 
     /// An arrival worth seeing: the window comes forward, a slideshow's full screen goes (as closing the viewer
@@ -4562,6 +4682,7 @@ impl MezzotintApp {
             self.cheat_sheet = false;
             self.tours_card = false;
             self.sign_in_help = None;
+            self.retire_report();
             self.retire_survey(cx);
         }
         self.retire_viewer(cx);
@@ -4837,6 +4958,7 @@ impl MezzotintApp {
             || self.colour_picker.is_some()
             || self.clear_seen_ask
             || self.sign_in_help.is_some()
+            || self.report.is_some()
             || self.delete_now_ask.is_some()
             || self.keep_bigger_ask.is_some()
             || self.start_over.is_some()
@@ -7079,6 +7201,71 @@ impl MezzotintApp {
         cx.notify();
     }
 
+    /// **Report this site…** (`downloads.report_site`): the preview over Downloads for download `job`, or with none (the
+    /// palette) the newest that offers it (`DownloadsView::report_row`). Only on Downloads with the engine up and
+    /// nothing covering the window; never for a gallery out of sight. Its fields are built off the UI thread.
+    pub fn open_report(&mut self, job: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.locked || self.screen != Screen::Downloads {
+            return;
+        }
+        let (Some(dl), Some(view)) = (self.downloads.clone(), self.downloads_view.clone()) else {
+            return;
+        };
+        let Some(row) = view.read(cx).report_row(job) else {
+            return;
+        };
+        let report = cx.new(crate::report_site::ReportSiteView::new);
+        self.report_watch = Some(
+            cx.subscribe(&report, |app, view, e: &crate::report_site::ReportEvent, cx| {
+                match e {
+                    crate::report_site::ReportEvent::Close => {}
+                    crate::report_site::ReportEvent::Open => {
+                        let Some(fields) = view.read(cx).fields().cloned() else {
+                            return;
+                        };
+                        // refused under the cover or locked: the dialog is gone by then anyway
+                        if !crate::report::open(app, &fields, cx) {
+                            return;
+                        }
+                    }
+                }
+                app.retire_report();
+                cx.notify();
+            }),
+        );
+        if self.report.is_none() {
+            self.report_back = window.focused(cx);
+        }
+        report.read(cx).focus.clone().focus(window, cx);
+        self.report = Some(report.clone());
+        let install = self.install();
+        let failure = mezzotint_core::download::job::Failure::of(&row);
+        let weak = report.downgrade();
+        cx.spawn(async move |_, cx: &mut AsyncApp| {
+            let fields = cx
+                .background_spawn(async move {
+                    let rows = dl.log(Some(&row.id)).ok();
+                    crate::report_site::fields(&install, failure, rows.as_deref())
+                })
+                .await;
+            // a dialog closed meanwhile is gone: nothing lands
+            let _ = weak.update(cx, |v, cx| v.set_fields(fields, cx));
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Lets Report this site…'s preview go, nothing opened; the keyboard goes back to where it was.
+    pub(crate) fn retire_report(&mut self) {
+        self.report_watch = None;
+        if self.report.take().is_some() {
+            match self.report_back.take() {
+                Some(back) => self.restore_focus = Some(back),
+                None => self.refocus = true,
+            }
+        }
+    }
+
     fn sign_in_help_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
         self.sign_in_help
             .as_ref()
@@ -7383,6 +7570,8 @@ impl MezzotintApp {
             self.tag_editor = None;
             self.tag_watch = None;
             self.collection_picker = None;
+            // Report this site…'s preview may hold the steps of a gallery now out of sight: it goes, nothing opened
+            self.retire_report();
             if let Some(p) = self.palette.take() {
                 self.restore_focus = p.back;
             }
@@ -7623,6 +7812,8 @@ impl MezzotintApp {
             self.colour_picker = None;
             self.clear_seen_ask = false;
             self.sign_in_help = None;
+            // Report this site…'s preview goes, nothing opened
+            self.retire_report();
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
             self.delete_now_ask = None;
             self.keep_bigger_ask = None;
@@ -8280,6 +8471,10 @@ impl MezzotintApp {
     /// the app's handle let go, the key field made anew. The instance lock is the caller's to keep or let go. With or
     /// without a window: a slideshow's full screen goes on the next frame (`fullscreen_without_library`).
     fn close_library(&mut self, cx: &mut Context<Self>) {
+        // the plain viewer holds no library, but a lock or close takes it (and a picture waiting for it) too, and
+        // Report this site…'s preview
+        self.retire_loose(cx);
+        self.retire_report();
         // locking writes nothing new: what was seen since the last write goes, before the viewer's close would write
         // it (a write already under way ends, and `settle` waits for it)
         self.seen.drop_pending();
@@ -8390,6 +8585,7 @@ impl MezzotintApp {
             self.inbox.merge(Arrival {
                 addresses: waiting.rows.iter().map(|r| r.url.clone()).collect(),
                 ignored: waiting.ignored,
+                open: None,
             });
         }
     }
@@ -8477,7 +8673,11 @@ impl MezzotintApp {
         let window = self.window;
         for step in panic::steps(encrypted) {
             match step {
-                panic::Step::Cover => self.cover(cx),
+                panic::Step::Cover => {
+                    self.cover(cx);
+                    // the plain viewer and a picture waiting behind the cover go, never shown again
+                    self.retire_loose(cx);
+                }
                 panic::Step::StopPlugins => self.plugins_stop_for_sight(),
                 panic::Step::DropReveal => {
                     self.reveal_prompt = None;
@@ -9599,6 +9799,9 @@ impl MezzotintApp {
                 .on_action(Self::held(cx, |app, _: &actions::SignInHelp, window, cx| {
                     app.open_sign_in_help(window, cx);
                 }))
+                .on_action(Self::held(cx, |app, _: &actions::ReportSite, window, cx| {
+                    app.open_report(None, window, cx);
+                }))
                 .on_action(Self::held(cx, move |_, a: &actions::WatchGallery, _, cx| {
                     let url = a.url.clone();
                     watch.update(cx, |v, cx| v.watch(url, cx));
@@ -10555,6 +10758,7 @@ impl MezzotintApp {
             (self.rebuild.is_some(), "rebuild"),
             (self.recovery.is_some(), "recovery-check"),
             (self.sign_in_help.is_some(), "sign-in-help"),
+            (self.report.is_some(), "report-site"),
             (self.delete_now_ask.is_some(), "delete-now"),
             (self.keep_bigger_ask.is_some(), "keep-bigger"),
         ];
@@ -10623,7 +10827,7 @@ impl MezzotintApp {
                 | Screen::Looks(_)
         );
         cx.set_global(crate::moving::Still(
-            self.hidden || self.locked || self.viewer.is_some() || !on_grid,
+            self.hidden || self.locked || self.viewer.is_some() || self.loose.is_some() || !on_grid,
         ));
         if self.hidden {
             if self.restore_focus.is_none() {
@@ -10645,6 +10849,33 @@ impl MezzotintApp {
         }
         // the library has just opened, its engine started or the cover come down: what arrived meanwhile shows
         self.deliver(window, cx);
+        // the plain viewer is drawn alone over everything, the screen and its dialogs waiting underneath as they were
+        // a pass's card that came up for Import this folder shows first: the plain viewer waits under it
+        let card = self.viewer.as_ref().is_some_and(|v| v.read(cx).pass_card);
+        if let Some(loose) = self.loose.clone().filter(|_| !card) {
+            let can = self.loose_imports();
+            loose.update(cx, |l, cx| l.set_can_import(can, cx));
+            let focus = loose.read(cx).focus.clone();
+            if !focus.contains_focused(window, cx) {
+                focus.focus(window, cx);
+            }
+            // it has the keyboard: what had it before the cover gets it back from the screen once it closes
+            self.restore_focus = None;
+            return div()
+                .id("mezzotint")
+                .size_full()
+                .relative()
+                .track_focus(&self.focus)
+                .key_context(actions::ROOT)
+                .font_family(cx.theme().font_family.clone())
+                // a Lock key the owner bound works over it too (an encrypted library only, as elsewhere)
+                .when(self.encrypted(), |r| {
+                    r.on_action(cx.listener(|app, _: &actions::LockNow, _, cx| app.lock(cx)))
+                })
+                .children(watch)
+                .child(loose)
+                .into_any_element();
+        }
         let grid = self.grid(window, cx);
         if let Some(grid) = &grid
             && !matches!(
@@ -10841,6 +11072,7 @@ impl MezzotintApp {
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))
             .chain(self.sign_in_help_overlay(cx))
+            .chain(self.report.clone().map(IntoElement::into_any_element))
             .chain(self.delete_now_overlay(cx))
             .chain(self.keep_bigger_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))

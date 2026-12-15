@@ -225,7 +225,7 @@ fn setup(root: &Path) -> (OpenLibrary, PathBuf) {
 fn import(lib: &OpenLibrary, src: &Path) -> (String, Vec<String>) {
     let claimed = lib.decoders().map_or_else(BTreeSet::new, |d| d.extensions());
     let plan = plan_import_claiming(src, &claimed).unwrap();
-    let report = lib.import(&plan, Mode::Copy, &Progress::default()).unwrap();
+    let report = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
     let gallery = report.made[0].clone();
     let mut files: Vec<String> = std::fs::read_dir(lib.paths().images_dir.join(&gallery))
         .unwrap()
@@ -267,7 +267,7 @@ fn import_refuses_unclaimed_extension() {
     let plan = plan_import_claiming(&src, &claimed).unwrap();
     // the decoder went between the plan and the import: its claim isn't taken on its promise
     lib.set_decoders(None);
-    let report = lib.import(&plan, Mode::Copy, &Progress::default()).unwrap();
+    let report = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
     assert_eq!(report.imported, 0, "{report:?}");
 }
 

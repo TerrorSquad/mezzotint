@@ -66,6 +66,7 @@ fn roots(kind: ScreenKind) -> &'static [&'static str] {
         ScreenKind::Find => &["find several folders"],
         ScreenKind::NewPictures => &["new pictures"],
         ScreenKind::Survey => &["survey"],
+        ScreenKind::Loose => &["loose"],
     }
 }
 
@@ -118,6 +119,12 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
         "Set up sign-in…'s button is drawn only on a failed download's row that needs a sign-in, and the fixture \
          has no download; its handler is on Downloads whatever the rows, so the palette offers it there \
          (sign_in_help.rs)",
+    ),
+    (
+        "downloads.report_site",
+        "Report this site…'s button is drawn only on a failed download's row whose site may have changed (or that \
+         failed for another reason), and the fixture has no download; the palette offers it on Downloads, for the \
+         newest such row (report_site.rs)",
     ),
     (
         "looks.similar_colour",
@@ -306,6 +313,8 @@ fn extra_routes() -> Vec<Route> {
             crawl::picking_two(w);
             run(w, "pictures.compare");
         }),
+        // the plain viewer (M48) over Galleries, on a picture outside the library
+        route("loose", crawl::loose_viewer),
         route("undone", |w| {
             w.go(Screen::Galleries);
             let g = first(w);
@@ -1014,6 +1023,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     ("duplicates", &["duplicates", "compare"]),
+    ("plain viewer", &["loose"]),
 ];
 
 fn group(name: &str) -> &'static [&'static str] {
@@ -1163,6 +1173,11 @@ fn nothing_buried_screens(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn nothing_buried_duplicates(cx: &mut TestAppContext) {
     buried(cx, "duplicates");
+}
+
+#[gpui_kit::test]
+fn nothing_buried_plain_viewer(cx: &mut TestAppContext) {
+    buried(cx, "plain viewer");
 }
 
 /// Esc closes Export to…'s chooser opened from Galleries' More menu, as it closes every other overlay (it had no

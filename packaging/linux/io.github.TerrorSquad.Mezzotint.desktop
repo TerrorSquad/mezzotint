@@ -6,4 +6,4 @@ Exec=mezzotint %u
 Icon=io.github.TerrorSquad.Mezzotint
 Terminal=false
 Categories=Graphics;Viewer;
-MimeType=x-scheme-handler/mezzotint;
+MimeType=x-scheme-handler/mezzotint;image/jpeg;image/png;image/gif;image/webp;image/jxl;

@@ -8,11 +8,12 @@ use mezzotint_app::install;
 use mezzotint_app::instance::{self, HandOff, InstanceError};
 use mezzotint_app::startup::{self, DataDir};
 use mezzotint_app::tray;
+use mezzotint_core::native_host;
 use mezzotint_core::paths::remembered_data_dir;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-const USAGE: &str = "usage: mezzotint [address or mezzotint:// link]...
+const USAGE: &str = "usage: mezzotint [address, mezzotint:// link or picture file]...
   --help                     show this
   --version                  print the version
   --background               start in the tray with no window (what Start at login runs); a Mezzotint already
@@ -21,7 +22,8 @@ const USAGE: &str = "usage: mezzotint [address or mezzotint:// link]...
   --uninstall-desktop        Linux: remove what --install-desktop added
   --install-app [--to DIR]   macOS: write Mezzotint.app to ~/Applications (or DIR), opening mezzotint:// links
 
-Addresses are listed in the running Mezzotint window for a click to confirm; nothing downloads by itself.";
+Addresses are listed in the running Mezzotint window for a click to confirm; nothing downloads by itself.
+A picture file opens in the plain viewer.";
 
 const HUNG: &str = "Mezzotint is already running but didn't answer; close it and try again";
 
@@ -35,6 +37,16 @@ fn main() {
             .ok();
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // a browser starting the extension's host: one framed message handed over the socket, one framed answer, and
+    // nothing else on stdout (it is the browser's channel); before anything else reads the arguments or prints
+    if native_host::launched_by_browser(&args) {
+        let dir = instance::runtime_dir(&|k: &str| std::env::var(k).ok()).ok();
+        std::process::exit(native_host::serve(
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+            dir.as_deref(),
+        ));
+    }
     if args.iter().any(|a| a == "--help") {
         println!("{USAGE}");
         return;
@@ -54,6 +66,8 @@ fn main() {
         eprintln!("mezzotint: unknown option {flag}\n{USAGE}");
         std::process::exit(2);
     }
+    // a picture file the file manager passed: its absolute file:// URL, since the running window has another folder
+    let args = mezzotint_app::send::local_args(args);
     let dir = match instance::runtime_dir(&|k: &str| std::env::var(k).ok()) {
         Ok(dir) => Some(dir),
         Err(e) => {

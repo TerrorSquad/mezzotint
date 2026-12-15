@@ -10,7 +10,7 @@ use gpui_kit::base::test_support::{begin_frame, texts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use mezzotint_app::app::{MezzotintApp, Screen};
-use mezzotint_app::export_view::WARNING;
+use mezzotint_app::export_view::{WARNING, WARNING_SIDECARS};
 use mezzotint_core::library::OpenLibrary;
 use std::path::{Path, PathBuf};
 
@@ -237,7 +237,13 @@ fn export_plain_no_warning(cx: &mut TestAppContext) {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names, ["0001.png", "0002.png"]);
+    // the fixture's pictures carry only their own file's address, which is no source page: nothing to write for
+    // them; the gallery's file is written
+    assert_eq!(
+        names,
+        ["0001.png", "0002.png", "gallery.xmp"],
+        "the XMP files are on by default"
+    );
 }
 
 /// An AVIF with EXIF can't have it taken out: the toast says it was left out, and why, in plain words.
@@ -346,5 +352,214 @@ fn export_from_chooser_takes_esc(cx: &mut TestAppContext) {
         view.read_with(cx, |a, _| a.screen.clone()),
         Screen::Settings,
         "and only it"
+    );
+}
+
+/// The XMP box is on by default, drawn only while Folder is chosen, and ticking it off or choosing ZIP changes
+/// what is written.
+#[gpui_kit::test]
+fn export_dialog_sidecars_box_only_for_folder(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path(), None);
+    export_all(cx);
+    let drawn = |cx: &mut VisualTestContext| cx.update(|window, _| window.try_find("export-sidecars").is_some());
+    assert!(drawn(cx), "Folder is the default");
+    let label = cx.update(|window, _| {
+        window
+            .try_find("export-sidecars")
+            .and_then(|e| e.label().map(String::from))
+    });
+    assert_eq!(
+        label.as_deref(),
+        Some("Write tags, ratings, notes and sources as XMP files")
+    );
+    assert!(
+        view.read_with(cx, |a, cx| a.export.as_ref().unwrap().read(cx).sidecars),
+        "on by default"
+    );
+    click(cx, "export-sidecars");
+    assert!(!view.read_with(cx, |a, cx| a.export.as_ref().unwrap().read(cx).sidecars));
+    click(cx, "export-zip");
+    assert!(!drawn(cx), "ZIP has none");
+    click(cx, "export-cbz");
+    assert!(!drawn(cx), "CBZ has none");
+    click(cx, "export-folder");
+    assert!(drawn(cx));
+}
+
+/// An encrypted library's warning also says the XMP files are plain, while the box is ticked and Folder chosen.
+#[gpui_kit::test]
+fn encrypted_warning_names_sidecars(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), Some(K1), &[("alpha", 1)]);
+    let (_view, cx) = open(cx, &data, d.path(), Some(K1));
+    export_all(cx);
+    let says = |cx: &mut VisualTestContext| painted(cx).iter().any(|t| t == WARNING_SIDECARS);
+    assert!(says(cx), "ticked, Folder");
+    click(cx, "export-sidecars");
+    assert!(!says(cx), "unticked");
+    click(cx, "export-sidecars");
+    assert!(says(cx));
+    click(cx, "export-zip");
+    assert!(!says(cx), "ZIP writes none");
+    assert!(painted(cx).iter().any(|t| t == WARNING), "the plain-copy warning stays");
+}
+
+// ---- M48 Task 3: what comes along ----
+
+use common::ways_in::{eagle_library, hydrus_folder};
+use mezzotint_app::import_view::{BRING, COPY_ONLY_LINE, EAGLE_LINE};
+use mezzotint_core::import::Mode;
+
+fn toast_text(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> String {
+    view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()))
+        .unwrap_or_default()
+}
+
+fn import_view(
+    view: &Entity<MezzotintApp>,
+    cx: &mut VisualTestContext,
+) -> Entity<mezzotint_app::import_view::ImportView> {
+    view.read_with(cx, |a, _| a.import.clone()).unwrap()
+}
+
+#[gpui_kit::test]
+fn import_line_counts_carried(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let src = hydrus_folder(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    let texts = painted(cx);
+    assert!(
+        texts
+            .iter()
+            .any(|t| t == "Tags, ratings and notes come along for 2 pictures."),
+        "{texts:?}"
+    );
+    click(cx, "import-start");
+    assert_eq!(
+        toast_text(&view, cx),
+        "Made 1 gallery, 2 pictures. Tags and ratings came along for 2 pictures."
+    );
+}
+
+#[gpui_kit::test]
+fn eagle_plan_disables_move(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let lib_dir = eagle_library(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, lib_dir.clone());
+    let texts = painted(cx);
+    for line in [EAGLE_LINE, COPY_ONLY_LINE] {
+        assert!(texts.iter().any(|t| t == line), "{line}: {texts:?}");
+    }
+    click(cx, "import-move");
+    assert_eq!(
+        import_view(&view, cx).read_with(cx, |v, _| v.mode),
+        Mode::Copy,
+        "Move stays off"
+    );
+    click(cx, "import-start");
+    let said = toast_text(&view, cx);
+    assert!(said.starts_with("Made 3 galleries, 4 pictures."), "{said}");
+    assert!(said.contains("Tags and ratings came along for 2 pictures."), "{said}");
+    assert!(
+        said.contains("1 Eagle picture note left out: Mezzotint keeps notes per gallery."),
+        "{said}"
+    );
+    assert!(lib_dir.join("images/ONE.info/one.png").exists(), "copied, never moved");
+}
+
+#[gpui_kit::test]
+fn bring_switch_only_with_carried(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let plain = source(d.path());
+    let src = hydrus_folder(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, plain);
+    let drawn = |cx: &mut VisualTestContext| {
+        cx.update(|w, _| mezzotint_app::qa::socket::where_in(w, "import-bring"))
+            .is_some()
+    };
+    assert!(!drawn(cx), "no switch with nothing to bring");
+    click(cx, "import-choose");
+    answer_picker(cx, src.clone());
+    assert!(drawn(cx), "{BRING}");
+    assert!(import_view(&view, cx).read_with(cx, |v, _| v.bring), "on by default");
+    click(cx, "import-bring");
+    assert!(!import_view(&view, cx).read_with(cx, |v, _| v.bring));
+    // a new plan turns it on again
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    assert!(
+        import_view(&view, cx).read_with(cx, |v, _| v.bring),
+        "on again for a new plan"
+    );
+    click(cx, "import-bring");
+    click(cx, "import-start");
+    assert_eq!(toast_text(&view, cx), "Made 1 gallery, 2 pictures.");
+    let lib = lib(&view, cx);
+    lib.sync().unwrap();
+    let g = lib
+        .galleries()
+        .unwrap()
+        .into_iter()
+        .find(|g| g.title == "Hydrus")
+        .unwrap();
+    assert!(lib.picture_tags(&g.name).unwrap().is_empty(), "nothing brought");
+}
+
+/// An Eagle library dropped on the window (M46's drop path) plans as an Eagle library.
+#[gpui_kit::test]
+fn dropped_eagle_library_plans_as_eagle(cx: &mut TestAppContext) {
+    use gpui_kit::{ExternalPaths, FileDropEvent, InputEvent as _};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let lib_dir = eagle_library(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    let at = cx.update(|window, _| {
+        let size = window.viewport_size();
+        gpui_kit::point(size.width * 0.75, size.height * 0.6)
+    });
+    cx.update(|window, cx| {
+        let paths = ExternalPaths(vec![lib_dir].into());
+        window.dispatch_event(FileDropEvent::Entered { position: at, paths }.to_platform_input(), cx);
+        window.dispatch_event(FileDropEvent::Submit { position: at }.to_platform_input(), cx);
+    });
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Import);
+    let titles: Vec<String> =
+        import_view(&view, cx).read_with(cx, |v, _| v.plan.iter().map(|g| g.title.clone()).collect());
+    assert_eq!(titles, ["Trips", "Trips / Beach", "Pictures"]);
+    assert!(painted(cx).iter().any(|t| t == EAGLE_LINE));
+}
+
+/// A sidecar that won't read is skipped, and the notice counts it.
+#[gpui_kit::test]
+fn import_counts_unread_tag_files(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let src = d.path().join("Odd");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("a.png"), png(40)).unwrap();
+    std::fs::write(src.join("a.png.xmp"), "<not xml").unwrap();
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    click(cx, "import-start");
+    assert_eq!(
+        toast_text(&view, cx),
+        "Made 1 gallery, 1 picture. 1 tag file couldn't be read and was skipped."
     );
 }

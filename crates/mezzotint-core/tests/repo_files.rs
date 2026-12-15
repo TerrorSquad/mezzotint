@@ -308,7 +308,7 @@ fn values<'a>(form: &'a str, key: &str) -> Vec<&'a str> {
         .collect()
 }
 
-const FORMS: [&str; 3] = ["bug.yml", "feature.yml", "site-definition.yml"];
+const FORMS: [&str; 4] = ["bug.yml", "feature.yml", "site-definition.yml", "site-broke.yml"];
 
 #[test]
 fn issue_forms_parse() {
@@ -370,17 +370,19 @@ fn bug_form_asks_nothing_private() {
             }
         }
     }
-    let bug = read(".github/ISSUE_TEMPLATE/bug.yml");
-    let lines: Vec<&str> = bug.lines().collect();
-    let at = lines
-        .iter()
-        .position(|l| l.contains(PRIVACY_BOX))
-        .expect("the privacy checkbox");
-    assert_eq!(
-        lines.get(at + 1).map(|l| l.trim()),
-        Some("required: true"),
-        "the privacy checkbox is required"
-    );
+    for name in ["bug.yml", "site-broke.yml"] {
+        let form = read(&format!(".github/ISSUE_TEMPLATE/{name}"));
+        let lines: Vec<&str> = form.lines().collect();
+        let at = lines
+            .iter()
+            .position(|l| l.contains(PRIVACY_BOX))
+            .unwrap_or_else(|| panic!("{name}: the privacy checkbox"));
+        assert_eq!(
+            lines.get(at + 1).map(|l| l.trim()),
+            Some("required: true"),
+            "{name}: the privacy checkbox is required"
+        );
+    }
 }
 
 /// The website's logo and favicon are the app's own icon: the site kept the first one for weeks after the app's

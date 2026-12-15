@@ -245,6 +245,6 @@ pub fn add_samples(dl: &Downloads, lib: &OpenLibrary, progress: &Progress) -> Re
     if progress.stop.load(Ordering::SeqCst) {
         return Ok(ImportReport::default());
     }
-    lib.import(&plan, Mode::Copy, progress)
+    lib.import(&plan, Mode::Copy, false, progress)
         .map_err(|e| DemoError::Io(e.to_string()))
 }

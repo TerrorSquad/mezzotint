@@ -1,9 +1,11 @@
 //! What arrives from outside: `mezzotint://send?urls=…` links (from the "Send to Mezzotint" bookmarklet, through the
 //! OS) and bare addresses on the command line. Any web page can open such a link, so everything here is hostile
 //! input: only `http` / `https` addresses are kept, the rest is counted and never shown, and the size is capped.
-//! Nothing here acts on what arrives; the arrivals panel waits for a click.
+//! Nothing here acts on what arrives; the arrivals panel waits for a click. The one exception is a local picture named
+//! on the command line (`open`, ADR 0042): it opens only the plain viewer, and only `parse_args` ever sets it.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use url::Url;
 
 /// The URL scheme Mezzotint opens (`mezzotint://send?urls=…`) and its app id.
@@ -17,11 +19,19 @@ pub const MAX_TEXT: usize = 1 << 20;
 /// panel.
 pub const MAX_ADDRESS: usize = 8 << 10;
 
-/// What one arrival brought: the addresses to show, and how many things were dropped.
+/// The extensions (lower case) of the pictures the plain viewer opens: what `thumbs::decode_oriented` reads and the
+/// desktop entry and the bundle offer "Open with" for (`install.rs`).
+pub const VIEWABLE: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "jxl"];
+
+/// What one arrival brought: the addresses to show, how many things were dropped, and a local picture to open in the
+/// plain viewer.
 #[derive(Debug, Default, PartialEq)]
 pub struct Arrival {
     pub addresses: Vec<String>,
     pub ignored: usize,
+    /// A picture file to show in the plain viewer: only from the command line's `file://` lines (`parse_args`, which
+    /// the window's `main` writes for a file it was given). A link, a paste or the CLI's hand-off never sets it.
+    pub open: Option<PathBuf>,
 }
 
 impl Arrival {
@@ -42,6 +52,10 @@ impl Arrival {
     /// ignored counted. Arrivals waiting (behind the cover, for a locked library) are held this way, so a flood of
     /// them can't grow without bound.
     pub fn merge(&mut self, other: Arrival) {
+        // the newer picture wins: only one shows
+        if other.open.is_some() {
+            self.open = other.open;
+        }
         let mut seen: HashSet<String> = self.addresses.iter().cloned().collect();
         self.ignored += other.ignored;
         for u in other.addresses {
@@ -49,17 +63,18 @@ impl Arrival {
         }
     }
 
-    /// Nothing to show: no addresses and nothing dropped (an arrival that only brings the window forward).
+    /// Nothing to show: no addresses, nothing dropped and no picture to open (an arrival that only brings the window
+    /// forward).
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.addresses.is_empty() && self.ignored == 0
+        self.addresses.is_empty() && self.ignored == 0 && self.open.is_none()
     }
 }
 
 /// The address, written out by the URL parser (so nothing odd is shown as typed), when it is `http` or `https`,
 /// at most `MAX_ADDRESS` long, and carries no user name or password: `https://bank.com@evil.org/` reads as one
 /// site and goes to another.
-fn web_address(text: &str) -> Option<String> {
+pub fn web_address(text: &str) -> Option<String> {
     Url::parse(text)
         .ok()
         .filter(|u| matches!(u.scheme(), "http" | "https") && u.username().is_empty() && u.password().is_none())
@@ -72,8 +87,24 @@ fn ours(scheme: &str) -> bool {
     scheme.eq_ignore_ascii_case(SCHEME)
 }
 
-/// The command line's arguments: `mezzotint:` links and bare web addresses, deduplicated in first-seen order.
-/// Anything else (an option, a `-psn_…` that old macOS launches add, another scheme) is counted as ignored.
+/// A `file://` URL naming an absolute path with a `VIEWABLE` extension (any case). Only the `file://` form: the URL
+/// parser would read `file:a.png` as `/a.png`.
+fn viewable_file(arg: &str) -> Option<PathBuf> {
+    if !arg.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("file://")) {
+        return None;
+    }
+    let path = Url::parse(arg)
+        .ok()
+        .filter(|u| u.scheme() == "file")?
+        .to_file_path()
+        .ok()?;
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    (path.is_absolute() && VIEWABLE.contains(&ext.as_str())).then_some(path)
+}
+
+/// The command line's arguments: `mezzotint:` links and bare web addresses, deduplicated in first-seen order, and a
+/// `file://` picture to open (the last one wins). Anything else (an option, a `-psn_…` that old macOS launches add,
+/// another scheme, a `file:` that isn't a picture) is counted as ignored.
 #[must_use]
 pub fn parse_args(args: &[String]) -> Arrival {
     let mut out = Arrival::default();
@@ -93,6 +124,8 @@ pub fn parse_args(args: &[String]) -> Arrival {
             }
         } else if let Some(u) = web_address(arg) {
             out.keep(u, &mut seen);
+        } else if let Some(path) = viewable_file(arg) {
+            out.open = Some(path);
         } else {
             out.ignored += 1;
         }
@@ -106,8 +139,8 @@ pub fn parse_args(args: &[String]) -> Arrival {
 #[must_use]
 pub fn parse_send(link: &str) -> Arrival {
     let refused = Arrival {
-        addresses: Vec::new(),
         ignored: 1,
+        ..Arrival::default()
     };
     if link.len() > MAX_TEXT {
         return refused;
@@ -145,8 +178,8 @@ pub fn parse_send(link: &str) -> Arrival {
 pub fn parse_text(text: &str) -> Arrival {
     if text.len() > MAX_TEXT {
         return Arrival {
-            addresses: Vec::new(),
             ignored: 1,
+            ..Arrival::default()
         };
     }
     let mut out = Arrival::default();
@@ -210,7 +243,10 @@ pub fn is_list_page(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Arrival, MAX_ADDRESS, MAX_ADDRESSES, MAX_TEXT, parse_args, parse_send, parse_text, read_list};
+    use super::{
+        Arrival, MAX_ADDRESS, MAX_ADDRESSES, MAX_TEXT, parse_args, parse_send, parse_text, paste_for_panel, read_list,
+    };
+    use std::path::PathBuf;
 
     /// A named pipe picked as a list is refused, never waited on (opening one blocks until a writer comes).
     #[cfg(unix)]
@@ -237,7 +273,83 @@ mod tests {
         Arrival {
             addresses: addresses.iter().map(|s| (*s).to_string()).collect(),
             ignored,
+            open: None,
         }
+    }
+
+    fn args(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    /// A local picture's `file://` line (what `main` writes for a file it was given) opens it, in any case of
+    /// extension, and is neither an address nor ignored.
+    #[test]
+    fn file_url_sets_open() {
+        let got = parse_args(&args(&["file:///tmp/a%20b.PNG", "https://a.com/g/1"]));
+        assert_eq!(got.open, Some(PathBuf::from("/tmp/a b.PNG")));
+        assert_eq!((got.addresses, got.ignored), (vec!["https://a.com/g/1".to_string()], 0));
+        for ext in super::VIEWABLE {
+            let got = parse_args(&args(&[&format!("file:///p/x.{ext}")]));
+            assert_eq!(got.open, Some(PathBuf::from(format!("/p/x.{ext}"))), "{ext}");
+        }
+        assert!(!parse_args(&args(&["file:///tmp/a.png"])).is_empty());
+    }
+
+    /// A file that isn't a picture the viewer reads, a folder, a remote host's file or a bare path: counted, never
+    /// opened.
+    #[test]
+    fn non_picture_file_ignored() {
+        for arg in [
+            "file:///etc/passwd",
+            "file:///tmp/clip.mp4",
+            "file:///tmp/",
+            "file:///tmp/png",
+            "file://evil.org/tmp/a.png",
+            "file:relative.png",
+            "/tmp/a.png",
+            "FILE:///tmp/a.txt",
+        ] {
+            let got = parse_args(&args(&[arg]));
+            assert_eq!((got.open.as_ref(), got.ignored), (None, 1), "{arg}");
+        }
+    }
+
+    /// A web page can open a `mezzotint://` link: a file address inside one is dropped and counted, never opened.
+    #[test]
+    fn scheme_link_never_opens_a_file() {
+        let link = "mezzotint://send?urls=file%3A%2F%2F%2Ftmp%2Fa.png";
+        assert_eq!(parse_send(link), arrival(&[], 1));
+        assert_eq!(parse_args(&args(&[link])), arrival(&[], 1), "from the command line too");
+    }
+
+    /// A paste (or a list file) never opens a file, whatever it holds.
+    #[test]
+    fn paste_never_opens_a_file() {
+        let text = "file:///tmp/a.png https://a.com/g/1 file:///tmp/b.jpg";
+        assert_eq!(parse_text(text).open, None);
+        assert_eq!(paste_for_panel(text).and_then(|a| a.open), None);
+        let d = tempfile::tempdir().unwrap();
+        let list = d.path().join("list.txt");
+        std::fs::write(&list, text).unwrap();
+        assert_eq!(read_list(&list).unwrap().open, None);
+    }
+
+    #[test]
+    fn last_file_wins() {
+        let got = parse_args(&args(&["file:///p/1.jpg", "file:///p/2.webp", "file:///p/x.txt"]));
+        assert_eq!(got.open, Some(PathBuf::from("/p/2.webp")));
+        assert_eq!(got.ignored, 1);
+    }
+
+    /// Waiting arrivals keep the newer picture; one with none keeps the older.
+    #[test]
+    fn merge_keeps_newer_open() {
+        let mut inbox = parse_args(&args(&["file:///p/1.jpg"]));
+        inbox.merge(parse_args(&args(&["file:///p/2.jpg"])));
+        assert_eq!(inbox.open, Some(PathBuf::from("/p/2.jpg")));
+        inbox.merge(arrival(&["https://a.com/1"], 0));
+        assert_eq!(inbox.open, Some(PathBuf::from("/p/2.jpg")));
+        assert_eq!(inbox.addresses, ["https://a.com/1"]);
     }
 
     /// `encodeURIComponent`, for building links as the bookmarklet does.

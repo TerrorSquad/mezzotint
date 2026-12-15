@@ -558,6 +558,51 @@ fn screenshots() {
         shot.app.read_with(&shot.cx, |app, _| app.survey.is_none()),
         "the survey closed"
     );
+    // the plain viewer (M48): a picture opened from the file manager, second of three in a folder outside the library,
+    // always dark, so its two shots are alike
+    let loose = d.path().join("loose");
+    std::fs::create_dir_all(&loose).unwrap();
+    for (name, c) in [
+        ("dunes.png", [176u8, 74, 52]),
+        ("harbour.png", [52, 120, 176]),
+        ("meadow.png", [88, 150, 70]),
+    ] {
+        image::RgbaImage::from_fn(640, 420, |x, y| {
+            let shade = u8::try_from((x + y) % 64).unwrap();
+            image::Rgba([c[0].saturating_add(shade), c[1], c[2].saturating_sub(shade), 255])
+        })
+        .save(loose.join(name))
+        .unwrap();
+    }
+    let opened = loose.join("harbour.png");
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            shot.app.update(cx, |app, cx| app.open_loose(opened, w, cx));
+        })
+        .unwrap();
+    let plain = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.loose.clone())
+        .expect("the plain viewer");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while plain.read_with(&shot.cx, |l, _| l.shown().is_none() || !l.listed()) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the plain viewer's picture never decoded"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    let [light, dark] = shot.twins("loose-viewer");
+    assert!(
+        light == dark,
+        "the plain viewer is always dark: its two shots are alike"
+    );
+    keys(&mut shot, &["escape"]);
+    assert!(
+        shot.app.read_with(&shot.cx, |app, _| app.loose.is_none()),
+        "Esc closed the plain viewer"
+    );
     shot.cx
         .update_window(shot.window, |_, w, cx| w.click(("picture-tile", 0usize), cx))
         .unwrap();
@@ -1434,6 +1479,7 @@ fn downloads_screenshot() {
             site.url("/organizer/5/trip"),
         ],
         ignored: 0,
+        open: None,
     };
     let app = shot.app.clone();
     shot.cx
@@ -1873,6 +1919,7 @@ fn find_screen_screenshots() {
             site.url("/organizer/5/trip"),
         ],
         ignored: 0,
+        open: None,
     };
     let app = shot.app.clone();
     shot.cx
@@ -2107,6 +2154,12 @@ fn security_backup_import_screenshots() {
     view.update(&mut shot.cx, |v, cx| v.plan(src.clone(), cx));
     shot.frames();
     shot.twins("import");
+
+    // an Eagle library planned (M48): what comes along, the switch, and Move off with its reason
+    let eagle = common::ways_in::eagle_library(d.path());
+    view.update(&mut shot.cx, |v, cx| v.plan(eagle.clone(), cx));
+    shot.frames();
+    shot.twins("import-eagle");
 }
 
 /// Tags, a note and the tag editor (milestone 15): `tags.png` (a gallery's header) and `tags-*.png`, light and dark.
@@ -3125,6 +3178,65 @@ fn sign_in_help_screenshot() {
     shot.frames();
     assert!(shot.app.read_with(&shot.cx, |app, _| app.sign_in_help.is_some()));
     shot.twins("sign-in-help");
+}
+
+/// A download that found no pictures, and the preview its **Report this site…** opens over Downloads
+/// (`report-site.png`), light and dark: every address and the site's name placeholders. Its job file is written before
+/// the library opens, with fixed hosts and a fixed past time (as `log.png`'s), so the preview's steps hold.
+#[test]
+fn report_site_screenshot() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "autoRetry": { "mode": "off" } }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    // 2026-03-04 14:00 UTC, a second apart
+    let at = |n: u64| 1_772_632_800_000 + n * 1000;
+    let page = "https://photos.example.org/g/beta";
+    let steps = serde_json::json!([
+        { "s": "began", "url": page },
+        { "s": "asked", "url": page, "picture": false, "status": 200, "waitedMs": 0 },
+        { "s": "ended", "why": "No pictures found on the page" },
+    ]);
+    let log: Vec<serde_json::Value> = (0u64..)
+        .zip(steps.as_array().unwrap())
+        .map(|(n, step)| serde_json::json!({ "at": at(n), "step": step }))
+        .collect();
+    let job = serde_json::json!({
+        "id": "0a1b2c3d4e5f", "url": page, "selector": "#gallery", "slideshowSelector": "#slideshow",
+        "name": null, "status": "failed", "error": "No pictures found on the page", "stated": null, "items": [],
+        "createdAt": "t", "updatedAt": "t", "log": log,
+    });
+    std::fs::create_dir_all(data.join("mezzotint/jobs")).unwrap();
+    std::fs::write(data.join("mezzotint/jobs/0a1b2c3d4e5f.json"), job.to_string()).unwrap();
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    shot.frames();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("row-report", 0usize), cx))
+        .unwrap();
+    // its fields are built off the UI thread
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !shot.app.read_with(&shot.cx, |app, cx| {
+        app.report.as_ref().is_some_and(|r| r.read(cx).fields().is_some())
+    }) {
+        assert!(std::time::Instant::now() < deadline, "the preview was built");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    shot.frames();
+    let steps = shot.app.read_with(&shot.cx, |app, cx| {
+        app.report.as_ref().unwrap().read(cx).fields().unwrap().steps.clone()
+    });
+    assert!(steps.contains("site-1") && !steps.contains("example.org"), "{steps}");
+    shot.twins("report-site");
 }
 
 /// Downloads with Pause everything on and two downloads waiting: the banner, "Paused" on their rows

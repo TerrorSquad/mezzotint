@@ -13,9 +13,10 @@ use crate::key::{ContentHasher, Key, content_id};
 use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::sealed::Sealer;
+use crate::sidecars::{GalleryCarried, PictureCarried};
 use crate::stored::{read_stored, write_stored_new};
 use crate::verify::Progress;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -49,15 +50,48 @@ pub enum Mode {
     Move,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlannedGallery {
     pub source: PathBuf,
     pub title: String,
     pub pictures: usize,
     pub bytes: u64,
-    /// Files in the folder that aren't pictures (or are hidden, or links): left where they are.
+    /// Files in the folder that aren't pictures (or are hidden, or links): left where they are. Sidecars read for
+    /// its pictures aren't counted.
     pub skipped: usize,
+    /// The exact files to bring in, in order (an Eagle library's); `None`: the folder's pictures as found at import.
+    pub files: Option<Vec<PathBuf>>,
+    /// What the gallery carries (`gallery.xmp`, an Eagle folder's note); its title wins over `title` when brought.
+    pub carried: GalleryCarried,
+    /// What each picture carries, by its path; pictures carrying nothing aren't listed.
+    pub pictures_carried: BTreeMap<PathBuf, PictureCarried>,
+    /// Copied only, never moved (an Eagle library: Eagle would lose track of its pictures).
+    pub copy_only: bool,
+    /// Sidecars (or Eagle item files) that wouldn't read: left out and counted.
+    pub sidecars_unread: usize,
+    /// Eagle item annotations, which Mezzotint doesn't keep (its notes are per gallery).
+    pub notes_left_out: usize,
 }
+
+impl PlannedGallery {
+    /// Whether bringing it in would carry anything beside the pictures.
+    #[must_use]
+    pub fn carries(&self) -> bool {
+        !self.carried.is_empty() || !self.pictures_carried.is_empty()
+    }
+
+    /// The new gallery's title: the carried one (`gallery.xmp`'s) when brought, else the folder's.
+    #[must_use]
+    pub fn title_to_make(&self, bring: bool) -> String {
+        match &self.carried.title {
+            Some(t) if bring => t.clone(),
+            _ => self.title.clone(),
+        }
+    }
+}
+
+/// Why a Move of an Eagle library is refused.
+pub const COPY_ONLY: &str = "Eagle libraries are copied, never moved";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ImportReport {
@@ -75,6 +109,12 @@ pub struct ImportReport {
     pub exif_kept_out: usize,
     /// On a Move, the originals removed (each after its copy read back as itself).
     pub removed: usize,
+    /// Pictures that brought tags, a rating or a star along (a source alone isn't counted: it is no tag or rating).
+    pub carried: usize,
+    /// Eagle picture notes (annotations) not kept: Mezzotint keeps notes per gallery.
+    pub notes_left_out: usize,
+    /// Sidecars that wouldn't read: left out.
+    pub sidecars_unread: usize,
     /// Why the import ended early, when it did after starting: what was made until then is in `made`, so the window
     /// can still say so and undo it. Plain words, no path.
     pub error: Option<String>,
@@ -89,7 +129,7 @@ const PLUGIN_KIND: &str = "application/x-mezzotint-plugin";
 
 /// The MIME type a picture file's extension stands for (`EXT`'s, plus `.jpeg`), or `PLUGIN_KIND` for an extension
 /// an on decoder plugin claims.
-fn mime_of(name: &str, claimed: &BTreeSet<String>) -> Option<&'static str> {
+pub(crate) fn mime_of(name: &str, claimed: &BTreeSet<String>) -> Option<&'static str> {
     let ext = name.rfind('.').map(|i| name[i..].to_ascii_lowercase())?;
     let ext = if ext == ".jpeg" { ".jpg" } else { ext.as_str() };
     EXT.iter()
@@ -98,14 +138,21 @@ fn mime_of(name: &str, claimed: &BTreeSet<String>) -> Option<&'static str> {
         .or_else(|| claimed.contains(&ext[1..]).then_some(PLUGIN_KIND))
 }
 
-/// A folder's pictures, sorted by name, as (path, MIME type, size), and how many other files it holds. Hidden
-/// files, links and subfolders are left out; links are never followed.
 /// A picture file found: its path, MIME type and size.
 type Found = (PathBuf, &'static str, u64);
 
-fn pictures_in(dir: &Path, seen: &mut usize, claimed: &BTreeSet<String>) -> std::io::Result<(Vec<Found>, usize)> {
+/// A folder's pictures, sorted by name, as (path, MIME type, size), how many other files it holds, and which of those
+/// are its pictures' sidecars (`carried::sidecars_among`: not counted as other files). Hidden files, links and
+/// subfolders are left out; links are never followed.
+fn pictures_in(
+    dir: &Path,
+    seen: &mut usize,
+    claimed: &BTreeSet<String>,
+) -> std::io::Result<(Vec<Found>, usize, BTreeSet<String>)> {
     let mut out = Vec::new();
     let mut skipped = 0;
+    // regular files that aren't pictures: a sidecar is one of them
+    let mut others = Vec::new();
     for e in std::fs::read_dir(dir)? {
         let e = e?;
         *seen += 1;
@@ -119,11 +166,18 @@ fn pictures_in(dir: &Path, seen: &mut usize, claimed: &BTreeSet<String>) -> std:
         }
         match mime_of(&name, claimed) {
             Some(mime) if t.is_file() && !name.starts_with('.') => out.push((e.path(), mime, e.metadata()?.len())),
+            None if t.is_file() && !name.starts_with('.') => others.push(name),
             _ => skipped += 1,
         }
     }
     out.sort();
-    Ok((out, skipped))
+    let names: Vec<String> = out
+        .iter()
+        .filter_map(|p| p.0.file_name().and_then(|n| n.to_str()).map(String::from))
+        .collect();
+    let sidecars = crate::carried::sidecars_among(&names, &others);
+    skipped += others.len() - sidecars.len();
+    Ok((out, skipped, sidecars))
 }
 
 /// The folder itself when it holds pictures, plus each direct subfolder that does (one level, no symlinks, hidden
@@ -132,8 +186,18 @@ pub fn plan_import(dir: &Path) -> std::io::Result<Vec<PlannedGallery>> {
     plan_import_claiming(dir, &BTreeSet::new())
 }
 
-/// `plan_import`, also counting files with an extension an on decoder plugin claims (`Decoders::extensions`).
+/// `plan_import`, also counting files with an extension an on decoder plugin claims (`Decoders::extensions`). An
+/// Eagle library (the folder itself, or its direct `*.library` children) is planned as one (`eagle::plan`); any other
+/// folder's pictures carry what their sidecars say (`carried::carried_in`).
 pub fn plan_import_claiming(dir: &Path, claimed: &BTreeSet<String>) -> std::io::Result<Vec<PlannedGallery>> {
+    let libraries = crate::eagle::libraries_in(dir)?;
+    if !libraries.is_empty() {
+        let mut out = Vec::new();
+        for lib in libraries {
+            out.extend(crate::eagle::plan(&lib, claimed)?);
+        }
+        return Ok(out);
+    }
     let mut seen = 0;
     let mut subdirs = Vec::new();
     for e in std::fs::read_dir(dir)? {
@@ -146,19 +210,25 @@ pub fn plan_import_claiming(dir: &Path, claimed: &BTreeSet<String>) -> std::io::
     subdirs.sort();
     let mut out = Vec::new();
     for folder in std::iter::once(dir.to_path_buf()).chain(subdirs) {
-        let (pictures, skipped) = pictures_in(&folder, &mut seen, claimed)?;
+        let (pictures, skipped, sidecars) = pictures_in(&folder, &mut seen, claimed)?;
         if pictures.is_empty() {
             continue;
         }
         let title = folder
             .file_name()
             .map_or_else(|| "Imported".to_string(), |n| n.to_string_lossy().into_owned());
+        let paths: Vec<PathBuf> = pictures.iter().map(|p| p.0.clone()).collect();
+        let carried = crate::carried::carried_in(&folder, &paths, &sidecars);
         out.push(PlannedGallery {
             source: folder,
             title,
             pictures: pictures.len(),
             bytes: pictures.iter().map(|p| p.2).sum(),
             skipped,
+            carried: carried.gallery,
+            pictures_carried: carried.pictures,
+            sidecars_unread: carried.unread,
+            ..PlannedGallery::default()
         });
     }
     Ok(out)
@@ -166,7 +236,7 @@ pub fn plan_import_claiming(dir: &Path, claimed: &BTreeSet<String>) -> std::io::
 
 /// Opens a regular file without following a link (one put there since the plan is refused). Non-blocking, so a
 /// FIFO put in its place can't hang the import; anything but a regular file is refused once open.
-fn open_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
+pub(crate) fn open_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
     use rustix::fs::{Mode as FsMode, OFlags, open};
     let fd = open(
         path,
@@ -396,15 +466,23 @@ impl OpenLibrary {
     /// its title), `gallery.json` with the title and each file's size and dimensions (no source path). Each picture
     /// is checked to decode (`prepare::decodes`; videos by extension), named by content id and written with
     /// `write_stored_new` (sealed with a key; videos streamed); a name already anywhere in the library is a duplicate
-    /// and skipped. Move removes the source file only after the written copy reads back with the same content id.
+    /// and skipped, with what it carried. Move removes the source file only after the written copy reads back with
+    /// the same content id; a Move of a `copy_only` gallery (an Eagle library's) is refused before anything is
+    /// written. With `bring`, what the plan carries lands in the same call: the gallery's title and source, each
+    /// picture's source as its `page`, and one `Edit::Batch` of tags, note, ratings and stars applied before the
+    /// rules hear of the gallery (its undo isn't kept: the import's own undo moves the gallery to the Trash).
     /// A stop ends it between files; what was imported until then stays, in its galleries. An error after the
     /// start ends it too, and is in the report (`error`) beside what was made, so that can still be undone.
     pub fn import(
         &self,
         plan: &[PlannedGallery],
         mode: Mode,
+        bring: bool,
         progress: &Progress,
     ) -> Result<ImportReport, LibraryError> {
+        if mode == Mode::Move && plan.iter().any(|g| g.copy_only) {
+            return Err(std::io::Error::other(COPY_ONLY).into());
+        }
         let mut report = ImportReport::default();
         progress
             .total
@@ -412,7 +490,8 @@ impl OpenLibrary {
         let mut names = self.picture_names();
         // the download's own preparation, with the EXIF (camera, GPS) always taken out and nothing converted
         let settings = self.import_settings()?;
-        if let Err(e) = self.import_galleries(plan, mode, progress, &settings, &mut names, &mut report) {
+        let how = How { mode, bring };
+        if let Err(e) = self.import_galleries(plan, how, progress, &settings, &mut names, &mut report) {
             report.error = Some(e.to_string());
         }
         Ok(report)
@@ -421,14 +500,16 @@ impl OpenLibrary {
     fn import_galleries(
         &self,
         plan: &[PlannedGallery],
-        mode: Mode,
+        how: How,
         progress: &Progress,
         settings: &DownloadSettings,
         names: &mut HashSet<String>,
         report: &mut ImportReport,
     ) -> Result<(), LibraryError> {
+        let How { mode, bring } = how;
         // the decoders on now: a claim that went since the plan isn't taken on its promise
         let claimed = self.decoders().map_or_else(BTreeSet::new, |d| d.extensions());
+        let now = now_ms();
         for g in plan {
             if progress.stopped() {
                 break;
@@ -437,10 +518,16 @@ impl OpenLibrary {
             if std::fs::symlink_metadata(&g.source)?.file_type().is_symlink() {
                 return Err(std::io::Error::other("a folder to import became a link").into());
             }
-            let (files, _) = pictures_in(&g.source, &mut 0, &claimed)?;
-            let gallery = self.new_folder(&g.title)?;
+            let files = match &g.files {
+                Some(list) => exact_files(list, &claimed, &mut report.failed),
+                None => pictures_in(&g.source, &mut 0, &claimed)?.0,
+            };
+            let title = g.title_to_make(bring);
+            let gallery = self.new_folder(&title)?;
             let dir = self.paths().images_dir.join(&gallery);
             let mut records = Vec::new();
+            // each stored picture's name and what it carried, for the landing below
+            let mut carried: Vec<(String, &PictureCarried)> = Vec::new();
             // a Move's originals whose copies read back as themselves: removed only once the whole gallery, its
             // gallery.json and the folder entries are on the disk
             let mut originals = Vec::new();
@@ -452,6 +539,10 @@ impl OpenLibrary {
                 match self.import_one(src, mime, &dir, names, settings, progress) {
                     Ok(Outcome::Saved(mut rec, checked)) => {
                         rec.offset = records.len() as u64;
+                        if bring && let Some(c) = g.pictures_carried.get(src) {
+                            rec.page.clone_from(&c.source);
+                            carried.push((rec.file.clone(), c));
+                        }
                         records.push(rec);
                         report.imported += 1;
                         if mode == Mode::Move && checked {
@@ -474,8 +565,15 @@ impl OpenLibrary {
                 // nothing of it came in: the empty folder this call made goes again
                 let _ = std::fs::remove_dir(&dir);
             } else {
+                let source = g
+                    .carried
+                    .source
+                    .as_deref()
+                    .filter(|_| bring)
+                    .map(|url| source_entry(url, now, records.len()));
                 let update = MetaUpdate {
-                    title: Some(g.title.clone()),
+                    title: Some(title),
+                    source,
                     files: records.iter().map(file_entry).collect(),
                     ..MetaUpdate::default()
                 };
@@ -495,22 +593,24 @@ impl OpenLibrary {
                     return Err(e);
                 }
                 self.sync_gallery(&gallery)?;
-                // for rules (ADR 0025): only when the window set a bus
+                // a whole gallery from here on: listed, so the import's undo can take it whatever follows
+                report.made.push(gallery.clone());
+                report.sidecars_unread += g.sidecars_unread;
+                let landed = if bring {
+                    self.land(&gallery, g, &carried, now, report)
+                } else {
+                    Ok(())
+                };
+                // for rules (ADR 0025): only when the window set a bus; a gallery whose carried data didn't land is
+                // still made (listed, and the import's undo takes it), so the rules hear of it too
                 self.publish(crate::rules::events::Event::GalleryAdded {
                     gallery: gallery.clone(),
                     how: crate::rules::events::How::Import,
                     depth: 0,
                 });
-                report.made.push(gallery);
-                // the copies' names in their folder, and the folder's in the galleries folder, reach the disk before
-                // any original goes: a power cut can't leave a picture in neither place
-                sync_dir(&dir)?;
-                sync_dir(&self.paths().images_dir)?;
-                for src in originals {
-                    if std::fs::remove_file(src).is_ok() {
-                        report.removed += 1;
-                    }
-                }
+                // the landing failed: the import ends here, a Move's originals kept
+                landed?;
+                report.removed += self.remove_originals(&dir, originals)?;
             }
             if let Some(e) = failure {
                 return Err(e);
@@ -518,6 +618,85 @@ impl OpenLibrary {
         }
         Ok(())
     }
+}
+
+impl OpenLibrary {
+    /// A Move's originals removed once their gallery is whole: how many went.
+    fn remove_originals(&self, dir: &Path, originals: Vec<PathBuf>) -> Result<usize, LibraryError> {
+        // the copies' names in their folder, and the folder's in the galleries folder, reach the disk before any
+        // original goes: a power cut can't leave a picture in neither place
+        sync_dir(dir)?;
+        sync_dir(&self.paths().images_dir)?;
+        Ok(originals
+            .into_iter()
+            .filter(|src| std::fs::remove_file(src).is_ok())
+            .count())
+    }
+
+    /// What a new gallery carried, as one edit applied here, before the rules hear of the gallery (so a rule on a
+    /// carried tag sees it, ADR 0025), and counted once it landed. Its undo isn't kept: the import's own undo moves
+    /// the gallery to the Trash.
+    fn land(
+        &self,
+        gallery: &str,
+        g: &PlannedGallery,
+        pictures: &[(String, &PictureCarried)],
+        now: u64,
+        report: &mut ImportReport,
+    ) -> Result<(), LibraryError> {
+        if let Some(edit) = crate::carried::landing(gallery, &g.carried, pictures)
+            && let Some(e) = self.apply(&edit, now)?.stopped
+        {
+            return Err(e);
+        }
+        // a source alone isn't "tags and ratings": only what the toast says came along is counted
+        report.carried += pictures
+            .iter()
+            .filter(|(_, p)| !p.tags.is_empty() || p.rating > 0 || p.starred)
+            .count();
+        report.notes_left_out += g.notes_left_out;
+        Ok(())
+    }
+}
+
+/// A carried gallery source as `gallery.json` records one: found now, with `saved` pictures.
+fn source_entry(url: &str, now: u64, saved: usize) -> serde_json::Map<String, serde_json::Value> {
+    let at = jiff::Timestamp::from_millisecond(i64::try_from(now).unwrap_or(0)).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
+    crate::download::meta::source_entry(url, None, &crate::download::job::iso(at), saved as u64, None)
+}
+
+/// How an import brings its galleries in.
+#[derive(Clone, Copy)]
+struct How {
+    mode: Mode,
+    /// What the plan carries comes along.
+    bring: bool,
+}
+
+/// A plan's exact files (an Eagle library's) still to bring in, each a picture by its name in an item folder and an
+/// `images` folder that aren't links (never followed, as the plan found them); those that no longer are count as
+/// `failed`.
+fn exact_files(list: &[PathBuf], claimed: &BTreeSet<String>, failed: &mut usize) -> Vec<Found> {
+    let found: Vec<Found> = list
+        .iter()
+        .filter(|p| {
+            let dir = |d: Option<&Path>| {
+                d.and_then(|d| std::fs::symlink_metadata(d).ok())
+                    .is_some_and(|m| m.file_type().is_dir())
+            };
+            let item = p.parent();
+            dir(item) && dir(item.and_then(Path::parent))
+        })
+        .filter_map(|p| Some((p.clone(), mime_of(p.file_name()?.to_str()?, claimed)?, 0)))
+        .collect();
+    *failed += list.len() - found.len();
+    found
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
 /// The library's MIME type for a picture's bytes, by their header (not their name): JPEG, PNG, GIF, WebP or JPEG XL.

@@ -19,8 +19,9 @@ import time
 
 FIXTURES = ("plain", "copies", "visited", "fresh", "keyed", "keyless", "none")
 ONE_ID = ("click", "right-click", "wait", "expect", "expect-not", "shot")
-WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick", "clip")
-PICKS = ("empty", "library", "zed-theme", "rebuild-file", "cookies")
+WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick", "clip", "launch")
+PICKS = ("empty", "library", "zed-theme", "rebuild-file", "cookies", "eagle")
+LAUNCHES = ("loose",)
 # the keyed fixture's key (crates/mezzotint-core/tests/fixtures/library-keyed, K1 in its tests): a throwaway
 KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 SETTLE = 0.8
@@ -40,6 +41,8 @@ def parse(text):
             raise SystemExit(f"walk: line {n}: takes one id: {line}")
         if word == "pick" and rest not in PICKS:
             raise SystemExit(f"walk: line {n}: unknown folder: {line}")
+        if word == "launch" and rest not in LAUNCHES:
+            raise SystemExit(f"walk: line {n}: unknown launch: {line}")
         if (word == "open") != (not steps):
             raise SystemExit(f"walk: line {n}: `open` comes first, once")
         steps.append((word, rest))
@@ -47,7 +50,7 @@ def parse(text):
 
 
 def cost(word, rest):
-    if word in ("click", "right-click", "pick"):
+    if word in ("click", "right-click", "pick", "launch"):
         return 1, 0
     if word == "key":
         return 0, len(rest.split())
@@ -164,6 +167,7 @@ class Walk:
             RUST_LOG=env.get("RUST_LOG", "warn"),
         )
         env.update(self.fixture(name))
+        self.env = env
         log = open(self.log, "ab")
         self.proc = subprocess.Popen([self.app], env=env, stdout=log, stderr=log, start_new_session=True)
         wid = subprocess.run(
@@ -214,6 +218,15 @@ class Walk:
             if at is None:
                 raise RuntimeError(f"`{rest}` isn't drawn")
             xdo("mousemove", str(at[0]), str(at[1]), "click", "1" if word == "click" else "3")
+            time.sleep(SETTLE)
+        elif word == "launch":
+            # the file manager's "Open with": a second launch with the picture's path, which hands it to the
+            # running window over the socket and exits
+            folder = os.path.join(self.work, "loose")
+            shutil.copytree(os.path.join(self.repo, "tools/qa/fixtures/loose"), folder)
+            log = open(self.log, "ab")
+            subprocess.run([self.app, os.path.join(folder, "a.png")], env=self.env, stdout=log, stderr=log,
+                           timeout=20, check=True)
             time.sleep(SETTLE)
         elif word == "key":
             xdo("key", "--delay", "120", *rest.split())

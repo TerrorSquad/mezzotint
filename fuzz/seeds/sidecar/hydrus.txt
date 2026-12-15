@@ -1,0 +1,4 @@
+red car
+https://example.org/p/1
+javascript:alert(1)
+file:///etc/passwd

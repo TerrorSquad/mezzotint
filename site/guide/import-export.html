@@ -51,7 +51,7 @@
 <p class="guide-group">Keep it private and safe</p>
 <ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
 <p class="guide-group">Make it yours</p>
-<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li><li><a href="browser-extension.html">The browser extension</a></li></ul>
 </nav>
 <div class="guide-main">
 <details class="guide-toc">
@@ -68,7 +68,7 @@
 <p class="guide-group">Keep it private and safe</p>
 <ul><li><a href="privacy.html">Privacy</a></li><li><a href="encryption.html">Encryption</a></li><li><a href="backup.html">Backups and the rebuild file</a></li><li><a href="start-over.html">Starting over</a></li></ul>
 <p class="guide-group">Make it yours</p>
-<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li></ul>
+<ul><li><a href="appearance.html">Appearance</a></li><li><a href="desktop.html">On the desktop</a></li><li><a href="browser-extension.html">The browser extension</a></li></ul>
 </nav>
 </details>
 <p class="lede"><a href="./">Guide</a></p>
@@ -77,6 +77,19 @@
 <p>Choose <strong>Import</strong> in the sidebar, then <strong>Choose folder…</strong>. The folder becomes a gallery, and so does each folder directly inside it that holds pictures. Untick any you don't want, choose <strong>Copy</strong> or <strong>Move</strong>, and press <strong>Import</strong>.</p>
 <ul><li>Copy leaves your folder as it was. Move removes each original only after its copy has been written and read back.</li><li>A picture already in the library is skipped.</li><li>Camera and place details (EXIF) are removed; a picture whose details can't be removed is left out and named. Videos come in as they are.</li><li>Undo sets the new galleries aside; it doesn't put moved files back.</li></ul>
 <p>With a <a href="plugins.html">plugin</a> that imports, <strong>Import from…</strong> offers "A folder…" beside the plugin's importers.</p>
+<h2 id="bring-tags-and-ratings-along">Bring tags and ratings along</h2>
+<p>Files that other programs leave beside pictures come along with them. For a picture <code>photo.jpg</code>, Mezzotint reads:</p>
+<ul><li><code>photo.jpg.xmp</code> or <code>photo.xmp</code>: tags, rating, star and source address (what digiKam, darktable, Lightroom and Mezzotint's own export write);</li><li><code>photo.jpg.txt</code>: one tag a line, and a web address on its own line as the source address (Hydrus);</li><li><code>photo.jpg.json</code>: only its tags (gallery-dl).</li></ul>
+<p>A folder's <code>gallery.xmp</code> gives the gallery its title, tags, note, rating and source address. Tags from several files are joined. A file that won't read is skipped and counted, and these files aren't counted as left where they are. A <strong>Move</strong> import moves the pictures only: these files stay where they were.</p>
+<p>When anything comes along, a line over the galleries says how many pictures it is for, with a switch, <strong>Bring tags, ratings and notes</strong> (on). Turn it off to bring the pictures only. A picture already in the library is skipped, and so is what came with it.</p>
+<p>A gallery's or a picture's web address comes along as its source, so a later download of the same gallery adds to the gallery you imported instead of making another. The folder you picked is never recorded.</p>
+<h2 id="from-eagle">From Eagle</h2>
+<p>Pick the Eagle library (the <code>.library</code> folder), or the folder that holds it: on a Mac, where Eagle's library can look like a single file, pick the folder around it. When the folder you pick holds an Eagle library, only the library is read: import ordinary folders beside it on their own. Each Eagle folder becomes a gallery (a folder inside another is named "Parent / Child"), and pictures in no folder go to a gallery named after the library. A picture in several folders goes into the first one only; pictures in Eagle's trash are left out. Tags, star ratings, web addresses and a folder's description come along.</p>
+<p><strong>Import</strong> copies, never moves: <strong>Move</strong> is off for an Eagle library, since Eagle would lose track of its pictures. Eagle's notes on single pictures aren't kept, because Mezzotint keeps notes per gallery; the notice counts them.</p>
+<h2 id="from-hydrus">From Hydrus</h2>
+<p>In Hydrus, export the files with their tags written to <code>.txt</code> files beside them, then import that folder.</p>
+<h2 id="from-gallery-dl">From gallery-dl</h2>
+<p>Run gallery-dl with its option to write metadata files, then import the folder of the site you downloaded from: each picture's <code>.json</code> file brings its tags.</p>
 <h2 id="drop-or-paste">Drop or paste</h2>
 <p>Drag folders from your file manager onto the window: <strong>Import</strong> opens with them listed, and waits for you to press <strong>Import</strong>. Several folders are listed together.</p>
 <p>Drag picture files onto the window and they become one new gallery, named after their folder; on a gallery's screen they go into that gallery instead. Files that aren't pictures Mezzotint reads are left out and counted. One drop takes at most 200 files and 512 MB: for more, import their folder.</p>
@@ -85,6 +98,11 @@
 <h2 id="export">Export</h2>
 <p>Pick galleries and choose <strong>Export…</strong> from the bar's More menu (or a right-click, or <strong>Export gallery…</strong> in a gallery's More menu). Choose a folder, a ZIP or a CBZ and where to put it. Pictures are numbered in the gallery's order, hidden ones are left out, and nothing already there is overwritten.</p>
 <p>An export is a plain copy anyone who can open the folder can see. From an encrypted library Mezzotint says so every time, and <strong>Export anyway</strong> goes ahead. <strong>Export to…</strong> does the same with a plugin that exports.</p>
+<h2 id="tags-and-notes-in-xmp-files">Tags and notes in XMP files</h2>
+<p>A folder export also has <strong>Write tags, ratings, notes and sources as XMP files</strong>, on by default and shown only while Folder is chosen. Each picture that has tags, a rating, a star or a source address gets a file named after it (<code>0001.jpg.xmp</code> beside <code>0001.jpg</code>), and the gallery gets <code>gallery.xmp</code> with its title, tags, note, rating and source address. A picture with none of those gets no file.</p>
+<p>Programs that read XMP files beside pictures, such as digiKam, darktable and Lightroom, pick up the tags and the rating. A ZIP or CBZ has no XMP files: those formats hold only the pictures.</p>
+<p>What is never written: whether a gallery or picture is hidden or safe, what you have seen, a collection, a colour label, face blur, or where the library is. Pictures left out of the export (hidden or set aside) get no file.</p>
+<p>The files are plain text, and a source address is the web page the picture or gallery came from. From an encrypted library the warning says so too: its tags, ratings, notes and the addresses they came from go with the copy, readable by anyone who can open the folder. Untick the box to export pictures only.</p>
 <nav class="pager" aria-label="Previous and next">
 <a rel="prev" href="history-and-log.html"><small>Previous</small>History and the log</a>
 <a rel="next" href="plugins.html"><small>Next</small>Plugins</a>

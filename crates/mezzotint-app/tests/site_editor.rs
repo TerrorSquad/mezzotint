@@ -617,6 +617,7 @@ fn arrival_keeps_unsaved_editor(cx: &mut TestAppContext) {
     let a = mezzotint_app::send::Arrival {
         addresses: vec![f.site.url("/g/arrived-2-800-0")],
         ignored: 0,
+        open: None,
     };
     view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
     frame(cx);

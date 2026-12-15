@@ -10,6 +10,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// The folders other programs leave (an Eagle library, Hydrus and gallery-dl sidecars): core's own helpers, so the
+/// window plans the same shapes core's tests read.
+#[path = "../../../mezzotint-core/tests/common/ways_in.rs"]
+pub mod ways_in;
+
 /// `<dir>/data` with `galleries` (name, picture count): small solid-colour PNGs named by content id, a
 /// `gallery.json` with a source and each file's offset and size, and `key-check` when `key` is given. With a key,
 /// a gallery's folder is a 10-character id and its name the `title`, as the library format has them.

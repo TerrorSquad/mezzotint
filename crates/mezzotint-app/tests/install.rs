@@ -71,6 +71,21 @@ fn icons_fresh() {
             &name,
         );
     }
+    // the browser extension's icons, from the same two SVGs
+    let extension = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extension/icons");
+    for size in make_icon::EXTENSION_SIZES {
+        let name = format!("icon-{size}.png");
+        let svg = if size <= make_icon::SMALL_UP_TO {
+            &small[..]
+        } else {
+            ICON_SVG
+        };
+        same_png(
+            &make_icon::render(svg, size),
+            &std::fs::read(extension.join(&name)).unwrap(),
+            &format!("extension/icons/{name}"),
+        );
+    }
     // the tray glyph and its plain alternative (a dot in a ring), each at the tray's sizes
     for glyph in ["tray", "tray-plain"] {
         let svg = std::fs::read(assets.join(format!("{glyph}.svg"))).unwrap();
@@ -194,7 +209,8 @@ fn install_desktop_writes_only_these() {
     let exe = Path::new("/opt/still room/mezzotint");
     let done = install::install_desktop(&env(d.path()), exe).unwrap();
     assert_eq!(done.written.len(), 14);
-    assert_eq!(done.notes.len(), 2, "{:?}", done.notes);
+    // the two helpers, and the three browsers not found here
+    assert_eq!(done.notes.len(), 5, "{:?}", done.notes);
     let data = d.path().join("data");
     assert_eq!(ours(&data), expected(exe));
     assert!(outside_data(d.path()).is_empty(), "{:?}", outside_data(d.path()));
@@ -459,6 +475,178 @@ fn appimage_exec_is_its_path() {
     }
 }
 
+/// The desktop entry lists the scheme and every picture type the plain viewer reads (`send::VIEWABLE`), so a file
+/// manager offers Mezzotint in "Open with" for them; `Exec` still takes one `%u`.
+#[test]
+fn desktop_entry_lists_picture_types() {
+    let entry = install::desktop_entry(Path::new("/usr/bin/mezzotint"));
+    let line = entry.lines().find_map(|l| l.strip_prefix("MimeType=")).unwrap();
+    assert_eq!(
+        line,
+        "x-scheme-handler/mezzotint;image/jpeg;image/png;image/gif;image/webp;image/jxl;"
+    );
+    assert!(entry.contains("\nExec=/usr/bin/mezzotint %u\n"), "{entry}");
+    // one type per viewable extension, and no type the viewer doesn't read
+    let mime = |ext: &str| match ext {
+        "jpg" | "jpeg" => "image/jpeg".to_string(),
+        other => format!("image/{other}"),
+    };
+    let mut wanted: Vec<String> = mezzotint_app::send::VIEWABLE.iter().map(|e| mime(e)).collect();
+    wanted.dedup();
+    let listed: Vec<String> = install::PICTURE_TYPES.iter().map(ToString::to_string).collect();
+    assert_eq!(listed, wanted);
+    assert_eq!(install::PICTURE_UTIS.len(), install::PICTURE_TYPES.len());
+}
+
+/// The AppImage's own entry (`packaging/linux/`) offers "Open with" for the same pictures as the installed one: the
+/// same `MimeType` line, and nothing in it that would set a default.
+#[test]
+fn packaged_entry_lists_same_types() {
+    let packaged = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../packaging/linux")
+            .join(install::desktop_name()),
+    )
+    .unwrap();
+    let installed = install::desktop_entry(Path::new("/usr/bin/mezzotint"));
+    let mime = |entry: &str| -> Vec<String> {
+        entry
+            .lines()
+            .filter_map(|l| l.strip_prefix("MimeType="))
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(mime(&packaged), mime(&installed));
+    assert_eq!(mime(&packaged).len(), 1, "one MimeType line");
+    // a desktop entry can't make itself the default; nothing here tries (no mimeapps keys, no InitialPreference)
+    for key in ["InitialPreference", "Default Applications", "Added Associations"] {
+        assert!(!packaged.contains(key), "{key}");
+    }
+}
+
+/// A program on `PATH` standing in for a desktop helper: it appends its name and arguments to `log`.
+#[cfg(target_os = "linux")]
+fn fake_helper(bin: &Path, name: &str, log: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let path = bin.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\necho \"{name} $*\" >> '{}'\n", log.display())).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// Install makes Mezzotint the default for its scheme and nothing else: `xdg-mime default` runs once, for
+/// `x-scheme-handler/mezzotint`, and no picture type gets a `mimeapps.list` line.
+#[cfg(target_os = "linux")]
+#[test]
+fn install_never_defaults_picture_types() {
+    let d = tempfile::tempdir().unwrap();
+    let bin = d.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let log = d.path().join("helpers.log");
+    fake_helper(&bin, "xdg-mime", &log);
+    fake_helper(&bin, "update-desktop-database", &log);
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+    let out = Command::new(env!("CARGO_BIN_EXE_mezzotint"))
+        .arg("--install-desktop")
+        .env("PATH", path)
+        .env("HOME", d.path())
+        .env("XDG_DATA_HOME", d.path().join("data"))
+        .env("XDG_CONFIG_HOME", d.path().join("config"))
+        .env("XDG_CACHE_HOME", d.path().join("cache"))
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let logged = std::fs::read_to_string(&log).unwrap();
+    let defaults: Vec<&str> = logged.lines().filter(|l| l.starts_with("xdg-mime")).collect();
+    assert_eq!(
+        defaults,
+        [format!(
+            "xdg-mime default {} x-scheme-handler/mezzotint",
+            install::desktop_name()
+        )],
+        "{logged}"
+    );
+    assert!(!logged.contains("image/"), "{logged}");
+    let list = std::fs::read_to_string(d.path().join("config/mimeapps.list")).unwrap_or_default();
+    assert!(!list.contains("image/"), "{list}");
+}
+
+/// The bundle declares the pictures once, as a `Viewer` ranked `Alternate`: Finder's "Open With" lists Mezzotint and
+/// never makes it the default.
+#[test]
+fn info_plist_alternate_document_types() {
+    let plist = install::info_plist("1.2.3");
+    let at = plist.find("<key>CFBundleDocumentTypes</key>").expect("document types");
+    let types = &plist[at..];
+    let types = &types[..types.find("\n\t</array>").unwrap()];
+    for (key, want) in [
+        ("CFBundleTypeName", "Picture"),
+        ("CFBundleTypeRole", "Viewer"),
+        ("LSHandlerRank", "Alternate"),
+    ] {
+        assert!(
+            types.contains(&format!("<key>{key}</key>\n\t\t\t<string>{want}</string>")),
+            "{key}: {types}"
+        );
+    }
+    assert_eq!(types.matches("<dict>").count(), 1, "one document type");
+    let utis: Vec<&str> = types
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("<string>")?.strip_suffix("</string>"))
+        .filter(|s| s.contains('.'))
+        .collect();
+    assert_eq!(
+        utis,
+        [
+            "public.jpeg",
+            "public.png",
+            "com.compuserve.gif",
+            "org.webmproject.webp",
+            "public.jpeg-xl"
+        ]
+    );
+    if cfg!(target_os = "macos") {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("Info.plist");
+        std::fs::write(&path, &plist).unwrap();
+        let out = Command::new("plutil")
+            .args(["-extract", "CFBundleDocumentTypes.0.LSHandlerRank", "raw", "-o", "-"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "Alternate");
+    }
+}
+
+/// Uninstall is as before: the entry, the icons and our scheme line go; a picture type the owner pointed at Mezzotint
+/// themselves (in the file manager) and the owner's other lines stay, since install never wrote them.
+#[cfg(target_os = "linux")]
+#[test]
+fn uninstall_unchanged() {
+    let d = tempfile::tempdir().unwrap();
+    install::install_desktop(&env(d.path()), Path::new("/usr/bin/mezzotint")).unwrap();
+    let list = d.path().join("config/mimeapps.list");
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+    let theirs = format!(
+        "[Default Applications]\nimage/jpeg=viewer.desktop;\nimage/png={};\n",
+        install::desktop_name()
+    );
+    std::fs::write(
+        &list,
+        format!("{theirs}x-scheme-handler/mezzotint={};\n", install::desktop_name()),
+    )
+    .unwrap();
+    let done = install::uninstall_desktop(&env(d.path())).unwrap();
+    assert_eq!(done.written.len(), 15, "{:?}", done.written);
+    assert!(ours(&d.path().join("data")).is_empty());
+    assert_eq!(
+        std::fs::read_to_string(&list).unwrap(),
+        theirs,
+        "only our scheme line goes"
+    );
+}
+
 /// Installing twice: the second run changes nothing.
 #[cfg(target_os = "linux")]
 #[test]
@@ -513,4 +701,280 @@ fn metainfo_releases_match_changelog() {
         newest.starts_with(&format!("## [{}]", attr("version"))) && newest.ends_with(&format!("({})", attr("date"))),
         "the newest release is the changelog's newest: {newest}"
     );
+}
+
+/// A browser's own folder, as it is once the browser has run here.
+fn browser_there(home: &Path, b: install::Browser) {
+    std::fs::create_dir_all(b.root(&env(home)).unwrap()).unwrap();
+}
+
+fn manifest(home: &Path, b: install::Browser) -> serde_json::Value {
+    let path = b.manifest_path(&env(home)).unwrap();
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// Connect browsers writes a manifest only into a browser folder that is already there, each in that browser's own
+/// host folder; the rest get a note. Again, the same bytes.
+#[test]
+fn connect_writes_only_for_present_browsers() {
+    use install::Browser;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    browser_there(home, Browser::Firefox);
+    browser_there(home, Browser::Chromium);
+    let before = ours(home);
+    let exe = Path::new("/usr/bin/mezzotint");
+    let done = install::connect_browsers(&env(home), exe).unwrap();
+    let want = [Browser::Firefox, Browser::Chromium].map(|b| b.manifest_path(&env(home)).unwrap());
+    assert_eq!(done.written, want);
+    assert_eq!(done.notes, ["Chrome not found; skipped"]);
+    assert!(
+        !Browser::Chrome.root(&env(home)).unwrap().exists(),
+        "no folder made for a browser not here"
+    );
+    if cfg!(target_os = "macos") {
+        assert!(want[0].ends_with(
+            "Library/Application Support/Mozilla/NativeMessagingHosts/io.github.terrorsquad.mezzotint.json"
+        ));
+        assert!(want[1].ends_with(
+            "Library/Application Support/Chromium/NativeMessagingHosts/io.github.terrorsquad.mezzotint.json"
+        ));
+    } else {
+        assert_eq!(
+            want[0],
+            home.join(".mozilla/native-messaging-hosts/io.github.terrorsquad.mezzotint.json")
+        );
+        assert_eq!(
+            want[1],
+            home.join("config/chromium/NativeMessagingHosts/io.github.terrorsquad.mezzotint.json")
+        );
+    }
+    let after = ours(home);
+    assert_eq!(
+        after.len(),
+        before.len() + 2,
+        "only the two manifests: {:?}",
+        after.keys()
+    );
+    assert_eq!(
+        install::browsers_connected(&env(home)),
+        [Browser::Firefox, Browser::Chromium]
+    );
+    install::connect_browsers(&env(home), exe).unwrap();
+    assert_eq!(ours(home), after, "a second run changes nothing");
+    // no browser at all: nothing written, three notes
+    let bare = tempfile::tempdir().unwrap();
+    let done = install::connect_browsers(&env(bare.path()), exe).unwrap();
+    assert_eq!(done.written, Vec::<PathBuf>::new());
+    assert_eq!(done.notes.len(), 3);
+    assert!(ours(bare.path()).is_empty());
+}
+
+/// Each manifest names the host, the program and the one extension allowed: Firefox's by id, Chrome's and
+/// Chromium's by origin.
+#[test]
+fn host_manifests_name_program_and_ids() {
+    use install::Browser;
+    let program = Path::new("/opt/my apps/mezzotint");
+    let firefox: serde_json::Value = serde_json::from_str(&install::host_manifest(Browser::Firefox, program)).unwrap();
+    assert_eq!(
+        firefox,
+        serde_json::json!({
+            "name": "io.github.terrorsquad.mezzotint",
+            "description": "Hands addresses from the Mezzotint extension to Mezzotint",
+            "path": "/opt/my apps/mezzotint",
+            "type": "stdio",
+            "allowed_extensions": ["mezzotint@terrorsquad.github.io"],
+        })
+    );
+    assert_eq!(install::CHROME_EXTENSION_ID.len(), 32);
+    for b in [Browser::Chrome, Browser::Chromium] {
+        let m: serde_json::Value = serde_json::from_str(&install::host_manifest(b, program)).unwrap();
+        assert_eq!(m["name"], mezzotint_core::native_host::HOST_NAME);
+        assert_eq!(m["path"], "/opt/my apps/mezzotint");
+        assert_eq!(m["type"], "stdio");
+        assert_eq!(
+            m["allowed_origins"],
+            serde_json::json!([format!("chrome-extension://{}/", install::CHROME_EXTENSION_ID)])
+        );
+        assert!(m.get("allowed_extensions").is_none());
+    }
+    // what connect writes names the program it was given when there is no stable link to it (stable_exe's own
+    // cases are `stable_exe_prefers_path_link`'s)
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), Browser::Chrome);
+    install::connect_browsers(&env(d.path()), Path::new("/nowhere/mezzotint")).unwrap();
+    assert_eq!(manifest(d.path(), Browser::Chrome)["path"], "/nowhere/mezzotint");
+}
+
+/// From an AppImage the browsers start the AppImage itself, not the program inside its mount.
+#[test]
+fn appimage_manifest_names_the_appimage() {
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), install::Browser::Firefox);
+    let home = env(d.path());
+    let image = "/home/u/Apps/Mezzotint.AppImage";
+    let appimage = move |k: &str| match k {
+        "APPIMAGE" => Some(image.to_string()),
+        _ => home(k),
+    };
+    install::connect_browsers(&appimage, Path::new("/tmp/.mount_MezX/usr/bin/mezzotint")).unwrap();
+    assert_eq!(manifest(d.path(), install::Browser::Firefox)["path"], image);
+}
+
+/// `--install-desktop` connects the browsers found too, and says which weren't.
+#[cfg(target_os = "linux")]
+#[test]
+fn install_desktop_connects_browsers() {
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), install::Browser::Chrome);
+    let done = install::install_desktop(&env(d.path()), Path::new("/usr/bin/mezzotint")).unwrap();
+    let chrome = install::Browser::Chrome.manifest_path(&env(d.path())).unwrap();
+    assert!(done.written.contains(&chrome), "{:?}", done.written);
+    assert!(
+        done.notes.contains(&"Firefox not found; skipped".to_owned()),
+        "{:?}",
+        done.notes
+    );
+    assert_eq!(
+        manifest(d.path(), install::Browser::Chrome)["path"],
+        "/usr/bin/mezzotint"
+    );
+}
+
+/// The release bundle is built with `--install-app --to`: that connects no browser of the machine building it.
+#[cfg(target_os = "macos")]
+#[test]
+fn install_app_to_folder_connects_none() {
+    let d = tempfile::tempdir().unwrap();
+    for b in install::Browser::ALL {
+        browser_there(d.path(), b);
+    }
+    let exe = d.path().join("mezzotint-bin");
+    std::fs::write(&exe, b"not really").unwrap();
+    let done = install::install_app(&env(d.path()), &exe, Some(&d.path().join("apps"))).unwrap();
+    assert_eq!(done.written, [d.path().join("apps/Mezzotint.app")]);
+    assert_eq!(install::browsers_connected(&env(d.path())), []);
+}
+
+/// Disconnect removes our manifest only: a file under our name that another program wrote (another `name`, or not
+/// JSON) is kept, and Connect doesn't write over it either.
+#[test]
+fn disconnect_removes_only_ours() {
+    use install::Browser;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    for b in Browser::ALL {
+        browser_there(home, b);
+    }
+    let foreign = Browser::Chrome.manifest_path(&env(home)).unwrap();
+    std::fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+    let theirs = r#"{"name":"com.example.other","path":"/x","type":"stdio"}"#;
+    std::fs::write(&foreign, theirs).unwrap();
+    let done = install::connect_browsers(&env(home), Path::new("/usr/bin/mezzotint")).unwrap();
+    assert_eq!(done.written.len(), 2);
+    assert_eq!(std::fs::read_to_string(&foreign).unwrap(), theirs, "connect keeps it");
+    assert_eq!(
+        install::browsers_connected(&env(home)),
+        [Browser::Firefox, Browser::Chromium]
+    );
+    let done = install::disconnect_browsers(&env(home)).unwrap();
+    assert_eq!(
+        done.written,
+        [Browser::Firefox, Browser::Chromium].map(|b| b.manifest_path(&env(home)).unwrap())
+    );
+    assert_eq!(done.notes.len(), 1, "{:?}", done.notes);
+    assert_eq!(
+        std::fs::read_to_string(&foreign).unwrap(),
+        theirs,
+        "disconnect keeps it"
+    );
+    assert_eq!(install::browsers_connected(&env(home)), []);
+    // nothing left: a second run removes nothing
+    std::fs::write(&foreign, b"not json").unwrap();
+    let done = install::disconnect_browsers(&env(home)).unwrap();
+    assert_eq!(done.written, Vec::<PathBuf>::new());
+    assert_eq!(std::fs::read(&foreign).unwrap(), b"not json");
+}
+
+/// `--uninstall-desktop` disconnects the browsers too.
+#[test]
+fn uninstall_disconnects() {
+    use install::Browser;
+    let d = tempfile::tempdir().unwrap();
+    browser_there(d.path(), Browser::Firefox);
+    install::connect_browsers(&env(d.path()), Path::new("/usr/bin/mezzotint")).unwrap();
+    let path = Browser::Firefox.manifest_path(&env(d.path())).unwrap();
+    assert!(path.exists());
+    let done = install::uninstall_desktop(&env(d.path())).unwrap();
+    assert!(done.written.contains(&path), "{:?}", done.written);
+    assert!(!path.exists());
+    assert!(
+        Browser::Firefox.root(&env(d.path())).unwrap().is_dir(),
+        "the browser's own folder stays"
+    );
+}
+
+/// A browser folder Mezzotint can't change is a note, never a stop: the uninstall still removes the rest (the
+/// `mezzotint://` handler line here), and the install still writes the desktop entry. Skipped as root, which
+/// permissions don't stop.
+#[cfg(unix)]
+#[test]
+fn browser_folder_error_is_a_note() {
+    use install::Browser;
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    browser_there(home, Browser::Firefox);
+    install::connect_browsers(&env(home), Path::new("/usr/bin/mezzotint")).unwrap();
+    let manifest = Browser::Firefox.manifest_path(&env(home)).unwrap();
+    let hosts = manifest.parent().unwrap().to_path_buf();
+    let config = home.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let list = config.join("mimeapps.list");
+    std::fs::write(
+        &list,
+        format!(
+            "[Default Applications]\nx-scheme-handler/mezzotint={};\n",
+            install::desktop_name()
+        ),
+    )
+    .unwrap();
+    // the host folder read only: our manifest can't be removed (nor, below, written)
+    std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(hosts.join(".probe"), b"").is_ok() {
+        std::fs::remove_file(hosts.join(".probe")).unwrap();
+        std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: running as root, which a read-only folder doesn't stop");
+        return;
+    }
+    let done = install::uninstall_desktop(&env(home));
+    let after = std::fs::read_to_string(&list).unwrap();
+    std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let done = done.unwrap();
+    assert!(
+        done.notes
+            .iter()
+            .any(|n| n.starts_with("couldn't disconnect the browsers")),
+        "{:?}",
+        done.notes
+    );
+    assert!(!after.contains("mezzotint"), "the handler line still went: {after}");
+    assert!(manifest.exists(), "the manifest it couldn't remove is still there");
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::remove_file(&manifest).unwrap();
+        std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let done = install::install_desktop(&env(home), Path::new("/usr/bin/mezzotint"));
+        std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let done = done.unwrap();
+        assert!(
+            done.notes
+                .iter()
+                .any(|n| n.starts_with("couldn't connect the browsers")),
+            "{:?}",
+            done.notes
+        );
+        assert!(done.written.iter().any(|p| p.ends_with(install::desktop_name())));
+    }
 }

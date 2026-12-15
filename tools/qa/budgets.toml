@@ -57,6 +57,12 @@ keys = 2
 clicks = 6
 keys = 1
 
+# report-site (M48 T8): Downloads, the address box, Download, the failed row's Report this site…; the address typed
+# and Esc.
+[report-site]
+clicks = 4
+keys = 2
+
 [find-by-tag]
 clicks = 2
 keys = 1
@@ -138,6 +144,16 @@ keys = 3
 [take-tour]
 clicks = 8
 keys = 0
+
+# import-eagle (M48 T3): Import from the sidebar, Choose folder…, the library in the picker, Import.
+[import-eagle]
+clicks = 4
+keys = 0
+
+# open-picture (M48 T5): the file manager's double-click (Open with), Right to the next picture, Import this folder.
+[open-picture]
+clicks = 2
+keys = 1
 
 # import-zed-theme (M31 T10): Settings, Import…, the file in the picker, Use.
 [import-zed-theme]
@@ -226,3 +242,6 @@ keys = 2
 # Fetch the rest (M47 G1) has no walk and no row: its button shows only on a watched folder whose check found more
 # than 20 new galleries, which the walk harness can't make cheaply (a real folder grown past 20, checked twice).
 # tests/watching.rs's held_row_offers_fetch_the_rest and fetch_the_rest_clears_the_note click it instead.
+
+# The browser extension (M48 Task 7) has no window change and no walk: the step language drives the Mezzotint window,
+# not a browser. tests/extension.rs runs its logic under node instead.

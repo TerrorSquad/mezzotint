@@ -61,11 +61,11 @@ impl MezzotintApp {
 mod tests {
     use std::path::Path;
 
-    /// The window opens a browser in three places only (CLAUDE.md): the source-page opener (`listing::web_page`: the
-    /// grids, the viewer and the address menu), About's Release notes, and the site (`site::open`). A new
-    /// `open_url` caller has to be one of them.
+    /// The window opens a browser in four places only (CLAUDE.md, ADR 0042): the source-page opener
+    /// (`listing::web_page`: the grids, the viewer and the address menu), About's Release notes, the site
+    /// (`site::open`) and Report this site…'s new issue (`report::open`). A new `open_url` caller has to be one of them.
     #[test]
-    fn browser_opens_only_in_three_places() {
+    fn browser_opens_only_in_four_places() {
         const SOURCE_PAGES: &[&str] = &["addresses.rs", "galleries.rs", "pictures.rs", "viewer.rs"];
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut callers = Vec::new();
@@ -81,10 +81,17 @@ mod tests {
         }
         callers.sort();
         let mut want: Vec<String> = SOURCE_PAGES.iter().map(|s| (*s).to_string()).collect();
-        // About's Release notes (ADR 0026) and the site (ADR 0036)
-        want.extend(["app.rs".to_string(), "site.rs".to_string()]);
+        // About's Release notes (ADR 0026), the site (ADR 0036) and Report this site… (ADR 0042)
+        want.extend(["app.rs".to_string(), "site.rs".to_string(), "report.rs".to_string()]);
         want.sort();
         assert_eq!(callers, want);
+        // the report opens only its pinned issue address, once
+        let report = std::fs::read_to_string(src.join("report.rs")).unwrap();
+        assert!(
+            report.contains("ISSUE_PREFIX"),
+            "report.rs opens only under report::ISSUE_PREFIX"
+        );
+        assert_eq!(report.matches(".open_url(").count(), 1, "report.rs calls open_url once");
     }
 
     fn walk(dir: &Path) -> Vec<std::path::PathBuf> {

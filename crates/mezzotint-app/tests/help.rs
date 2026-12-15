@@ -9,7 +9,7 @@ use common::{env, library, start};
 use gpui_kit::base::test_support::{begin_frame, texts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Bounds, Entity, Focusable as _, Pixels, TestAppContext, VisualTestContext, px, size};
-use mezzotint_app::actions::{ACTIONS, Group, cheat_rows};
+use mezzotint_app::actions::{ACTIONS, Group, ScreenKind, cheat_rows};
 use mezzotint_app::app::{KEY_UNUSED, MezzotintApp, Screen};
 use mezzotint_app::showme::Place;
 use mezzotint_app::showme::{Anchors, NOT_ON_SCREEN, Placed, RING_FOR};
@@ -576,9 +576,14 @@ fn viewer_key_panel_from_registry(cx: &mut TestAppContext) {
     assert!(!exists(cx, "cheat-sheet"), "the viewer keeps its own list");
     let shown = painted(cx);
     let rows = cx.update(|window, _| cheat_rows(Group::Viewer, "", window));
+    assert!(
+        !shown.contains("in the folder"),
+        "no plain viewer row in the viewer's list"
+    );
     for def in ACTIONS
         .iter()
-        .filter(|d| d.group == Group::Viewer && !d.keys.is_empty())
+        // the plain viewer's rows are its own, never in the library viewer's list (the guide lists them)
+        .filter(|d| d.group == Group::Viewer && !d.keys.is_empty() && !d.applies.contains(&ScreenKind::Loose))
     {
         let (keys, _, _) = rows
             .iter()

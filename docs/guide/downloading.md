@@ -42,6 +42,17 @@ A download that fails says why in plain words, with the one button that helps:
 
 A row that reads Hidden gallery says its cause too, but never the address, and offers no **Test on Sites**.
 
+### Report this site…
+
+When a site that worked stops working ("Found no pictures", or a failure in its own words), the row also offers
+**Report this site…**. It shows what a new issue on Mezzotint's GitHub would be filled in with: the version, what
+the download said, and what Mezzotint did, from its log, with every address and the site's name replaced by
+placeholders (site-1, p1). On a long log the earliest steps are left out so it fits. **Open on GitHub** opens that
+issue in your browser; nothing is sent until you submit it there, and you can change anything first. If you know
+which gallery software the site runs (WordPress, Piwigo, Lychee…), add its name: Mezzotint reads sites by their
+software, so that's what gets fixed. A row that reads Hidden gallery never offers it, and the preview closes when
+the window is covered or locked.
+
 ## Addresses
 
 Right-click a row that shows a web address to open it or copy it: **Open in browser** opens the page in your
@@ -72,7 +83,8 @@ and 06:00, once an hour, up to ten times. All of this can be slowed further in
 On Downloads, press **Browser button…**, then **Copy bookmarklet**, and paste it as a bookmark's address. On a
 gallery the bookmark sends that gallery; on a page of galleries, every gallery link that looks like **Gallery links
 look like**; on a favourites folder, the folder. What arrives waits on Downloads with a tick beside each address:
-nothing downloads until you press **Download**.
+nothing downloads until you press **Download**. The [browser extension](browser-extension.md) does the same from a
+toolbar button and the right-click menu.
 
 ## Pictures you deleted before
 

@@ -418,6 +418,21 @@ fn cli_download_hands_off() {
     assert_eq!(r.code, 2, "no web address: {}", r.err);
 }
 
+/// A picture file never travels with the CLI's hand-off: only the window's own command line opens one. It is
+/// counted as ignored, and alone it is no address.
+#[test]
+fn cli_download_never_hands_a_file() {
+    let (_rt, site, lib) = site_library(None);
+    let w = window(&lib.runtime);
+    let a = site.url("/g/h-2-400-0");
+    let r = lib.cli(&["--json", "download", "file:///tmp/a.png", &a], &[PRIVATE], None);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.json(), json!({ "handedOff": 1, "ignored": 1 }));
+    assert_eq!(w.join().unwrap(), format!("{HELLO}{a}\n"));
+    let r = lib.cli(&["download", "file:///tmp/a.png"], &[PRIVATE], None);
+    assert_eq!(r.code, 2, "a file alone is no address: {}", r.err);
+}
+
 #[test]
 fn cli_download_paused() {
     let (_rt, site, lib) = site_library(Some(&json!({ "downloads": { "pauseAll": true } })));

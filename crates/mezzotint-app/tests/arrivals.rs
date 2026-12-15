@@ -70,6 +70,7 @@ fn receive(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, addresses: &
     let a = Arrival {
         addresses: addresses.to_vec(),
         ignored: 0,
+        open: None,
     };
     view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
     frame(cx);
@@ -130,6 +131,32 @@ fn arrival_shows_for_confirm(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("arrived-header").is_some(), "the panel is drawn");
     assert!(cx.debug_bounds("arrived-tick-1").is_some());
     assert!(dl(&view, cx).snapshot().is_empty(), "nothing queued");
+}
+
+/// One arrival with a picture file and addresses (a later launch naming both): the plain viewer opens on top, and
+/// underneath the addresses wait in the arrivals panel on Downloads, nothing requested or queued.
+#[gpui_kit::test]
+fn file_and_addresses_together(cx: &mut TestAppContext) {
+    let f = fixture(None);
+    let (view, cx) = open(cx, &f);
+    let urls = galleries(&f, &["a"]);
+    let a = Arrival {
+        addresses: urls.clone(),
+        ignored: 0,
+        open: Some(PathBuf::from("/p/a.png")),
+    };
+    view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
+    frame(cx);
+    let on_top = view.read_with(cx, |app, cx| {
+        app.loose.as_ref().and_then(|l| l.read(cx).path().map(PathBuf::from))
+    });
+    assert_eq!(on_top, Some(PathBuf::from("/p/a.png")), "the plain viewer on top");
+    assert_eq!(screen(&view, cx), Screen::Downloads, "Downloads underneath");
+    assert_eq!(rows(&view, cx), [(urls[0].clone(), true, false)], "the panel filled");
+    std::thread::sleep(Duration::from_millis(200));
+    cx.run_until_parked();
+    assert!(dl(&view, cx).snapshot().is_empty(), "nothing queued");
+    assert!(f.site.hits().is_empty(), "nothing requested");
 }
 
 #[gpui_kit::test]
@@ -224,6 +251,7 @@ fn arrivals_wait_behind_cover(cx: &mut TestAppContext) {
         let a = Arrival {
             addresses: vec![format!("https://example.com/g/{i}")],
             ignored: 0,
+            open: None,
         };
         view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
     }
@@ -309,6 +337,7 @@ fn repeat_arrival_stays_quiet(cx: &mut TestAppContext) {
         let a = Arrival {
             addresses: Vec::new(),
             ignored: 2,
+            open: None,
         };
         app.receive(a, window, cx);
     });
@@ -420,6 +449,7 @@ fn arrivals_ticks_render() {
     let a = Arrival {
         addresses: galleries(&f, &["x1"]),
         ignored: 0,
+        open: None,
     };
     cx.update_window(window, |_, w, cx| app.update(cx, |app, cx| app.receive(a, w, cx)))
         .unwrap();

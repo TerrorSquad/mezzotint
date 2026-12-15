@@ -208,6 +208,10 @@ impl EventEmitter<ShowJobLog> for DownloadsView {}
 pub struct TestOnSites(pub String);
 impl EventEmitter<TestOnSites> for DownloadsView {}
 
+/// A failed row's **Report this site…** (`downloads.report_site`): the report's preview for this download (its id).
+pub struct ReportSite(pub String);
+impl EventEmitter<ReportSite> for DownloadsView {}
+
 /// How often Needs attention and the sidebar's badge are worked out again, at most (as the tray).
 pub const PROBLEMS_EVERY: Duration = Duration::from_secs(1);
 
@@ -304,6 +308,13 @@ impl FailedButton {
             FailedButton::Remove => ("row-remove", "Remove"),
         }
     }
+}
+
+/// Whether a failed row offers **Report this site…** (ADR 0042): the site may have changed, or it failed for a reason
+/// nothing here names. Never for a gallery out of sight: the report would carry its steps.
+#[must_use]
+pub fn reportable(s: &JobSummary, hidden: bool) -> bool {
+    !hidden && matches!(Failure::of(s), Some(Failure::SiteChanged | Failure::Other))
 }
 
 /// What needs the owner on Downloads, by kind: counts only, from the engine's snapshot and its subscriptions. No
@@ -1137,6 +1148,17 @@ impl DownloadsView {
         // the last read before the timer stops always counts: nothing would correct it after
         self.recount(self.poll.is_none(), cx);
         cx.notify();
+    }
+
+    /// The row **Report this site…** reports: download `job`, or with none (the palette) the newest one that offers
+    /// it; none when it isn't listed, didn't fail so, or its gallery is out of sight (`reportable`).
+    #[must_use]
+    pub fn report_row(&self, job: Option<&str>) -> Option<JobSummary> {
+        self.rows
+            .iter()
+            .filter(|s| job.is_none_or(|id| s.id == id))
+            .find(|s| reportable(s, Sight::hides(self.sight.as_ref(), &job_key(&s.id, &s.title))))
+            .cloned()
     }
 
     /// Needs attention's groups from the rows as they are, at most once a second (`force` skips the wait: an
@@ -2005,6 +2027,15 @@ impl DownloadsView {
             JobStatus::Failed => {
                 if let Some(b) = FailedButton::of(s, hidden) {
                     buttons.push(self.failed_button(b, i, cx));
+                }
+                if reportable(s, hidden) {
+                    let id = s.id.clone();
+                    buttons.push(
+                        chrome::row_action(("row-report", i), "Report this site…")
+                            .tooltip(crate::actions::find("downloads.report_site").map_or("", |d| d.description))
+                            .on_click(cx.listener(move |_, _, _, cx| cx.emit(ReportSite(id.clone()))))
+                            .into_any_element(),
+                    );
                 }
             }
             JobStatus::Done if s.counts.failed + s.counts.waiting > 0 => {

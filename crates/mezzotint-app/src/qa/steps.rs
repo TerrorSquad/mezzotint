@@ -17,8 +17,13 @@
 //! - `pick <folder>`: the desktop's folder picker, answered with `empty` (a new empty folder), `library` (another
 //!   library) `zed-theme` (a file: a Zed theme family written for the tests) or `rebuild-file` (a
 //!   rebuild file of one gallery on the fake site, sealed with `correct horse battery`) or `cookies` (a cookies.txt
-//!   file of one throwaway cookie): the harness answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
+//!   file of one throwaway cookie) or `eagle` (an Eagle library, core's `tests/common/ways_in.rs` shape): the harness
+//!   answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
 //!   under Xvfb, so a real walk ends there. One click: the picker's own button.
+//! - `launch <name>`: a later launch with a picture file on its command line, as the file manager's "Open with"
+//!   (a double-click) starts it: `loose` (the first of three pictures in `tools/qa/fixtures/loose`, copied outside the
+//!   library). The harness hands its `file://` line to the window as the socket does; `walk.py` runs `mezzotint <path>`
+//!   a second time, which hands off and exits. One click: the file manager's double-click.
 //! - `shot <name>`, `note <text>`: a screenshot; what a newcomer is trying to do (the report's narration).
 //! - `stall <text>`: where a first-time user would stall here, written down by the script's author.
 //!
@@ -27,8 +32,11 @@
 /// Fixtures `open` knows.
 pub const FIXTURES: &[&str] = &["plain", "copies", "visited", "fresh", "keyed", "keyless", "none"];
 
+/// What `launch` opens.
+pub const LAUNCHES: &[&str] = &["loose"];
+
 /// Folders `pick` answers the desktop's picker with.
-pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file", "cookies"];
+pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file", "cookies", "eagle"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -39,6 +47,7 @@ pub enum Step {
     Type(String),
     Clip(String),
     Pick(String),
+    Launch(String),
     Wait(String),
     Expect(String),
     ExpectNot(String),
@@ -52,7 +61,7 @@ impl Step {
     #[must_use]
     pub fn cost(&self) -> (usize, usize) {
         match self {
-            Step::Click(_) | Step::RightClick(_) | Step::Pick(_) => (1, 0),
+            Step::Click(_) | Step::RightClick(_) | Step::Pick(_) | Step::Launch(_) => (1, 0),
             Step::Key(keys) => (0, keys.len()),
             Step::Type(_) => (0, 1),
             _ => (0, 0),
@@ -80,6 +89,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "open" => return bad("unknown fixture"),
             "pick" if PICKS.contains(&rest) => Step::Pick(rest.into()),
             "pick" => return bad("unknown folder"),
+            "launch" if LAUNCHES.contains(&rest) => Step::Launch(rest.into()),
+            "launch" => return bad("unknown launch"),
             "click" | "right-click" | "wait" | "expect" | "expect-not" | "shot" if !one(rest) => {
                 return bad("takes one id");
             }

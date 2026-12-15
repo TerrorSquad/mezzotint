@@ -1,0 +1,41 @@
+name: A site stopped working
+description: A download that worked before now finds no pictures or fails. Mezzotint's Report this site… fills this in.
+labels: ["site-broke"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. Mezzotint's **Report this site…** (on a failed download's row) fills this form in
+        with every address and the site's name replaced by placeholders. Check what it filled in before you submit:
+        nothing here should name a site, a gallery or anything from your library.
+  - type: input
+    id: version
+    attributes:
+      label: Mezzotint version
+    validations:
+      required: true
+  - type: input
+    id: cause
+    attributes:
+      label: What the download said
+    validations:
+      required: true
+  - type: input
+    id: software
+    attributes:
+      label: Gallery software the site runs, if you know it
+      description: For example WordPress, Piwigo or Lychee. That is what gets fixed, never one named site.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What Mezzotint did, in placeholders only
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed addresses, gallery names and anything private from this report.
+          required: true

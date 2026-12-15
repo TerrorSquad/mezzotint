@@ -608,6 +608,7 @@ fn arrival_leaves_the_pass_alone(cx: &mut TestAppContext) {
     let a = mezzotint_app::send::Arrival {
         addresses: vec!["https://example.org/g/1".into()],
         ignored: 0,
+        open: None,
     };
     view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
     frames(cx);

@@ -628,3 +628,101 @@ fn delete_now_fault_leaves_no_half_state() {
     assert!(report.galleries >= 1, "{report:?}");
     assert!(!cut.exists(), "the next purge finishes it");
 }
+
+/// A disk that fails at any write of an import carrying sidecars (the pictures, `gallery.json`, then the carried
+/// tags, note, ratings and stars) leaves no loose file: every gallery folder in the library has its `gallery.json`,
+/// nothing half-written, and the library opens and verifies.
+#[test]
+fn import_io_error_with_sidecars() {
+    use mezzotint_core::import::{Mode, plan_import};
+    use mezzotint_core::sidecars::{GalleryCarried, PictureCarried, write_gallery_xmp, write_picture_xmp};
+    // 27 writes in all: up to 11 the pictures and gallery.json, 12 to 26 the carried files; 27 none (all whole)
+    for skip in 0..=27 {
+        let d = tempfile::tempdir().unwrap();
+        let data = d.path().join("data");
+        std::fs::create_dir_all(data.join("images")).unwrap();
+        let src = d.path().join("Trip");
+        std::fs::create_dir_all(&src).unwrap();
+        for i in 0..3u8 {
+            std::fs::write(src.join(format!("{i}.png")), common::ways_in::shade_png(40 + i * 20)).unwrap();
+            let carried = PictureCarried {
+                tags: vec![format!("tag{i}")],
+                rating: 2,
+                starred: true,
+                source: None,
+            };
+            std::fs::write(src.join(format!("{i}.png.xmp")), write_picture_xmp(&carried).unwrap()).unwrap();
+        }
+        let gallery = GalleryCarried {
+            tags: vec!["trip".into()],
+            note: Some("A note.".into()),
+            rating: 3,
+            ..GalleryCarried::default()
+        };
+        std::fs::write(src.join("gallery.xmp"), write_gallery_xmp(&gallery)).unwrap();
+        let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
+        let plan = plan_import(&src).unwrap();
+        let faults = Faults::under(&data);
+        faults.add(&[Op::Open, Op::Write, Op::Rename, Op::Link], skip, None, Fault::Io);
+        let got = lib.import(&plan, Mode::Copy, true, &Progress::default());
+        let hit = faults.hits()[0];
+        faults.clear();
+        assert_eq!(
+            hit > 0,
+            skip < 27,
+            "{skip}: the fault lands on each write, and there are 27"
+        );
+        if skip == 27 {
+            assert!(
+                got.as_ref().is_ok_and(|r| r.error.is_none() && r.carried == 3),
+                "{got:?}"
+            );
+        }
+        if let Ok(r) = &got {
+            assert!(r.error.is_some() || r.made.len() == 1, "{skip}: {r:?}");
+        }
+        drop(lib);
+        for e in std::fs::read_dir(data.join("images")).unwrap().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if e.path().is_dir() && !name.starts_with('.') {
+                assert!(
+                    e.path().join("gallery.json").exists(),
+                    "{skip}: {name} is a loose folder"
+                );
+            }
+        }
+        whole(&data, None);
+    }
+}
+
+/// A landing of carried tags that fails (a disk fault at its first write) still leaves the gallery made, listed for
+/// the import's undo, and the rules hear of it; nothing carried is counted.
+#[test]
+fn failed_landing_still_publishes() {
+    use mezzotint_core::import::{Mode, plan_import};
+    use mezzotint_core::rules::events::{Bus, Event};
+    use mezzotint_core::sidecars::{GalleryCarried, write_gallery_xmp};
+    let d = tempfile::tempdir().unwrap();
+    let data = d.path().join("data");
+    std::fs::create_dir_all(data.join("images")).unwrap();
+    let src = d.path().join("Trip");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("a.png"), common::ways_in::shade_png(70)).unwrap();
+    let gallery = GalleryCarried {
+        tags: vec!["trip".into()],
+        ..GalleryCarried::default()
+    };
+    std::fs::write(src.join("gallery.xmp"), write_gallery_xmp(&gallery)).unwrap();
+    let lib = OpenLibrary::open(data.clone(), &no_env, None).unwrap();
+    let bus = Arc::new(Bus::new());
+    lib.set_rules_bus(Some(bus.clone()));
+    let plan = plan_import(&src).unwrap();
+    let faults = Faults::under(&data);
+    // the picture and gallery.json take the first writes; tags.json's open is where it fails
+    faults.add(&[Op::Open, Op::Write, Op::Rename, Op::Link], 6, None, Fault::Io);
+    let r = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
+    faults.clear();
+    assert!(r.error.is_some(), "{r:?}");
+    assert_eq!((r.made.len(), r.carried), (1, 0), "{r:?}");
+    assert!(matches!(&bus.drain()[..], [Event::GalleryAdded { gallery, .. }] if *gallery == r.made[0]));
+}

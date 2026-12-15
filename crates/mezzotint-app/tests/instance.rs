@@ -419,3 +419,39 @@ fn links_for_a_held_library_without_socket_exit() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains(LIBRARY_BUSY));
 }
+
+/// Started by a browser as the extension's host, the window program reads one frame, hands its web addresses to the
+/// running window and writes one framed answer, and nothing else: no window, nothing on stderr, no file opened.
+#[test]
+fn browser_launch_is_the_host() {
+    use mezzotint_core::native_host::{FIREFOX_ID, read_frame, write_frame};
+    let d = private_dir();
+    let (_l, rx) = listening(d.path());
+    let picture = d.path().join("a.png");
+    std::fs::write(&picture, b"png").unwrap();
+    let msg = serde_json::json!({ "urls": ["https://example.com/g/1", format!("file://{}", picture.display())] });
+    let run = |args: &[&str]| {
+        let mut child = binary(d.path(), args).stdin(Stdio::piped()).spawn().unwrap();
+        let mut input = Vec::new();
+        write_frame(&mut input, msg.to_string().as_bytes()).unwrap();
+        child.stdin.take().unwrap().write_all(&input).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+        let mut stdout = std::io::Cursor::new(out.stdout);
+        let reply: serde_json::Value = serde_json::from_slice(&read_frame(&mut stdout).unwrap()).unwrap();
+        assert_eq!(
+            usize::try_from(stdout.position()).unwrap(),
+            stdout.get_ref().len(),
+            "one frame and nothing after"
+        );
+        reply
+    };
+    for args in [
+        &["chrome-extension://abcdefghijklmnopabcdefghijklmnop/"][..],
+        &["/x/io.github.terrorsquad.mezzotint.json", FIREFOX_ID],
+    ] {
+        assert_eq!(run(args), serde_json::json!({ "ok": true, "sent": 1, "ignored": 1 }));
+        assert_eq!(rx.try_recv().unwrap(), strings(&["https://example.com/g/1"]));
+    }
+}

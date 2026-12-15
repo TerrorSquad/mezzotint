@@ -3,6 +3,7 @@
 //! folders are written (the XDG data folder, `~/Applications` or the folder named with `--to`), never a system one,
 //! and the helpers run afterwards (`update-desktop-database`, `xdg-mime`, `codesign`, `lsregister`) are best effort.
 
+use mezzotint_core::native_host::{FIREFOX_ID, HOST_NAME};
 use mezzotint_core::packaging::Install;
 use std::ffi::OsStr;
 use std::io;
@@ -89,10 +90,24 @@ pub(crate) fn exec_arg(arg: &str) -> String {
     quoted.replace('\\', "\\\\").replace('\n', "\\n")
 }
 
-/// The `.desktop` file: it opens `exe` with a `mezzotint://` link (`%u`), and handles that scheme and nothing
-/// else, so no file type opens in Mezzotint and nothing lands in a recent-files list.
+/// The picture types "Open with" offers Mezzotint for: those of `send::VIEWABLE`. Never made the default handler.
+pub const PICTURE_TYPES: &[&str] = &["image/jpeg", "image/png", "image/gif", "image/webp", "image/jxl"];
+
+/// The same pictures as macOS names them (UTIs), for the bundle's one `Alternate` document type.
+pub const PICTURE_UTIS: &[&str] = &[
+    "public.jpeg",
+    "public.png",
+    "com.compuserve.gif",
+    "org.webmproject.webp",
+    "public.jpeg-xl",
+];
+
+/// The `.desktop` file: it opens `exe` with a `mezzotint://` link (`%u`). It handles that scheme, and lists the
+/// picture types so a file manager offers Mezzotint in "Open with" for them (`%u` then names the file); install
+/// makes it the default for the scheme only, and nothing lands in a recent-files list.
 #[must_use]
 pub fn desktop_entry(exe: &Path) -> String {
+    let pictures: String = PICTURE_TYPES.iter().flat_map(|t| [t, ";"]).collect();
     format!(
         "[Desktop Entry]
 Type=Application
@@ -102,7 +117,7 @@ Exec={} %u
 Icon={SCHEME}
 Terminal=false
 Categories=Graphics;Viewer;
-MimeType=x-scheme-handler/{SCHEME};
+MimeType=x-scheme-handler/{SCHEME};{pictures}
 StartupWMClass={SCHEME}
 {MARKER}
 ",
@@ -244,8 +259,159 @@ pub fn entry_program(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> PathB
     }
 }
 
+/// The Chrome extension's id, the one origin Chrome's and Chromium's host manifests allow. A placeholder until the
+/// owner pins it from the Chrome Web Store's key (M48's Owner steps 1); until then no store extension reaches the host
+/// through Chrome, and the extension falls back to the `mezzotint://` link.
+pub const CHROME_EXTENSION_ID: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+/// The browsers whose native-messaging folder Mezzotint registers its host in (M48 decision 6). Others (Brave, Edge,
+/// Vivaldi, Safari, Flatpak or Snap browsers) use the extension's fallback link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Browser {
+    Firefox,
+    Chrome,
+    Chromium,
+}
+
+impl Browser {
+    pub const ALL: [Browser; 3] = [Browser::Firefox, Browser::Chrome, Browser::Chromium];
+
+    /// The name people know it by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Browser::Firefox => "Firefox",
+            Browser::Chrome => "Chrome",
+            Browser::Chromium => "Chromium",
+        }
+    }
+
+    /// The browser's own folder for this user: present once it has run here. Nothing is written for a browser
+    /// without one.
+    pub fn root(self, env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+        if cfg!(target_os = "macos") {
+            let support = home(env)?.join("Library/Application Support");
+            return Ok(support.join(match self {
+                Browser::Firefox => "Mozilla",
+                Browser::Chrome => "Google/Chrome",
+                Browser::Chromium => "Chromium",
+            }));
+        }
+        Ok(match self {
+            Browser::Firefox => home(env)?.join(".mozilla"),
+            Browser::Chrome => config_home(env)?.join("google-chrome"),
+            Browser::Chromium => config_home(env)?.join("chromium"),
+        })
+    }
+
+    /// Where the browser looks for host manifests.
+    pub fn host_dir(self, env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+        let root = self.root(env)?;
+        Ok(match self {
+            Browser::Firefox if !cfg!(target_os = "macos") => root.join("native-messaging-hosts"),
+            _ => root.join("NativeMessagingHosts"),
+        })
+    }
+
+    /// Our manifest's path in `host_dir`.
+    pub fn manifest_path(self, env: &impl Fn(&str) -> Option<String>) -> io::Result<PathBuf> {
+        Ok(self.host_dir(env)?.join(format!("{HOST_NAME}.json")))
+    }
+}
+
+/// The host manifest for `b`: the program the browser starts (`entry_program`'s, the AppImage itself from one) and
+/// the one extension allowed to (Firefox's by id, Chrome's and Chromium's by origin).
+#[must_use]
+pub fn host_manifest(b: Browser, program: &Path) -> String {
+    let mut manifest = serde_json::json!({
+        "name": HOST_NAME,
+        "description": "Hands addresses from the Mezzotint extension to Mezzotint",
+        "path": program.to_string_lossy(),
+        "type": "stdio",
+    });
+    if b == Browser::Firefox {
+        manifest["allowed_extensions"] = serde_json::json!([FIREFOX_ID]);
+    } else {
+        manifest["allowed_origins"] = serde_json::json!([format!("chrome-extension://{CHROME_EXTENSION_ID}/")]);
+    }
+    let mut text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
+    text.push('\n');
+    text
+}
+
+/// What is at `path`: nothing (None), our manifest (`Some(true)`), or another file under our name (`Some(false)`,
+/// kept).
+fn manifest_there(path: &Path) -> io::Result<Option<bool>> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(
+            serde_json::from_slice::<serde_json::Value>(&bytes).is_ok_and(|v| v["name"] == HOST_NAME),
+        )),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Registers the host with every browser whose folder exists (`Browser::root`), one manifest each, atomically; a
+/// note for each browser not found, and a file under our name that isn't ours is kept with a note. Running it again
+/// rewrites the same bytes.
+pub fn connect_browsers(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io::Result<Installed> {
+    if exe.to_str().is_none() {
+        return Err(io::Error::other("the program's path isn't valid text"));
+    }
+    let program = entry_program(env, exe);
+    let mut out = Installed::default();
+    for b in Browser::ALL {
+        if !b.root(env)?.is_dir() {
+            out.notes.push(format!("{} not found; skipped", b.name()));
+            continue;
+        }
+        let path = b.manifest_path(env)?;
+        if manifest_there(&path)? == Some(false) {
+            out.notes
+                .push(format!("kept {}: Mezzotint didn't write it", path.display()));
+            continue;
+        }
+        write_atomic(&path, host_manifest(b, &program).as_bytes())?;
+        out.written.push(path);
+    }
+    Ok(out)
+}
+
+/// Removes our manifest from every browser's folder: only a file that parses with our `name` (another is kept, with
+/// a note). `written` lists what was removed.
+pub fn disconnect_browsers(env: &impl Fn(&str) -> Option<String>) -> io::Result<Installed> {
+    let mut out = Installed::default();
+    for b in Browser::ALL {
+        let path = b.manifest_path(env)?;
+        match manifest_there(&path)? {
+            Some(true) => {
+                std::fs::remove_file(&path)?;
+                out.written.push(path);
+            }
+            Some(false) => out
+                .notes
+                .push(format!("kept {}: Mezzotint didn't write it", path.display())),
+            None => {}
+        }
+    }
+    Ok(out)
+}
+
+/// The browsers our manifest is registered with now.
+#[must_use]
+pub fn browsers_connected(env: &impl Fn(&str) -> Option<String>) -> Vec<Browser> {
+    Browser::ALL
+        .into_iter()
+        .filter(|b| {
+            b.manifest_path(env)
+                .is_ok_and(|p| manifest_there(&p).ok().flatten() == Some(true))
+        })
+        .collect()
+}
+
 /// `--install-desktop`: the desktop entry and the icons under the user's data folder, then the desktop database and
-/// the `mezzotint://` handler updated. Running it again rewrites the same bytes.
+/// the `mezzotint://` handler updated, and the browsers found connected (`connect_browsers`). Running it again
+/// rewrites the same bytes.
 pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io::Result<Installed> {
     if cfg!(target_os = "macos") {
         return Err(io::Error::other("On macOS use --install-app"));
@@ -283,7 +449,20 @@ pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io:
         "xdg-mime",
         &["default".as_ref(), file.as_ref(), handler.as_ref()],
     ));
+    browsers_step(connect_browsers(env, exe), "connect", &mut out);
     Ok(out)
+}
+
+/// The browsers' part of an install or uninstall, folded into `out`: a browser folder that can't be written or
+/// read is a note, never a stop, so the rest of the install (or uninstall) still happens.
+fn browsers_step(done: io::Result<Installed>, what: &str, out: &mut Installed) {
+    match done {
+        Ok(browsers) => {
+            out.written.extend(browsers.written);
+            out.notes.extend(browsers.notes);
+        }
+        Err(e) => out.notes.push(format!("couldn't {what} the browsers: {e}")),
+    }
 }
 
 /// Removes a desktop file only when it carries `marker` (one the user made by hand is kept, with a note).
@@ -323,6 +502,7 @@ pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<In
     let mut out = Installed::default();
     remove_entry(&apps.join(desktop_name()), MARKER, &mut out)?;
     remove_files(&data, SCHEME, &mut out)?;
+    browsers_step(disconnect_browsers(env), "disconnect", &mut out);
     // Start at login's autostart entry, when it is ours
     if let Some(login) = crate::background::login_item(env) {
         remove_entry(&login, crate::background::login_mark(), &mut out)?;
@@ -345,10 +525,15 @@ pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<In
     Ok(out)
 }
 
-/// The bundle's `Info.plist`: it owns `mezzotint://` and declares no document types, so Finder opens no file in it and
-/// nothing goes in a recent-documents list.
+/// The bundle's `Info.plist`: it owns `mezzotint://`, and declares the pictures as one document type with the role
+/// `Viewer` and the rank `Alternate`, so Finder lists Mezzotint in "Open With" and never makes it the default. Nothing
+/// goes in a recent-documents list: the window never adds one.
 #[must_use]
 pub fn info_plist(version: &str) -> String {
+    let utis: String = PICTURE_UTIS
+        .iter()
+        .flat_map(|u| ["\n\t\t\t\t<string>", u, "</string>"])
+        .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -384,6 +569,20 @@ pub fn info_plist(version: &str) -> String {
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>{SCHEME}</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Picture</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>{utis}
 			</array>
 		</dict>
 	</array>
@@ -452,7 +651,13 @@ pub fn install_app(env: &impl Fn(&str) -> Option<String>, exe: &Path, to: Option
         out.notes
             .push(helper(env, LSREGISTER, &["-f".as_ref(), app.as_os_str()]));
     }
+    let program = app.join("Contents/MacOS").join(SCHEME);
     out.written.push(app);
+    // the release bundle is built with --to: only an install for this user connects its browsers, to the bundle's
+    // own program (the one run here may be a build folder's)
+    if register {
+        browsers_step(connect_browsers(env, &program), "connect", &mut out);
+    }
     Ok(out)
 }
 
@@ -511,13 +716,16 @@ mod tests {
     }
 
     #[test]
-    fn desktop_entry_only_scheme() {
+    fn desktop_entry_scheme_and_pictures() {
         let entry = desktop_entry(Path::new("/usr/bin/mezzotint"));
-        assert_eq!(value(&entry, "MimeType"), ["x-scheme-handler/mezzotint;"]);
+        assert_eq!(
+            value(&entry, "MimeType"),
+            ["x-scheme-handler/mezzotint;image/jpeg;image/png;image/gif;image/webp;image/jxl;"]
+        );
     }
 
     #[test]
-    fn plist_has_scheme_no_documents() {
+    fn plist_has_scheme_and_alternate_documents() {
         let plist = info_plist("1.2.3");
         // balanced tags: every opening tag has its close, in order
         let mut open = Vec::new();
@@ -554,7 +762,9 @@ mod tests {
         assert!(plist.contains(
             "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>mezzotint</string>\n\t\t\t</array>"
         ));
-        assert!(!plist.contains("CFBundleDocumentTypes"));
+        assert_eq!(plist.matches("<key>CFBundleDocumentTypes</key>").count(), 1);
+        assert!(plist.contains("<key>LSHandlerRank</key>\n\t\t\t<string>Alternate</string>"));
+        assert!(!plist.contains("<string>Owner</string>") && !plist.contains("<string>Default</string>"));
         if cfg!(target_os = "macos") {
             let d = tempfile::tempdir().unwrap();
             let path = d.path().join("Info.plist");

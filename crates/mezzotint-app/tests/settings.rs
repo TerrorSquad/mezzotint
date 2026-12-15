@@ -904,3 +904,109 @@ fn viewer_rows_found() {
         assert_eq!(category_of(target), Category::Viewer, "{target}");
     }
 }
+
+/// Waits for Connect or Disconnect browsers' write off the UI thread.
+fn browsers_written(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) {
+    frames(cx);
+    assert!(
+        !view.read_with(cx, |app, _| app.browsers_writing),
+        "the browsers' write never finished"
+    );
+}
+
+fn toast(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<String> {
+    view.read_with(cx, |app, _| app.toast.as_ref().map(|t| t.text.to_string()))
+}
+
+/// Settings › Desktop's Browser extension row: Connect browsers writes the host's manifests for the browsers here
+/// (in the test's own home folder), says which, and turns into Disconnect browsers, which takes them away.
+#[gpui_kit::test]
+fn desktop_connect_and_disconnect_browsers(cx: &mut TestAppContext) {
+    use mezzotint_app::install::{self, Browser};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let home = d.path().to_path_buf();
+    let e = env(&home, &[("DATA_DIR", data.to_str().unwrap())]);
+    for b in [Browser::Firefox, Browser::Chrome] {
+        std::fs::create_dir_all(b.root(&|k: &str| e(k)).unwrap()).unwrap();
+    }
+    let (view, cx) = settings(cx, &data, &home);
+    view.update(cx, |app, cx| {
+        app.open_settings(mezzotint_app::settings::Category::Desktop, cx);
+    });
+    frames(cx);
+    assert!(cx.update(|window, _| window.try_find("disconnect-browsers").is_none()));
+    common::settings_into_view(cx, "connect-browsers");
+    click(cx, "connect-browsers");
+    browsers_written(&view, cx);
+    assert_eq!(toast(&view, cx).as_deref(), Some("Connected Firefox and Chrome."));
+    assert_eq!(
+        view.read_with(cx, |app, _| app.browsers.clone()),
+        [Browser::Firefox, Browser::Chrome]
+    );
+    let manifests = [Browser::Firefox, Browser::Chrome].map(|b| b.manifest_path(&|k: &str| e(k)).unwrap());
+    assert!(manifests.iter().all(|p| p.exists()));
+    assert!(!Browser::Chromium.root(&|k: &str| e(k)).unwrap().exists());
+    assert_eq!(
+        install::browsers_connected(&|k: &str| e(k)),
+        [Browser::Firefox, Browser::Chrome]
+    );
+    frames(cx);
+    assert!(cx.update(|window, _| window.try_find("connect-browsers").is_none()));
+    common::settings_into_view(cx, "disconnect-browsers");
+    click(cx, "disconnect-browsers");
+    browsers_written(&view, cx);
+    assert_eq!(toast(&view, cx).as_deref(), Some("Disconnected."));
+    assert!(manifests.iter().all(|p| !p.exists()));
+    assert!(view.read_with(cx, |app, _| app.browsers.is_empty()));
+    // no browser here at all: it says so
+    for b in [Browser::Firefox, Browser::Chrome] {
+        std::fs::remove_dir_all(b.root(&|k: &str| e(k)).unwrap()).unwrap();
+    }
+    frames(cx);
+    click(cx, "connect-browsers");
+    browsers_written(&view, cx);
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some("No Firefox, Chrome or Chromium found.")
+    );
+}
+
+/// The Desktop page shows, with the Browser extension row, even where there is no tray and no login item.
+#[gpui_kit::test]
+fn connect_row_shown_without_tray(cx: &mut TestAppContext) {
+    use mezzotint_app::settings::{Category, Only};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let home = d.path().to_path_buf();
+    let (view, cx) = settings(cx, &data, &home);
+    view.read_with(cx, |app, _| {
+        assert!(!app.settings_row_shown(Only::Tray), "the test has no tray");
+        assert!(app.settings_category_shown(Category::Desktop));
+    });
+    view.update(cx, |app, cx| app.open_settings(Category::Desktop, cx));
+    frames(cx);
+    assert_eq!(view.read_with(cx, |app, _| app.settings_category), Category::Desktop);
+    assert!(cx.update(|window, _| window.try_find("connect-browsers").is_some()));
+    assert!(cx.update(|window, _| window.try_find("keep-running-switch").is_none()));
+    assert!(cx.update(|window, _| window.try_find("learn-browser-extension").is_some()));
+}
+
+/// The Browser extension row's line names the browsers connected; Connect's toast names them the same way.
+#[test]
+fn browser_lines_name_the_browsers() {
+    use mezzotint_app::install::Browser::{Chrome, Chromium, Firefox};
+    use mezzotint_app::settings::{connected_line, connected_words};
+    assert_eq!(connected_line(&[Firefox]), "Firefox can send addresses here.");
+    assert_eq!(
+        connected_line(&[Firefox, Chrome]),
+        "Firefox and Chrome can send addresses here."
+    );
+    assert_eq!(
+        connected_line(&[Firefox, Chrome, Chromium]),
+        "Firefox, Chrome and Chromium can send addresses here."
+    );
+    assert_eq!(connected_line(&[Chromium]), "Chromium can send addresses here.");
+    assert_eq!(connected_words(&[Chrome, Chromium]), "Connected Chrome and Chromium.");
+    assert_eq!(connected_words(&[]), "No Firefox, Chrome or Chromium found.");
+}

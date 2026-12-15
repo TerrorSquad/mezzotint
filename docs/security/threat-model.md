@@ -89,6 +89,28 @@ in the arrivals panel, and arrivals wait behind quick-hide's cover
 ([ADR 0022](../adr/0022-on-the-desktop.md)).
 Held by: `arrival_requests_nothing`, `list_page_waits_for_click`, `arrivals_wait_behind_cover`.
 
+A link or a paste can never open a file on your computer: a `file://` address inside either is dropped and counted.
+Only a picture handed to Mezzotint by your desktop's Open with opens, and only in the plain viewer
+([ADR 0042](../adr/0042-ways-in.md)).
+Held by: `scheme_link_never_opens_a_file`, `paste_never_opens_a_file`.
+
+### The browser extension's host
+
+A browser starts Mezzotint as the extension's native host only with its own two launch shapes (Chrome's caller
+origin, Firefox's extension id), and the host's manifest allows only Mezzotint's extension. It reads one message of at
+most 1 MiB, keeps only `http` and `https` addresses, hands them over the same socket a second launch uses (where they
+wait for a click like any arrival) and exits: never a local file, never a window, and nothing on its output but the
+answer. No cookie reaches it.
+Held by: `never_hands_a_file`, `launched_by_browser_shapes`, `oversized_frame_refused`, `writes_nothing_but_frames`.
+
+### A hostile file you import
+
+The files beside imported pictures (XMP sidecars, Hydrus and gallery-dl text and JSON files, an Eagle library's JSON)
+are untrusted input, read with size caps: an XMP file with a document type declaration is refused, one over its cap
+isn't read, an Eagle item whose name reaches outside its folder is refused, and tags and folders are capped.
+Held by: `xmp_dtd_refused`, `xmp_over_cap_refused`, `eagle_item_path_refused`, `eagle_folders_are_capped`,
+`fuzz_corpus_replays`.
+
 ### A hostile site
 
 Every request goes through one network path that refuses private and local addresses at every hop, obeys

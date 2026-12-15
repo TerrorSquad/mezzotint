@@ -51,5 +51,6 @@ Keys are written as they come; on a Mac, Ctrl is Cmd. Press **?** in Mezzotint f
 
 - [Appearance](appearance.md): themes, accent, toolbars, sidebar and start screen.
 - [On the desktop](desktop.md): the tray, running in the background and the command line.
+- [The browser extension](browser-extension.md): sending pages and links from Firefox and Chrome.
 
 What changed lately is on [What's new](../whats-new.html).

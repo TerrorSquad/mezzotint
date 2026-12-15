@@ -14,6 +14,7 @@ use gpui_kit::{
 use mezzotint_core::gallery::size_label;
 use mezzotint_core::import::{ImportReport, Mode, PlannedGallery, plan_import_claiming};
 use mezzotint_core::library::OpenLibrary;
+use mezzotint_core::text::plural;
 use mezzotint_core::verify::Progress;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -25,6 +26,34 @@ use std::time::Duration;
 /// show only once Move was picked).
 pub const MOVE_NOTE: &str = "Copy leaves the originals where they are; Move removes them once they're copied.";
 pub const NOTHING_TO_IMPORT: &str = "That folder has no pictures, and neither do the folders in it.";
+/// Over the rows when the plan is an Eagle library's.
+pub const EAGLE_LINE: &str =
+    "Read as an Eagle library: its folders become galleries, with their tags, ratings, notes and addresses.";
+/// Under Copy and Move when Move is off for an Eagle library.
+pub const COPY_ONLY_LINE: &str = "Eagle libraries are copied, never moved: Eagle would lose track of its pictures.";
+/// The switch beside what comes along.
+pub const BRING: &str = "Bring tags, ratings and notes";
+
+/// The line over the rows about what comes along with `plan`, when anything does.
+#[must_use]
+pub fn carried_line(plan: &[PlannedGallery]) -> Option<String> {
+    if plan.iter().any(|g| g.copy_only) {
+        return Some(EAGLE_LINE.into());
+    }
+    if !plan.iter().any(PlannedGallery::carries) {
+        return None;
+    }
+    let n: usize = plan.iter().map(|g| g.pictures_carried.len()).sum();
+    Some(if n == 0 {
+        // only the galleries' own `gallery.xmp`
+        "Tags, ratings and notes come along with the galleries.".into()
+    } else {
+        format!(
+            "Tags, ratings and notes come along for {}.",
+            plural(n, "picture", "pictures")
+        )
+    })
+}
 
 /// An import finished (or stopped): the galleries it made and what the toast says.
 pub struct Imported {
@@ -49,6 +78,28 @@ pub fn done_text(r: &ImportReport, mode: Mode, stopped: bool) -> String {
     text.push('.');
     if r.failed > 0 {
         let _ = write!(text, " {} couldn't be imported and stayed where they were.", r.failed);
+    }
+    if r.carried > 0 {
+        let _ = write!(
+            text,
+            " Tags and ratings came along for {}.",
+            plural(r.carried, "picture", "pictures")
+        );
+    }
+    if r.notes_left_out > 0 {
+        let _ = write!(
+            text,
+            " {} left out: Mezzotint keeps notes per gallery.",
+            plural(r.notes_left_out, "Eagle picture note", "Eagle picture notes")
+        );
+    }
+    if r.sidecars_unread > 0 {
+        let _ = write!(
+            text,
+            " {} couldn't be read and {} skipped.",
+            plural(r.sidecars_unread, "tag file", "tag files"),
+            if r.sidecars_unread == 1 { "was" } else { "were" }
+        );
     }
     if r.exif_kept_out > 0 {
         let _ = write!(
@@ -79,6 +130,8 @@ pub struct ImportView {
     pub plan: Vec<PlannedGallery>,
     pub ticked: Vec<bool>,
     pub mode: Mode,
+    /// **Bring tags, ratings and notes** (on; memory only, for this screen).
+    pub bring: bool,
     /// Set while an import runs.
     pub progress: Option<Arc<Progress>>,
     pub message: Option<SharedString>,
@@ -106,6 +159,7 @@ impl ImportView {
             plan: Vec::new(),
             ticked: Vec::new(),
             mode: Mode::Copy,
+            bring: true,
             progress: None,
             message: None,
             poll: None,
@@ -154,7 +208,7 @@ impl ImportView {
                     Ok(plan) => {
                         v.message = plan.is_empty().then(|| NOTHING_TO_IMPORT.into());
                         v.ticked = vec![true; plan.len()];
-                        v.plan = plan;
+                        v.set_plan(plan);
                     }
                     Err(e) => {
                         v.message = Some(format!("That folder can't be read: {e}").into());
@@ -189,7 +243,8 @@ impl ImportView {
                         match plan_import_claiming(dir, &claimed) {
                             Ok(found) => {
                                 for g in found {
-                                    if !plan.iter().any(|p| p.source == g.source) {
+                                    // an Eagle library's galleries share its folder: told apart by their files
+                                    if !plan.iter().any(|p| p.source == g.source && p.files == g.files) {
                                         plan.push(g);
                                     }
                                 }
@@ -216,12 +271,22 @@ impl ImportView {
                     (many, _) => Some(format!("These folders can't be read: {}.", many.join(", ")).into()),
                 };
                 v.ticked = vec![true; plan.len()];
-                v.plan = plan;
+                v.set_plan(plan);
                 cx.notify();
             });
         })
         .detach();
         cx.notify();
+    }
+
+    /// A plan landed: an Eagle library's is copied, never moved, so Move goes off with it; **Bring tags, ratings and
+    /// notes** is on again for every new plan.
+    fn set_plan(&mut self, plan: Vec<PlannedGallery>) {
+        self.bring = true;
+        if plan.iter().any(|g| g.copy_only) {
+            self.mode = Mode::Copy;
+        }
+        self.plan = plan;
     }
 
     /// **Import**: the ticked galleries, off the UI thread; the bar follows on the executor's clock.
@@ -241,7 +306,7 @@ impl ImportView {
         }
         let progress = Arc::new(Progress::default());
         self.progress = Some(progress.clone());
-        let (lib, mode, app) = (self.lib.clone(), self.mode, self.app.clone());
+        let (lib, mode, bring, app) = (self.lib.clone(), self.mode, self.bring, self.app.clone());
         let same = Arc::downgrade(&lib);
         let timer = cx.background_executor().clone();
         self.poll = Some(cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
@@ -254,7 +319,9 @@ impl ImportView {
         }));
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let p = progress.clone();
-            let got = cx.background_spawn(async move { lib.import(&plan, mode, &p) }).await;
+            let got = cx
+                .background_spawn(async move { lib.import(&plan, mode, bring, &p) })
+                .await;
             let stopped = progress.stop.load(Ordering::SeqCst);
             let alive = this.update(cx, |v, cx| {
                 v.poll = None;
@@ -300,6 +367,72 @@ impl ImportView {
         cx.notify();
     }
 
+    /// What comes along: the line over the rows and **Bring tags, ratings and notes**, each only when it applies.
+    fn carried_parts(&self, running: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut body = Vec::new();
+        if let Some(line) = carried_line(&self.plan) {
+            body.push(
+                div()
+                    .id("import-carried")
+                    .test_support()
+                    .child(chrome::meta(line, cx))
+                    .into_any_element(),
+            );
+        }
+        if self.plan.iter().any(PlannedGallery::carries) {
+            body.push(
+                chrome::switch("import-bring")
+                    .label(BRING)
+                    .accessibility_label(BRING)
+                    .checked(self.bring)
+                    .disabled(running)
+                    .on_click(cx.listener(|v, on: &bool, _, cx| {
+                        v.bring = *on;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
+        body
+    }
+
+    /// **Copy** and **Move**, and the line under them: what each does, or why Move is off for an Eagle library.
+    fn mode_choice(&self, running: bool, cx: &mut Context<Self>) -> AnyElement {
+        let copy_only = self.plan.iter().any(|g| g.copy_only);
+        let choice = |id: &'static str, label: &'static str, mode: Mode| {
+            Button::new(id)
+                .label(label)
+                .outline()
+                .selected(self.mode == mode)
+                .disabled(running || (copy_only && mode == Mode::Move))
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.mode = mode;
+                    cx.notify();
+                }))
+        };
+        let mode = div()
+            .id("import-mode")
+            .flex()
+            .gap_2()
+            .child(choice("import-copy", "Copy", Mode::Copy))
+            .child(choice("import-move", "Move", Mode::Move));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(mode)
+            .child(if copy_only {
+                div()
+                    .id("import-copy-only")
+                    .test_support()
+                    .child(chrome::meta(COPY_ONLY_LINE, cx))
+                    .into_any_element()
+            } else {
+                chrome::meta(MOVE_NOTE, cx)
+            })
+            .into_any_element()
+    }
+
     fn row(&self, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let g = &self.plan[i];
         let running = self.progress.is_some();
@@ -323,7 +456,13 @@ impl ImportView {
                         cx.notify();
                     })),
             )
-            .child(div().min_w_0().truncate().child(chrome::text(g.title.clone())))
+            // a `gallery.xmp`'s title names the gallery when it is brought
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(chrome::text(g.title_to_make(self.bring))),
+            )
             .child(div().flex_1())
             .child(chrome::meta(detail, cx))
             .into_any_element()
@@ -352,34 +491,10 @@ impl Render for ImportView {
             body.push(div().child(chrome::text(m.clone())).into_any_element());
         }
         if !self.plan.is_empty() {
+            body.extend(self.carried_parts(running.is_some(), cx));
             let rows: Vec<AnyElement> = (0..self.plan.len()).map(|i| self.row(i, cx)).collect();
             body.push(chrome::boxed_list(Some("Galleries to make"), rows, cx).into_any_element());
-            let choice = |id: &'static str, label: &'static str, mode: Mode| {
-                Button::new(id)
-                    .label(label)
-                    .outline()
-                    .selected(self.mode == mode)
-                    .disabled(running.is_some())
-                    .on_click(cx.listener(move |v, _, _, cx| {
-                        v.mode = mode;
-                        cx.notify();
-                    }))
-            };
-            let mode = div()
-                .id("import-mode")
-                .flex()
-                .gap_2()
-                .child(choice("import-copy", "Copy", Mode::Copy))
-                .child(choice("import-move", "Move", Mode::Move));
-            body.push(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(mode)
-                    .child(chrome::meta(MOVE_NOTE, cx))
-                    .into_any_element(),
-            );
+            body.push(self.mode_choice(running.is_some(), cx));
             let any = self.ticked.iter().any(|t| *t);
             let buttons = match &running {
                 Some(p) => {

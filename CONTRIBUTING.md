@@ -28,6 +28,7 @@ mise run check      # fmt, clippy (-D warnings), cargo-machete, cargo-deny, test
 mise run test       # tests only (cargo-nextest)
 mise run smoke      # the real window under Xvfb, screenshots in target/smoke/ (xvfb, xdotool, imagemagick)
 mise run install-smoke  # the desktop install under Xvfb: a mezzotint:// link reaches the one window (xdg-utils too)
+mise run extension  # pack the browser extension (extension/) into target/extension/ for Firefox and Chrome
 ```
 
 The test suite also renders each screen offscreen into `target/smoke/` (`tests/smoke.rs`; it skips with a note when

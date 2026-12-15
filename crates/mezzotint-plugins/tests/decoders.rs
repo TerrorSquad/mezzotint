@@ -96,7 +96,7 @@ fn ppm_sample_round_trip() {
     std::fs::create_dir_all(&src).unwrap();
     std::fs::write(src.join("small.ppm"), &bytes).unwrap();
     let plan = plan_import_claiming(&src, &decoders.extensions()).unwrap();
-    let report = l.open.import(&plan, Mode::Copy, &Progress::default()).unwrap();
+    let report = l.open.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
     assert_eq!(report.imported, 1, "{report:?}");
     let gallery = &report.made[0];
     let file = std::fs::read_dir(l.open.paths().images_dir.join(gallery))

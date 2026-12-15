@@ -94,12 +94,15 @@ impl OpenLibrary {
     /// The gallery's pictures in gallery order (hidden ones left out), plain, named `0001.<ext>`…, into a new folder
     /// or `<title>.zip` / `.cbz` (stored entries, ZIP64 when needed) under `dest`: a free name, written to `.part`
     /// and renamed; never overwrites. Returns the path made. A stop (an `Interrupted` error) leaves nothing behind.
-    /// A `dest` inside the library (or holding it) is refused: plain copies never land in it.
+    /// A `dest` inside the library (or holding it) is refused: plain copies never land in it. With `sidecars` a
+    /// folder export also holds a `<picture>.xmp` for each picture that carries tags, a rating, a star or a source,
+    /// and a `gallery.xmp`, in plain XMP (ZIP and CBZ have none). Hide and safe marks are never written.
     pub fn export(
         &self,
         gallery: &str,
         dest: &Path,
         format: Format,
+        sidecars: bool,
         progress: &Progress,
     ) -> Result<PathBuf, LibraryError> {
         if !dest.is_dir() {
@@ -139,11 +142,16 @@ impl OpenLibrary {
                 Ok((format!("{:0width$}.{ext}", i + 1), self.picture_path(gallery, &p.file)?))
             })
             .collect::<Result<_, LibraryError>>()?;
+        let xmp = if sidecars && format == Format::Folder {
+            self.sidecar_files(gallery, &pictures, &names)?
+        } else {
+            Vec::new()
+        };
         // made new here, so everything removed below is this call's own
         let written = match format {
             Format::Folder => {
                 crate::fsio::create_dir(&part)?;
-                self.write_folder(&part, &names, progress)
+                self.write_folder(&part, &names, &xmp, progress)
             }
             Format::Zip | Format::Cbz => {
                 // through `fsio`, so a test can make the drive fail mid-export (M32 Task 12)
@@ -162,7 +170,62 @@ impl OpenLibrary {
         Ok(to)
     }
 
-    fn write_folder(&self, part: &Path, names: &[(String, PathBuf)], progress: &Progress) -> Result<(), LibraryError> {
+    /// The XMP files of a folder export, as (file name, text): one per exported picture that carries something, then
+    /// the gallery's. Pictures left out of the export (set aside, hidden) have none.
+    fn sidecar_files(
+        &self,
+        gallery: &str,
+        pictures: &[crate::gallery::Picture],
+        names: &[(String, PathBuf)],
+    ) -> Result<Vec<(String, String)>, LibraryError> {
+        use crate::sidecars::{GalleryCarried, PictureCarried, write_gallery_xmp, write_picture_xmp};
+        let tags = self.picture_tags(gallery)?;
+        let ratings = self.picture_ratings()?;
+        let mut out = Vec::new();
+        for (p, (name, _)) in pictures.iter().zip(names) {
+            let carried = PictureCarried {
+                tags: tags.get(&p.file).cloned().unwrap_or_default(),
+                rating: ratings.get(&p.file).copied().unwrap_or(0),
+                starred: p.starred,
+                // the page only: a picture's own file address would come back from an import as its page, and
+                // Open the source page would open the bare picture
+                source: p.page.clone(),
+            };
+            if let Some(text) = write_picture_xmp(&carried) {
+                out.push((format!("{name}.xmp"), text));
+            }
+        }
+        if let Some(g) = self.galleries()?.into_iter().find(|g| g.name == gallery) {
+            let rating = self.gallery_labels()?.get(gallery).map_or(0, |l| l.0);
+            // the title the owner gave it, not the folder name a gallery is shown under when it has none
+            let meta =
+                crate::organise::read_object(&self.paths().images_dir.join(gallery).join("gallery.json"), self.key())?;
+            let carried = GalleryCarried {
+                title: meta
+                    .get("title")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .map(String::from),
+                tags: g.tags,
+                note: g.note.filter(|n| !n.is_empty()),
+                rating,
+                source: g.sources.into_iter().next(),
+            };
+            if !carried.is_empty() {
+                out.push(("gallery.xmp".to_string(), write_gallery_xmp(&carried)));
+            }
+        }
+        Ok(out)
+    }
+
+    fn write_folder(
+        &self,
+        part: &Path,
+        names: &[(String, PathBuf)],
+        xmp: &[(String, String)],
+        progress: &Progress,
+    ) -> Result<(), LibraryError> {
         for (name, src) in names {
             if progress.stopped() {
                 return Err(stopped());
@@ -177,6 +240,17 @@ impl OpenLibrary {
                 .map_err(std::io::IntoInnerError::into_error)?
                 .sync_all()?;
             progress.step();
+        }
+        for (name, text) in xmp {
+            if progress.stopped() {
+                return Err(stopped());
+            }
+            let mut file = crate::fsio::open(
+                &part.join(name),
+                std::fs::OpenOptions::new().write(true).create_new(true),
+            )?;
+            file.write_all(text.as_bytes())?;
+            file.sync_all()?;
         }
         Ok(())
     }

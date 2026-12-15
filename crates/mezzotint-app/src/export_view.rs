@@ -4,7 +4,9 @@
 
 use crate::chrome;
 use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, AsyncApp, Context, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions, Render, SharedString,
@@ -19,6 +21,10 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 pub const WARNING: &str = "This copy is not encrypted. Anyone who can open the folder can see these pictures.";
+
+/// Shown after `WARNING` while the XMP files are ticked.
+pub const WARNING_SIDECARS: &str =
+    "Its tags, ratings, notes and the addresses they came from go with it, in plain XMP files.";
 
 /// A grid asks for the export dialog: (folder name, title) of each gallery, in order.
 pub struct ExportRequest(pub Vec<(String, String)>);
@@ -59,6 +65,8 @@ pub struct ExportView {
     pub galleries: Vec<(String, String)>,
     pub rows: Vec<RowState>,
     pub format: Format,
+    /// Write tags, ratings, notes and sources as XMP files beside a folder's pictures (on by default; Folder only).
+    pub sidecars: bool,
     /// The library is encrypted: the warning shows and **Export anyway** starts it.
     pub encrypted: bool,
     pub dest: Option<PathBuf>,
@@ -93,6 +101,7 @@ impl ExportView {
             rows: vec![RowState::Waiting; galleries.len()],
             galleries,
             format: Format::Folder,
+            sidecars: true,
             encrypted,
             dest: None,
             plugin: None,
@@ -164,9 +173,10 @@ impl ExportView {
         self.progress = Some(progress.clone());
         self.rows = vec![RowState::Waiting; self.galleries.len()];
         let running_one = self.running_one.clone();
-        let (lib, format, names) = (
+        let (lib, format, sidecars, names) = (
             self.lib.clone(),
             self.format,
+            self.sidecars,
             self.galleries.iter().map(|g| g.0.clone()).collect::<Vec<_>>(),
         );
         let timer = cx.background_executor().clone();
@@ -198,7 +208,7 @@ impl ExportView {
                 let got = cx
                     .background_spawn(async move {
                         let _held = one.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                        lib.export(&name, &dest, format, &p)
+                        lib.export(&name, &dest, format, sidecars, &p)
                     })
                     .await;
                 let stopped = progress.stop.load(Ordering::SeqCst);
@@ -305,6 +315,20 @@ impl Render for ExportView {
                 cx,
             ));
             body.push(div().child(format).into_any_element());
+            if self.format == Format::Folder {
+                crate::qa::note(&"export-sidecars".into(), crate::qa::Kind::Toggle, None);
+                body.push(
+                    Checkbox::new("export-sidecars")
+                        .checked(self.sidecars)
+                        .label("Write tags, ratings, notes and sources as XMP files")
+                        .disabled(running)
+                        .on_click(cx.listener(|v, on: &bool, _, cx| {
+                            v.sidecars = *on;
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                );
+            }
         }
         // the galleries scroll in a list of their own: a big library's 500 rows put Close 26,000 px down, out of the
         // window (found by the soak, M29)
@@ -323,12 +347,16 @@ impl Render for ExportView {
             body.push(chrome::path_box(SharedString::from(dest.display().to_string()), cx));
         }
         if self.encrypted {
+            let sidecars = self.sidecars && self.format == Format::Folder && self.plugin.is_none();
             body.push(
                 div()
                     .id("export-warning")
                     .test_support()
+                    .flex()
+                    .flex_col()
                     .text_color(theme.danger)
                     .child(chrome::text(WARNING))
+                    .when(sidecars, |d| d.child(chrome::text(WARNING_SIDECARS)))
                     .into_any_element(),
             );
         }

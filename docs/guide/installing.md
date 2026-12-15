@@ -6,7 +6,11 @@ Download the AppImage from the [releases](https://github.com/TerrorSquad/mezzoti
 executable and run it. `mezzotint --install-desktop` puts Mezzotint in your menu and lets `mezzotint://` links from
 the browser bookmark reach it; `mezzotint --uninstall-desktop` takes away only what it wrote. From an AppImage the
 entry points at the AppImage itself: run `--install-desktop` again after moving it. Nothing is installed on a first
-run.
+run. `--install-desktop` also connects the Firefox, Chrome and Chromium found here, for the
+[browser extension](browser-extension.md); `--uninstall-desktop` disconnects them.
+
+Once installed, Mezzotint is in your file manager's "Open with" for JPEG, PNG, GIF, WebP and JPEG XL pictures, on
+Linux and on a Mac. It is never made the default for them: your usual viewer stays as it was.
 
 ## macOS
 
@@ -14,6 +18,10 @@ run.
 `mezzotint-cli` on your path. From a zip, `mezzotint --install-app` writes the app there. Mezzotint isn't signed by
 Apple, so macOS blocks it the first time: open it once, then choose Open Anyway in Privacy and Security, or run
 `xattr -dr com.apple.quarantine /Applications/Mezzotint.app`.
+
+`--install-app` also connects the Firefox, Chrome and Chromium found here, for the
+[browser extension](browser-extension.md). Installed another way (the cask, an AppImage, the archive), press **Connect
+browsers** on the Desktop page of Settings.
 
 Every release file has a `.sha256` beside it: `sha256sum -c` checks your download.
 

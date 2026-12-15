@@ -44,7 +44,14 @@ actions!(galleries, [ShowPictures]);
 
 actions!(
     downloads,
-    [FocusAddresses, OpenAddressList, ClearFinished, RetryAll, SignInHelp]
+    [
+        FocusAddresses,
+        OpenAddressList,
+        ClearFinished,
+        RetryAll,
+        SignInHelp,
+        ReportSite
+    ]
 );
 
 /// Watches a finished download's gallery (by its address) for new pictures.
@@ -236,6 +243,19 @@ actions!(
 // Compare what you picked (M47 C3): the survey of 2 to 6 picked pictures.
 actions!(pictures, [ComparePicked]);
 actions!(survey, [SurveyDone, SurveyTrashOthers]);
+// The plain viewer (M48): a picture opened from the file manager, outside the library.
+actions!(
+    loose,
+    [
+        LoosePrev,
+        LooseNext,
+        LooseFirst,
+        LooseLast,
+        LooseZoom,
+        LooseImport,
+        LooseClose
+    ]
+);
 
 /// Takes the survey's picture `at` (0-based) out of the comparison: keys 1 to 6.
 #[derive(Clone, PartialEq, Default, Debug, Action)]
@@ -428,6 +448,8 @@ pub const DUPLICATES: &str = "Duplicates";
 pub const COMPARE: &str = "Compare";
 /// The key context the survey (Compare what you picked) sets while it has the keyboard.
 pub const SURVEY: &str = "Survey";
+/// The key context the plain viewer (a picture opened from the file manager, M48) sets while it has the keyboard.
+pub const LOOSE: &str = "LooseViewer";
 /// The key context the Trash screen sets while it has the keyboard.
 pub const TRASH: &str = "Trash";
 /// The key context the History screen sets while it has the keyboard.
@@ -545,6 +567,8 @@ pub enum ScreenKind {
     NewPictures,
     /// The survey over 2 to 6 picked pictures (M47 C3).
     Survey,
+    /// The plain viewer over a picture opened from the file manager (M48).
+    Loose,
 }
 
 pub struct ActionDef {
@@ -603,6 +627,7 @@ const E: Option<&str> = Some(crate::site_editor::SITE_EDITOR);
 const VS: Option<&str> = Some(VIEWER_STRIP);
 const T: Option<&str> = Some(TRASH);
 const FL: Option<&str> = Some(FIND_LIST);
+const L: Option<&str> = Some(LOOSE);
 
 table! {
     "app.quit" => Quit, Everywhere, None, ["secondary-q"], None,
@@ -876,6 +901,21 @@ table! {
         "Done", "Closes the comparison; the pictures still in it stay picked.";
     "survey.trash_others" => SurveyTrashOthers, Pictures in [Survey], SV, [], Some(IconName::Trash),
         "Move the others to the Trash", "Moves the pictures taken out of the comparison to the Trash.";
+    // the plain viewer's own keys, in its context: it holds no library, so the viewer's rows don't reach it
+    "loose.prev" => LoosePrev, Viewer in [Loose], L, ["left"], Some(IconName::ChevronLeft),
+        "Previous picture in the folder", "Shows the previous picture in this folder.";
+    "loose.next" => LooseNext, Viewer in [Loose], L, ["right"], Some(IconName::ChevronRight),
+        "Next picture in the folder", "Shows the next picture in this folder.";
+    "loose.first" => LooseFirst, Viewer in [Loose], L, ["home"], None,
+        "First picture in the folder", "Shows the first picture in this folder.";
+    "loose.last" => LooseLast, Viewer in [Loose], L, ["end"], None,
+        "Last picture in the folder", "Shows the last picture in this folder.";
+    "loose.zoom" => LooseZoom, Viewer in [Loose], L, ["f"], Some(IconName::Maximize2),
+        "Fit or actual size", "Switches between fitting the window and the picture's own size.";
+    "loose.import" => LooseImport, Viewer in [Loose], L, [], Some(IconName::FolderInput),
+        "Import this folder", "Opens Import with this picture's folder; nothing is copied until you press Import.";
+    "loose.close" => LooseClose, Viewer in [Loose], L, ["escape"], Some(IconName::Close),
+        "Close the picture", "Closes the picture and goes back to where you were.";
     // in the viewer's own context: Enter is a text field's key too
     "viewer.keep" => KeepShown, Viewer, V, ["enter"], Some(IconName::Check),
         "Keep", "Keeps the picture and shows the next, while going through one by one.";
@@ -1023,6 +1063,9 @@ table! {
         downloads until you press Download.";
     "downloads.sign_in_help" => SignInHelp, Downloads + dialog, None, [], Some(IconName::KeyRound),
         "Set up sign-in…", "Shows how to bring your browser's sign-in to Mezzotint with a cookies.txt file.";
+    "downloads.report_site" => ReportSite, Downloads + dialog, None, [], Some(IconName::Flag),
+        "Report this site…", "Opens a GitHub issue filled in with what went wrong, every address replaced; nothing is \
+        sent until you submit it there.";
     "downloads.watch" => WatchGallery::default(), Downloads, None, [], Some(IconName::Bell),
         "Watch", "Checks a downloaded gallery every day and downloads the pictures added to it.";
     "downloads.forget_folder" => ForgetFolder::default(), Downloads, None, [], Some(IconName::Close),
@@ -2095,6 +2138,9 @@ pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'
     ACTIONS
         .iter()
         .filter(|d| d.group == group)
+        // the plain viewer's rows are its own: no sheet opens over it, and the library viewer's isn't the place for
+        // them (the guide's keyboard page lists them)
+        .filter(|d| !d.applies.contains(&ScreenKind::Loose))
         .filter(|d| {
             let text = crate::palette::fold(&format!("{} {}", d.label, d.description));
             words.iter().all(|w| text.contains(w.as_str()))
@@ -2109,8 +2155,8 @@ pub fn cheat_rows(group: Group, query: &str, window: &Window) -> Vec<(String, &'
 #[cfg(test)]
 mod tests {
     use super::{
-        ACTIONS, ActionDef, GALLERY_MENU, GoBack, GoForward, Group, NoAction, PICTURE_MENU, TEXT_FIELD, Unbind,
-        VIEWER_MENU, bindings, cheat_rows, fill_keys, find, hide_bindings,
+        ACTIONS, ActionDef, GALLERY_MENU, GoBack, GoForward, Group, NoAction, PICTURE_MENU, ScreenKind, TEXT_FIELD,
+        Unbind, VIEWER_MENU, bindings, cheat_rows, fill_keys, find, hide_bindings,
     };
     use crate::prefs::HideKey;
     use gpui_kit::{Action as _, Keystroke, OperatingSystem, TestAppContext};
@@ -2373,7 +2419,7 @@ mod tests {
         });
         let viewer_keyed = ACTIONS
             .iter()
-            .filter(|d| d.group == Group::Viewer && !d.keys.is_empty())
+            .filter(|d| d.group == Group::Viewer && !d.keys.is_empty() && !d.applies.contains(&ScreenKind::Loose))
             .count();
         assert_eq!(
             cx.update(|window, _| cheat_rows(Group::Viewer, "", window).len()),

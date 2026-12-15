@@ -611,6 +611,10 @@ const NOT_NAMES: &[&str] = &[
     "places.rs:label",
     // a MIME type from a picture's header
     "import.rs:picture_mime",
+    // a MIME type from a file name's extension (M48)
+    "import.rs:mime_of",
+    // the title a planned import will give its new gallery, from the picked folder or its gallery.xmp (M48)
+    "import.rs:title_to_make",
     // a new, empty folder the caller just made (import, rebuild)
     "import.rs:new_folder",
     // a pure pick over names `surprise_candidates` already filtered

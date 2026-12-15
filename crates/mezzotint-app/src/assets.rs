@@ -71,7 +71,8 @@ icon_assets!(
         ScrollText,
         House,
         ListChecks,
-        CheckCheck
+        CheckCheck,
+        Flag
     ]
 );
 
@@ -166,6 +167,7 @@ pub const USED: &[&str] = &[
     "icons/menu.svg",
     "icons/panel-left-close.svg",
     "icons/panel-left-open.svg",
+    "icons/flag.svg",
 ];
 
 pub struct AppAssets;
