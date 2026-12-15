@@ -4527,7 +4527,9 @@ impl MezzotintApp {
 
     /// Opens a picture file from outside the library in the plain viewer, with the keyboard in it, whatever the
     /// library's state. What it covers stays as it was underneath (a go-through pass included, marks and all), and
-    /// shows again as it closes. A second picture opens in the same viewer.
+    /// shows again as it closes. A second picture opens in the same viewer. The one exception: addresses arriving
+    /// with the picture (`deliver`) take the screen underneath to Downloads, as any arrival does, closing a library
+    /// viewer or slideshow there; they wait in the arrivals panel, under the plain viewer, for a click.
     pub fn open_loose(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if self.hidden {
             // never under the cover: it waits in the inbox like an arrival (`deliver` takes it once the cover is down)
@@ -4565,7 +4567,11 @@ impl MezzotintApp {
         self.loose_watch = None;
         if let Some(loose) = self.loose.take() {
             self.retired.extend(loose.update(cx, |l, _| l.take_images()));
-            self.refocus = true;
+            // Report this site…'s preview under it takes the keyboard back, so its Esc still closes it
+            match &self.report {
+                Some(report) => self.restore_focus = Some(report.read(cx).focus.clone()),
+                None => self.refocus = true,
+            }
         }
     }
 

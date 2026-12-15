@@ -256,7 +256,12 @@ fn preview_shows_placeholders_not_addresses(cx: &mut TestAppContext) {
     );
     assert_eq!(f.cause, "Found no pictures: the site may have changed");
     assert!(text.contains(&f.title) && text.contains(&f.version), "{text}");
-    assert!(f.version.starts_with("Mezzotint "), "{}", f.version);
+    let current = mezzotint_core::update::CURRENT;
+    assert!(f.version.starts_with(&format!("{current}; ")), "{}", f.version);
+    assert!(
+        text.contains(&format!("Mezzotint version: {current};")),
+        "the name once, not \"Mezzotint version: Mezzotint\": {text}"
+    );
     drop(rt);
 }
 
@@ -443,4 +448,29 @@ fn dialog_closed_by_narrowing(cx: &mut TestAppContext) {
         report(&view, cx).is_none() && held.upgrade().is_none(),
         "Safe mode takes it"
     );
+}
+
+/// A picture opened with Open with over the preview: as the plain viewer closes, the keyboard goes back to the
+/// preview, so Esc still closes it.
+#[gpui_kit::test]
+fn plain_viewer_closing_gives_the_preview_its_keyboard(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), None);
+    seed(&view, cx, vec![failed("empty", None)]);
+    click(cx, ("row-report", 0usize));
+    let _ = fields(&view, cx);
+    let a = mezzotint_app::send::parse_args(&["file:///p/a.png".to_string()]);
+    view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.loose.is_some()), "the plain viewer on top");
+    cx.simulate_keystrokes("escape");
+    frames(cx);
+    assert!(
+        view.read_with(cx, |a, _| a.loose.is_none()),
+        "Esc closes the plain viewer"
+    );
+    assert!(report(&view, cx).is_some(), "the preview is still there");
+    cx.simulate_keystrokes("escape");
+    frames(cx);
+    assert!(report(&view, cx).is_none(), "the next Esc closes the preview");
 }

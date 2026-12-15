@@ -449,10 +449,20 @@ pub fn install_desktop(env: &impl Fn(&str) -> Option<String>, exe: &Path) -> io:
         "xdg-mime",
         &["default".as_ref(), file.as_ref(), handler.as_ref()],
     ));
-    let browsers = connect_browsers(env, exe)?;
-    out.written.extend(browsers.written);
-    out.notes.extend(browsers.notes);
+    browsers_step(connect_browsers(env, exe), "connect", &mut out);
     Ok(out)
+}
+
+/// The browsers' part of an install or uninstall, folded into `out`: a browser folder that can't be written or
+/// read is a note, never a stop, so the rest of the install (or uninstall) still happens.
+fn browsers_step(done: io::Result<Installed>, what: &str, out: &mut Installed) {
+    match done {
+        Ok(browsers) => {
+            out.written.extend(browsers.written);
+            out.notes.extend(browsers.notes);
+        }
+        Err(e) => out.notes.push(format!("couldn't {what} the browsers: {e}")),
+    }
 }
 
 /// Removes a desktop file only when it carries `marker` (one the user made by hand is kept, with a note).
@@ -492,9 +502,7 @@ pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<In
     let mut out = Installed::default();
     remove_entry(&apps.join(desktop_name()), MARKER, &mut out)?;
     remove_files(&data, SCHEME, &mut out)?;
-    let browsers = disconnect_browsers(env)?;
-    out.written.extend(browsers.written);
-    out.notes.extend(browsers.notes);
+    browsers_step(disconnect_browsers(env), "disconnect", &mut out);
     // Start at login's autostart entry, when it is ours
     if let Some(login) = crate::background::login_item(env) {
         remove_entry(&login, crate::background::login_mark(), &mut out)?;
@@ -648,9 +656,7 @@ pub fn install_app(env: &impl Fn(&str) -> Option<String>, exe: &Path, to: Option
     // the release bundle is built with --to: only an install for this user connects its browsers, to the bundle's
     // own program (the one run here may be a build folder's)
     if register {
-        let browsers = connect_browsers(env, &program)?;
-        out.written.extend(browsers.written);
-        out.notes.extend(browsers.notes);
+        browsers_step(connect_browsers(env, &program), "connect", &mut out);
     }
     Ok(out)
 }

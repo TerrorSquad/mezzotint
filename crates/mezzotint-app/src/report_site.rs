@@ -36,7 +36,11 @@ pub const NO_LOG: &str = "The log couldn't be read.";
 #[must_use]
 pub fn fields(install: &Install, failure: Option<Failure>, rows: Option<&[log::Row]>) -> Fields {
     let cause = failure.and_then(failure_words).unwrap_or(FAILED).to_string();
-    let version = crate::about::details(install)
+    // About's first line is "Mezzotint <version>"; the field is already called Mezzotint version
+    let details = crate::about::details(install);
+    let version = details
+        .strip_prefix("Mezzotint ")
+        .unwrap_or(&details)
         .lines()
         .filter(|l| !l.trim().is_empty())
         .collect::<Vec<_>>()

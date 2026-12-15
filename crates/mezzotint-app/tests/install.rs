@@ -914,3 +914,67 @@ fn uninstall_disconnects() {
         "the browser's own folder stays"
     );
 }
+
+/// A browser folder Mezzotint can't change is a note, never a stop: the uninstall still removes the rest (the
+/// `mezzotint://` handler line here), and the install still writes the desktop entry. Skipped as root, which
+/// permissions don't stop.
+#[cfg(unix)]
+#[test]
+fn browser_folder_error_is_a_note() {
+    use install::Browser;
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path();
+    browser_there(home, Browser::Firefox);
+    install::connect_browsers(&env(home), Path::new("/usr/bin/mezzotint")).unwrap();
+    let manifest = Browser::Firefox.manifest_path(&env(home)).unwrap();
+    let hosts = manifest.parent().unwrap().to_path_buf();
+    let config = home.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let list = config.join("mimeapps.list");
+    std::fs::write(
+        &list,
+        format!(
+            "[Default Applications]\nx-scheme-handler/mezzotint={};\n",
+            install::desktop_name()
+        ),
+    )
+    .unwrap();
+    // the host folder read only: our manifest can't be removed (nor, below, written)
+    std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(hosts.join(".probe"), b"").is_ok() {
+        std::fs::remove_file(hosts.join(".probe")).unwrap();
+        std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: running as root, which a read-only folder doesn't stop");
+        return;
+    }
+    let done = install::uninstall_desktop(&env(home));
+    let after = std::fs::read_to_string(&list).unwrap();
+    std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let done = done.unwrap();
+    assert!(
+        done.notes
+            .iter()
+            .any(|n| n.starts_with("couldn't disconnect the browsers")),
+        "{:?}",
+        done.notes
+    );
+    assert!(!after.contains("mezzotint"), "the handler line still went: {after}");
+    assert!(manifest.exists(), "the manifest it couldn't remove is still there");
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::remove_file(&manifest).unwrap();
+        std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let done = install::install_desktop(&env(home), Path::new("/usr/bin/mezzotint"));
+        std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let done = done.unwrap();
+        assert!(
+            done.notes
+                .iter()
+                .any(|n| n.starts_with("couldn't connect the browsers")),
+            "{:?}",
+            done.notes
+        );
+        assert!(done.written.iter().any(|p| p.ends_with(install::desktop_name())));
+    }
+}
