@@ -444,8 +444,10 @@ pub struct MezzotintApp {
     /// What arrived from outside (a `mezzotint://` link, a second launch) and waits, in memory only, for the library
     /// to open and the cover to come down before it goes to the arrivals panel.
     pub inbox: Arrival,
-    /// A picture file opened from outside the library ("Open with"), waiting for the plain viewer (M48 Task 5).
-    pub loose_pending: Option<PathBuf>,
+    /// The plain viewer (M48): a picture opened from outside the library ("Open with"), drawn over the screen and
+    /// every dialog, under the cover. It holds no library and writes nothing.
+    pub loose: Option<Entity<crate::loose_viewer::LooseViewer>>,
+    loose_watch: Option<Subscription>,
     /// How many of the inbox's addresses the Downloads screen has already said can't be acted on (the engine didn't
     /// start), so only new ones take over the screen again.
     stranded: usize,
@@ -1376,7 +1378,8 @@ impl MezzotintApp {
             downloads_problem: None,
             retiring: Arc::default(),
             inbox: Arrival::default(),
-            loose_pending: None,
+            loose: None,
+            loose_watch: None,
             stranded: 0,
             library_lock: None,
             menus_checked: None,
@@ -1628,6 +1631,8 @@ impl MezzotintApp {
         self.app_menu = None;
         self.window_watch.clear();
         self.panel_to_inbox(cx);
+        // the plain viewer and a picture waiting for it go with the window
+        self.retire_loose(cx);
         // the viewer and the definition editor's unsaved text aren't rebuilt: the window comes back on Galleries
         if self.viewer.is_some() || matches!(self.screen, Screen::SiteEditor(_)) {
             self.screen = Screen::Galleries;
@@ -4494,9 +4499,68 @@ impl MezzotintApp {
         }
     }
 
-    /// Opens a picture file from outside the library in the plain viewer. For now it is only kept (Task 5 draws it).
-    pub fn open_loose(&mut self, path: PathBuf, _: &mut Window, cx: &mut Context<Self>) {
-        self.loose_pending = Some(path);
+    /// Opens a picture file from outside the library in the plain viewer, with the keyboard in it, whatever the
+    /// library's state. What it covers stays as it was underneath (a go-through pass included, marks and all), and
+    /// shows again as it closes. A second picture opens in the same viewer.
+    pub fn open_loose(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden {
+            // never under the cover: it waits in the inbox like an arrival (`deliver` takes it once the cover is down)
+            self.inbox.open = Some(path);
+            return;
+        }
+        // a tour's card would hold the keyboard under it: the tour ends, back where it began
+        self.end_tour(true, cx);
+        if let Some(loose) = &self.loose {
+            loose.update(cx, |l, cx| l.open(path, cx));
+        } else {
+            let loose = cx.new(|cx| crate::loose_viewer::LooseViewer::new(path, cx));
+            self.loose_watch = Some(
+                cx.subscribe(&loose, |app, _, e: &crate::loose_viewer::LooseEvent, cx| match e {
+                    crate::loose_viewer::LooseEvent::Close => app.retire_loose(cx),
+                    crate::loose_viewer::LooseEvent::Import(folder) => app.loose_import(folder.clone(), cx),
+                }),
+            );
+            self.loose = Some(loose);
+        }
+        if let Some(loose) = &self.loose {
+            loose.read(cx).focus.clone().focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Lets the plain viewer go, and a picture still waiting for it; its decodes leave the atlas on the next frame.
+    /// What it covered has the keyboard again.
+    pub(crate) fn retire_loose(&mut self, cx: &mut App) {
+        self.inbox.open = None;
+        self.loose_watch = None;
+        if let Some(loose) = self.loose.take() {
+            self.retired.extend(loose.update(cx, |l, _| l.take_images()));
+            self.refocus = true;
+        }
+    }
+
+    /// The plain viewer's **Import this folder** can show: a library open, unlocked and not converting.
+    fn loose_imports(&self) -> bool {
+        self.library.is_some() && !self.locked && !self.busy && self.screen != Screen::Converting
+    }
+
+    /// **Import this folder**: the viewer closes and Import opens with `folder` planned; nothing is copied until
+    /// Import is pressed there. A pass with a mark holds the move behind its card, as every move elsewhere.
+    fn loose_import(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        self.retire_loose(cx);
+        if !self.loose_imports() {
+            return;
+        }
+        self.go(Screen::Import, cx);
+        if self.screen != Screen::Import {
+            return;
+        }
+        if self.import.as_ref().is_some_and(|v| v.read(cx).progress.is_some()) {
+            // the running import's rows stay
+            self.show_toast(crate::bring_in::IMPORT_RUNNING.into(), false, cx);
+        } else if let Some(view) = self.import_screen(cx) {
+            view.update(cx, |v, cx| v.plan(folder, cx));
+        }
         cx.notify();
     }
 
@@ -8298,6 +8362,8 @@ impl MezzotintApp {
     /// the app's handle let go, the key field made anew. The instance lock is the caller's to keep or let go. With or
     /// without a window: a slideshow's full screen goes on the next frame (`fullscreen_without_library`).
     fn close_library(&mut self, cx: &mut Context<Self>) {
+        // the plain viewer holds no library, but a lock or close takes it (and a picture waiting for it) too
+        self.retire_loose(cx);
         // locking writes nothing new: what was seen since the last write goes, before the viewer's close would write
         // it (a write already under way ends, and `settle` waits for it)
         self.seen.drop_pending();
@@ -8496,7 +8562,11 @@ impl MezzotintApp {
         let window = self.window;
         for step in panic::steps(encrypted) {
             match step {
-                panic::Step::Cover => self.cover(cx),
+                panic::Step::Cover => {
+                    self.cover(cx);
+                    // the plain viewer and a picture waiting behind the cover go, never shown again
+                    self.retire_loose(cx);
+                }
                 panic::Step::StopPlugins => self.plugins_stop_for_sight(),
                 panic::Step::DropReveal => {
                     self.reveal_prompt = None;
@@ -10642,7 +10712,7 @@ impl MezzotintApp {
                 | Screen::Looks(_)
         );
         cx.set_global(crate::moving::Still(
-            self.hidden || self.locked || self.viewer.is_some() || !on_grid,
+            self.hidden || self.locked || self.viewer.is_some() || self.loose.is_some() || !on_grid,
         ));
         if self.hidden {
             if self.restore_focus.is_none() {
@@ -10664,6 +10734,27 @@ impl MezzotintApp {
         }
         // the library has just opened, its engine started or the cover come down: what arrived meanwhile shows
         self.deliver(window, cx);
+        // the plain viewer is drawn alone over everything, the screen and its dialogs waiting underneath as they were
+        if let Some(loose) = self.loose.clone() {
+            let can = self.loose_imports();
+            loose.update(cx, |l, cx| l.set_can_import(can, cx));
+            let focus = loose.read(cx).focus.clone();
+            if !focus.contains_focused(window, cx) {
+                focus.focus(window, cx);
+            }
+            // it has the keyboard: what had it before the cover gets it back from the screen once it closes
+            self.restore_focus = None;
+            return div()
+                .id("mezzotint")
+                .size_full()
+                .relative()
+                .track_focus(&self.focus)
+                .key_context(actions::ROOT)
+                .font_family(cx.theme().font_family.clone())
+                .children(watch)
+                .child(loose)
+                .into_any_element();
+        }
         let grid = self.grid(window, cx);
         if let Some(grid) = &grid
             && !matches!(

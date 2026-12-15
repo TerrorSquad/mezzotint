@@ -1594,7 +1594,30 @@ pub(super) fn plugins_rules_routes() -> Vec<Route> {
     ]
 }
 
-fn galleries_screen(w: &mut World) {
+/// A folder of three pictures beside the library, outside it, made once: what "Open with" hands the plain viewer.
+pub(super) fn loose_folder(data: &Path) -> PathBuf {
+    let dir = data.parent().unwrap().join("loose");
+    if !dir.exists() {
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, v) in [("a.png", 40u8), ("b.png", 120), ("c.png", 200)] {
+            image::RgbaImage::from_pixel(64, 48, image::Rgba([v, v, v, 255]))
+                .save(dir.join(name))
+                .unwrap();
+        }
+    }
+    dir
+}
+
+/// The plain viewer (M48) over Galleries, on the middle of three pictures outside the library.
+pub(super) fn loose_viewer(w: &mut World) {
+    galleries_screen(w);
+    let path = loose_folder(&w.data).join("b.png");
+    trail("open a picture from the file manager");
+    w.view.update_in(w.cx, |a, window, cx| a.open_loose(path, window, cx));
+    frames(w.cx);
+}
+
+pub(super) fn galleries_screen(w: &mut World) {
     w.go(Screen::Galleries);
 }
 
@@ -1652,6 +1675,14 @@ pub(super) fn dialog_routes() -> Vec<Route> {
             enter: pass_card,
             actions: false,
             behind: Some(gallery),
+        },
+        // the plain viewer (M48): a picture opened from the file manager, over Galleries; its buttons and keys are
+        // crawled, and its Esc closes it
+        Route {
+            name: "loose-viewer",
+            enter: loose_viewer,
+            actions: true,
+            behind: Some(galleries_screen),
         },
         #[cfg(feature = "plugins")]
         dialog_route!("install plugin", plugins_screen, "plugins.install"),

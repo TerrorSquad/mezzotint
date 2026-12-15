@@ -45,6 +45,7 @@ mod layouts;
 mod lock;
 mod log;
 mod looks;
+mod loose_viewer;
 mod moving_grids;
 mod navigate;
 mod new_pictures;

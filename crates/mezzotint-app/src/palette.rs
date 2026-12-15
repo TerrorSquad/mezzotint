@@ -70,6 +70,13 @@ pub const NOT_LISTED: &[(&str, &str)] = &[
     ("survey.remove_6", "only inside a comparison"),
     ("survey.done", "only inside a comparison"),
     ("survey.trash_others", "only inside a comparison"),
+    ("loose.prev", "only inside the plain viewer"),
+    ("loose.next", "only inside the plain viewer"),
+    ("loose.first", "only inside the plain viewer"),
+    ("loose.last", "only inside the plain viewer"),
+    ("loose.zoom", "only inside the plain viewer"),
+    ("loose.import", "only inside the plain viewer"),
+    ("loose.close", "only inside the plain viewer"),
     (
         "viewer.keep",
         "only while going through one by one: its bar's Keep and Enter",

@@ -21,9 +21,17 @@ percentage. Nothing shows while paused, locked or covered.
 
 ## Open pictures from your files
 
-Choose Mezzotint in your file manager's "Open with" for a picture (or run `mezzotint picture.jpg`) and it opens in
-a plain viewer, outside your library: nothing is added, copied or remembered. It opens whatever the library is
-doing, locked too, but waits while the cover is up. Its name never shows in the window's title.
+Choose Mezzotint in your file manager's "Open with" for a picture (or run `mezzotint picture.jpg`) and it shows the
+picture on its own, in a dark viewer over the window, outside your library: nothing is added, copied or remembered.
+← and → go through the pictures in its folder, Home and End to the first and last; F, or **Fit or actual size**,
+switches between fitting the window and the picture's own size (drag to look round it); Esc closes it and you are
+back where you were. A picture that won't open says so, and the arrows still go on.
+
+**Import this folder** opens [Import](import-export.md) with the picture's folder; nothing is copied until you press
+Import there. It shows only with a library open and unlocked; otherwise the viewer says to open one.
+
+It opens whatever the library is doing, locked too, but waits while the cover is up; a lock and the panic key close
+it. Its name and place in the folder show only in the viewer, never in the window's title.
 
 ## The command line
 

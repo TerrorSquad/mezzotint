@@ -144,6 +144,11 @@ keys = 0
 clicks = 4
 keys = 0
 
+# open-picture (M48 T5): the file manager's double-click (Open with), Right to the next picture, Import this folder.
+[open-picture]
+clicks = 2
+keys = 1
+
 # import-zed-theme (M31 T10): Settings, Import…, the file in the picker, Use.
 [import-zed-theme]
 clicks = 4

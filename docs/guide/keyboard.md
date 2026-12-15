@@ -9,6 +9,9 @@ guide.
 In the viewer, Enter is **Keep** while you [go through pictures one by one](deciding.md): it keeps the picture and
 shows the next.
 
+In the plain viewer (a picture [opened from your files](desktop.md)), ← and → go through its folder, Home and End
+go to the first and last picture, F switches **Fit or actual size** and Esc closes it.
+
 ## Changing keys
 
 **Change keys…** on the Keyboard page of Settings lists every action with its keys. Press **Change**, then the key

@@ -208,7 +208,7 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
     let vars = fixture(fixture_name, work.path(), &site.url(""));
     let site_url = site.url("").trim_end_matches('/').to_string();
     let borrowed: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    let (_view, cx) = start(cx, env(&home, &borrowed));
+    let (view, cx) = start(cx, env(&home, &borrowed));
     // the walks run on Linux: its ☰ menu too, on whatever system the harness runs
     cx.update(|_, cx| {
         cx.set_global(mezzotint_app::thumbs::QaKnobs {
@@ -282,6 +282,16 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
                     std::fs::create_dir_all(&folder).unwrap();
                 }
                 cx.simulate_path_prompt_response(move |_| Some(vec![folder]));
+            }
+            Step::Launch(what) => {
+                // `loose`: the first of the fixture's three pictures, copied outside the library, handed over as
+                // the socket hands a later launch's `file://` line
+                debug_assert_eq!(what, "loose");
+                let folder = work.path().join("loose");
+                copy_tree(&Path::new(WALKS).join("../fixtures/loose"), &folder);
+                let url = url::Url::from_file_path(folder.join("a.png")).unwrap().to_string();
+                let arrival = mezzotint_app::send::parse_args(&[url]);
+                view.update_in(cx, |app, window, cx| app.receive(arrival, window, cx));
             }
             Step::Wait(id) => {
                 let mut seen = find(cx, id).is_some();
@@ -413,5 +423,6 @@ mod click_budgets_hold {
         try_recovery_key => "try-recovery-key",
         sort_what_arrives => "sort-what-arrives",
         import_eagle => "import-eagle",
+        open_picture => "open-picture",
     }
 }

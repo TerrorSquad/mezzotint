@@ -57,6 +57,7 @@ pub mod log_view;
 pub mod look;
 pub mod looks_settings;
 pub mod looks_view;
+pub mod loose_viewer;
 pub mod moving;
 pub mod new_pictures;
 pub mod order;

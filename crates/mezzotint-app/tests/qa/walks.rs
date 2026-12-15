@@ -59,6 +59,7 @@ pub(super) const TASKS: &[&str] = &[
     "try-recovery-key",
     "sort-what-arrives",
     "import-eagle",
+    "open-picture",
 ];
 
 fn walks() -> PathBuf {
@@ -80,6 +81,13 @@ fn walk_dsl_parses() {
     let clipped = steps::parse("open plain\nclip $SITE/g/a-3-800-0 and more\nkey ctrl+v\n").unwrap();
     assert_eq!(clipped[1], Step::Clip("$SITE/g/a-3-800-0 and more".into()));
     assert_eq!(steps::cost(&clipped), (0, 1), "the clipboard costs no click and no key");
+    let launched = steps::parse("open plain\nlaunch loose\nkey Right\n").unwrap();
+    assert_eq!(launched[1], Step::Launch("loose".into()));
+    assert_eq!(
+        steps::cost(&launched),
+        (1, 1),
+        "the file manager's double-click is a click"
+    );
     for (bad, why) in [
         ("click nav-trash\n", "first"),
         ("open plain\nopen plain\n", "first"),
@@ -89,6 +97,8 @@ fn walk_dsl_parses() {
         ("open plain\nclick two ids\n", "one id"),
         ("open plain\ntap x\n", "unknown step"),
         ("open plain\npick somewhere\n", "unknown folder"),
+        ("open plain\nlaunch somewhere\n", "unknown launch"),
+        ("open plain\nlaunch\n", "argument"),
         ("# nothing\n", "no steps"),
     ] {
         let e = steps::parse(bad).unwrap_err();

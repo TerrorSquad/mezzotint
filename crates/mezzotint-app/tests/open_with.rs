@@ -1,6 +1,6 @@
 //! "Open with" (M48, ADR 0042): a picture file named on a later launch's command line arrives over the socket as a
-//! `file://` line and waits for the plain viewer (`loose_pending`), whatever the library's state, but never under
-//! the cover; the window's title never names it.
+//! `file://` line and opens in the plain viewer (`MezzotintApp::loose`), whatever the library's state, but never under
+//! the cover (it waits in the inbox); the window's title never names it.
 #![allow(clippy::unwrap_used)]
 
 use crate::common;
@@ -44,14 +44,18 @@ fn receive_file(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, path: &
     frame(cx);
 }
 
-fn pending(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<PathBuf> {
-    view.read_with(cx, |app, _| app.loose_pending.clone())
+fn opened(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> Option<PathBuf> {
+    view.read_with(cx, |app, cx| {
+        app.loose
+            .as_ref()
+            .and_then(|l| l.read(cx).path().map(Path::to_path_buf))
+    })
 }
 
 /// A later launch's `file://` line, through the socket's channel as `main` sends it, waits for the plain viewer and
 /// adds nothing to the arrivals.
 #[gpui_kit::test]
-fn socket_file_url_opens_pending(cx: &mut TestAppContext) {
+fn socket_file_url_opens_the_viewer(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let (view, cx) = open(cx, &d, None);
     let (tx, rx) = async_channel::unbounded::<Vec<String>>();
@@ -60,7 +64,7 @@ fn socket_file_url_opens_pending(cx: &mut TestAppContext) {
     tx.send_blocking(vec!["file:///pictures/holiday%201.jpg".into()])
         .unwrap();
     frame(cx);
-    assert_eq!(pending(&view, cx), Some(PathBuf::from("/pictures/holiday 1.jpg")));
+    assert_eq!(opened(&view, cx), Some(PathBuf::from("/pictures/holiday 1.jpg")));
     assert!(
         view.read_with(cx, |app, _| app.inbox.is_empty()),
         "nothing left waiting"
@@ -122,7 +126,7 @@ fn open_waits_behind_cover(cx: &mut TestAppContext) {
     frame(cx);
     receive_file(&view, cx, "/p/a.png");
     assert!(view.read_with(cx, |app, _| app.hidden), "the cover stays up");
-    assert_eq!(pending(&view, cx), None, "nothing opens under the cover");
+    assert_eq!(opened(&view, cx), None, "nothing opens under the cover");
     assert_eq!(
         view.read_with(cx, |app, _| app.inbox.open.clone()),
         Some(PathBuf::from("/p/a.png"))
@@ -130,7 +134,7 @@ fn open_waits_behind_cover(cx: &mut TestAppContext) {
     receive_file(&view, cx, "/p/b.png");
     view.update(cx, MezzotintApp::toggle_hidden);
     frame(cx);
-    assert_eq!(pending(&view, cx), Some(PathBuf::from("/p/b.png")), "the newer one");
+    assert_eq!(opened(&view, cx), Some(PathBuf::from("/p/b.png")), "the newer one");
     assert_eq!(view.read_with(cx, |app, _| app.inbox.open.clone()), None);
 }
 
@@ -143,7 +147,7 @@ fn open_while_locked_still_shown(cx: &mut TestAppContext) {
     view.update(cx, MezzotintApp::lock);
     frame(cx);
     receive_file(&view, cx, "/p/a.jpg");
-    assert_eq!(pending(&view, cx), Some(PathBuf::from("/p/a.jpg")));
+    assert_eq!(opened(&view, cx), Some(PathBuf::from("/p/a.jpg")));
     assert!(
         view.read_with(cx, |app, _| matches!(app.screen, Screen::KeyNeeded { .. })
             && app.library.is_none()),
@@ -157,7 +161,7 @@ fn title_stays_mezzotint(cx: &mut TestAppContext) {
     let d = tempfile::tempdir().unwrap();
     let (view, cx) = open(cx, &d, None);
     receive_file(&view, cx, "/p/SecretHoliday.png");
-    assert!(pending(&view, cx).is_some());
+    assert!(opened(&view, cx).is_some());
     cx.update(|window, _| assert!(!window.window_title().contains("Secret")));
     assert_eq!(mezzotint_app::privacy::TITLE, "Mezzotint");
     let opened = mezzotint_app::app::window_options().titlebar.and_then(|t| t.title);

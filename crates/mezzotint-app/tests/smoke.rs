@@ -558,6 +558,51 @@ fn screenshots() {
         shot.app.read_with(&shot.cx, |app, _| app.survey.is_none()),
         "the survey closed"
     );
+    // the plain viewer (M48): a picture opened from the file manager, second of three in a folder outside the library,
+    // always dark, so its two shots are alike
+    let loose = d.path().join("loose");
+    std::fs::create_dir_all(&loose).unwrap();
+    for (name, c) in [
+        ("dunes.png", [176u8, 74, 52]),
+        ("harbour.png", [52, 120, 176]),
+        ("meadow.png", [88, 150, 70]),
+    ] {
+        image::RgbaImage::from_fn(640, 420, |x, y| {
+            let shade = u8::try_from((x + y) % 64).unwrap();
+            image::Rgba([c[0].saturating_add(shade), c[1], c[2].saturating_sub(shade), 255])
+        })
+        .save(loose.join(name))
+        .unwrap();
+    }
+    let opened = loose.join("harbour.png");
+    shot.cx
+        .update_window(shot.window, |_, w, cx| {
+            shot.app.update(cx, |app, cx| app.open_loose(opened, w, cx));
+        })
+        .unwrap();
+    let plain = shot
+        .app
+        .read_with(&shot.cx, |app, _| app.loose.clone())
+        .expect("the plain viewer");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while plain.read_with(&shot.cx, |l, _| l.shown().is_none() || !l.listed()) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the plain viewer's picture never decoded"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    let [light, dark] = shot.twins("loose-viewer");
+    assert!(
+        light == dark,
+        "the plain viewer is always dark: its two shots are alike"
+    );
+    keys(&mut shot, &["escape"]);
+    assert!(
+        shot.app.read_with(&shot.cx, |app, _| app.loose.is_none()),
+        "Esc closed the plain viewer"
+    );
     shot.cx
         .update_window(shot.window, |_, w, cx| w.click(("picture-tile", 0usize), cx))
         .unwrap();

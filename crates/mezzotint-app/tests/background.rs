@@ -323,7 +323,25 @@ fn detach_lets_go(cx: &mut TestAppContext) {
             app.downloads_view.as_ref().unwrap().downgrade(),
         )
     });
+    // the plain viewer over it (M48), and a second picture waiting for it
+    let pictures = f.d.path().join("loose");
+    std::fs::create_dir_all(&pictures).unwrap();
+    image::RgbaImage::new(4, 4).save(pictures.join("a.png")).unwrap();
+    view.update_in(vcx, |app, window, cx| {
+        app.open_loose(pictures.join("a.png"), window, cx);
+    });
+    frames(vcx);
+    let loose = view.read_with(vcx, |app, _| {
+        app.loose.as_ref().expect("the plain viewer is open").downgrade()
+    });
+    view.update(vcx, |app, _| app.inbox.open = Some(pictures.join("b.png")));
     close(&view, vcx);
+    view.read_with(vcx, |app, _| {
+        assert!(
+            app.loose.is_none() && app.inbox.open.is_none(),
+            "the plain viewer and its waiting picture go"
+        );
+    });
     view.read_with(vcx, |app, _| {
         assert!(app.galleries.is_none() && app.pictures.is_none() && app.viewer.is_none());
         assert!(app.downloads_view.is_none() && app.settings.is_none() && app.palette.is_none());
@@ -340,6 +358,7 @@ fn detach_lets_go(cx: &mut TestAppContext) {
     assert!(held.2.upgrade().is_none(), "its thumbnails are let go");
     assert!(held.3.upgrade().is_none(), "the viewer is let go");
     assert!(held.4.upgrade().is_none(), "the Downloads screen is let go");
+    assert!(loose.upgrade().is_none(), "the plain viewer is let go");
     // reopened: Galleries, rebuilt
     let vcx = reopen(&view, vcx);
     assert!(view.read_with(vcx, |app, _| app.galleries.is_some()));

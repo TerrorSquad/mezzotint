@@ -1,0 +1,11 @@
+# Open a picture from the file manager with Mezzotint, look through its folder, then bring the folder in (M48).
+open plain
+note Someone double-clicks a picture in their file manager and picks Mezzotint under Open with.
+launch loose
+expect loose-viewer
+key Right
+expect label:2 of 3
+note They like what is in the folder and want it in the library.
+click loose-import
+expect import-start
+shot open-picture-import
