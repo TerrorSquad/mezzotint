@@ -2032,7 +2032,7 @@ impl DownloadsView {
                     let id = s.id.clone();
                     buttons.push(
                         chrome::row_action(("row-report", i), "Report this site…")
-                            .tooltip("Opens a GitHub issue filled in with what went wrong, every address replaced")
+                            .tooltip(crate::actions::find("downloads.report_site").map_or("", |d| d.description))
                             .on_click(cx.listener(move |_, _, _, cx| cx.emit(ReportSite(id.clone()))))
                             .into_any_element(),
                     );

@@ -361,8 +361,7 @@ fn bug_form_asks_nothing_private() {
     for name in FORMS {
         let form = read(&format!(".github/ISSUE_TEMPLATE/{name}"));
         for label in values(&form, "label:") {
-            // the privacy box, and the steps Report this site… fills in, which says the addresses are gone
-            if label.starts_with("I removed addresses") || label.ends_with("with every address replaced") {
+            if label.starts_with("I removed addresses") {
                 continue;
             }
             let lower = label.to_lowercase();

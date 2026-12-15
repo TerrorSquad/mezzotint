@@ -7564,6 +7564,8 @@ impl MezzotintApp {
             self.tag_editor = None;
             self.tag_watch = None;
             self.collection_picker = None;
+            // Report this site…'s preview may hold the steps of a gallery now out of sight: it goes, nothing opened
+            self.retire_report();
             if let Some(p) = self.palette.take() {
                 self.restore_focus = p.back;
             }

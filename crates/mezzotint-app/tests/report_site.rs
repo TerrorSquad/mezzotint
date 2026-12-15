@@ -397,3 +397,50 @@ fn dialog_closed_by_lock(cx: &mut TestAppContext) {
         "the lock takes it"
     );
 }
+
+/// A preview opened on a hidden gallery's row during a reveal goes when the reveal ends, nothing opened; one open when
+/// Safe mode comes on goes too (`sight_changed`'s narrowing).
+#[gpui_kit::test]
+fn dialog_closed_by_narrowing(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (view, cx) = open(cx, d.path(), None);
+    // alpha's own address, and alpha hidden: the row reads Hidden gallery
+    let mut row = failed("empty", None);
+    row.url = "https://example.com/alpha".into();
+    view.update(cx, |a, cx| {
+        a.apply_edit(mezzotint_core::edits::Edit::Hide(vec![("alpha".into(), true)]), cx);
+    });
+    frames(cx);
+    seed(&view, cx, vec![row]);
+    screen(&view, cx).update(cx, DownloadsView::sight_changed);
+    frames(cx);
+    assert!(!drawn(cx, ("row-report", 0usize)), "a hidden gallery's row offers none");
+    view.update(cx, |a, cx| a.set_reveal(true, cx));
+    frames(cx);
+    assert!(drawn(cx, ("row-report", 0usize)), "revealed: offered");
+    click(cx, ("row-report", 0usize));
+    let held = report(&view, cx).expect("the preview opens").downgrade();
+    view.update(cx, |a, cx| a.set_reveal(false, cx));
+    frames(cx);
+    assert!(
+        report(&view, cx).is_none() && held.upgrade().is_none(),
+        "the reveal's end takes it"
+    );
+    assert_eq!(cx.opened_url(), None, "nothing opened");
+    // Safe mode on, over a row in sight (nothing hidden: every row shows)
+    view.update(cx, |a, cx| {
+        a.apply_edit(mezzotint_core::edits::Edit::Hide(vec![("alpha".into(), false)]), cx);
+    });
+    frames(cx);
+    seed(&view, cx, vec![failed("other", Some(FailReason::Timeout))]);
+    screen(&view, cx).update(cx, DownloadsView::sight_changed);
+    frames(cx);
+    click(cx, ("row-report", 0usize));
+    let held = report(&view, cx).expect("the preview opens").downgrade();
+    view.update(cx, MezzotintApp::toggle_safe_mode);
+    frames(cx);
+    assert!(
+        report(&view, cx).is_none() && held.upgrade().is_none(),
+        "Safe mode takes it"
+    );
+}

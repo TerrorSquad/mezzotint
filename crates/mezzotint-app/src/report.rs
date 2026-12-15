@@ -35,6 +35,12 @@ impl Fields {
     #[must_use]
     pub fn fitted(&self) -> Fields {
         let base = url_with(self, "").len();
+        // the title, version and cause are short fixed words (`report_site::fields`): they alone always fit, so only
+        // the steps are ever cut
+        debug_assert!(
+            base + encode_uri_component(LEFT_OUT).len() < MAX_URL,
+            "the fixed fields alone fill the address"
+        );
         let lines: Vec<&str> = self.steps.lines().collect();
         let encoded: Vec<usize> = lines.iter().map(|l| encode_uri_component(l).len()).collect();
         let newline = encode_uri_component("\n").len();
