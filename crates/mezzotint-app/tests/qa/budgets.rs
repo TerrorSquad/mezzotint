@@ -269,6 +269,13 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
                     settle(cx);
                     continue;
                 }
+                if what == "eagle" {
+                    // the same Eagle library core's import tests read
+                    let lib = crate::common::ways_in::eagle_library(&folder);
+                    cx.simulate_path_prompt_response(move |_| Some(vec![lib]));
+                    settle(cx);
+                    continue;
+                }
                 if what == "library" {
                     copy_tree(&Path::new(FIXTURES).join("library-plain"), &folder);
                 } else {
@@ -405,5 +412,6 @@ mod click_budgets_hold {
         open_home => "open-home",
         try_recovery_key => "try-recovery-key",
         sort_what_arrives => "sort-what-arrives",
+        import_eagle => "import-eagle",
     }
 }

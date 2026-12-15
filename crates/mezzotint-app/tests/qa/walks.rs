@@ -58,6 +58,7 @@ pub(super) const TASKS: &[&str] = &[
     "open-home",
     "try-recovery-key",
     "sort-what-arrives",
+    "import-eagle",
 ];
 
 fn walks() -> PathBuf {

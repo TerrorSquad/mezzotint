@@ -1,0 +1,12 @@
+# Import an Eagle library (M48 Task 3): its folders become galleries, with their tags, ratings, notes and addresses.
+open plain
+note I keep my reference pictures in Eagle; I want them in Mezzotint with their tags.
+click nav-import
+click import-choose
+pick eagle
+expect import-carried
+shot planned
+click import-start
+# the toast saying what came along (its words: done_text, import_export::eagle_plan_disables_move)
+wait toast
+shot imported

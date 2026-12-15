@@ -17,7 +17,8 @@
 //! - `pick <folder>`: the desktop's folder picker, answered with `empty` (a new empty folder), `library` (another
 //!   library) `zed-theme` (a file: a Zed theme family written for the tests) or `rebuild-file` (a
 //!   rebuild file of one gallery on the fake site, sealed with `correct horse battery`) or `cookies` (a cookies.txt
-//!   file of one throwaway cookie): the harness answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
+//!   file of one throwaway cookie) or `eagle` (an Eagle library, core's `tests/common/ways_in.rs` shape): the harness
+//!   answers it (`simulate_path_prompt_response`); `walk.py` can't drive the desktop's picker
 //!   under Xvfb, so a real walk ends there. One click: the picker's own button.
 //! - `shot <name>`, `note <text>`: a screenshot; what a newcomer is trying to do (the report's narration).
 //! - `stall <text>`: where a first-time user would stall here, written down by the script's author.
@@ -28,7 +29,7 @@
 pub const FIXTURES: &[&str] = &["plain", "copies", "visited", "fresh", "keyed", "keyless", "none"];
 
 /// Folders `pick` answers the desktop's picker with.
-pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file", "cookies"];
+pub const PICKS: &[&str] = &["empty", "library", "zed-theme", "rebuild-file", "cookies", "eagle"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {

@@ -163,7 +163,7 @@ fn import_takes_jxl() {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data.clone(), &|_| None, None).unwrap();
     let plan = plan_import(&src).unwrap();
-    let r = lib.import(&plan, Mode::Copy, &Progress::default()).unwrap();
+    let r = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
     assert_eq!((r.imported, r.failed), (2, 0));
     let dir = data.join("images").join(&r.made[0]);
     let mut stored: Vec<String> = std::fs::read_dir(&dir)
@@ -257,7 +257,7 @@ fn import_leaves_out_jxl_with_exif() {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data, &|_| None, None).unwrap();
     let plan = plan_import(&src).unwrap();
-    let r = lib.import(&plan, Mode::Copy, &Progress::default()).unwrap();
+    let r = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
     assert_eq!((r.imported, r.exif_kept_out, r.failed), (1, 1, 0));
 }
 
@@ -274,7 +274,7 @@ fn type_jxl_query() {
     std::fs::create_dir_all(data.join("images")).unwrap();
     let lib = OpenLibrary::open(data, &|_| None, None).unwrap();
     let r = lib
-        .import(&plan_import(&src).unwrap(), Mode::Copy, &Progress::default())
+        .import(&plan_import(&src).unwrap(), Mode::Copy, true, &Progress::default())
         .unwrap();
     assert_eq!(r.imported, 2);
     let now = jiff::Timestamp::from_second(1_796_036_400)

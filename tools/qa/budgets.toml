@@ -139,6 +139,11 @@ keys = 3
 clicks = 8
 keys = 0
 
+# import-eagle (M48 T3): Import from the sidebar, Choose folder…, the library in the picker, Import.
+[import-eagle]
+clicks = 4
+keys = 0
+
 # import-zed-theme (M31 T10): Settings, Import…, the file in the picker, Use.
 [import-zed-theme]
 clicks = 4

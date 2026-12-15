@@ -20,7 +20,7 @@ import time
 FIXTURES = ("plain", "copies", "visited", "fresh", "keyed", "keyless", "none")
 ONE_ID = ("click", "right-click", "wait", "expect", "expect-not", "shot")
 WORDS = ONE_ID + ("open", "key", "type", "note", "stall", "pick", "clip")
-PICKS = ("empty", "library", "zed-theme", "rebuild-file", "cookies")
+PICKS = ("empty", "library", "zed-theme", "rebuild-file", "cookies", "eagle")
 # the keyed fixture's key (crates/mezzotint-core/tests/fixtures/library-keyed, K1 in its tests): a throwaway
 KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 SETTLE = 0.8

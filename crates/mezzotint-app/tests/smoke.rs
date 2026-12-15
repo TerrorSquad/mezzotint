@@ -2107,6 +2107,12 @@ fn security_backup_import_screenshots() {
     view.update(&mut shot.cx, |v, cx| v.plan(src.clone(), cx));
     shot.frames();
     shot.twins("import");
+
+    // an Eagle library planned (M48): what comes along, the switch, and Move off with its reason
+    let eagle = common::ways_in::eagle_library(d.path());
+    view.update(&mut shot.cx, |v, cx| v.plan(eagle.clone(), cx));
+    shot.frames();
+    shot.twins("import-eagle");
 }
 
 /// Tags, a note and the tag editor (milestone 15): `tags.png` (a gallery's header) and `tags-*.png`, light and dark.

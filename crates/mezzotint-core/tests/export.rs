@@ -40,7 +40,7 @@ fn setup(root: &Path) -> (OpenLibrary, String, Vec<Vec<u8>>, std::path::PathBuf)
     }
     let mut plan = plan_import(&src).unwrap();
     plan[0].title = "Trip: day/1".into();
-    let r = lib.import(&plan, Mode::Copy, &Progress::default()).unwrap();
+    let r = lib.import(&plan, Mode::Copy, true, &Progress::default()).unwrap();
     let g = r.made[0].clone();
     let all: Vec<String> = lib.pictures(&g).unwrap().into_iter().map(|p| p.file).collect();
     let hidden = serde_json::to_vec(&[&all[2]]).unwrap();

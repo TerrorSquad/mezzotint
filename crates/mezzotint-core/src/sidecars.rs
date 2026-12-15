@@ -26,7 +26,7 @@ const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
 
 /// What a picture carries along: its tags, its 1-5 rating (0 for none), its star and where it came from.
-#[derive(Default, Clone, Debug, PartialEq)]
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
 pub struct PictureCarried {
     pub tags: Vec<String>,
     pub rating: u8,
@@ -54,7 +54,7 @@ impl PictureCarried {
 }
 
 /// What a gallery carries along.
-#[derive(Default, Clone, Debug, PartialEq)]
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
 pub struct GalleryCarried {
     pub title: Option<String>,
     pub tags: Vec<String>,

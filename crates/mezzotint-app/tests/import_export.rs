@@ -400,3 +400,133 @@ fn encrypted_warning_names_sidecars(cx: &mut TestAppContext) {
     assert!(!says(cx), "ZIP writes none");
     assert!(painted(cx).iter().any(|t| t == WARNING), "the plain-copy warning stays");
 }
+
+// ---- M48 Task 3: what comes along ----
+
+use common::ways_in::{eagle_library, hydrus_folder};
+use mezzotint_app::import_view::{BRING, COPY_ONLY_LINE, EAGLE_LINE};
+use mezzotint_core::import::Mode;
+
+fn toast_text(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext) -> String {
+    view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()))
+        .unwrap_or_default()
+}
+
+fn import_view(
+    view: &Entity<MezzotintApp>,
+    cx: &mut VisualTestContext,
+) -> Entity<mezzotint_app::import_view::ImportView> {
+    view.read_with(cx, |a, _| a.import.clone()).unwrap()
+}
+
+#[gpui_kit::test]
+fn import_line_counts_carried(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let src = hydrus_folder(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    let texts = painted(cx);
+    assert!(
+        texts
+            .iter()
+            .any(|t| t == "Tags, ratings and notes come along for 2 pictures."),
+        "{texts:?}"
+    );
+    click(cx, "import-start");
+    assert_eq!(
+        toast_text(&view, cx),
+        "Made 1 gallery, 2 pictures. Tags and ratings came along for 2 pictures."
+    );
+}
+
+#[gpui_kit::test]
+fn eagle_plan_disables_move(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let lib_dir = eagle_library(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, lib_dir.clone());
+    let texts = painted(cx);
+    for line in [EAGLE_LINE, COPY_ONLY_LINE] {
+        assert!(texts.iter().any(|t| t == line), "{line}: {texts:?}");
+    }
+    click(cx, "import-move");
+    assert_eq!(
+        import_view(&view, cx).read_with(cx, |v, _| v.mode),
+        Mode::Copy,
+        "Move stays off"
+    );
+    click(cx, "import-start");
+    let said = toast_text(&view, cx);
+    assert!(said.starts_with("Made 3 galleries, 4 pictures."), "{said}");
+    assert!(said.contains("Tags and ratings came along for 2 pictures."), "{said}");
+    assert!(
+        said.contains("1 Eagle picture note left out: Mezzotint keeps notes per gallery."),
+        "{said}"
+    );
+    assert!(lib_dir.join("images/ONE.info/one.png").exists(), "copied, never moved");
+}
+
+#[gpui_kit::test]
+fn bring_switch_only_with_carried(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let plain = source(d.path());
+    let src = hydrus_folder(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    import(cx);
+    click(cx, "import-choose");
+    answer_picker(cx, plain);
+    let drawn = |cx: &mut VisualTestContext| {
+        cx.update(|w, _| mezzotint_app::qa::socket::where_in(w, "import-bring"))
+            .is_some()
+    };
+    assert!(!drawn(cx), "no switch with nothing to bring");
+    click(cx, "import-choose");
+    answer_picker(cx, src);
+    assert!(drawn(cx), "{BRING}");
+    assert!(import_view(&view, cx).read_with(cx, |v, _| v.bring), "on by default");
+    click(cx, "import-bring");
+    assert!(!import_view(&view, cx).read_with(cx, |v, _| v.bring));
+    click(cx, "import-start");
+    assert_eq!(toast_text(&view, cx), "Made 1 gallery, 2 pictures.");
+    let lib = lib(&view, cx);
+    lib.sync().unwrap();
+    let g = lib
+        .galleries()
+        .unwrap()
+        .into_iter()
+        .find(|g| g.title == "Hydrus")
+        .unwrap();
+    assert!(lib.picture_tags(&g.name).unwrap().is_empty(), "nothing brought");
+}
+
+/// An Eagle library dropped on the window (M46's drop path) plans as an Eagle library.
+#[gpui_kit::test]
+fn dropped_eagle_library_plans_as_eagle(cx: &mut TestAppContext) {
+    use gpui_kit::{ExternalPaths, FileDropEvent, InputEvent as _};
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let lib_dir = eagle_library(d.path());
+    let (view, cx) = open(cx, &data, d.path(), None);
+    let at = cx.update(|window, _| {
+        let size = window.viewport_size();
+        gpui_kit::point(size.width * 0.75, size.height * 0.6)
+    });
+    cx.update(|window, cx| {
+        let paths = ExternalPaths(vec![lib_dir].into());
+        window.dispatch_event(FileDropEvent::Entered { position: at, paths }.to_platform_input(), cx);
+        window.dispatch_event(FileDropEvent::Submit { position: at }.to_platform_input(), cx);
+    });
+    frames(cx);
+    assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Import);
+    let titles: Vec<String> =
+        import_view(&view, cx).read_with(cx, |v, _| v.plan.iter().map(|g| g.title.clone()).collect());
+    assert_eq!(titles, ["Trips", "Trips / Beach", "Pictures"]);
+    assert!(painted(cx).iter().any(|t| t == EAGLE_LINE));
+}

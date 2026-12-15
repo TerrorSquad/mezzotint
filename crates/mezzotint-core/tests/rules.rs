@@ -275,6 +275,7 @@ fn rules_not_restored_or_imported() {
     lib.import(
         &plan,
         mezzotint_core::import::Mode::Copy,
+        true,
         &mezzotint_core::verify::Progress::default(),
     )
     .unwrap();
@@ -599,6 +600,7 @@ fn import_publishes_gallery_added() {
         .import(
             &plan,
             mezzotint_core::import::Mode::Copy,
+            true,
             &mezzotint_core::verify::Progress::default(),
         )
         .unwrap();
