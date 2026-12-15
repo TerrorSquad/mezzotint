@@ -57,6 +57,12 @@ keys = 2
 clicks = 6
 keys = 1
 
+# report-site (M48 T8): Downloads, the address box, Download, the failed row's Report this site…; the address typed
+# and Esc.
+[report-site]
+clicks = 4
+keys = 2
+
 [find-by-tag]
 clicks = 2
 keys = 1

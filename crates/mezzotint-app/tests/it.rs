@@ -71,6 +71,7 @@ mod reading;
 mod rebuild;
 mod recovery_check;
 mod release;
+mod report_site;
 mod rules;
 mod samples;
 mod search;

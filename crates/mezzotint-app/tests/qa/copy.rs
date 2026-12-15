@@ -71,6 +71,8 @@ const PROPER: &[&str] = &[
     "Read before",
     "Sites and site definitions",
     "Viewer & Slideshow",
+    // a site's name: Report this site…'s Open on GitHub
+    "GitHub",
 ];
 
 /// First words that make a button or menu row a verb.
@@ -79,9 +81,10 @@ const VERBS: &[&str] = &[
     "Continue", "Copy", "Delete", "Dismiss", "Done", "Download", "Edit", "Empty", "Encrypt", "Export", "Fade", "Fetch",
     "Find", "Flip", "Fold", "Forget", "Go", "Hide", "Import", "Install", "Keep", "Learn", "Lock", "Make", "Mark",
     "Merge", "Move", "New", "Open", "Paste", "Pause", "Pick", "Play", "Quit", "Rate", "Redo", "Reload", "Remove",
-    "Rename", "Repair", "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll", "Search",
-    "Select", "Send", "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag", "Take",
-    "Test", "Tick", "Try", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch", "Zoom",
+    "Rename", "Repair", "Report", "Reset", "Restore", "Retry", "Reveal", "Revoke", "Rotate", "Run", "Save", "Scroll",
+    "Search", "Select", "Send", "Set", "Show", "Skip", "Split", "Star", "Start", "Stop", "Surprise", "Switch", "Tag",
+    "Take", "Test", "Tick", "Try", "Turn", "Undo", "Unhide", "Unmark", "Unstar", "Untick", "Upscale", "Use", "Watch",
+    "Zoom",
 ];
 
 /// Buttons and rows that keep a noun: places the sidebar and menus go to, on/off modes named by the state they turn

@@ -424,5 +424,6 @@ mod click_budgets_hold {
         sort_what_arrives => "sort-what-arrives",
         import_eagle => "import-eagle",
         open_picture => "open-picture",
+        report_site => "report-site",
     }
 }

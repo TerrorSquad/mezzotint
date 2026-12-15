@@ -52,6 +52,7 @@ pub fn place(app: &MezzotintApp, cx: &App) -> Place {
     on(app.collection_naming.is_some(), "collection-naming");
     on(app.tag_group_naming.is_some(), "tag-group-naming");
     on(app.sign_in_help.is_some(), "sign-in-help");
+    on(app.report.is_some(), "report-site");
     on(app.recovery.is_some(), "recovery-check");
     on(app.tour.is_some(), "tour");
     on(app.hidden, "cover");

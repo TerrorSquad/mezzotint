@@ -60,6 +60,7 @@ pub(super) const TASKS: &[&str] = &[
     "sort-what-arrives",
     "import-eagle",
     "open-picture",
+    "report-site",
 ];
 
 fn walks() -> PathBuf {

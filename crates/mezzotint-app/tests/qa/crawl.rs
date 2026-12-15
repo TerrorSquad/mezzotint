@@ -1488,6 +1488,40 @@ fn downloads_sign_in_row(w: &mut World) {
     frames(w.cx);
 }
 
+/// Downloads with a download that found no pictures (the site may have changed), as `downloads-failures` lists one:
+/// the crawl library has no fake site, so the row is put in as the engine would list it.
+fn downloads_site_changed_row(w: &mut World) {
+    use mezzotint_core::download::job::{Counts, FailReason, JobStatus, JobSummary};
+    w.go(Screen::Downloads);
+    trail("a download whose site may have changed");
+    let v = w.view.read_with(w.cx, |a, _| a.downloads_view.clone()).unwrap();
+    v.update(w.cx, |v, cx| {
+        v.rows.insert(
+            0,
+            JobSummary {
+                id: "crawl-site-changed".into(),
+                url: "https://example.org/page/1".into(),
+                title: "A gallery".into(),
+                status: JobStatus::Failed,
+                error: None,
+                reason: Some(FailReason::Plugin),
+                stated: None,
+                counts: Counts::default(),
+                confirm: None,
+                bot_check: None,
+                sign_in: false,
+                retry_at: None,
+                notes: vec![],
+                warnings: vec![],
+                updated_at: String::new(),
+                repair: false,
+            },
+        );
+        v.recount(true, cx);
+    });
+    frames(w.cx);
+}
+
 /// Downloads with a failed row whose pictures didn't all arrive, its Details open: the crawl library has no fake site, so
 /// the row and the list are put in as the engine would list them.
 fn download_details(w: &mut World) {
@@ -1659,6 +1693,8 @@ pub(super) fn dialog_routes() -> Vec<Route> {
         dialog_route!("address list", downloads_screen, "downloads.open_list"),
         dialog_route!("import site", downloads_screen, "sites.import"),
         dialog_route!("sign-in help", downloads_sign_in_row, "downloads.sign_in_help"),
+        // Report this site… (M48): the preview over a failed row whose site may have changed; its Esc closes it
+        dialog_route!("report site", downloads_site_changed_row, "downloads.report_site"),
         dialog_route!("start over", settings_about, "app.start_over"),
         dialog_route!("open rebuild file", galleries_screen, "library.open_rebuild"),
         dialog_route!("empty trash", trash_screen, "trash.empty"),
@@ -1867,6 +1903,7 @@ fn route_action(name: &str) -> Option<&'static str> {
         ("address list", "downloads.open_list"),
         ("import site", "sites.import"),
         ("sign-in help", "downloads.sign_in_help"),
+        ("report site", "downloads.report_site"),
         ("start over", "app.start_over"),
         ("open rebuild file", "library.open_rebuild"),
         ("empty trash", "trash.empty"),

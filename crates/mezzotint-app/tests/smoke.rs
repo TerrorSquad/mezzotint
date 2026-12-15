@@ -3180,6 +3180,65 @@ fn sign_in_help_screenshot() {
     shot.twins("sign-in-help");
 }
 
+/// A download that found no pictures, and the preview its **Report this site…** opens over Downloads
+/// (`report-site.png`), light and dark: every address and the site's name placeholders. Its job file is written before
+/// the library opens, with fixed hosts and a fixed past time (as `log.png`'s), so the preview's steps hold.
+#[test]
+fn report_site_screenshot() {
+    let d = tempfile::tempdir().unwrap();
+    let (data, _) = fixture(d.path());
+    let settings = r#"{ "pageDelayMs": 0, "imageDelayMs": 0, "minFreeMB": 0, "autoRetry": { "mode": "off" } }"#;
+    mezzotint_core::stored::write_stored(&data.join("test-downloads.json"), settings.as_bytes(), None).unwrap();
+    // 2026-03-04 14:00 UTC, a second apart
+    let at = |n: u64| 1_772_632_800_000 + n * 1000;
+    let page = "https://photos.example.org/g/beta";
+    let steps = serde_json::json!([
+        { "s": "began", "url": page },
+        { "s": "asked", "url": page, "picture": false, "status": 200, "waitedMs": 0 },
+        { "s": "ended", "why": "No pictures found on the page" },
+    ]);
+    let log: Vec<serde_json::Value> = (0u64..)
+        .zip(steps.as_array().unwrap())
+        .map(|(n, step)| serde_json::json!({ "at": at(n), "step": step }))
+        .collect();
+    let job = serde_json::json!({
+        "id": "0a1b2c3d4e5f", "url": page, "selector": "#gallery", "slideshowSelector": "#slideshow",
+        "name": null, "status": "failed", "error": "No pictures found on the page", "stated": null, "items": [],
+        "createdAt": "t", "updatedAt": "t", "log": log,
+    });
+    std::fs::create_dir_all(data.join("mezzotint/jobs")).unwrap();
+    std::fs::write(data.join("mezzotint/jobs/0a1b2c3d4e5f.json"), job.to_string()).unwrap();
+    let Some(mut shot) = Shot::start(env(d.path(), &[("DATA_DIR", data.to_str().unwrap())])) else {
+        return;
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shot.app.read_with(&shot.cx, |app, _| app.downloads.is_none()) {
+        assert!(std::time::Instant::now() < deadline, "the engine started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    shot.act(|app, cx| app.go(Screen::Downloads, cx));
+    shot.frames();
+    shot.cx
+        .update_window(shot.window, |_, w, cx| w.click(("row-report", 0usize), cx))
+        .unwrap();
+    // its fields are built off the UI thread
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !shot.app.read_with(&shot.cx, |app, cx| {
+        app.report.as_ref().is_some_and(|r| r.read(cx).fields().is_some())
+    }) {
+        assert!(std::time::Instant::now() < deadline, "the preview was built");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        shot.frames();
+    }
+    shot.frames();
+    let steps = shot.app.read_with(&shot.cx, |app, cx| {
+        app.report.as_ref().unwrap().read(cx).fields().unwrap().steps.clone()
+    });
+    assert!(steps.contains("site-1") && !steps.contains("example.org"), "{steps}");
+    shot.twins("report-site");
+}
+
 /// Downloads with Pause everything on and two downloads waiting: the banner, "Paused" on their rows
 /// (`downloads-paused.png`), light and dark.
 #[test]

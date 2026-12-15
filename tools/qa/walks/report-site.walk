@@ -1,0 +1,15 @@
+# Report a site that stopped working (M48 T8): paste a gallery whose page lists no pictures, wait for its row's
+# Report this site…, read the preview, Esc. It never presses Open on GitHub: that opens the browser.
+open plain
+note A download found no pictures. How do I tell the developers without giving away the site?
+click nav-downloads
+click label:Paste gallery addresses, one per line
+type $SITE/page/1
+click download-add
+wait row-report-0
+click row-report-0
+expect report-open
+note The preview shows what the issue says, every address a placeholder.
+shot report-site
+key Escape
+expect-not report-site

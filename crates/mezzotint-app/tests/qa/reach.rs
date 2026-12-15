@@ -121,6 +121,12 @@ const NOT_ENABLED_HERE: &[(&str, &str)] = &[
          (sign_in_help.rs)",
     ),
     (
+        "downloads.report_site",
+        "Report this site…'s button is drawn only on a failed download's row whose site may have changed (or that \
+         failed for another reason), and the fixture has no download; the palette offers it on Downloads, for the \
+         newest such row (report_site.rs)",
+    ),
+    (
         "looks.similar_colour",
         "the look controls show only with Search by look on and its model fetched (looks.rs)",
     ),

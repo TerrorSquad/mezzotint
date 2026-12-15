@@ -44,7 +44,14 @@ actions!(galleries, [ShowPictures]);
 
 actions!(
     downloads,
-    [FocusAddresses, OpenAddressList, ClearFinished, RetryAll, SignInHelp]
+    [
+        FocusAddresses,
+        OpenAddressList,
+        ClearFinished,
+        RetryAll,
+        SignInHelp,
+        ReportSite
+    ]
 );
 
 /// Watches a finished download's gallery (by its address) for new pictures.
@@ -1056,6 +1063,9 @@ table! {
         downloads until you press Download.";
     "downloads.sign_in_help" => SignInHelp, Downloads + dialog, None, [], Some(IconName::KeyRound),
         "Set up sign-in…", "Shows how to bring your browser's sign-in to Mezzotint with a cookies.txt file.";
+    "downloads.report_site" => ReportSite, Downloads + dialog, None, [], Some(IconName::Flag),
+        "Report this site…", "Opens a GitHub issue filled in with what went wrong, every address replaced; nothing is \
+        sent until you submit it there.";
     "downloads.watch" => WatchGallery::default(), Downloads, None, [], Some(IconName::Bell),
         "Watch", "Checks a downloaded gallery every day and downloads the pictures added to it.";
     "downloads.forget_folder" => ForgetFolder::default(), Downloads, None, [], Some(IconName::Close),

@@ -11,7 +11,9 @@ use crate::chrome;
 use crate::clipboard::{self, CopyAsk};
 use crate::collections_view::{self, CollectionPicker, CollectionsAsk, PickerClosed};
 use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
-use crate::downloads::{DownloadsView, JobEnded, OpenJobGallery, PatternChanged, Retiring, ShowJobLog, TestOnSites};
+use crate::downloads::{
+    DownloadsView, JobEnded, OpenJobGallery, PatternChanged, ReportSite, Retiring, ShowJobLog, TestOnSites,
+};
 use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
@@ -452,6 +454,13 @@ pub struct MezzotintApp {
     /// every dialog, under the cover. It holds no library and writes nothing.
     pub loose: Option<Entity<crate::loose_viewer::LooseViewer>>,
     loose_watch: Option<Subscription>,
+    /// **Report this site…**'s preview over Downloads (M48), and the focus to give back when it closes. Closed by the
+    /// cover (and so the panic key), a lock and a close; let go in `detach`.
+    pub report: Option<Entity<crate::report_site::ReportSiteView>>,
+    report_watch: Option<Subscription>,
+    report_back: Option<FocusHandle>,
+    /// A failed row's **Report this site…**: the preview for that download.
+    report_row_watch: Option<Subscription>,
     /// How many of the inbox's addresses the Downloads screen has already said can't be acted on (the engine didn't
     /// start), so only new ones take over the screen again.
     stranded: usize,
@@ -1386,6 +1395,10 @@ impl MezzotintApp {
             retiring: Arc::default(),
             inbox: Arrival::default(),
             loose: None,
+            report: None,
+            report_watch: None,
+            report_back: None,
+            report_row_watch: None,
             loose_watch: None,
             stranded: 0,
             library_lock: None,
@@ -1638,8 +1651,10 @@ impl MezzotintApp {
         self.app_menu = None;
         self.window_watch.clear();
         self.panel_to_inbox(cx);
-        // the plain viewer and a picture waiting for it go with the window
+        // the plain viewer and a picture waiting for it go with the window, as does Report this site…'s preview
         self.retire_loose(cx);
+        self.retire_report();
+        self.report_row_watch = None;
         // the viewer and the definition editor's unsaved text aren't rebuilt: the window comes back on Galleries
         if self.viewer.is_some() || matches!(self.screen, Screen::SiteEditor(_)) {
             self.screen = Screen::Galleries;
@@ -3072,6 +3087,7 @@ impl MezzotintApp {
         self.downloads_grow_watch = None;
         self.open_gallery_watch = None;
         self.test_on_sites_watch = None;
+        self.report_row_watch = None;
         self.find_watch = None;
         self.pattern_watch = None;
         self.sites_watch = None;
@@ -3168,6 +3184,9 @@ impl MezzotintApp {
                         }
                     }),
                 );
+            self.report_row_watch = Some(cx.subscribe_in(&view, window, |app, _, ReportSite(job), window, cx| {
+                app.open_report(Some(job), window, cx);
+            }));
             let find = view.read(cx).find_screen.clone();
             self.find_watch = Some(
                 cx.subscribe_in(&find, window, |app, _, e: &FindEvent, window, cx| match e {
@@ -4657,6 +4676,7 @@ impl MezzotintApp {
             self.cheat_sheet = false;
             self.tours_card = false;
             self.sign_in_help = None;
+            self.retire_report();
             self.retire_survey(cx);
         }
         self.retire_viewer(cx);
@@ -4932,6 +4952,7 @@ impl MezzotintApp {
             || self.colour_picker.is_some()
             || self.clear_seen_ask
             || self.sign_in_help.is_some()
+            || self.report.is_some()
             || self.delete_now_ask.is_some()
             || self.keep_bigger_ask.is_some()
             || self.start_over.is_some()
@@ -7174,6 +7195,71 @@ impl MezzotintApp {
         cx.notify();
     }
 
+    /// **Report this site…** (`downloads.report_site`): the preview over Downloads for download `job`, or with none (the
+    /// palette) the newest that offers it (`DownloadsView::report_row`). Only on Downloads with the engine up and
+    /// nothing covering the window; never for a gallery out of sight. Its fields are built off the UI thread.
+    pub fn open_report(&mut self, job: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hidden || self.locked || self.screen != Screen::Downloads {
+            return;
+        }
+        let (Some(dl), Some(view)) = (self.downloads.clone(), self.downloads_view.clone()) else {
+            return;
+        };
+        let Some(row) = view.read(cx).report_row(job) else {
+            return;
+        };
+        let report = cx.new(crate::report_site::ReportSiteView::new);
+        self.report_watch = Some(
+            cx.subscribe(&report, |app, view, e: &crate::report_site::ReportEvent, cx| {
+                match e {
+                    crate::report_site::ReportEvent::Close => {}
+                    crate::report_site::ReportEvent::Open => {
+                        let Some(fields) = view.read(cx).fields().cloned() else {
+                            return;
+                        };
+                        // refused under the cover or locked: the dialog is gone by then anyway
+                        if !crate::report::open(app, &fields, cx) {
+                            return;
+                        }
+                    }
+                }
+                app.retire_report();
+                cx.notify();
+            }),
+        );
+        if self.report.is_none() {
+            self.report_back = window.focused(cx);
+        }
+        report.read(cx).focus.clone().focus(window, cx);
+        self.report = Some(report.clone());
+        let install = self.install();
+        let failure = mezzotint_core::download::job::Failure::of(&row);
+        let weak = report.downgrade();
+        cx.spawn(async move |_, cx: &mut AsyncApp| {
+            let fields = cx
+                .background_spawn(async move {
+                    let rows = dl.log(Some(&row.id)).ok();
+                    crate::report_site::fields(&install, failure, rows.as_deref())
+                })
+                .await;
+            // a dialog closed meanwhile is gone: nothing lands
+            let _ = weak.update(cx, |v, cx| v.set_fields(fields, cx));
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Lets Report this site…'s preview go, nothing opened; the keyboard goes back to where it was.
+    pub(crate) fn retire_report(&mut self) {
+        self.report_watch = None;
+        if self.report.take().is_some() {
+            match self.report_back.take() {
+                Some(back) => self.restore_focus = Some(back),
+                None => self.refocus = true,
+            }
+        }
+    }
+
     fn sign_in_help_overlay(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
         self.sign_in_help
             .as_ref()
@@ -7718,6 +7804,8 @@ impl MezzotintApp {
             self.colour_picker = None;
             self.clear_seen_ask = false;
             self.sign_in_help = None;
+            // Report this site…'s preview goes, nothing opened
+            self.retire_report();
             // Delete now's dialog closes with nothing deleted, and the Trash's ticks go
             self.delete_now_ask = None;
             self.keep_bigger_ask = None;
@@ -8375,8 +8463,10 @@ impl MezzotintApp {
     /// the app's handle let go, the key field made anew. The instance lock is the caller's to keep or let go. With or
     /// without a window: a slideshow's full screen goes on the next frame (`fullscreen_without_library`).
     fn close_library(&mut self, cx: &mut Context<Self>) {
-        // the plain viewer holds no library, but a lock or close takes it (and a picture waiting for it) too
+        // the plain viewer holds no library, but a lock or close takes it (and a picture waiting for it) too, and
+        // Report this site…'s preview
         self.retire_loose(cx);
+        self.retire_report();
         // locking writes nothing new: what was seen since the last write goes, before the viewer's close would write
         // it (a write already under way ends, and `settle` waits for it)
         self.seen.drop_pending();
@@ -9701,6 +9791,9 @@ impl MezzotintApp {
                 .on_action(Self::held(cx, |app, _: &actions::SignInHelp, window, cx| {
                     app.open_sign_in_help(window, cx);
                 }))
+                .on_action(Self::held(cx, |app, _: &actions::ReportSite, window, cx| {
+                    app.open_report(None, window, cx);
+                }))
                 .on_action(Self::held(cx, move |_, a: &actions::WatchGallery, _, cx| {
                     let url = a.url.clone();
                     watch.update(cx, |v, cx| v.watch(url, cx));
@@ -10657,6 +10750,7 @@ impl MezzotintApp {
             (self.rebuild.is_some(), "rebuild"),
             (self.recovery.is_some(), "recovery-check"),
             (self.sign_in_help.is_some(), "sign-in-help"),
+            (self.report.is_some(), "report-site"),
             (self.delete_now_ask.is_some(), "delete-now"),
             (self.keep_bigger_ask.is_some(), "keep-bigger"),
         ];
@@ -10970,6 +11064,7 @@ impl MezzotintApp {
             .chain(self.colour_overlay(cx))
             .chain(self.clear_seen_overlay(cx))
             .chain(self.sign_in_help_overlay(cx))
+            .chain(self.report.clone().map(IntoElement::into_any_element))
             .chain(self.delete_now_overlay(cx))
             .chain(self.keep_bigger_overlay(cx))
             .chain(self.start_over.as_ref().map(|(d, _)| d.clone().into_any_element()))
