@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.12.0](https://github.com/TerrorSquad/mezzotint/compare/v0.11.0...v0.12.0) (2026-12-15)
+
+
+### Features
+
+* **app:** Open with offers Mezzotint for pictures and hands a picture file to the window ([2a5bfa2](https://github.com/TerrorSquad/mezzotint/commit/2a5bfa214e3e9e71516b9052471902048de2fcbb))
+* **app:** Report this site… on a failed download, a preview that opens a filled-in GitHub issue with every address replaced ([b74ad6b](https://github.com/TerrorSquad/mezzotint/commit/b74ad6b47e0714e6c26a00f62de19a8fb6c266d0))
+* **app:** the browser extension's native host, and Connect browsers in install and Settings › Desktop ([76ea8df](https://github.com/TerrorSquad/mezzotint/commit/76ea8dfd43b27db83ae6b8acac79719244621189))
+* **app:** the plain viewer shows a picture opened from the file manager, with Import this folder ([573199a](https://github.com/TerrorSquad/mezzotint/commit/573199abb453e5884c7b914621e39b10d9aa3ccb))
+* **core:** ADR 0042 and the XMP, Hydrus, gallery-dl and Eagle sidecar readers ([ccb998d](https://github.com/TerrorSquad/mezzotint/commit/ccb998df1366ff5a1f272e7f4b35a3018f352f2e))
+* **core:** folder exports write XMP sidecars, with a checkbox in the Export dialog ([0b811ef](https://github.com/TerrorSquad/mezzotint/commit/0b811ef3fa8cd8a348de3bd618501db59862a720))
+* **core:** Import reads sidecars and Eagle libraries, and brings their tags, ratings and notes ([412b652](https://github.com/TerrorSquad/mezzotint/commit/412b652ba995198e98c84da34b2ebe89a88b88b9))
+* **extension:** the browser extension for Firefox and Chrome, its packing task and its guide page ([e49937f](https://github.com/TerrorSquad/mezzotint/commit/e49937faebb5be5bb23b8ae540c31eb3364a347e))
+* M48 Ways in — imports with tags, XMP sidecars, Open with, the browser extension, Report this site ([02c29c4](https://github.com/TerrorSquad/mezzotint/commit/02c29c4397576a603aaac250f788760a9d5306a8))
+
+
+### Bug Fixes
+
+* **app:** a narrowing view closes Report this site…'s preview, the row's tooltip comes from the registry, and the issue form's steps label names no address ([c6507c0](https://github.com/TerrorSquad/mezzotint/commit/c6507c07abd9d2adf3658494327541cb02d489ce))
+* **app:** Import this folder over a marked pass keeps the plain viewer, and the viewer stops a slideshow under it ([127e7c4](https://github.com/TerrorSquad/mezzotint/commit/127e7c4ab15624399b5285a1d652a30d62b3d093))
+* **app:** no doubled name in the report's version, the report keeps the keyboard after the plain viewer, browser steps never stop an install, and a picture with addresses tested ([647391b](https://github.com/TerrorSquad/mezzotint/commit/647391ba43a587d91a69e671a6c53686b2a36351))
+* **app:** the AppImage's own entry offers Open with for the same pictures as the installed one ([bd19bdc](https://github.com/TerrorSquad/mezzotint/commit/bd19bdcc2dbf6d8e269b960bea2c5c7330265531))
+* **app:** the browser row names the browsers connected, and the host counts every dropped picture ([df61e29](https://github.com/TerrorSquad/mezzotint/commit/df61e29f367f63167f97f27a8fd0bd225d474795))
+* **core:** Import counts only carried tags and ratings, says what it skipped, and rechecks Eagle's images folder ([27c135d](https://github.com/TerrorSquad/mezzotint/commit/27c135de2b4d8b4d042da86a1f5ee4f1dfefb35c))
+* **export:** XMP source is the picture's page only, and the export's label and warning say the addresses go too ([1c894e5](https://github.com/TerrorSquad/mezzotint/commit/1c894e5d127b5a91291bc9db3cfee1cd8333ddc1))
+* **extension:** no badge when nothing was sent, and the outcome of every answer under test ([ee4b6e7](https://github.com/TerrorSquad/mezzotint/commit/ee4b6e77caac51c5a62f52e873876220af52334f))
+
 ## [0.11.0](https://github.com/TerrorSquad/mezzotint/compare/v0.10.0...v0.11.0) (2026-12-14)
 
 
