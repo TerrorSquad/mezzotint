@@ -75,6 +75,7 @@
 <h1>Installing and updating</h1>
 <h2 id="linux">Linux</h2>
 <p>Download the AppImage from the <a href="https://github.com/TerrorSquad/mezzotint/releases/latest">releases</a>, make it executable and run it. <code>mezzotint --install-desktop</code> puts Mezzotint in your menu and lets <code>mezzotint://</code> links from the browser bookmark reach it; <code>mezzotint --uninstall-desktop</code> takes away only what it wrote. From an AppImage the entry points at the AppImage itself: run <code>--install-desktop</code> again after moving it. Nothing is installed on a first run.</p>
+<p>Once installed, Mezzotint is in your file manager's "Open with" for JPEG, PNG, GIF, WebP and JPEG XL pictures, on Linux and on a Mac. It is never made the default for them: your usual viewer stays as it was.</p>
 <h2 id="macos">macOS</h2>
 <p><code>brew install --cask terrorsquad/tap/mezzotint</code> puts Mezzotint.app in Applications and <code>mezzotint</code> and <code>mezzotint-cli</code> on your path. From a zip, <code>mezzotint --install-app</code> writes the app there. Mezzotint isn't signed by Apple, so macOS blocks it the first time: open it once, then choose Open Anyway in Privacy and Security, or run <code>xattr -dr com.apple.quarantine /Applications/Mezzotint.app</code>.</p>
 <p>Every release file has a <code>.sha256</code> beside it: <code>sha256sum -c</code> checks your download.</p>

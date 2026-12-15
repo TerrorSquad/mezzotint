@@ -444,6 +444,8 @@ pub struct MezzotintApp {
     /// What arrived from outside (a `mezzotint://` link, a second launch) and waits, in memory only, for the library
     /// to open and the cover to come down before it goes to the arrivals panel.
     pub inbox: Arrival,
+    /// A picture file opened from outside the library ("Open with"), waiting for the plain viewer (M48 Task 5).
+    pub loose_pending: Option<PathBuf>,
     /// How many of the inbox's addresses the Downloads screen has already said can't be acted on (the engine didn't
     /// start), so only new ones take over the screen again.
     stranded: usize,
@@ -1374,6 +1376,7 @@ impl MezzotintApp {
             downloads_problem: None,
             retiring: Arc::default(),
             inbox: Arrival::default(),
+            loose_pending: None,
             stranded: 0,
             library_lock: None,
             menus_checked: None,
@@ -4310,8 +4313,9 @@ impl MezzotintApp {
 
     /// Something arrived from outside: the addresses go to the arrivals panel once the library is open, its engine
     /// runs and the cover is down (at once, or whenever that is last), and only new ones bring the window forward.
-    /// An empty arrival (a plain second launch) only brings the window forward. Nothing here downloads or requests
-    /// anything.
+    /// An empty arrival (a plain second launch) only brings the window forward. A picture file (`open`) goes to the
+    /// plain viewer before the addresses, whatever the library's state, once the cover is down (`deliver`). Nothing
+    /// here downloads or requests anything.
     pub fn receive(&mut self, a: Arrival, window: &mut Window, cx: &mut Context<Self>) {
         // behind the cover nothing comes forward: a page sending link after link mustn't keep taking the focus
         if a.is_empty() && !self.hidden {
@@ -4460,6 +4464,14 @@ impl MezzotintApp {
     /// over the screen; the same link sent again just updates the panel. When downloading didn't start, the
     /// addresses wait and the Downloads screen says why, taking over the screen once for each new one.
     fn deliver(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // a picture file opens whatever the library's state (none, locked, converting), but never under the cover
+        if !self.hidden
+            && let Some(path) = self.inbox.open.take()
+        {
+            cx.activate(true);
+            window.activate_window();
+            self.open_loose(path, window, cx);
+        }
         if self.inbox.is_empty() || self.hidden || self.busy || self.library.is_none() {
             return;
         }
@@ -4480,6 +4492,12 @@ impl MezzotintApp {
         if added > 0 {
             self.take_over(window, cx);
         }
+    }
+
+    /// Opens a picture file from outside the library in the plain viewer. For now it is only kept (Task 5 draws it).
+    pub fn open_loose(&mut self, path: PathBuf, _: &mut Window, cx: &mut Context<Self>) {
+        self.loose_pending = Some(path);
+        cx.notify();
     }
 
     /// An arrival worth seeing: the window comes forward, a slideshow's full screen goes (as closing the viewer
@@ -8390,6 +8408,7 @@ impl MezzotintApp {
             self.inbox.merge(Arrival {
                 addresses: waiting.rows.iter().map(|r| r.url.clone()).collect(),
                 ignored: waiting.ignored,
+                open: None,
             });
         }
     }

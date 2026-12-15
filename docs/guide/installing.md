@@ -8,6 +8,9 @@ the browser bookmark reach it; `mezzotint --uninstall-desktop` takes away only w
 entry points at the AppImage itself: run `--install-desktop` again after moving it. Nothing is installed on a first
 run.
 
+Once installed, Mezzotint is in your file manager's "Open with" for JPEG, PNG, GIF, WebP and JPEG XL pictures, on
+Linux and on a Mac. It is never made the default for them: your usual viewer stays as it was.
+
 ## macOS
 
 `brew install --cask terrorsquad/tap/mezzotint` puts Mezzotint.app in Applications and `mezzotint` and

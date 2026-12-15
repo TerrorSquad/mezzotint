@@ -483,7 +483,11 @@ fn export(lib: &OpenLibrary, names: &[&str], to: &Path) -> Result<Out, Fail> {
 /// Hands the addresses to the running Mezzotint; with none running, downloads them here under the library's lock.
 fn download(a: &Args, words: &[&str]) -> Result<Out, Fail> {
     let words: Vec<String> = words.iter().map(|w| (*w).to_string()).collect();
-    let arrival = parse_args(&words);
+    let mut arrival = parse_args(&words);
+    // a picture file opens only in the window, from its own command line: here it is dropped and counted
+    if arrival.open.take().is_some() {
+        arrival.ignored += 1;
+    }
     if arrival.addresses.is_empty() {
         return Err(usage(format!("no http or https address ({} ignored)", arrival.ignored)));
     }

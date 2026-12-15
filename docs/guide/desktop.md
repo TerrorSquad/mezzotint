@@ -19,6 +19,12 @@ starts Mezzotint in the tray, with no window, when you log in.
 While downloads run, the Dock icon (a Mac) or the launcher (KDE Plasma, Dash to Dock, Plank) shows the overall
 percentage. Nothing shows while paused, locked or covered.
 
+## Open pictures from your files
+
+Choose Mezzotint in your file manager's "Open with" for a picture (or run `mezzotint picture.jpg`) and it opens in
+a plain viewer, outside your library: nothing is added, copied or remembered. It opens whatever the library is
+doing, locked too, but waits while the cover is up. Its name never shows in the window's title.
+
 ## The command line
 
 `mezzotint-cli` lists, searches, tags, exports and downloads from a terminal, with JSON out, using the same

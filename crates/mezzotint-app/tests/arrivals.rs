@@ -70,6 +70,7 @@ fn receive(view: &Entity<MezzotintApp>, cx: &mut VisualTestContext, addresses: &
     let a = Arrival {
         addresses: addresses.to_vec(),
         ignored: 0,
+        open: None,
     };
     view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
     frame(cx);
@@ -224,6 +225,7 @@ fn arrivals_wait_behind_cover(cx: &mut TestAppContext) {
         let a = Arrival {
             addresses: vec![format!("https://example.com/g/{i}")],
             ignored: 0,
+            open: None,
         };
         view.update_in(cx, |app, window, cx| app.receive(a, window, cx));
     }
@@ -309,6 +311,7 @@ fn repeat_arrival_stays_quiet(cx: &mut TestAppContext) {
         let a = Arrival {
             addresses: Vec::new(),
             ignored: 2,
+            open: None,
         };
         app.receive(a, window, cx);
     });
@@ -420,6 +423,7 @@ fn arrivals_ticks_render() {
     let a = Arrival {
         addresses: galleries(&f, &["x1"]),
         ignored: 0,
+        open: None,
     };
     cx.update_window(window, |_, w, cx| app.update(cx, |app, cx| app.receive(a, w, cx)))
         .unwrap();

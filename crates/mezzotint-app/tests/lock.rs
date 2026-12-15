@@ -484,6 +484,7 @@ fn inbox_survives_lock(cx: &mut TestAppContext) {
     let arrival = mezzotint_app::send::Arrival {
         addresses: vec![url.clone()],
         ignored: 0,
+        open: None,
     };
     view.update_in(cx, |app, window, cx| app.receive(arrival, window, cx));
     frames(cx);
@@ -508,6 +509,7 @@ fn arrivals_in_the_panel_survive_lock(cx: &mut TestAppContext) {
     let arrival = mezzotint_app::send::Arrival {
         addresses: vec![url.clone()],
         ignored: 0,
+        open: None,
     };
     view.update_in(cx, |app, window, cx| app.receive(arrival, window, cx));
     frames(cx);

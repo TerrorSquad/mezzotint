@@ -89,10 +89,24 @@ pub(crate) fn exec_arg(arg: &str) -> String {
     quoted.replace('\\', "\\\\").replace('\n', "\\n")
 }
 
-/// The `.desktop` file: it opens `exe` with a `mezzotint://` link (`%u`), and handles that scheme and nothing
-/// else, so no file type opens in Mezzotint and nothing lands in a recent-files list.
+/// The picture types "Open with" offers Mezzotint for: those of `send::VIEWABLE`. Never made the default handler.
+pub const PICTURE_TYPES: &[&str] = &["image/jpeg", "image/png", "image/gif", "image/webp", "image/jxl"];
+
+/// The same pictures as macOS names them (UTIs), for the bundle's one `Alternate` document type.
+pub const PICTURE_UTIS: &[&str] = &[
+    "public.jpeg",
+    "public.png",
+    "com.compuserve.gif",
+    "org.webmproject.webp",
+    "public.jpeg-xl",
+];
+
+/// The `.desktop` file: it opens `exe` with a `mezzotint://` link (`%u`). It handles that scheme, and lists the
+/// picture types so a file manager offers Mezzotint in "Open with" for them (`%u` then names the file); install
+/// makes it the default for the scheme only, and nothing lands in a recent-files list.
 #[must_use]
 pub fn desktop_entry(exe: &Path) -> String {
+    let pictures: String = PICTURE_TYPES.iter().flat_map(|t| [t, ";"]).collect();
     format!(
         "[Desktop Entry]
 Type=Application
@@ -102,7 +116,7 @@ Exec={} %u
 Icon={SCHEME}
 Terminal=false
 Categories=Graphics;Viewer;
-MimeType=x-scheme-handler/{SCHEME};
+MimeType=x-scheme-handler/{SCHEME};{pictures}
 StartupWMClass={SCHEME}
 {MARKER}
 ",
@@ -345,10 +359,15 @@ pub fn uninstall_desktop(env: &impl Fn(&str) -> Option<String>) -> io::Result<In
     Ok(out)
 }
 
-/// The bundle's `Info.plist`: it owns `mezzotint://` and declares no document types, so Finder opens no file in it and
-/// nothing goes in a recent-documents list.
+/// The bundle's `Info.plist`: it owns `mezzotint://`, and declares the pictures as one document type with the role
+/// `Viewer` and the rank `Alternate`, so Finder lists Mezzotint in "Open With" and never makes it the default. Nothing
+/// goes in a recent-documents list: the window never adds one.
 #[must_use]
 pub fn info_plist(version: &str) -> String {
+    let utis: String = PICTURE_UTIS
+        .iter()
+        .flat_map(|u| ["\n\t\t\t\t<string>", u, "</string>"])
+        .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -384,6 +403,20 @@ pub fn info_plist(version: &str) -> String {
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>{SCHEME}</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Picture</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>{utis}
 			</array>
 		</dict>
 	</array>
@@ -511,13 +544,16 @@ mod tests {
     }
 
     #[test]
-    fn desktop_entry_only_scheme() {
+    fn desktop_entry_scheme_and_pictures() {
         let entry = desktop_entry(Path::new("/usr/bin/mezzotint"));
-        assert_eq!(value(&entry, "MimeType"), ["x-scheme-handler/mezzotint;"]);
+        assert_eq!(
+            value(&entry, "MimeType"),
+            ["x-scheme-handler/mezzotint;image/jpeg;image/png;image/gif;image/webp;image/jxl;"]
+        );
     }
 
     #[test]
-    fn plist_has_scheme_no_documents() {
+    fn plist_has_scheme_and_alternate_documents() {
         let plist = info_plist("1.2.3");
         // balanced tags: every opening tag has its close, in order
         let mut open = Vec::new();
@@ -554,7 +590,9 @@ mod tests {
         assert!(plist.contains(
             "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>mezzotint</string>\n\t\t\t</array>"
         ));
-        assert!(!plist.contains("CFBundleDocumentTypes"));
+        assert_eq!(plist.matches("<key>CFBundleDocumentTypes</key>").count(), 1);
+        assert!(plist.contains("<key>LSHandlerRank</key>\n\t\t\t<string>Alternate</string>"));
+        assert!(!plist.contains("<string>Owner</string>") && !plist.contains("<string>Default</string>"));
         if cfg!(target_os = "macos") {
             let d = tempfile::tempdir().unwrap();
             let path = d.path().join("Info.plist");

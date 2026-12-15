@@ -49,6 +49,7 @@ mod moving_grids;
 mod navigate;
 mod new_pictures;
 mod onboarding;
+mod open_with;
 mod organise;
 mod out_of_sight;
 mod palette;

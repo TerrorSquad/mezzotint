@@ -79,6 +79,8 @@
 <p><strong>Keep running in the tray when the window closes</strong> (on at first, where there is a tray) lets downloads and watched checks go on after you close the window. Open it again from the tray or by starting Mezzotint. Revealed hidden galleries are hidden again when the window closes, and an idle encrypted library still locks. <strong>Start at login</strong> starts Mezzotint in the tray, with no window, when you log in.</p>
 <h2 id="progress-on-the-dock">Progress on the Dock</h2>
 <p>While downloads run, the Dock icon (a Mac) or the launcher (KDE Plasma, Dash to Dock, Plank) shows the overall percentage. Nothing shows while paused, locked or covered.</p>
+<h2 id="open-pictures-from-your-files">Open pictures from your files</h2>
+<p>Choose Mezzotint in your file manager's "Open with" for a picture (or run <code>mezzotint picture.jpg</code>) and it opens in a plain viewer, outside your library: nothing is added, copied or remembered. It opens whatever the library is doing, locked too, but waits while the cover is up. Its name never shows in the window's title.</p>
 <h2 id="the-command-line">The command line</h2>
 <p><code>mezzotint-cli</code> lists, searches, tags, exports and downloads from a terminal, with JSON out, using the same <a href="searching.html">search</a> as the window. Beside a running Mezzotint the read-only commands work, and <code>download</code> hands its addresses to the window, where they wait for a click. A key comes from standard input (<code>--key-stdin</code>), never an argument. Every command is in <a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/cli.html">docs/cli.md</a>.</p>
 <nav class="pager" aria-label="Previous and next">

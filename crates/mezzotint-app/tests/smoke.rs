@@ -1434,6 +1434,7 @@ fn downloads_screenshot() {
             site.url("/organizer/5/trip"),
         ],
         ignored: 0,
+        open: None,
     };
     let app = shot.app.clone();
     shot.cx
@@ -1873,6 +1874,7 @@ fn find_screen_screenshots() {
             site.url("/organizer/5/trip"),
         ],
         ignored: 0,
+        open: None,
     };
     let app = shot.app.clone();
     shot.cx

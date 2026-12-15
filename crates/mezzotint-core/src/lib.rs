@@ -25,6 +25,7 @@ pub mod labels;
 pub mod library;
 mod limits;
 pub mod looks;
+pub mod loose;
 pub mod meta_read;
 pub mod organise;
 pub mod packaging;

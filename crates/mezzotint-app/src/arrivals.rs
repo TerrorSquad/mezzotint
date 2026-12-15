@@ -176,6 +176,7 @@ impl ArrivalsView {
         self.add(Arrival {
             addresses: galleries,
             ignored: 0,
+            open: None,
         })
     }
 

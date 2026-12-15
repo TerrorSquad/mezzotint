@@ -459,6 +459,152 @@ fn appimage_exec_is_its_path() {
     }
 }
 
+/// The desktop entry lists the scheme and every picture type the plain viewer reads (`send::VIEWABLE`), so a file
+/// manager offers Mezzotint in "Open with" for them; `Exec` still takes one `%u`.
+#[test]
+fn desktop_entry_lists_picture_types() {
+    let entry = install::desktop_entry(Path::new("/usr/bin/mezzotint"));
+    let line = entry.lines().find_map(|l| l.strip_prefix("MimeType=")).unwrap();
+    assert_eq!(
+        line,
+        "x-scheme-handler/mezzotint;image/jpeg;image/png;image/gif;image/webp;image/jxl;"
+    );
+    assert!(entry.contains("\nExec=/usr/bin/mezzotint %u\n"), "{entry}");
+    // one type per viewable extension, and no type the viewer doesn't read
+    let mime = |ext: &str| match ext {
+        "jpg" | "jpeg" => "image/jpeg".to_string(),
+        other => format!("image/{other}"),
+    };
+    let mut wanted: Vec<String> = mezzotint_app::send::VIEWABLE.iter().map(|e| mime(e)).collect();
+    wanted.dedup();
+    let listed: Vec<String> = install::PICTURE_TYPES.iter().map(ToString::to_string).collect();
+    assert_eq!(listed, wanted);
+    assert_eq!(install::PICTURE_UTIS.len(), install::PICTURE_TYPES.len());
+}
+
+/// A program on `PATH` standing in for a desktop helper: it appends its name and arguments to `log`.
+#[cfg(target_os = "linux")]
+fn fake_helper(bin: &Path, name: &str, log: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let path = bin.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\necho \"{name} $*\" >> '{}'\n", log.display())).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// Install makes Mezzotint the default for its scheme and nothing else: `xdg-mime default` runs once, for
+/// `x-scheme-handler/mezzotint`, and no picture type gets a `mimeapps.list` line.
+#[cfg(target_os = "linux")]
+#[test]
+fn install_never_defaults_picture_types() {
+    let d = tempfile::tempdir().unwrap();
+    let bin = d.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let log = d.path().join("helpers.log");
+    fake_helper(&bin, "xdg-mime", &log);
+    fake_helper(&bin, "update-desktop-database", &log);
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+    let out = Command::new(env!("CARGO_BIN_EXE_mezzotint"))
+        .arg("--install-desktop")
+        .env("PATH", path)
+        .env("HOME", d.path())
+        .env("XDG_DATA_HOME", d.path().join("data"))
+        .env("XDG_CONFIG_HOME", d.path().join("config"))
+        .env("XDG_CACHE_HOME", d.path().join("cache"))
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let logged = std::fs::read_to_string(&log).unwrap();
+    let defaults: Vec<&str> = logged.lines().filter(|l| l.starts_with("xdg-mime")).collect();
+    assert_eq!(
+        defaults,
+        [format!(
+            "xdg-mime default {} x-scheme-handler/mezzotint",
+            install::desktop_name()
+        )],
+        "{logged}"
+    );
+    assert!(!logged.contains("image/"), "{logged}");
+    let list = std::fs::read_to_string(d.path().join("config/mimeapps.list")).unwrap_or_default();
+    assert!(!list.contains("image/"), "{list}");
+}
+
+/// The bundle declares the pictures once, as a `Viewer` ranked `Alternate`: Finder's "Open With" lists Mezzotint and
+/// never makes it the default.
+#[test]
+fn info_plist_alternate_document_types() {
+    let plist = install::info_plist("1.2.3");
+    let at = plist.find("<key>CFBundleDocumentTypes</key>").expect("document types");
+    let types = &plist[at..];
+    let types = &types[..types.find("\n\t</array>").unwrap()];
+    for (key, want) in [
+        ("CFBundleTypeName", "Picture"),
+        ("CFBundleTypeRole", "Viewer"),
+        ("LSHandlerRank", "Alternate"),
+    ] {
+        assert!(
+            types.contains(&format!("<key>{key}</key>\n\t\t\t<string>{want}</string>")),
+            "{key}: {types}"
+        );
+    }
+    assert_eq!(types.matches("<dict>").count(), 1, "one document type");
+    let utis: Vec<&str> = types
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("<string>")?.strip_suffix("</string>"))
+        .filter(|s| s.contains('.'))
+        .collect();
+    assert_eq!(
+        utis,
+        [
+            "public.jpeg",
+            "public.png",
+            "com.compuserve.gif",
+            "org.webmproject.webp",
+            "public.jpeg-xl"
+        ]
+    );
+    if cfg!(target_os = "macos") {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("Info.plist");
+        std::fs::write(&path, &plist).unwrap();
+        let out = Command::new("plutil")
+            .args(["-extract", "CFBundleDocumentTypes.0.LSHandlerRank", "raw", "-o", "-"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "Alternate");
+    }
+}
+
+/// Uninstall is as before: the entry, the icons and our scheme line go; a picture type the owner pointed at Mezzotint
+/// themselves (in the file manager) and the owner's other lines stay, since install never wrote them.
+#[cfg(target_os = "linux")]
+#[test]
+fn uninstall_unchanged() {
+    let d = tempfile::tempdir().unwrap();
+    install::install_desktop(&env(d.path()), Path::new("/usr/bin/mezzotint")).unwrap();
+    let list = d.path().join("config/mimeapps.list");
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+    let theirs = format!(
+        "[Default Applications]\nimage/jpeg=viewer.desktop;\nimage/png={};\n",
+        install::desktop_name()
+    );
+    std::fs::write(
+        &list,
+        format!("{theirs}x-scheme-handler/mezzotint={};\n", install::desktop_name()),
+    )
+    .unwrap();
+    let done = install::uninstall_desktop(&env(d.path())).unwrap();
+    assert_eq!(done.written.len(), 15, "{:?}", done.written);
+    assert!(ours(&d.path().join("data")).is_empty());
+    assert_eq!(
+        std::fs::read_to_string(&list).unwrap(),
+        theirs,
+        "only our scheme line goes"
+    );
+}
+
 /// Installing twice: the second run changes nothing.
 #[cfg(target_os = "linux")]
 #[test]
