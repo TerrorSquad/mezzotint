@@ -218,3 +218,37 @@ fn node_fallback_link_encodes() {
     assert_eq!(node(&["cap", "1500"]), "1000");
     assert_eq!(node(&["cap", "3"]), "3");
 }
+
+#[test]
+fn node_outcome_of_each_answer() {
+    if !have_node() {
+        return;
+    }
+    let outcome =
+        |answer: &str, failed: &str| -> Value { serde_json::from_str(&node(&["outcome", answer, failed])).unwrap() };
+    let fallback = serde_json::json!({ "kind": "fallback" });
+    assert_eq!(
+        outcome(r#"{"ok":false,"why":"no-answer"}"#, "0"),
+        serde_json::json!({ "kind": "badge", "text": "!", "title": "Mezzotint didn't answer; close it and try again." })
+    );
+    for answer in [
+        r#"{"ok":false,"why":"not-running"}"#,
+        r#"{"ok":false,"why":"no-socket"}"#,
+        r#"{"ok":false,"why":"bad-message"}"#,
+        r#"{"ok":false,"why":"something-new"}"#,
+        "null",
+    ] {
+        assert_eq!(outcome(answer, "0"), fallback, "{answer}");
+    }
+    assert_eq!(outcome(r#"{"ok":true,"sent":3}"#, "1"), fallback, "a lastError wins");
+    assert_eq!(outcome("null", "1"), fallback);
+    assert_eq!(
+        outcome(r#"{"ok":true,"sent":3,"ignored":0}"#, "0"),
+        serde_json::json!({ "kind": "badge", "text": "3" })
+    );
+    // nothing usable was sent (a browser page): no badge, no fallback
+    assert_eq!(
+        outcome(r#"{"ok":true,"sent":0,"ignored":1}"#, "0"),
+        serde_json::json!({ "kind": "none" })
+    );
+}

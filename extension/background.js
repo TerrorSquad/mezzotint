@@ -48,11 +48,12 @@ function fallbackUrl(urls) {
   return TARGET + encodeURIComponent(urls.join(" "));
 }
 
-// What the host's answer (or a missing one) means: a count to show, the fallback link, or the "didn't answer" mark.
+// What the host's answer (or a missing one) means: a badge (the count, or "!" with its title), the fallback link, or
+// nothing (it sent no address: a page with nothing usable).
 function outcome(answer, failed) {
   if (failed || !answer) return { kind: "fallback" };
-  if (answer.ok) return { kind: "sent", count: answer.sent };
-  if (answer.why === "no-answer") return { kind: "no-answer" };
+  if (answer.ok) return answer.sent > 0 ? { kind: "badge", text: String(answer.sent) } : { kind: "none" };
+  if (answer.why === "no-answer") return { kind: "badge", text: "!", title: NO_ANSWER };
   return { kind: "fallback" };
 }
 
@@ -71,9 +72,8 @@ function send(tabId, addresses) {
   chrome.runtime.sendNativeMessage(HOST, { urls }, (answer) => {
     const failed = Boolean(chrome.runtime.lastError);
     const result = outcome(answer, failed);
-    if (result.kind === "sent") badge(tabId, String(result.count));
-    else if (result.kind === "no-answer") badge(tabId, "!", NO_ANSWER);
-    else chrome.tabs.update(tabId, { url: fallbackUrl(urls) });
+    if (result.kind === "badge") badge(tabId, result.text, result.title);
+    else if (result.kind === "fallback") chrome.tabs.update(tabId, { url: fallbackUrl(urls) });
   });
 }
 

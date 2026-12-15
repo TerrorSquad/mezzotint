@@ -1,6 +1,7 @@
 // Runs the browser extension's pure helpers under node (tests/extension.rs).
 //   node tools/extension-run.mjs pick <here> '<hrefs JSON>'   the addresses `pick` takes from a fake page, as JSON
 //   node tools/extension-run.mjs fallback '<urls JSON>'       the mezzotint:// link for those addresses
+//   node tools/extension-run.mjs outcome '<answer JSON or null>' <failed: 0|1>   what `outcome` makes of an answer
 //   node tools/extension-run.mjs cap <count>                  how many of that many addresses are kept
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -20,5 +21,6 @@ const { GALLERY, LISTS } = vm.runInContext('({GALLERY, LISTS})', context)
 let out
 if (mode === 'pick') out = m.pick(GALLERY, LISTS)
 else if (mode === 'fallback') out = m.fallbackUrl(JSON.parse(a))
+else if (mode === 'outcome') out = m.outcome(JSON.parse(a), b === '1')
 else out = m.cap(Array.from({ length: Number(a) }, (_, i) => `https://example.org/gallery/${i}`)).length
 process.stdout.write(JSON.stringify(out))
