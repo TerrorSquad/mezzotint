@@ -5,6 +5,19 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.12.0
+
+- **Import** brings tags, ratings, notes and web addresses along: from XMP files beside pictures, Hydrus's `.txt`
+  files, gallery-dl's `.json` files, and whole Eagle libraries, whose folders become galleries.
+- Exporting a gallery to a folder can **Write tags, ratings, notes and sources as XMP files** that digiKam, darktable
+  and Lightroom read.
+- Mezzotint is in your file manager's Open with for pictures: a picture opens on its own, dark, with the rest of its
+  folder one key away and **Import this folder** one click away. Nothing is added to the library until you import.
+- A browser extension for Firefox and Chrome sends the page, a link or every gallery on the page to the arrivals
+  panel (**Connect browsers** in Settings › Desktop). It's not in the stores yet; the guide says how to load it.
+- When a download finds no pictures, **Report this site…** opens a GitHub issue filled in with what went wrong, every
+  address replaced; nothing is sent until you submit it there.
+
 ## 0.11.0
 
 - **Go through one by one** shows pictures one at a time to star, rate, tag or set for the Trash; nothing changes
