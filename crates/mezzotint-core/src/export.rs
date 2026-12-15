@@ -187,7 +187,9 @@ impl OpenLibrary {
                 tags: tags.get(&p.file).cloned().unwrap_or_default(),
                 rating: ratings.get(&p.file).copied().unwrap_or(0),
                 starred: p.starred,
-                source: p.page.clone().or_else(|| p.src.clone()),
+                // the page only: a picture's own file address would come back from an import as its page, and
+                // Open the source page would open the bare picture
+                source: p.page.clone(),
             };
             if let Some(text) = write_picture_xmp(&carried) {
                 out.push((format!("{name}.xmp"), text));

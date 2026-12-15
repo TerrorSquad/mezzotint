@@ -237,13 +237,13 @@ fn xmp_carries_tags_rating_star_source_note() {
     assert_eq!(
         one.source.as_deref(),
         Some("https://example.org/p/1"),
-        "the page wins over the file address"
+        "the page, never the file address"
     );
     let two = read_xmp_picture(&read(&folder.join("0002.png.xmp"))).unwrap();
     assert_eq!(two.tags, ["dog"]);
     assert_eq!(two.rating, 0);
     assert!(!two.starred);
-    assert_eq!(two.source.as_deref(), Some("https://example.org/i/2.png"));
+    assert_eq!(two.source, None, "a picture's own file address is no source page");
     let gallery = read_xmp_gallery(&read(&folder.join("gallery.xmp"))).unwrap();
     assert_eq!(gallery.title.as_deref(), Some("Trip: day/1"));
     assert_eq!(gallery.tags, ["trip"]);

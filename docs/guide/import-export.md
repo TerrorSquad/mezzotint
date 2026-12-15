@@ -24,7 +24,8 @@ Files that other programs leave beside pictures come along with them. For a pict
 - `photo.jpg.json`: only its tags (gallery-dl).
 
 A folder's `gallery.xmp` gives the gallery its title, tags, note, rating and source address. Tags from several files
-are joined. A file that won't read is skipped and counted, and these files aren't counted as left where they are.
+are joined. A file that won't read is skipped and counted, and these files aren't counted as left where they are. A
+**Move** import moves the pictures only: these files stay where they were.
 
 When anything comes along, a line over the galleries says how many pictures it is for, with a switch,
 **Bring tags, ratings and notes** (on). Turn it off to bring the pictures only. A picture already in the library is skipped, and so
@@ -36,7 +37,8 @@ gallery you imported instead of making another. The folder you picked is never r
 ## From Eagle
 
 Pick the Eagle library (the `.library` folder), or the folder that holds it: on a Mac, where Eagle's library can look
-like a single file, pick the folder around it. Each Eagle folder becomes a gallery (a folder inside another is named
+like a single file, pick the folder around it. When the folder you pick holds an Eagle library, only the library is
+read: import ordinary folders beside it on their own. Each Eagle folder becomes a gallery (a folder inside another is named
 "Parent / Child"), and pictures in no folder go to a gallery named after the library. A picture in several folders
 goes into the first one only; pictures in Eagle's trash are left out. Tags, star ratings, web addresses and a folder's
 description come along.
@@ -81,8 +83,8 @@ time, and **Export anyway** goes ahead. **Export to…** does the same with a pl
 
 ## Tags and notes in XMP files
 
-A folder export also writes **Write tags, ratings and notes as XMP files**, on by default and shown only while Folder
-is chosen. Each picture that has tags, a rating, a star or a source address gets a file named after it (`0001.jpg.xmp`
+A folder export also has **Write tags, ratings, notes and sources as XMP files**, on by default and shown only while
+Folder is chosen. Each picture that has tags, a rating, a star or a source address gets a file named after it (`0001.jpg.xmp`
 beside `0001.jpg`), and the gallery gets `gallery.xmp` with its title, tags, note, rating and source address. A picture
 with none of those gets no file.
 
@@ -92,5 +94,6 @@ rating. A ZIP or CBZ has no XMP files: those formats hold only the pictures.
 What is never written: whether a gallery or picture is hidden or safe, what you have seen, a collection, a colour label,
 face blur, or where the library is. Pictures left out of the export (hidden or set aside) get no file.
 
-The files are plain text. From an encrypted library the warning says so too: its tags, ratings and notes go with the
-copy, readable by anyone who can open the folder. Untick the box to export pictures only.
+The files are plain text, and a source address is the web page the picture or gallery came from. From an encrypted
+library the warning says so too: its tags, ratings, notes and the addresses they came from go with the copy, readable
+by anyone who can open the folder. Untick the box to export pictures only.

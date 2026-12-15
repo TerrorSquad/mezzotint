@@ -23,7 +23,8 @@ use std::time::Duration;
 pub const WARNING: &str = "This copy is not encrypted. Anyone who can open the folder can see these pictures.";
 
 /// Shown after `WARNING` while the XMP files are ticked.
-pub const WARNING_SIDECARS: &str = "Its tags, ratings and notes go with it, in plain XMP files.";
+pub const WARNING_SIDECARS: &str =
+    "Its tags, ratings, notes and the addresses they came from go with it, in plain XMP files.";
 
 /// A grid asks for the export dialog: (folder name, title) of each gallery, in order.
 pub struct ExportRequest(pub Vec<(String, String)>);
@@ -64,7 +65,7 @@ pub struct ExportView {
     pub galleries: Vec<(String, String)>,
     pub rows: Vec<RowState>,
     pub format: Format,
-    /// Write tags, ratings and notes as XMP files beside a folder's pictures (on by default; Folder only).
+    /// Write tags, ratings, notes and sources as XMP files beside a folder's pictures (on by default; Folder only).
     pub sidecars: bool,
     /// The library is encrypted: the warning shows and **Export anyway** starts it.
     pub encrypted: bool,
@@ -319,7 +320,7 @@ impl Render for ExportView {
                 body.push(
                     Checkbox::new("export-sidecars")
                         .checked(self.sidecars)
-                        .label("Write tags, ratings and notes as XMP files")
+                        .label("Write tags, ratings, notes and sources as XMP files")
                         .disabled(running)
                         .on_click(cx.listener(|v, on: &bool, _, cx| {
                             v.sidecars = *on;

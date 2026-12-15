@@ -713,6 +713,18 @@ fn export_then_import_round_trips() {
         NOW,
     )
     .unwrap();
+    // `b` has only the address of its own file, as a download records one with no page: that is no source page, and
+    // must not come back as one
+    let meta_path = one.paths().images_dir.join(&g).join("gallery.json");
+    let mut meta: Value = serde_json::from_slice(&read_stored(&meta_path, None).unwrap()).unwrap();
+    let entry = meta["files"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|f| f["file"] == b.as_str());
+    entry.unwrap()["src"] = "https://example.org/i/b.png".into();
+    mezzotint_core::stored::write_stored(&meta_path, &serde_json::to_vec(&meta).unwrap(), None).unwrap();
+    one.sync_gallery(&g).unwrap();
     let out = d.path().join("out");
     std::fs::create_dir(&out).unwrap();
     let folder = one
@@ -748,6 +760,13 @@ fn export_then_import_round_trips() {
         v
     };
     assert_eq!(starred(&two, h), starred(&one, &g));
+    assert!(
+        two.pictures(h)
+            .unwrap()
+            .iter()
+            .all(|p| p.page.as_deref() != Some("https://example.org/i/b.png")),
+        "a file address came back as a page"
+    );
 }
 
 fn eagle_plan(root: &Path) -> (PathBuf, Vec<PlannedGallery>) {

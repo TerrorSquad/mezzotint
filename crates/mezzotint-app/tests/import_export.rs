@@ -237,9 +237,11 @@ fn export_plain_no_warning(cx: &mut TestAppContext) {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
+    // the fixture's pictures carry only their own file's address, which is no source page: nothing to write for
+    // them; the gallery's file is written
     assert_eq!(
         names,
-        ["0001.png", "0001.png.xmp", "0002.png", "0002.png.xmp", "gallery.xmp"],
+        ["0001.png", "0002.png", "gallery.xmp"],
         "the XMP files are on by default"
     );
 }
@@ -368,7 +370,10 @@ fn export_dialog_sidecars_box_only_for_folder(cx: &mut TestAppContext) {
             .try_find("export-sidecars")
             .and_then(|e| e.label().map(String::from))
     });
-    assert_eq!(label.as_deref(), Some("Write tags, ratings and notes as XMP files"));
+    assert_eq!(
+        label.as_deref(),
+        Some("Write tags, ratings, notes and sources as XMP files")
+    );
     assert!(
         view.read_with(cx, |a, cx| a.export.as_ref().unwrap().read(cx).sidecars),
         "on by default"
