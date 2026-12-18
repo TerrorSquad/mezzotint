@@ -539,3 +539,21 @@ fn bulk_bar_fits_the_smallest_window(cx: &mut TestAppContext) {
         });
     }
 }
+
+/// A card's title gets its whole line: the row was once one gap short, and the title (which clips) gave up the
+/// difference and lost its descenders (the g of "gamma" read as an o).
+#[gpui_kit::test]
+fn card_title_keeps_its_line(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library(d.path(), None, &[("gamma", 2)]);
+    let (_view, _grid, cx) = open_grid(cx, &data, d.path());
+    cx.run_until_parked();
+    let rem = cx.update(|window, _| f32::from(window.rem_size()));
+    let title = cx.debug_bounds("gallery-title-0").expect("the card's title is drawn");
+    assert!(
+        f32::from(title.size.height) >= rem * 1.5 - 0.5,
+        "the title's line is {:?}, its line height {}",
+        title.size.height,
+        rem * 1.5
+    );
+}

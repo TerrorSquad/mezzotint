@@ -1388,6 +1388,7 @@ impl GalleriesView {
             )
             .child(
                 div()
+                    .debug_selector(move || format!("gallery-title-{i}"))
                     .truncate()
                     .line_height(name_line)
                     .font_weight(FontWeight::MEDIUM)

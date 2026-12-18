@@ -276,13 +276,15 @@ impl Look {
     }
 }
 
-/// A gallery card row's fixed height: the thumbnail, 8 px to the caption, the name's line (1.5 × the 1 rem body) and
-/// the meta line (1.5 × the 0.875 rem meta), then the gap to the next row. Pure, so the virtual list's row height
-/// follows text size.
+/// A gallery card row's fixed height: the thumbnail, the name's line (1.5 × the 1 rem body) and the meta line (1.5 ×
+/// the 0.875 rem meta) with the card's two `gap_2` (0.5 rem) between the three, then the gap to the next row. Pure,
+/// so the virtual list's row height follows text size. One gap short, the title (which clips) gave up the
+/// difference and lost its descenders.
 #[must_use]
 pub fn card_row_height(m: &Metrics, rem: Pixels) -> f32 {
-    let (name, meta) = (f32::from(rem) * 1.5, f32::from(rem) * 0.875 * 1.5);
-    (m.card_thumb + 8. + name + meta + f32::from(m.card_gap)).ceil()
+    let rem = f32::from(rem);
+    let (name, meta, gap) = (rem * 1.5, rem * 0.875 * 1.5, rem * 0.5);
+    (m.card_thumb + 2. * gap + name + meta + f32::from(m.card_gap)).ceil()
 }
 
 /// A gallery card's thumbnail height for the card as drawn: the cards stretch to fill their row (`cols` of them, with
@@ -897,8 +899,8 @@ mod tests {
             })
             .collect();
         assert!(heights.windows(2).all(|w| w[0] < w[1]), "{heights:?}");
-        // 179 + 8 + 21 + 18.375 + 20
-        assert_eq!(heights[1], 247.);
+        // 179 + 2 × 7 + 21 + 18.375 + 20
+        assert_eq!(heights[1], 253.);
         assert!(heights[0] > m.card_thumb, "the thumbnail always fits");
     }
 
