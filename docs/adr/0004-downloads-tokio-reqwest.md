@@ -31,7 +31,15 @@ at the same time, and a slow picture must be allowed to take as long as it takes
 
 ## Consequences
 
-- tokio and the TLS stack add to the build; `ring` needs a C compiler, which the build already needs.
+- tokio and the TLS stack add to the build; `ring` (since 2026-12-18 aws-lc) needs a C compiler, which the build already needs.
 - Network behaviour is tested against a hand-written HTTP/1.1 fake site (`crates/mezzotint-fake-site`), which can cut
   a body, stall and record every request, in real time with tiny gaps.
 - The ring provider is installed process-wide; if something else installed a provider first, that one is used.
+
+## Amended 2026-12-18
+
+rustls runs on the `aws-lc-rs` provider with `prefer-post-quantum`, not `ring`: rustls 0.23.49 deprecated `ring`'s
+provider because it has no post-quantum key exchange, and Mezzotint's traffic (which galleries it fetches) is worth
+keeping unreadable to a recording decrypted later. Connections offer X25519MLKEM768 first and fall back to X25519 where
+a site has nothing newer. aws-lc builds with the C compiler the build already needs (SQLCipher); its licences (ISC,
+Apache-2.0, MIT, BSD-3-Clause) are on cargo-deny's list. `ring` is no longer built for either shipped target.
