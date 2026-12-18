@@ -495,3 +495,22 @@ fn justified_opens_at_its_place(cx: &mut TestAppContext) {
     let bounds = bounds.expect("the place's tile is drawn, so the grid scrolled to its justified row");
     assert!(bounds.origin.y >= px(0.0) && bounds.bottom_right().y <= window.height);
 }
+
+#[test]
+fn tile_rect_is_the_cell_tile_at_finds() {
+    let rs = rows(&[1.; 10], W, H, GAP, Layout::Square);
+    let flow = Flow {
+        rows: &rs,
+        height: H,
+        gap: GAP,
+    };
+    for i in 0..10 {
+        let (x, y, w, h) = flow.tile_rect(i).unwrap();
+        assert_eq!(
+            flow.tile_at(point(x + w / 2., y + h / 2.)),
+            Some(i),
+            "the middle of {i}'s cell is {i}"
+        );
+    }
+    assert_eq!(flow.tile_rect(10), None, "past the end");
+}

@@ -110,19 +110,19 @@ cosmic-text 0.19.0: MIT OR Apache-2.0
 cpubits 0.1.1: MIT OR Apache-2.0
 cpufeatures 0.2.17: MIT OR Apache-2.0
 cpufeatures 0.3.1: MIT OR Apache-2.0
-cranelift-assembler-x64 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-assembler-x64-meta 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-bforest 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-bitset 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-codegen 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-codegen-meta 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-codegen-shared 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-control 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-entity 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-frontend 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-isle 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-native 0.138.1: Apache-2.0 WITH LLVM-exception
-cranelift-srcgen 0.138.1: Apache-2.0 WITH LLVM-exception
+cranelift-assembler-x64 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-assembler-x64-meta 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-bforest 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-bitset 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-codegen 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-codegen-meta 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-codegen-shared 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-control 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-entity 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-frontend 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-isle 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-native 0.138.2: Apache-2.0 WITH LLVM-exception
+cranelift-srcgen 0.138.2: Apache-2.0 WITH LLVM-exception
 crc32fast 1.5.6: MIT OR Apache-2.0
 crossbeam-channel 0.5.17: MIT OR Apache-2.0
 crossbeam-deque 0.8.8: MIT OR Apache-2.0
@@ -481,8 +481,8 @@ proptest 1.12.0: MIT OR Apache-2.0
 proptest-macro 0.6.0: MIT OR Apache-2.0
 prost 0.14.6: Apache-2.0
 prost-derive 0.14.6: Apache-2.0
-pulley-interpreter 51.0.1: Apache-2.0 WITH LLVM-exception
-pulley-macros 51.0.1: Apache-2.0 WITH LLVM-exception
+pulley-interpreter 51.0.2: Apache-2.0 WITH LLVM-exception
+pulley-macros 51.0.2: Apache-2.0 WITH LLVM-exception
 pxfm 0.1.30: BSD-3-Clause OR Apache-2.0
 qoi 0.4.1: MIT OR Apache-2.0
 quick-error 1.2.3: MIT OR Apache-2.0
@@ -700,16 +700,16 @@ wasm-encoder 0.263.0: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 wasm-metadata 0.263.0: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 wasmparser 0.263.0: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 wasmprinter 0.263.0: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-wasmtime 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-environ 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-component-macro 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-component-util 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-core 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-cranelift 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-jit-icache-coherence 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-unwinder 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-versioned-export-macros 51.0.1: Apache-2.0 WITH LLVM-exception
-wasmtime-internal-wit-bindgen 51.0.1: Apache-2.0 WITH LLVM-exception
+wasmtime 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-environ 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-component-macro 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-component-util 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-core 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-cranelift 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-jit-icache-coherence 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-unwinder 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-versioned-export-macros 51.0.2: Apache-2.0 WITH LLVM-exception
+wasmtime-internal-wit-bindgen 51.0.2: Apache-2.0 WITH LLVM-exception
 wayland-backend 0.3.17: MIT
 wayland-client 0.31.15: MIT
 wayland-cursor 0.31.14: MIT
@@ -807,7 +807,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
 Apache License 2.0 (Apache-2.0)
-Used by: cranelift-bforest 0.138.1, cranelift-codegen-meta 0.138.1, cranelift-codegen-shared 0.138.1, cranelift-codegen 0.138.1, cranelift-control 0.138.1, cranelift-entity 0.138.1, cranelift-frontend 0.138.1, cranelift-native 0.138.1, regalloc2 0.15.4, target-lexicon 0.13.6, wasmtime-environ 51.0.1, wasmtime-internal-cranelift 51.0.1, wasmtime-internal-unwinder 51.0.1, wasmtime 51.0.1
+Used by: cranelift-bforest 0.138.2, cranelift-codegen-meta 0.138.2, cranelift-codegen-shared 0.138.2, cranelift-codegen 0.138.2, cranelift-control 0.138.2, cranelift-entity 0.138.2, cranelift-frontend 0.138.2, cranelift-native 0.138.2, regalloc2 0.15.4, target-lexicon 0.13.6, wasmtime-environ 51.0.2, wasmtime-internal-cranelift 51.0.2, wasmtime-internal-unwinder 51.0.2, wasmtime 51.0.2
 ==============================================================================
 
 
@@ -2144,7 +2144,7 @@ Apache License
 
 ==============================================================================
 Apache License 2.0 (Apache-2.0)
-Used by: constant_time_eq 0.6.2, cranelift-assembler-x64-meta 0.138.1, cranelift-assembler-x64 0.138.1, cranelift-bitset 0.138.1, cranelift-isle 0.138.1, cranelift-srcgen 0.138.1, gpui-kit-assets 0.13.0, gpui-kit 0.13.0, pulley-interpreter 51.0.1, pulley-macros 51.0.1, ryu 1.0.23, spirv 0.4.0+sdk-1.4.341.0, sync_wrapper 1.0.2, wasmtime-internal-component-macro 51.0.1, wasmtime-internal-component-util 51.0.1, wasmtime-internal-core 51.0.1, wasmtime-internal-jit-icache-coherence 51.0.1, wasmtime-internal-versioned-export-macros 51.0.1, wasmtime-internal-wit-bindgen 51.0.1
+Used by: constant_time_eq 0.6.2, cranelift-assembler-x64-meta 0.138.2, cranelift-assembler-x64 0.138.2, cranelift-bitset 0.138.2, cranelift-isle 0.138.2, cranelift-srcgen 0.138.2, gpui-kit-assets 0.13.0, gpui-kit 0.13.0, pulley-interpreter 51.0.2, pulley-macros 51.0.2, ryu 1.0.23, spirv 0.4.0+sdk-1.4.341.0, sync_wrapper 1.0.2, wasmtime-internal-component-macro 51.0.2, wasmtime-internal-component-util 51.0.2, wasmtime-internal-core 51.0.2, wasmtime-internal-jit-icache-coherence 51.0.2, wasmtime-internal-versioned-export-macros 51.0.2, wasmtime-internal-wit-bindgen 51.0.2
 ==============================================================================
 
 Apache License

@@ -791,3 +791,47 @@ fn learned_area_asks_for_a_frame(cx: &mut TestAppContext) {
         "learning it asks for a frame drawn at that size"
     );
 }
+
+/// With motion allowed, the viewer opens out of the tile clicked: the picture grows over a darkening stage, and the
+/// overlay goes once it lands, leaving the viewer as it always was.
+#[gpui_kit::test]
+fn opens_out_of_its_tile(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library(d.path(), None, &[("alpha", 3)]);
+    cx.update(|cx| {
+        cx.set_global(mezzotint_app::thumbs::QaKnobs {
+            moving: true,
+            ..mezzotint_app::thumbs::QaKnobs::default()
+        });
+    });
+    let (view, grid, cx) = open(cx, &data, d.path(), &[], Screen::Gallery("alpha".into()));
+    // the tile's thumbnail is decoded on its own thread: wait (real time) until the grid draws it
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !matches!(
+        grid.update(cx, |g, cx| g.painted(0, cx)),
+        Tile::Ready(_) | Tile::Placeholder(_)
+    ) {
+        assert!(std::time::Instant::now() < deadline, "the thumbnail never came");
+        std::thread::sleep(Duration::from_millis(10));
+        frames(cx);
+    }
+    cx.update(|window, cx| window.click(("picture-tile", 0usize), cx));
+    cx.update(TestWindowExt::render_frame);
+    assert!(
+        cx.debug_bounds("zoom-in").is_some(),
+        "the picture grows out of its tile"
+    );
+    cx.executor()
+        .advance_clock(mezzotint_app::warmth::ZOOM_IN + Duration::from_millis(50));
+    frames(cx);
+    assert!(cx.debug_bounds("zoom-in").is_none(), "gone once it lands");
+    assert!(viewer(&view, cx).is_some(), "the viewer stays");
+}
+
+/// In a test build (and under reduce motion) nothing animates: the viewer opens at once, as the screenshots need.
+#[gpui_kit::test]
+fn opens_at_once_when_still(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let (_, _, cx) = chrome_viewer(cx, d.path());
+    assert!(cx.debug_bounds("zoom-in").is_none());
+}

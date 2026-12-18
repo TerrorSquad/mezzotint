@@ -1222,12 +1222,13 @@ impl GalleriesView {
         let theme = cx.theme();
         // the hover ring and the pick ring sit over the picture, so neither moves the layout
         let hover_ring = look::hover_ring(cx);
-        let ring = div().absolute().inset_0().rounded(px(8.));
+        let ring = div().absolute().inset_0().rounded(crate::warmth::COVER_RADIUS);
         let ring = if picked {
             ring.border_2().border_color(theme.ring)
         } else {
             ring.border_1()
-                .border_color(gpui_kit::transparent_black())
+                // at rest the cover's faint edge (`warmth::picture_edge`)
+                .border_color(crate::warmth::picture_edge(cx))
                 .group_hover("card", move |s| s.border_color(hover_ring))
         };
         let badge = |icon: IconName| {
@@ -1373,7 +1374,7 @@ impl GalleriesView {
                     .w_full()
                     .flex_shrink_0()
                     .overflow_hidden()
-                    .rounded(px(8.))
+                    .rounded(crate::warmth::COVER_RADIUS)
                     .relative()
                     .bg(theme.muted)
                     .text_color(theme.muted_foreground)
@@ -1407,6 +1408,7 @@ impl GalleriesView {
                     .child(
                         div()
                             .id(("gallery-meta", i))
+                            .font_features(crate::chrome::tabular())
                             .min_w_0()
                             .truncate()
                             .text_size(rems(0.875))

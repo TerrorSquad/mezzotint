@@ -13,6 +13,7 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <script src="theme.js"></script>
+    <script src="motion.js"></script>
     <link rel="canonical" href="https://mezzotint.goranninkovic.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mezzotint" />
@@ -55,6 +56,7 @@
 
     <main id="main">
       <div class="hero">
+        <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="wrap">
           <p class="eyebrow">Your galleries, kept close</p>
           <h1>Download galleries at full size. Keep&nbsp;them. View them fast.</h1>
@@ -97,10 +99,19 @@
         </ul>
       </div>
 
+      <section class="stats-band" aria-label="In numbers">
+        <ul class="stats wrap">
+          <li><strong><span data-count="50000">50,000</span>+</strong><span>pictures in a grid, still smooth</span></li>
+          <li><strong><span data-count="256">256</span>-bit</strong><span>AES-GCM, everything on disk sealed</span></li>
+          <li><strong><span data-count="0.5">0.5</span>&nbsp;s</strong><span>to open again, warm</span></li>
+          <li><strong>0</strong><span>accounts, trackers or ads</span></li>
+        </ul>
+      </section>
+
       <section id="privacy" aria-labelledby="privacy-title">
         <div class="wrap two">
           <div>
-            <h2 id="privacy-title">Private by default</h2>
+            <h2 id="privacy-title" data-decrypt>Private by default</h2>
             <p class="intro">
               No account, no cloud, no analytics. Your library is a folder on your computer, and Mezzotint goes online
               only to fetch what you asked for.
@@ -421,19 +432,57 @@ mezzotint --install-app</code></pre>
           </div>
         </div>
       </section>
+
+      <section class="next alt" aria-labelledby="next-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="next-title">Next steps</h2>
+            <p>Installed? Here is where to go from there.</p>
+          </div>
+          <ul class="compact">
+            <li><h3><a href="guide/getting-started.html">Get started</a></h3><p>Make a library, download a first gallery and learn the keys that matter, in a few minutes.</p></li>
+            <li><h3><a href="whats-new.html">What&rsquo;s new</a></h3><p>Every release in plain words, newest first, with what changed for you.</p></li>
+            <li><h3><a href="faq.html">Questions</a></h3><p>Is it free, what does it send, where do my pictures live: answered.</p></li>
+          </ul>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
-        <ul>
-          <li><a href="guide/">Guide</a></li>
-          <li><a href="privacy.html">Privacy</a></li>
-          <li><a href="faq.html">FAQ</a></li>
-          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
-          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
-          <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
-        </ul>
+        <button class="motion-toggle" type="button" hidden>Pause motion</button>
+        <div class="footer-brand">
+          <p class="footer-name">Mezzotint</p>
+          <p>Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>. No account, no telemetry.</p>
+        </div>
+        <nav class="footer-cols" aria-label="Site">
+          <div>
+            <h2>Use it</h2>
+            <ul>
+              <li><a href="./#install">Install</a></li>
+              <li><a href="guide/">Guide</a></li>
+              <li><a href="whats-new.html">What&rsquo;s new</a></li>
+              <li><a href="faq.html">FAQ</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Trust</h2>
+            <ul>
+              <li><a href="privacy.html">Privacy</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/blob/main/SECURITY.md">Security policy</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/security/threat-model.md">Threat model</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/blob/main/CONTRIBUTING.md">Contributing</a></li>
+              <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
+            </ul>
+          </div>
+        </nav>
       </div>
     </footer>
   </body>

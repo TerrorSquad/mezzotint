@@ -65,7 +65,7 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, ExternalPaths, FocusHandle,
+    AnimationExt as _, App, AppContext as _, AsyncApp, Context, DispatchPhase, Entity, ExternalPaths, FocusHandle,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, NavigationDirection,
     ParentElement as _, PathPromptOptions, Render, RenderImage, Role, ScrollEvent, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, TitlebarOptions, WeakEntity,
@@ -257,6 +257,14 @@ struct EditDone {
 /// How long an Undo of added galleries waits for their downloads to stop before it leaves the busy ones alone.
 const UNDO_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// The picture the viewer opens on, growing out of its tile; drawn over the viewer until `_done` clears it.
+struct OpeningZoom {
+    from: gpui_kit::Bounds<gpui_kit::Pixels>,
+    image: Arc<RenderImage>,
+    key: u64,
+    _done: Task<()>,
+}
+
 /// What an edit did, in the notice slot for `TOAST_FOR`; an Undo button after a set-aside.
 pub struct Toast {
     pub text: SharedString,
@@ -276,6 +284,9 @@ pub struct Toast {
     /// A Settings page just reset (`settings_reset`): its Undo puts the page's values back (not an edit, so not on
     /// the undo stack).
     pub reset: Option<Box<crate::settings_reset::Replaced>>,
+    /// Its time is up and it fades out (`warmth::TOAST_OUT`), then goes. Only the timeout fades: the cover, a lock or
+    /// an Undo take it in the same frame.
+    leaving: bool,
     _timer: Task<()>,
 }
 
@@ -296,6 +307,14 @@ pub struct MezzotintApp {
     trail_fwd: Vec<Visit>,
     /// Go back or Go forward is moving: `go` doesn't record that move as a new one.
     stepping: bool,
+    /// Counts the moves between screens: the key of the new screen's fade in (`warmth::SCREEN_IN`).
+    screen_moves: u64,
+    /// Where the traffic lights were last put (`chrome::lights_at`): moved only when the toolbar's height changes.
+    #[cfg(target_os = "macos")]
+    lights_at: Option<(gpui_kit::Pixels, gpui_kit::Pixels)>,
+    /// The viewer opening out of the tile clicked: its picture growing from the tile to the stage
+    /// (`warmth::ZOOM_IN`), gone once it lands.
+    zoom_in: Option<OpeningZoom>,
     pub library: Option<Arc<OpenLibrary>>,
     pub prefs: Prefs,
     /// Quick-hide is on: the window shows only the cover.
@@ -1022,10 +1041,18 @@ pub fn window_options() -> WindowOptions {
     WindowOptions {
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
-            ..Default::default()
+            // on macOS the bars are the title bar (`chrome::UNIFIED`)
+            appears_transparent: chrome::UNIFIED,
+            traffic_light_position: chrome::UNIFIED.then(|| gpui_kit::point(chrome::LIGHTS_AT.0, chrome::LIGHTS_AT.1)),
         }),
         // matches the window to the desktop entry (StartupWMClass) and its icon on Wayland and X11
         app_id: Some(crate::install::SCHEME.into()),
+        // the frosted sidebar's blur (`warmth::FROSTED`); the root paints everything else opaque
+        window_background: if crate::warmth::FROSTED {
+            gpui_kit::WindowBackgroundAppearance::Blurred
+        } else {
+            gpui_kit::WindowBackgroundAppearance::Opaque
+        },
         // X11 shows this in the title bar and task switcher before (or without) an installed desktop entry
         icon: image::load_from_memory(crate::install::WINDOW_ICON)
             .ok()
@@ -1417,6 +1444,10 @@ impl MezzotintApp {
             trail_back: Vec::new(),
             trail_fwd: Vec::new(),
             stepping: false,
+            screen_moves: 0,
+            #[cfg(target_os = "macos")]
+            lights_at: None,
+            zoom_in: None,
             from_root: None,
             open_encrypt: Cell::new(false),
             system,
@@ -3555,7 +3586,84 @@ impl MezzotintApp {
                 g.sources.clone(),
             )
         };
+        // open out of the tile (not for a show, which goes full screen; not under reduce motion)
+        self.zoom_in = None;
+        if !play
+            && crate::warmth::transitions(cx)
+            && let Some((from, image)) = grid.update(cx, |g, cx| g.opening_from(index, cx))
+        {
+            self.screen_moves += 1;
+            let key = self.screen_moves;
+            let done = cx.spawn(async move |app, cx| {
+                cx.background_executor().timer(crate::warmth::ZOOM_IN).await;
+                app.update(cx, |app, cx| {
+                    if app.zoom_in.as_ref().is_some_and(|z| z.key == key) {
+                        app.zoom_in = None;
+                        cx.notify();
+                    }
+                })
+                .ok();
+            });
+            self.zoom_in = Some(OpeningZoom {
+                from,
+                image,
+                key,
+                _done: done,
+            });
+        }
         self.open_viewer_on(items, index, play, from_gallery, title, sources, None, window, cx);
+    }
+
+    /// The picture growing out of its tile into the stage, over a stage that darkens behind it; the viewer
+    /// underneath takes over where it lands.
+    fn zoom_overlay(&self, window: &Window) -> Option<gpui_kit::AnyElement> {
+        use gpui_kit::StyledImage as _;
+        let zoom = self.zoom_in.as_ref().filter(|_| self.viewer.is_some())?;
+        let (from, image) = (zoom.from, zoom.image.clone());
+        let window_size = window.viewport_size();
+        let aspect = {
+            let s = image.size(0);
+            #[allow(clippy::cast_precision_loss)] // pixel counts
+            let a = s.width.0 as f32 / s.height.0.max(1) as f32;
+            a
+        };
+        let to = crate::warmth::fit(aspect, window_size.width.as_f32(), window_size.height.as_f32());
+        Some(
+            div()
+                .id("zoom-in")
+                // found by the test that it opens out of the tile and goes once it lands
+                .debug_selector(|| "zoom-in".into())
+                .absolute()
+                .inset_0()
+                // for its short flight it takes the pointer: nothing under it is clicked by accident
+                .occlude()
+                .with_animation(
+                    ("zoom-in", zoom.key),
+                    gpui_kit::Animation::new(crate::warmth::ZOOM_IN).with_easing(gpui_kit::ease_out_quint()),
+                    move |d, t| {
+                        let (x, y, w, h) = crate::warmth::lerp_rect(
+                            (
+                                from.origin.x.as_f32(),
+                                from.origin.y.as_f32(),
+                                from.size.width.as_f32(),
+                                from.size.height.as_f32(),
+                            ),
+                            to,
+                            t,
+                        );
+                        d.bg(look::STAGE.opacity(t)).child(
+                            gpui_kit::img(image.clone())
+                                .absolute()
+                                .left(px(x))
+                                .top(px(y))
+                                .w(px(w))
+                                .h(px(h))
+                                .object_fit(gpui_kit::ObjectFit::Cover),
+                        )
+                    },
+                )
+                .into_any_element(),
+        )
     }
 
     /// **Go through one by one**: the viewer on the grid's picks in shown order, else every picture shown, with a
@@ -4679,6 +4787,7 @@ impl MezzotintApp {
         // the ring points at a control on the screen being left, and the cheat-sheet listed its keys
         self.ring = None;
         if self.screen != screen {
+            self.screen_moves += 1;
             self.cheat_sheet = false;
             self.tours_card = false;
             self.sign_in_help = None;
@@ -7642,10 +7751,24 @@ impl MezzotintApp {
         }
         let timer = cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             cx.background_executor().timer(TOAST_FOR).await;
-            let _ = this.update(cx, |app, cx| {
-                app.toast = None;
-                cx.notify();
-            });
+            let fades = this
+                .update(cx, |app, cx| {
+                    let fades = crate::warmth::transitions(cx);
+                    match &mut app.toast {
+                        Some(t) if fades => t.leaving = true,
+                        _ => app.toast = None,
+                    }
+                    cx.notify();
+                    fades
+                })
+                .unwrap_or(false);
+            if fades {
+                cx.background_executor().timer(crate::warmth::TOAST_OUT).await;
+                let _ = this.update(cx, |app, cx| {
+                    app.toast = None;
+                    cx.notify();
+                });
+            }
         });
         self.toast = Some(Toast {
             text: text.into(),
@@ -7655,6 +7778,7 @@ impl MezzotintApp {
             copy_anyway: None,
             folder_undo: false,
             reset: None,
+            leaving: false,
             _timer: timer,
         });
         cx.notify();
@@ -9015,7 +9139,7 @@ impl MezzotintApp {
             d.child(
                 div()
                     .id("downloads-badge")
-                    .child(Tag::secondary().small().rounded_full().child(busy.to_string()))
+                    .child(crate::warmth::count_tag(cx).child(busy.to_string()))
                     .test_support(),
             )
         })
@@ -9069,7 +9193,7 @@ impl MezzotintApp {
                             d.aria_label(format!("New pictures, {n}")).child(
                                 div()
                                     .id("new-pictures-badge")
-                                    .child(Tag::secondary().small().rounded_full().child(n.to_string()))
+                                    .child(crate::warmth::count_tag(cx).child(n.to_string()))
                                     .test_support(),
                             )
                         });
@@ -9158,7 +9282,7 @@ impl MezzotintApp {
                     .hover(move |s| s.bg(hover))
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(GoDownloads), cx))
                     .child(Icon::new(IconName::Download))
-                    .child(Tag::secondary().small().rounded_full().child(busy.to_string()))
+                    .child(crate::warmth::count_tag(cx).child(busy.to_string()))
                     .test_support(),
             );
         }
@@ -9172,6 +9296,8 @@ impl MezzotintApp {
             .id("sidebar")
             // found by the tests that check where it folds away (the viewer, the cover, a lock)
             .test_support()
+            // its counts tick as pictures arrive (`chrome::tabular`)
+            .font_features(chrome::tabular())
             .relative()
             .flex()
             .flex_col()
@@ -9180,26 +9306,34 @@ impl MezzotintApp {
             .p_2()
             .w(rems(width))
             .h_full()
-            .bg(bg)
+            .bg(crate::warmth::sidebar_fill(bg, crate::warmth::flat(cx)))
             .border_r_1()
             .border_color(edge)
             // the top row: Library's title and, at the edge it folds towards, the fold button, where a folded
             // sidebar's unfold button sits in the toolbar (the foot's icon row is full).
             // Its real state, so while Show me or a tour holds a folded sidebar out it reads on and a press unfolds
             // it for good; none in the viewer, whose sidebar is `B`'s and where the key does nothing
+            // unified (macOS), the row is the title bar's band: the traffic lights at its start, the fold button
+            // level with the toolbar's buttons, its empty space dragging the window; Library's title goes under it
+            .when(chrome::UNIFIED, gpui_kit::Styled::pt_0)
             .child(
                 div()
                     .flex()
                     .items_center()
+                    .when(chrome::UNIFIED, |r| r.h(look::current(cx).metrics().toolbar))
                     .child(
-                        div()
-                            .flex_1()
-                            .when(labels.is_some(), |d| d.child(chrome::sidebar_group("Library", cx))),
+                        chrome::drag_area(div().flex_1().h_full().flex().items_center())
+                            .when(!chrome::UNIFIED && labels.is_some(), |d| {
+                                d.child(chrome::sidebar_group("Library", cx))
+                            }),
                     )
                     .when(!self.viewer_shown(), |row| {
                         row.child(fold_button(self.prefs.sidebar.folded, true, &self.fold_focus))
                     }),
             )
+            .when(chrome::UNIFIED && labels.is_some(), |d| {
+                d.child(chrome::sidebar_group("Library", cx))
+            })
             .child(crate::showme::anchor(
                 "nav-galleries",
                 entry(
@@ -10557,7 +10691,7 @@ impl MezzotintApp {
         notices.extend(self.plugin_banner(cx));
         // the toast floats over the screen, bottom centre, so it never moves the layout (the tile under the pointer
         // stays put as it comes and goes: M31 decision 1, the owner's note)
-        let toast = self.toast_slot(cx).map(Self::toast_at_foot);
+        let toast = self.toast_slot(cx).map(|t| self.toast_at_foot(t, cx));
         let pill = crate::upscale_view::viewer_pill(self, cx);
         // files dragged from another program (M46 decision 5): ringed while over the main area, brought in on the
         // drop. The ring is its own layer over the column, so it moves nothing; the drop is the column's, under
@@ -10580,6 +10714,7 @@ impl MezzotintApp {
             .flex_col()
             .flex_1()
             .min_w_0()
+            .bg(cx.theme().background)
             .when(takes, |d| {
                 d.on_drop(cx.listener(|app, paths: &ExternalPaths, window, cx| app.dropped(paths, window, cx)))
             })
@@ -10590,9 +10725,10 @@ impl MezzotintApp {
             .children(ring)
     }
 
-    /// The toast floating at the foot of what it is drawn over, centred.
-    fn toast_at_foot(t: gpui_kit::AnyElement) -> gpui_kit::Div {
-        div()
+    /// The toast floating at the foot of what it is drawn over, centred; a new one rises into place and fades in
+    /// (`warmth::transitions`).
+    fn toast_at_foot(&self, t: gpui_kit::AnyElement, cx: &App) -> gpui_kit::AnyElement {
+        let at = div()
             .absolute()
             .bottom(rems(1.5))
             .left_0()
@@ -10600,7 +10736,33 @@ impl MezzotintApp {
             .flex()
             .justify_center()
             .px_4()
-            .child(t)
+            .child(t);
+        if !crate::warmth::transitions(cx) {
+            return at.into_any_element();
+        }
+        // keyed by the toast's text: a new message rises, the same one staying up holds still
+        let key = self.toast.as_ref().map_or(0, |t| {
+            use std::hash::{Hash as _, Hasher as _};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            t.text.hash(&mut h);
+            h.finish()
+        });
+        // its time up, it fades where it stands: shorter and quieter than its arrival
+        if self.toast.as_ref().is_some_and(|t| t.leaving) {
+            return at
+                .with_animation(
+                    ("toast-out", key),
+                    gpui_kit::Animation::new(crate::warmth::TOAST_OUT),
+                    |d, t| d.opacity(1. - t),
+                )
+                .into_any_element();
+        }
+        at.with_animation(
+            ("toast-in", key),
+            gpui_kit::Animation::new(crate::warmth::TOAST_IN).with_easing(gpui_kit::ease_out_quint()),
+            |d, t| d.bottom(rems(0.75 + 0.75 * t)).opacity(t),
+        )
+        .into_any_element()
     }
 
     /// Whether the viewer is what the screen shows now.
@@ -10780,6 +10942,19 @@ impl MezzotintApp {
             .flatten();
         cx.set_global(chrome::ToolbarLead(lead));
         cx.set_global(chrome::WelcomeUp(self.welcome_shown()));
+        cx.set_global(chrome::LightsInset(
+            chrome::UNIFIED && !self.sidebar_shown() && !window.is_fullscreen(),
+        ));
+        // the traffic lights stay centred on the toolbar as its height follows Compact or a zoom
+        // (the setter is macOS's alone)
+        #[cfg(target_os = "macos")]
+        {
+            let at = chrome::lights_at(look::current(cx).metrics().toolbar);
+            if self.lights_at != Some(at) {
+                self.lights_at = Some(at);
+                window.set_traffic_light_position(gpui_kit::point(at.0, at.1));
+            }
+        }
         // the Privacy popover lives in the sidebar: folded away, it closes with it
         if !self.sidebar_shown() {
             self.privacy_open = false;
@@ -10931,11 +11106,11 @@ impl MezzotintApp {
             thumbs.update(cx, |t, _| t.release(window));
         }
         let theme = cx.theme();
+        let background = theme.background;
         let root = div()
             .id("mezzotint")
             .size_full()
             .flex()
-            .bg(theme.background)
             .text_color(theme.foreground)
             .font_family(theme.font_family.clone())
             .children(watch);
@@ -11098,21 +11273,42 @@ impl MezzotintApp {
         if self.library.is_none() || (self.viewer.is_some() && window.is_fullscreen()) {
             // a full-screen viewer still shows an upscale's progress and the toast its result leaves
             let pill = crate::upscale_view::viewer_pill(self, cx);
-            let toast = self.toast_slot(cx).map(Self::toast_at_foot);
+            let toast = self.toast_slot(cx).map(|t| self.toast_at_foot(t, cx));
             return root
                 .relative()
+                .bg(background)
                 .child(body)
                 .children(pill)
                 .children(toast)
                 .children(sheet)
                 .into_any_element();
         }
+        // a move to another screen fades it in (`warmth::transitions`: not under reduce motion or in a test build)
+        let body = if crate::warmth::transitions(cx) {
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(body)
+                .with_animation(
+                    ("screen-in", self.screen_moves),
+                    gpui_kit::Animation::new(crate::warmth::SCREEN_IN).with_easing(gpui_kit::ease_out_quint()),
+                    |d, t| d.opacity(crate::warmth::screen_in(t)),
+                )
+                .into_any_element()
+        } else {
+            body
+        };
         let column = self.column(body, window, cx);
         // the viewer is immersive: the light sidebar folds away while it shows, unless the owner brought it back
         let tour = crate::tour_view::overlay(self, window, cx);
+        // frosted, the root lets the window's blur through under the sidebar; the column paints its own background
+        let frosted = crate::warmth::FROSTED && !crate::warmth::flat(cx);
         let sidebar = self.sidebar_shown().then(|| self.sidebar(window, cx));
-        root.children(sidebar)
+        root.when(!frosted, |r| r.bg(background))
+            .children(sidebar)
             .child(column)
+            .children(self.zoom_overlay(window))
             .children(sheet)
             // deferred over the Privacy popover (drawn deferred itself), whose Safe mode switch a ring or a tour step
             // may point at

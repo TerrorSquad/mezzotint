@@ -2,7 +2,7 @@
 
 Project skills that every Claude Code session and agent in this repository can load. The upstream ones were copied
 unchanged on 2026-12-09 (their first commit here); update them by copying again, never by editing them here.
-`mezzotint-qa` is this project's own and is edited here.
+`mezzotint-qa` and `mezzotint-polish` are this project's own and are edited here.
 
 | Skill | Source | Licence | Load it for |
 |---|---|---|---|
@@ -11,6 +11,7 @@ unchanged on 2026-12-09 (their first commit here); update them by copying again,
 | `gpui-test` | [zed-industries/zed](https://github.com/zed-industries/zed) `.agents/skills/gpui-test`, commit `e09d1f018f` | GPL-3.0 / Apache-2.0 (Zed's) | Writing or debugging `#[gpui_kit::test]` tests: seeds, iterations, parked tasks |
 | `mezzotint-qa` | this repository (M32); session method adapted from [petrkindlmann/qa-skills](https://github.com/petrkindlmann/qa-skills) `exploratory-testing` | GPL-3.0-or-later; the adapted method MIT (`LICENSE-exploratory-testing`) | Checking or reviewing screens, reading a failing QA tool (crawler, monkey, budgets, a11y, copy lint), the heuristic review before a merge, triaging findings |
 | `gpui-bench` | same repository, `.agents/skills/gpui-bench` | GPL-3.0 / Apache-2.0 (Zed's) | Benchmarks and frame-time work (`gpui::bench`, `BenchAppContext`; in our gpui-pre snapshot) |
+| `mezzotint-polish` | this repository; ideas from the web's design-engineering checklists (Jakub Krehel's "make interfaces feel better"), rewritten for GPUI | GPL-3.0-or-later | A polish pass, restyling a screen, adding motion, reviewing a screen for craft |
 
 Version caveats:
 

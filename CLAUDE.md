@@ -533,7 +533,8 @@ opens the old shape.
   button) until the repository is public; the release that flips it uploads the asset and adds the guide's line. Tests reach it only through `TEST_SOURCE` / `Source::for_tests` behind the dev-only `test-demo`
   feature (`demo_url_knob_test_only`).
 - Agent skills in `.claude/skills/` (see its README): `gpui-kit` for GPUI and gpui-kit code, `gpui-kit-design-guides`
-  for any screen or UI review, `gpui-test` for writing or debugging GPUI tests, `gpui-bench` for frame-time work. Load
+  for any screen or UI review, `gpui-test` for writing or debugging GPUI tests, `gpui-bench` for frame-time work,
+  `mezzotint-polish` for a polish pass or new motion. Load
   the matching one before such work, and name it in an agent's brief; CLAUDE.md wins where they differ.
 - GPUI tests: `#[gpui_kit::test] fn t(cx: &mut TestAppContext)`. Never `use gpui_kit::*` in a test module (its
   `test` macro shadows `#[test]` and recurses); import names explicitly. `render_frame` / `click` need

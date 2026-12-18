@@ -2087,8 +2087,8 @@ impl DownloadsView {
                 chrome::action_button(("job-watch", i), "downloads.watch")
                     .label(if watched { "Watching" } else { "Watch" })
                     .accessibility_label(if watched { "Watching" } else { "Watch" })
+                    // quiet, like Show log: the row's state action is the one outlined
                     .small()
-                    .outline()
                     .disabled(watched)
                     .on_click(cx.listener(move |v, _, _, cx| v.watch(url.clone(), cx)))
                     .into_any_element(),
@@ -2098,7 +2098,7 @@ impl DownloadsView {
         if !hidden {
             let (id, title) = (s.id.clone(), title_shown_as(s, looked, false));
             buttons.push(
-                chrome::row_action(("job-log", i), "Show log")
+                chrome::row_quiet(("job-log", i), "Show log")
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(ShowJobLog {
                             id: id.clone(),
@@ -2153,6 +2153,10 @@ impl DownloadsView {
                 div()
                     .debug_selector(move || format!("job-icon-{}-{i}", kind.name()))
                     .flex_none()
+                    // a fixed slot, so the spinner and each icon leave every title on one edge
+                    .w(rems(1.))
+                    .flex()
+                    .justify_center()
                     // level with the title line, not the middle of the row
                     .self_start()
                     .pt(px(3.))
@@ -2176,6 +2180,8 @@ impl DownloadsView {
                         div()
                             .debug_selector(move || format!("job-notes-{i}"))
                             .text_size(rems(0.875))
+                            // its counts tick as pictures arrive
+                            .font_features(chrome::tabular())
                             .truncate()
                             .text_color(theme.muted_foreground)
                             .child({

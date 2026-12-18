@@ -458,37 +458,35 @@ pub fn heading(
     cx: &App,
 ) -> Div {
     let label = format!("{} {title}", if collapsed { "Expand" } else { "Collapse" });
+    // a group label like the sidebar's others (`chrome::sidebar_group`), on the same leading edge: what it does sits
+    // at the trailing end, the add button then the fold
     div()
         .flex()
         .items_center()
-        .justify_between()
-        .pr_2()
-        .text_size(rems(0.8125))
-        .font_weight(FontWeight::SEMIBOLD)
+        .gap_0p5()
+        .pl_2()
+        .pr_1()
+        .text_size(rems(0.75))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(cx.theme().muted_foreground)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .child(
-                    crate::chrome::button(
-                        SharedString::from(format!("section-{id}-toggle")),
-                        crate::qa::Kind::Toggle,
-                    )
-                    .icon(if collapsed {
-                        IconName::ChevronRight
-                    } else {
-                        IconName::ChevronDown
-                    })
-                    .ghost()
-                    .xsmall()
-                    .tooltip(label.clone())
-                    .accessibility_label(label)
-                    .on_click(on_toggle),
-                )
-                .child(crate::chrome::text(title)),
-        )
+        .child(div().flex_1().min_w_0().truncate().child(crate::chrome::text(title)))
         .children(extra)
+        .child(
+            crate::chrome::button(
+                SharedString::from(format!("section-{id}-toggle")),
+                crate::qa::Kind::Toggle,
+            )
+            .icon(if collapsed {
+                IconName::ChevronRight
+            } else {
+                IconName::ChevronDown
+            })
+            .ghost()
+            .xsmall()
+            .tooltip(label.clone())
+            .accessibility_label(label)
+            .on_click(on_toggle),
+        )
 }
 
 /// The bar button for registry action `id` (`bar-<id>`): its icon, name and tooltip from the table, a click running
