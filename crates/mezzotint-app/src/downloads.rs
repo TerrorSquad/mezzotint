@@ -2282,7 +2282,9 @@ impl DownloadsView {
             let paste = crate::actions::find("downloads.paste").map_or("", |d| d.label);
             let paste = chrome::action_button("empty-paste", "downloads.paste")
                 .label(paste)
-                // outline: the box's Download is the screen's one default commit (review 2026-12-11, K7)
+                // outline: the box's Download is the screen's one default commit (review 2026-12-11, K7). An
+                // action button starts ghost, whose outline is transparent: the default variant draws it
+                .with_variant(gpui_kit::component::button::ButtonVariant::Default)
                 .outline()
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::FocusAddresses), cx));
             div()
