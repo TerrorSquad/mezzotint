@@ -1214,6 +1214,8 @@ fn needs_attention_groups_by_cause(cx: &mut TestAppContext) {
         assert!(texts.iter().any(|t| t == line), "{line}: {texts:?}");
     }
     assert!(!texts.iter().any(|t| t.contains("a.example")), "no site named");
+    // several kinds: one heading carries the warning, not a triangle per line
+    assert!(texts.iter().any(|t| t == "Needs attention"), "{texts:?}");
     for id in [
         "attention-show-sign-in",
         "attention-show-checks",
@@ -1240,6 +1242,16 @@ fn needs_attention_groups_by_cause(cx: &mut TestAppContext) {
         "nothing under the cover"
     );
     assert!(!shown(cx, "downloads-problems-badge"));
+}
+
+/// One kind of problem alone: its line carries the warning icon itself, no **Needs attention** heading over it.
+#[gpui_kit::test]
+fn needs_attention_one_line_has_no_heading(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    seed(&view, cx, problem_rows().into_iter().take(1).collect());
+    assert!(shown(cx, "needs-attention"));
+    assert!(!painted(cx).iter().any(|t| t == "Needs attention"), "no heading for one line");
 }
 
 /// The badge and the strip are worked out at most once a second; an owner's own action counts at once.

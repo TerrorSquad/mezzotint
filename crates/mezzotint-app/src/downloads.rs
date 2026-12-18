@@ -2389,7 +2389,22 @@ impl DownloadsView {
         }
         let theme = cx.theme();
         let (warning, muted, border) = (theme.warning, theme.muted, theme.border);
-        let rows = lines.into_iter().map(|(text, button)| {
+        // one warning icon for the strip: a single line carries it, several sit under a heading that does (six
+        // triangles in a column outweighed the screen's own task: review 2026-12-18 #4)
+        let several = lines.len() > 1;
+        let heading = several.then(|| {
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(Icon::new(IconName::TriangleAlert).text_color(warning))
+                .child(
+                    div()
+                        .font_weight(gpui_kit::FontWeight::MEDIUM)
+                        .child("Needs attention".test_text("Needs attention")),
+                )
+        });
+        let rows = lines.into_iter().map(move |(text, button)| {
             let button = button.map(|(id, label)| {
                 let b = chrome::row_action(id, label);
                 match id {
@@ -2414,7 +2429,14 @@ impl DownloadsView {
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(Icon::new(IconName::TriangleAlert).text_color(warning))
+                .map(|d| {
+                    if several {
+                        // under the heading's text, where its icon's width leaves it
+                        d.pl(rems(1.75))
+                    } else {
+                        d.child(Icon::new(IconName::TriangleAlert).text_color(warning))
+                    }
+                })
                 .child(div().flex_1().min_w_0().child(text.clone().test_text(text)))
                 .children(button)
         });
@@ -2431,6 +2453,7 @@ impl DownloadsView {
                 .bg(muted)
                 .border_b_1()
                 .border_color(border)
+                .children(heading)
                 .children(rows)
                 .into_any_element(),
         )
