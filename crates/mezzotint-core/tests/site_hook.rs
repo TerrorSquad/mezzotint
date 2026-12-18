@@ -624,7 +624,7 @@ fn plugin_test_writes_nothing() {
 #[test]
 fn cli_runs_no_plugin() {
     // the CLI never sets a hook: with none, a plugin's address falls through to the page reader
-    let cli = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/bin/mezzotint-cli.rs")).unwrap();
+    let cli = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli.rs")).unwrap();
     assert!(!cli.contains("set_site_hook"), "the CLI runs no plugin");
     let e = engine(false, &[], false);
     assert_eq!(e.dl().sites().plugins.len(), 0);

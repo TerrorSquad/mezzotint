@@ -38,18 +38,19 @@ export MEZZOTINT_BUILD_COMMIT
 # the `dist` profile, as dist's Linux build: fat LTO and stripped (131 MB unstripped `--release`, 75 MB so)
 for arch in aarch64; do
   target=$arch-apple-darwin
-  (cd "$work/src" && cargo build --profile dist --target "$target" -p mezzotint-app --features cli --bin mezzotint --bin mezzotint-cli)
+  (cd "$work/src" && cargo build --profile dist --target "$target" -p mezzotint-app --bin mezzotint)
 done
 
-# Mezzotint.app: the bundle `mezzotint --install-app` writes (by this Mac's own build), the
-# two binaries put in, then signed ad hoc again, the CLI first (nested code)
+# Mezzotint.app: the bundle `mezzotint --install-app` writes (by this Mac's own build), the program put in and
+# `mezzotint-cli` beside it as a symlink (the same program is the command line under that name: one copy of the
+# library, not two), then signed ad hoc again
 host=$(uname -m | sed 's/arm64/aarch64/')
 for arch in aarch64; do
   bins=$work/src/target/$arch-apple-darwin/dist
   "$work/src/target/$host-apple-darwin/dist/mezzotint" --install-app --to "$work/out/$arch"
   app=$work/out/$arch/Mezzotint.app
-  install -m 755 "$bins/mezzotint" "$bins/mezzotint-cli" "$app/Contents/MacOS/"
-  codesign --force --sign - "$app/Contents/MacOS/mezzotint-cli"
+  install -m 755 "$bins/mezzotint" "$app/Contents/MacOS/"
+  ln -sf mezzotint "$app/Contents/MacOS/mezzotint-cli"
   codesign --force --sign - "$app"
   codesign --verify --strict --deep "$app"
   lipo -archs "$app/Contents/MacOS/mezzotint" | grep -qx "${arch/aarch64/arm64}"

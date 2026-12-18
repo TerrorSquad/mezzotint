@@ -64,10 +64,12 @@ fetch() {
 pack() {
   local bins=$1 version out=target/appimage dir=target/appimage/AppDir b s
   version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-  for b in mezzotint mezzotint-cli; do [ -x "$bins/$b" ] || fail "no $bins/$b"; done
+  [ -x "$bins/mezzotint" ] || fail "no $bins/mezzotint"
   rm -rf "$dir"
   mkdir -p "$dir/usr/bin" "$dir/usr/share/applications" "$dir/usr/share/metainfo"
-  install -m755 "$bins/mezzotint" "$bins/mezzotint-cli" "$dir/usr/bin/"
+  install -m755 "$bins/mezzotint" "$dir/usr/bin/"
+  # the command line is the same program under another name (docs/cli.md): no second copy of the library
+  ln -s mezzotint "$dir/usr/bin/mezzotint-cli"
   ln -s usr/bin/mezzotint "$dir/AppRun"
   install -m644 "packaging/linux/$app_id.desktop" "$dir/usr/share/applications/"
   install -m644 "packaging/linux/$app_id.metainfo.xml" "$dir/usr/share/metainfo/"
@@ -131,7 +133,7 @@ in_2204() {
     "$name" bash -euc "mise trust -q; trap 'chown -R $(id -u):$(id -g) /src/target/linux-2204' EXIT; $1"
 }
 
-compile='cargo build -q --release -p mezzotint-app --features cli --bins'
+compile='cargo build -q --release -p mezzotint-app --bins'
 
 case ${1:-} in
   build)

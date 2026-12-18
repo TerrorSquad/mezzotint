@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=crates/mezzotint-app/assets/third-party.txt
-cargo about generate --manifest-path crates/mezzotint-app/Cargo.toml --features cli --locked \
+cargo about generate --manifest-path crates/mezzotint-app/Cargo.toml --locked \
   --fail about.hbs --output-file "$out.tmp"
 mv "$out.tmp" "$out"
 echo "wrote $out"

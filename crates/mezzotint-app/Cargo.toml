@@ -15,17 +15,8 @@ workspace = true
 name = "mezzotint"
 path = "src/main.rs"
 
-# The mezzotint-cli, built into this package too so a release (dist-workspace.toml) ships both binaries in one archive and
-# one Homebrew formula. Behind a feature so ordinary workspace builds don't make two `mezzotint-cli` binaries (cargo warns on
-# the output name collision); mezzotint-core stays its owner for development and tests.
-[[bin]]
-name = "mezzotint-cli"
-path = "../mezzotint-core/src/bin/mezzotint-cli.rs"
-required-features = ["cli"]
-
 [features]
 default = ["plugins"]
-cli = []
 # The plugin host (ADR 0023, M24): wasmtime with cranelift. On by default; off, the Plugins screen, menus and
 # actions are absent.
 plugins = ["dep:mezzotint-plugins"]

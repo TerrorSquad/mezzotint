@@ -3,8 +3,12 @@
 
 use std::path::Path;
 
+fn repo_path(path: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path)
+}
+
 fn repo_file(path: &str) -> String {
-    let full = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path);
+    let full = repo_path(path);
     std::fs::read_to_string(&full).unwrap_or_else(|e| panic!("{}: {e}", full.display()))
 }
 
@@ -22,7 +26,7 @@ fn release_yml_generated() {
 }
 
 /// The cask's address is the Apple-silicon zip (no Intel build since 0.5.0, ADR 0026) tools/macos-release.sh makes and uploads, and the binaries it links
-/// are the two the script puts in the bundle. dist's release.yml builds no macOS; Release extras' macos job runs the script.
+/// are the program the script puts in the bundle and its `mezzotint-cli` symlink. dist's release.yml builds no macOS; Release extras' macos job runs the script.
 #[test]
 fn cask_names_release_files() {
     let cask = repo_file("packaging/homebrew/mezzotint.rb.in");
@@ -45,8 +49,14 @@ fn cask_names_release_files() {
     }
     for bin in ["mezzotint", "mezzotint-cli"] {
         assert!(cask.contains(&format!(r##"binary "#{{appdir}}/Mezzotint.app/Contents/MacOS/{bin}""##)));
-        assert!(extras.contains(&format!("\"$bins/{bin}\"")));
     }
+    // one program in the bundle; `mezzotint-cli` is a symlink to it, the command line under that name
+    assert!(extras.contains("install -m 755 \"$bins/mezzotint\" \"$app/Contents/MacOS/\""));
+    assert!(extras.contains("ln -sf mezzotint \"$app/Contents/MacOS/mezzotint-cli\""));
+    assert!(
+        !extras.contains("\"$bins/mezzotint-cli\""),
+        "no second copy of the library"
+    );
     // Release extras writes the macOS row itself when the script ran first: the same zip name
     assert!(repo_file(".github/workflows/release-extras.yml").contains("Mezzotint-$VERSION-macos-aarch64.zip"));
     assert!(
@@ -81,4 +91,37 @@ fn release_extras_builds_macos() {
         at("gh release edit") < at("no TAP_DEPLOY_KEY secret"),
         "a missing token fails after the uploads"
     );
+}
+
+/// The release's command line is the window's program started as `mezzotint-cli` (a symlink in the bundle and the
+/// AppImage, a script in the archive): it answers as the CLI and opens no window.
+#[cfg(unix)]
+#[test]
+fn the_program_is_the_command_line_by_that_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let cli = dir.path().join("mezzotint-cli");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mezzotint"), &cli).unwrap();
+    let out = std::process::Command::new(&cli).arg("--help").output().unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.starts_with("usage: mezzotint-cli"), "{text}");
+    // under its own name it is still the window's program
+    let own = std::process::Command::new(env!("CARGO_BIN_EXE_mezzotint"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&own.stdout).starts_with("usage: mezzotint "));
+}
+
+/// The archive's `mezzotint-cli` script starts the program beside it under that name.
+#[cfg(unix)]
+#[test]
+fn archive_script_runs_the_program_as_the_command_line() {
+    let dir = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mezzotint"), dir.path().join("mezzotint")).unwrap();
+    let script = dir.path().join("mezzotint-cli");
+    std::fs::copy(repo_path("packaging/linux/mezzotint-cli"), &script).unwrap();
+    let out = std::process::Command::new(&script).arg("--help").output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.starts_with("usage: mezzotint-cli"), "{text}");
 }

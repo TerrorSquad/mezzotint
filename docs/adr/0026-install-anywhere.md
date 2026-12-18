@@ -4,6 +4,16 @@
 - Status: Proposed (Accepted when M26 merges); amended 2026-12-22 (below): no Flatpak (its code removed too), a
   Homebrew cask; amended 2026-12-09: no AUR package; amended 2026-12-12: the macOS app is built in CI
 
+## Amended 2026-12-18
+
+One program ships, not two. `mezzotint-cli` was a second binary holding a second copy of the whole library (34 MB
+of the Mac app's 109 MB); the window's program is now the command line when started under that name
+(`mezzotint_core::cli`, returning before anything of the window, its plugins or rules starts). The Mac bundle and the
+AppImage carry `mezzotint-cli` as a symlink to `mezzotint` (the bundle still signs and verifies with it), dist's
+archive a two-line script, `packaging/linux/mezzotint-cli`; the cask and the command's name are unchanged. The Mac
+build also moves to the `dist` profile (fat LTO, stripped) like dist's Linux build: the window's program went from
+131 MB to 75 MB. mezzotint-core keeps its own `mezzotint-cli` binary for development and the CLI's tests.
+
 ## Amended 2026-12-12
 
 - **The macOS app is built in CI.** The repository is public, so GitHub's standard macOS runners cost nothing, and

@@ -44,7 +44,7 @@ under that name too, beside `Mezzotint-<version>-x86_64.AppImage`), so running t
 place and the menu entry keeps working.
 
 Or the plain archive, `mezzotint-app-x86_64-unknown-linux-gnu.tar.xz`: `mezzotint` (the window) and `mezzotint-cli`
-(the command line), then `mezzotint --install-desktop` once.
+(the command line, a small script that starts the same program under that name), then `mezzotint --install-desktop` once.
 
 ## Checking a download
 

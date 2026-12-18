@@ -27,7 +27,22 @@ A picture file opens in the plain viewer.";
 
 const HUNG: &str = "Mezzotint is already running but didn't answer; close it and try again";
 
-fn main() {
+/// Started as `mezzotint-cli` (the release's symlink or script), this program is the command line and nothing else:
+/// one program in a release, not a second copy of the library beside it.
+fn main() -> std::process::ExitCode {
+    let name = std::env::args_os().next().map(PathBuf::from);
+    if name.as_deref().and_then(Path::file_stem).is_some_and(|n| n == CLI_NAME) {
+        let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+        return mezzotint_core::cli::main(&args);
+    }
+    window();
+    std::process::ExitCode::SUCCESS
+}
+
+/// The name a release gives the command line: a symlink to this program, or the archive's script.
+const CLI_NAME: &str = "mezzotint-cli";
+
+fn window() {
     #[cfg(feature = "profile")]
     {
         use tracing_subscriber::{layer::SubscriberExt as _, util::SubscriberInitExt as _};

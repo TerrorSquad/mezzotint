@@ -73,7 +73,11 @@ rm -rf "$work/squashfs-root"
 v=$("$app" --version) || fail "--version failed"
 [ "$v" = "mezzotint $(basename "$app" | sed 's/^Mezzotint-\(.*\)-x86_64.AppImage$/\1/')" ] || fail "--version said '$v'"
 "$app" --help | grep -q -- '--install-desktop' || fail "--help doesn't list --install-desktop"
-say "$v; --help ok"
+# the command line: the same program, run by its symlink's name
+(cd "$work" && "$app" --appimage-extract >/dev/null)
+"$work"/squashfs-root/usr/bin/mezzotint-cli --help | grep -q '^usage: mezzotint-cli' || fail "mezzotint-cli isn't the command line"
+rm -rf "$work/squashfs-root"
+say "$v; --help ok; mezzotint-cli ok"
 
 # 3. the window, on the fixture library
 "$app" >"$out/x-appimage-$distro.log" 2>&1 &

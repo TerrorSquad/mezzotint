@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The command line (docs/cli.md) in dist's archive: the window's own program, run under this name, is the command line
+# and nothing else. One program in the release, not a second copy of the library beside it.
+exec -a mezzotint-cli "$(dirname "$(readlink -f "$0")")/mezzotint" "$@"

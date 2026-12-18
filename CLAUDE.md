@@ -93,6 +93,9 @@ opens the old shape.
   set aside all of Starred < 2 s, More like this < 1.5 s (0.5 s with vectors; the first, hashing every picture,
   shows **Searching…**), Surprise me < 1 s. Nothing else may build meanwhile. `mise run size` (`tools/size.sh`): the dist build (fat LTO, one codegen unit, stripped;
   panics still unwind) at most 115 MB. Both run in CI on demand (`perf.yml`).
+- One program ships: started as `mezzotint-cli` (a symlink in the Mac bundle and the AppImage,
+  `packaging/linux/mezzotint-cli` in dist's archive), `mezzotint` is the command line (`mezzotint_core::cli`) and
+  opens nothing (it returns before the window, its plugin ports and rules: still no plugin runs from the CLI); core's own `mezzotint-cli` binary stays for development and its tests (`the_program_is_the_command_line_by_that_name`).
 - `mise run install-smoke` (`tools/smoke/install.sh`): `--install-desktop` in a temporary HOME and XDG folders under
   Xvfb, the installed program's window, a `mezzotint://` link through `xdg-open` and the desktop entry (one window, one
   ticked row, no request: `install_smoke_arrival_confirms`), Download, then `--uninstall-desktop`; `x-arrivals.png`,
@@ -881,7 +884,7 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   and then writes the release notes. Its `macos` job (`macos-15`, Apple silicon; ADR 0026 amended 2026-12-12) runs
   `tools/macos-release.sh <tag>`, which the owner can still run on a Mac as the fallback: it builds Apple silicon only (no Intel since 0.5.0)
   from the tag with the pinned Rust, packs the `Mezzotint.app` zip (the bundle from `--install-app
-  --to`, the CLI added, signed ad hoc), uploads it with its `.sha256` (the job attests it), adds the macOS row to the notes (either order:
+  --to`, `mezzotint-cli` a symlink to the program, signed ad hoc), uploads it with its `.sha256` (the job attests it), adds the macOS row to the notes (either order:
   Release extras writes that row itself when the zip is already there) and pushes the filled cask to the tap, with
   the `TAP_DEPLOY_KEY` secret (the tap's write deploy key, over SSH with GitHub's pinned host key) in CI (else it fails there, after the uploads) or the owner's own git access by hand
   (`cask_names_release_files`, `release_extras_builds_macos`). Release builds use

@@ -12,8 +12,8 @@ ci = "github"
 # custom jobs (`global-artifacts-jobs`, `publish-jobs`): dist 0.34.0 writes them as `uses: $/.github/workflows/...`,
 # which GitHub refuses, and release.yml is never edited by hand.
 targets = ["x86_64-unknown-linux-gnu"]
-# Only mezzotint-app is released (mezzotint-core is publish = false); its cli feature adds the `mezzotint-cli` binary.
-features = ["cli"]
+# Only mezzotint-app is released (mezzotint-core is publish = false). The command line is the window's program run
+# as `mezzotint-cli`: the archive's script of that name (packaging/linux/mezzotint-cli) starts it so.
 install-path = "CARGO_HOME"
 # ADR 0026 decision 4: a .sha256 per file and a combined sha256.sum, a CycloneDX SBOM, the dependency list embedded in
 # each binary, and GitHub's build attestations.
@@ -24,7 +24,7 @@ github-attestations = true
 # MEZZOTINT_BUILD_COMMIT for Settings › About (about::build)
 github-build-setup = "../build-setup.yml"
 # beside the README and LICENSE dist adds by itself: the MPL-2.0 notice for the public suffix list in the binary
-include = ["THIRD-PARTY-NOTICES.md"]
+include = ["THIRD-PARTY-NOTICES.md", "packaging/linux/mezzotint-cli"]
 # release-please makes the GitHub release and tag; dist only adds the archives to it.
 create-release = false
 # release-please dispatches release.yml on its tag (a tag pushed with GITHUB_TOKEN triggers nothing by itself).

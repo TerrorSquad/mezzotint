@@ -2,6 +2,7 @@
 
 pub mod backup;
 pub mod carried;
+pub mod cli;
 pub mod collage;
 pub mod collections;
 pub mod convert;

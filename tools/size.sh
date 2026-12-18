@@ -5,9 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 budget=$((115 * 1000 * 1000))
-cargo build -q -p mezzotint-app --profile dist --features cli
-for bin in mezzotint mezzotint-cli; do
-  echo "size: $bin $(($(stat -c %s "target/dist/$bin") / 1000 / 1000)) MB"
-done
+cargo build -q -p mezzotint-app --profile dist
+# one program: `mezzotint-cli` is this one run under that name
+echo "size: mezzotint $(($(stat -c %s target/dist/mezzotint) / 1000 / 1000)) MB"
 size=$(stat -c %s target/dist/mezzotint)
 [ "$size" -le "$budget" ] || { echo "size: mezzotint is $((size / 1000 / 1000)) MB, over the $((budget / 1000 / 1000)) MB budget" >&2; exit 1; }
