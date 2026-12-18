@@ -413,7 +413,11 @@ impl OpenLibrary {
                 if !names.insert(name.clone()) {
                     return Ok(Outcome::Duplicate);
                 }
-                let written = self.write_one(dir, &name, &p, progress);
+                let written = match self.write_one(dir, &name, &p) {
+                    Ok(true) => Ok(self.read_back(dir, &name, &p, progress)),
+                    Ok(false) => Ok(Outcome::Duplicate),
+                    Err(e) => Err(e),
+                };
                 if !matches!(written, Ok(Outcome::Saved(..))) {
                     names.remove(&name);
                 }
@@ -435,8 +439,8 @@ impl OpenLibrary {
         progress: &Progress,
     ) -> Vec<(&'f PathBuf, Result<Outcome, LibraryError>)> {
         // a batch at a time: each picture made ready on its own core (read, decode check, EXIF out, content
-        // id), its name reserved in order (the same picture twice is the same duplicate as one at a time), the
-        // reserved ones written and read back at once, the outcomes taken in order. A video or a plugin's file
+        // id), its name reserved in order (the same picture twice is the same duplicate as one at a time), then
+        // written and read back in order, the outcomes taken in order. A video or a plugin's file
         // is taken whole in its place. At most `batch` pictures in memory
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).max(2));
         let mut taken: Vec<(&PathBuf, Result<Outcome, LibraryError>)> = Vec::with_capacity(files.len());
@@ -454,10 +458,38 @@ impl OpenLibrary {
                     Ready::Picture(..) => Slot::Done(Ok(Outcome::Duplicate)),
                 });
             }
-            let written = crate::par_map(&slots, threads, |s| match s {
-                Slot::Write(name, p) => Some(self.write_one(dir, name, p, progress)),
-                Slot::Done(_) => None,
-            });
+            // written one after another, in their order: a picture's save time is what Newest first sorts by and what
+            // orders a gallery whose gallery.json lists no places, so it must follow the source's order
+            let mut written: Vec<Option<Result<bool, LibraryError>>> = Vec::with_capacity(slots.len());
+            for s in &slots {
+                let failed = written.iter().any(|w| matches!(w, Some(Err(_))));
+                written.push(match s {
+                    // nothing more written after a failure in the batch
+                    Slot::Write(..) if failed => Some(Ok(false)),
+                    Slot::Write(name, p) => Some(self.write_one(dir, name, p)),
+                    Slot::Done(_) => None,
+                });
+            }
+            // the read-backs (a read and a hash each, no save time) at once
+            let back = crate::par_map(
+                &slots.iter().zip(&written).collect::<Vec<_>>(),
+                threads,
+                |(s, w)| match (s, w) {
+                    (Slot::Write(name, p), Some(Ok(true))) => Some(self.read_back(dir, name, p, progress)),
+                    _ => None,
+                },
+            );
+            let written: Vec<Option<Result<Outcome, LibraryError>>> = written
+                .into_iter()
+                .zip(back)
+                .map(|(w, b)| {
+                    w.map(|w| match (w, b) {
+                        (Ok(true), Some(o)) => Ok(o),
+                        (Ok(_), _) => Ok(Outcome::Duplicate),
+                        (Err(e), _) => Err(e),
+                    })
+                })
+                .collect();
             let mut failed = false;
             for (((src, _, _), slot), w) in chunk.iter().zip(slots).zip(written) {
                 let outcome = match (slot, w) {
@@ -526,16 +558,18 @@ impl OpenLibrary {
         Ready::Picture(name, p)
     }
 
-    /// A ready picture written whole under `name` (reserved by the caller), then read back with its content id: a
-    /// duplicate when a file of that name is already there.
-    fn write_one(&self, dir: &Path, name: &str, p: &Prepared, progress: &Progress) -> Result<Outcome, LibraryError> {
+    /// A ready picture written whole under `name` (reserved by the caller): false when a file of that name is
+    /// already there (a duplicate).
+    fn write_one(&self, dir: &Path, name: &str, p: &Prepared) -> Result<bool, LibraryError> {
+        Ok(write_stored_new(&dir.join(name), &p.bytes, self.key())?)
+    }
+
+    /// A picture just written, read back: saved, `checked` when it read back with its content id.
+    fn read_back(&self, dir: &Path, name: &str, p: &Prepared, progress: &Progress) -> Outcome {
         let key = self.key();
-        if !write_stored_new(&dir.join(name), &p.bytes, key)? {
-            return Ok(Outcome::Duplicate);
-        }
         let checked = read_stored(&dir.join(name), key).is_ok_and(|back| name.starts_with(&content_id(&back, key)));
         let rec = record(name.to_string(), Some(p.bytes.len() as u64), p.width.zip(p.height));
-        Ok(Outcome::Saved(rec, checked && !flipped(progress)))
+        Outcome::Saved(rec, checked && !flipped(progress))
     }
 
     /// A file only a decoder plugin reads: taken only while an on decoder routes it (magic or extension, never a
