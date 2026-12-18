@@ -5,6 +5,16 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.14.0
+
+- On a Mac, download the disk image, open it and drag Mezzotint to Applications: no Terminal needed. Homebrew still
+  works as before.
+- Mezzotint on a Mac takes far less room: about 75 MB installed instead of about 190 MB. The command line,
+  `mezzotint-cli`, is now the same program under another name.
+- Gallery titles keep the bottom of their letters (the g in "gamma" no longer reads as an o).
+- **Start over** keeps its buttons in view however long its lists get, and **Paste addresses** on an empty Downloads
+  screen looks like the button it is.
+
 ## 0.13.0
 
 - On macOS the window has no separate title bar: its buttons sit at the top of a sidebar that lets your desktop show

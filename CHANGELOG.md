@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.0](https://github.com/TerrorSquad/mezzotint/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Features
+
+* **release:** a disk image for the Mac, the app beside Applications for one drag ([498bbc3](https://github.com/TerrorSquad/mezzotint/commit/498bbc30be9c011fda97ca8b1b1ea4f87e71ad73))
+* **release:** one program ships; mezzotint-cli is the same program by that name (34 MB less) ([b554380](https://github.com/TerrorSquad/mezzotint/commit/b5543801360c793a6fdb99f2e27b4c9c9c94e364))
+
+
+### Bug Fixes
+
+* **app:** a gallery card's row counts both its gaps, so the title keeps its descenders ([acfdea9](https://github.com/TerrorSquad/mezzotint/commit/acfdea9f960666823a1fac276f6a0d2b7f352c39))
+* **app:** Start over keeps its buttons in view, Show the files beside its total, key-check named for what it does ([04aea53](https://github.com/TerrorSquad/mezzotint/commit/04aea53a641d0b2670d7be87ebdcd50485387155))
+* **app:** the empty Downloads' Paste addresses draws its outline ([6d6b9ff](https://github.com/TerrorSquad/mezzotint/commit/6d6b9ff64691bb9ee421095d3f9264e3aaa1fe48))
+* **release:** build the Mac app with the dist profile, fat LTO and stripped (131 MB to 75 MB) ([a023424](https://github.com/TerrorSquad/mezzotint/commit/a023424310a6a4dc7377057882f0c80d4c34daba))
+
 ## [0.13.0](https://github.com/TerrorSquad/mezzotint/compare/v0.12.0...v0.13.0) (2026-12-18)
 
 
