@@ -1408,6 +1408,7 @@ impl GalleriesView {
                     .child(
                         div()
                             .id(("gallery-meta", i))
+                            .font_features(crate::chrome::tabular())
                             .min_w_0()
                             .truncate()
                             .text_size(rems(0.875))

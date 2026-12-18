@@ -331,6 +331,7 @@ impl HomeView {
         let focus = chrome::keyed_focus(id.clone(), window, cx);
         let theme = cx.theme();
         let (ring, hover_ring) = (theme.ring, look::hover_ring(cx));
+        let edge = crate::warmth::picture_edge(cx);
         div()
             .id(id)
             // observed before the focus binding, so tests can ask whether the card has the keyboard
@@ -367,7 +368,8 @@ impl HomeView {
                             .inset_0()
                             .rounded(px(8.))
                             .border_1()
-                            .border_color(gpui_kit::transparent_black())
+                            // at rest the cover's faint edge, as on Galleries (`warmth::picture_edge`)
+                            .border_color(edge)
                             .group_hover("home-card", move |s| s.border_color(hover_ring)),
                     ),
             )

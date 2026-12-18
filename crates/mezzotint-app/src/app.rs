@@ -284,6 +284,9 @@ pub struct Toast {
     /// A Settings page just reset (`settings_reset`): its Undo puts the page's values back (not an edit, so not on
     /// the undo stack).
     pub reset: Option<Box<crate::settings_reset::Replaced>>,
+    /// Its time is up and it fades out (`warmth::TOAST_OUT`), then goes. Only the timeout fades: the cover, a lock or
+    /// an Undo take it in the same frame.
+    leaving: bool,
     _timer: Task<()>,
 }
 
@@ -306,6 +309,9 @@ pub struct MezzotintApp {
     stepping: bool,
     /// Counts the moves between screens: the key of the new screen's fade in (`warmth::SCREEN_IN`).
     screen_moves: u64,
+    /// Where the traffic lights were last put (`chrome::lights_at`): moved only when the toolbar's height changes.
+    #[cfg(target_os = "macos")]
+    lights_at: Option<(gpui_kit::Pixels, gpui_kit::Pixels)>,
     /// The viewer opening out of the tile clicked: its picture growing from the tile to the stage
     /// (`warmth::ZOOM_IN`), gone once it lands.
     zoom_in: Option<OpeningZoom>,
@@ -1439,6 +1445,8 @@ impl MezzotintApp {
             trail_fwd: Vec::new(),
             stepping: false,
             screen_moves: 0,
+            #[cfg(target_os = "macos")]
+            lights_at: None,
             zoom_in: None,
             from_root: None,
             open_encrypt: Cell::new(false),
@@ -7743,10 +7751,24 @@ impl MezzotintApp {
         }
         let timer = cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             cx.background_executor().timer(TOAST_FOR).await;
-            let _ = this.update(cx, |app, cx| {
-                app.toast = None;
-                cx.notify();
-            });
+            let fades = this
+                .update(cx, |app, cx| {
+                    let fades = crate::warmth::transitions(cx);
+                    match &mut app.toast {
+                        Some(t) if fades => t.leaving = true,
+                        _ => app.toast = None,
+                    }
+                    cx.notify();
+                    fades
+                })
+                .unwrap_or(false);
+            if fades {
+                cx.background_executor().timer(crate::warmth::TOAST_OUT).await;
+                let _ = this.update(cx, |app, cx| {
+                    app.toast = None;
+                    cx.notify();
+                });
+            }
         });
         self.toast = Some(Toast {
             text: text.into(),
@@ -7756,6 +7778,7 @@ impl MezzotintApp {
             copy_anyway: None,
             folder_undo: false,
             reset: None,
+            leaving: false,
             _timer: timer,
         });
         cx.notify();
@@ -9116,7 +9139,7 @@ impl MezzotintApp {
             d.child(
                 div()
                     .id("downloads-badge")
-                    .child(Tag::secondary().small().rounded_full().child(busy.to_string()))
+                    .child(crate::warmth::count_tag(cx).child(busy.to_string()))
                     .test_support(),
             )
         })
@@ -9170,7 +9193,7 @@ impl MezzotintApp {
                             d.aria_label(format!("New pictures, {n}")).child(
                                 div()
                                     .id("new-pictures-badge")
-                                    .child(Tag::secondary().small().rounded_full().child(n.to_string()))
+                                    .child(crate::warmth::count_tag(cx).child(n.to_string()))
                                     .test_support(),
                             )
                         });
@@ -9259,7 +9282,7 @@ impl MezzotintApp {
                     .hover(move |s| s.bg(hover))
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(GoDownloads), cx))
                     .child(Icon::new(IconName::Download))
-                    .child(Tag::secondary().small().rounded_full().child(busy.to_string()))
+                    .child(crate::warmth::count_tag(cx).child(busy.to_string()))
                     .test_support(),
             );
         }
@@ -9273,6 +9296,8 @@ impl MezzotintApp {
             .id("sidebar")
             // found by the tests that check where it folds away (the viewer, the cover, a lock)
             .test_support()
+            // its counts tick as pictures arrive (`chrome::tabular`)
+            .font_features(chrome::tabular())
             .relative()
             .flex()
             .flex_col()
@@ -10722,6 +10747,16 @@ impl MezzotintApp {
             t.text.hash(&mut h);
             h.finish()
         });
+        // its time up, it fades where it stands: shorter and quieter than its arrival
+        if self.toast.as_ref().is_some_and(|t| t.leaving) {
+            return at
+                .with_animation(
+                    ("toast-out", key),
+                    gpui_kit::Animation::new(crate::warmth::TOAST_OUT),
+                    |d, t| d.opacity(1. - t),
+                )
+                .into_any_element();
+        }
         at.with_animation(
             ("toast-in", key),
             gpui_kit::Animation::new(crate::warmth::TOAST_IN).with_easing(gpui_kit::ease_out_quint()),
@@ -10910,6 +10945,16 @@ impl MezzotintApp {
         cx.set_global(chrome::LightsInset(
             chrome::UNIFIED && !self.sidebar_shown() && !window.is_fullscreen(),
         ));
+        // the traffic lights stay centred on the toolbar as its height follows Compact or a zoom
+        // (the setter is macOS's alone)
+        #[cfg(target_os = "macos")]
+        {
+            let at = chrome::lights_at(look::current(cx).metrics().toolbar);
+            if self.lights_at != Some(at) {
+                self.lights_at = Some(at);
+                window.set_traffic_light_position(gpui_kit::point(at.0, at.1));
+            }
+        }
         // the Privacy popover lives in the sidebar: folded away, it closes with it
         if !self.sidebar_shown() {
             self.privacy_open = false;

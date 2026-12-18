@@ -17,8 +17,8 @@ The viewer stays dark whatever the theme.
 On macOS the window has no separate title bar: its buttons sit at the top of the sidebar, and you move the window by
 dragging an empty part of the toolbar (a double click zooms it, as your system settings say).
 
-A new screen fades in and a message rises into place at the foot of the window. Nothing moves while your system
-asks for reduced motion.
+A new screen fades in, and a message rises into place at the foot of the window and fades away when its time is
+up. Nothing moves while your system asks for reduced motion.
 
 **Reset to defaults**, at the foot of Appearance, Browsing, Viewer & Slideshow, Privacy, Downloads, Search by look,
 Desktop and Customise, puts that page back as a new library has it; its toast's **Undo** (or Ctrl+Z while it shows)

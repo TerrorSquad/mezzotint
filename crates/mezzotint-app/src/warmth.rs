@@ -144,6 +144,28 @@ pub fn list_radius(flat: bool, inset: bool, theme: &Theme) -> Pixels {
     }
 }
 
+/// The foreground's share in a count's soft fill (the sidebar's New pictures and Downloads counts).
+pub const COUNT_FILL: f32 = 0.08;
+
+/// A count beside a navigation row: a soft pill of the sidebar's own colour, darkened, with its text at full
+/// strength, so it reads as a label and not as a button; flat, the bordered secondary tag.
+#[must_use]
+pub fn count_tag(cx: &App) -> gpui_kit::component::tag::Tag {
+    use gpui_kit::component::Sizable as _;
+    use gpui_kit::component::tag::Tag;
+    let tag = if flat(cx) {
+        Tag::secondary()
+    } else {
+        let theme = cx.theme();
+        Tag::custom(
+            tint(theme.sidebar, theme.sidebar_foreground, COUNT_FILL),
+            theme.sidebar_foreground,
+            gpui_kit::transparent_black(),
+        )
+    };
+    tag.small().rounded_full()
+}
+
 /// The foreground's share in the faint edge round a picture at rest, so a print with a pale margin keeps its shape
 /// on a pale page (and a dark one on a dark page).
 pub const EDGE: f32 = 0.1;
@@ -178,6 +200,8 @@ pub const SCREEN_IN: std::time::Duration = std::time::Duration::from_millis(160)
 pub const SCREEN_FROM: f32 = 0.35;
 /// A toast rising into place.
 pub const TOAST_IN: std::time::Duration = std::time::Duration::from_millis(260);
+/// A toast fading out when its time is up: shorter than its arrival, so leaving never draws the eye.
+pub const TOAST_OUT: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// The viewer opening out of the tile clicked.
 pub const ZOOM_IN: std::time::Duration = std::time::Duration::from_millis(280);

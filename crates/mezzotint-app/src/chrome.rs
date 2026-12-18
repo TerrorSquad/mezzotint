@@ -14,16 +14,31 @@ use gpui_kit::{
     Window, div, px, rems,
 };
 
+/// Tabular figures: counts that change in place (a badge, a toolbar's count, a card's meta) keep their width, so the
+/// row beside them never shifts as they tick.
+pub fn tabular() -> gpui_kit::FontFeatures {
+    static TNUM: std::sync::LazyLock<gpui_kit::FontFeatures> =
+        std::sync::LazyLock::new(|| gpui_kit::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])));
+    TNUM.clone()
+}
+
 /// The nav row's corner radius, from the radius table (controls).
 pub const NAV_RADIUS: Pixels = px(6.);
 
 /// On macOS the title bar is the window's own top band, as Finder and Photos have it: the traffic lights sit in the
 /// sidebar's top (or at a bar's leading edge when no sidebar shows) and a bar's empty space drags the window.
 pub const UNIFIED: bool = cfg!(target_os = "macos");
-/// Where the traffic lights sit: centred on the comfortable toolbar's 48 px.
-// ponytail: fixed at window creation, so Compact or a zoom leaves them a few pixels off the bar's centre; follow the
-// toolbar's height (the platform window's setter) if that shows
+/// Where the traffic lights sit when the window opens: centred on the comfortable toolbar's 48 px. The root moves
+/// them to `lights_at` when the toolbar's height changes (Compact, a zoom).
 pub const LIGHTS_AT: (Pixels, Pixels) = (px(18.), px(17.));
+/// The traffic lights' own height, for centring them on a bar.
+const LIGHTS_HIGH: f32 = 14.;
+
+/// Where the traffic lights sit to be centred on a toolbar `toolbar` high.
+#[must_use]
+pub fn lights_at(toolbar: Pixels) -> (Pixels, Pixels) {
+    (LIGHTS_AT.0, px(((f32::from(toolbar) - LIGHTS_HIGH) / 2.).round()))
+}
 /// The room the traffic lights take at a bar's leading edge.
 pub const LIGHTS_ROOM: Pixels = px(80.);
 
@@ -138,6 +153,7 @@ pub fn toolbar(
             .overflow_hidden()
             .text_size(rems(0.875))
             .text_color(theme.muted_foreground)
+            .font_features(tabular())
             .child(div().h_full())
             .child(text);
         count.style().flex_shrink = Some(1000.);
@@ -290,6 +306,13 @@ pub fn switch(id: impl Into<ElementId>) -> gpui_kit::component::switch::Switch {
 #[must_use]
 pub fn row_action(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
     button(id, crate::qa::Kind::Button).label(label).small().outline()
+}
+
+/// A row's standing action, one every row has (Show log): quiet beside the row's `row_action`, so each row has one
+/// focal button.
+#[must_use]
+pub fn row_quiet(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
+    button(id, crate::qa::Kind::Button).label(label).small().ghost()
 }
 
 /// A select named `id` (its element id and the registry's), in place of gpui-kit's per-entity one, and `label` for a
@@ -530,7 +553,13 @@ fn empty(icon: impl Into<Icon>, title: &str, body: &str, actions: impl IntoItera
         .border_0()
         .header(
             EmptyHeader::new()
-                .media(EmptyMedia::new().child(icon.into().size(rems(2.))))
+                // framed, so the icon reads as the state's picture rather than a stray glyph above the text
+                .media(
+                    EmptyMedia::new()
+                        .with_variant(gpui_kit::component::empty::EmptyMediaVariant::Icon)
+                        .size_12()
+                        .child(icon.into().size(rems(1.5))),
+                )
                 // recorded for the tests that read what an empty state says (nothing in the app's own build)
                 .title(EmptyTitle::new().text_size(rems(1.125)).child(plain(title)))
                 .description(EmptyDescription::new().child(plain(body))),
@@ -844,6 +873,15 @@ mod tests {
     }
 
     /// The toolbar takes the density's height, so every screen's top row lines up; the startup card sits centred.
+    /// The traffic lights' resting place at the comfortable bar is the one the window opens with, and they stay
+    /// centred on a shorter or taller bar.
+    #[test]
+    fn lights_centre_on_the_bar() {
+        assert_eq!(super::lights_at(gpui_kit::px(48.)), super::LIGHTS_AT);
+        assert_eq!(super::lights_at(gpui_kit::px(40.)).1, gpui_kit::px(13.));
+        assert_eq!(super::lights_at(gpui_kit::px(72.)).1, gpui_kit::px(29.));
+    }
+
     #[gpui_kit::test]
     fn toolbar_follows_density(cx: &mut TestAppContext) {
         cx.update(gpui_kit::init);

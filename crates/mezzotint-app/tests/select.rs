@@ -589,3 +589,26 @@ fn star_click_undoes(cx: &mut TestAppContext) {
     assert_eq!(stars(&data, "alpha"), Vec::<String>::new());
     assert!(grid.read_with(cx, |g, _| !g.items[1].1.starred), "the tile follows");
 }
+
+/// With motion allowed, a toast whose time is up fades out (`warmth::TOAST_OUT`) before it goes; in a still build it
+/// goes at once (above).
+#[gpui_kit::test]
+fn toast_fades_when_its_time_is_up(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = common::library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = open(cx, &data, d.path());
+    cx.update(|_, cx| {
+        cx.set_global(mezzotint_app::thumbs::QaKnobs {
+            moving: true,
+            ..mezzotint_app::thumbs::QaKnobs::default()
+        });
+    });
+    view.update(cx, |app, cx| app.show_toast("Said".into(), false, cx));
+    cx.executor().advance_clock(mezzotint_app::app::TOAST_FOR);
+    frames(cx);
+    assert_eq!(toast(&view, cx).as_deref(), Some("Said"), "still there, fading");
+    cx.executor()
+        .advance_clock(mezzotint_app::warmth::TOAST_OUT + std::time::Duration::from_millis(10));
+    frames(cx);
+    assert!(toast(&view, cx).is_none(), "gone once faded");
+}

@@ -981,6 +981,36 @@ fn builtin_contrast() {
     }
 }
 
+/// A sidebar count's text holds AA on its soft fill (`warmth::count_tag`) in Mezzotint's two themes and every
+/// built-in.
+#[test]
+fn count_contrast() {
+    use mezzotint_app::warmth::{COUNT_FILL, tint};
+    let ours: serde_json::Value = serde_json::from_str(OURS).unwrap();
+    let mut all: Vec<(String, serde_json::Value)> = ours["themes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| (t["name"].as_str().unwrap().to_string(), t["colors"].clone()))
+        .collect();
+    for t in themes::BUILTIN.iter() {
+        for c in [&t.light, &t.dark].into_iter().flatten() {
+            all.push((c.name.to_string(), serde_json::to_value(&c.colors).unwrap()));
+        }
+    }
+    let bad: Vec<String> = all
+        .iter()
+        .filter_map(|(name, colours)| {
+            let get = |k: &str| -> Hsla { rgb(look::contrast::hex(colours[k].as_str().unwrap()).unwrap()).into() };
+            let text = get("sidebar.foreground");
+            let fill = tint(get("sidebar.background"), text, COUNT_FILL);
+            let r = look::contrast(text.to_rgb(), fill.to_rgb());
+            (r < TEXT_CONTRAST).then(|| format!("{name}: {r:.2}"))
+        })
+        .collect();
+    assert!(bad.is_empty(), "a count under AA on its fill:\n{}", bad.join("\n"));
+}
+
 /// The warmer look's rows (`warmth::glow`): the selected row's label and its muted count hold AA on the glow's
 /// strongest end, and a hovered row's on its tint, over the sidebar and Settings' page alike, with every preset accent
 /// in Mezzotint's two themes and every built-in, and a dialog's title on its band. Where the full glow would cost that, it is laid on thinner, but in
