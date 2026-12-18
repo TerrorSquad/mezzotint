@@ -295,18 +295,29 @@ impl OpenLibrary {
                 problem: Problem::Unknown,
             })
             .collect();
-        for it in &items {
+        // every file read, opened and hashed on every core but one (the window's): the work is the decryption and the
+        // hashing, which a disk feeds faster than one core does them. Reported in the files' own order
+        let key = self.key();
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).max(2));
+        let found = crate::par_map(&items, threads, |it| {
             if progress.stopped() {
-                return Ok(None);
+                return None;
             }
-            if let Some(problem) = check(it, self.key()) {
+            let problem = check(it, key);
+            progress.step();
+            Some(problem)
+        });
+        if progress.stopped() {
+            return Ok(None);
+        }
+        for (it, problem) in items.iter().zip(found) {
+            if let Some(Some(problem)) = problem {
                 damaged.push(Damaged {
                     gallery: it.gallery.clone(),
                     file: it.file.clone(),
                     problem,
                 });
             }
-            progress.step();
         }
         Ok(Some(damaged))
     }

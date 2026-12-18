@@ -85,12 +85,12 @@ pub fn near_index(lib: &OpenLibrary, threshold: u32, stop: &Stop) -> Result<Opti
         .filter_map(|((gallery, file, width, height), stat)| {
             let (mtime, size) = stat?;
             Some(Item {
-                mtime,
-                size,
                 gallery,
                 file,
                 width,
                 height,
+                mtime,
+                size,
             })
         })
         .collect();
