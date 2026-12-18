@@ -330,6 +330,61 @@ fn encrypt_plain_library() {
 }
 
 #[test]
+fn conversion_keeps_save_times() {
+    // a picture's save time is what Newest first sorts by: the converted copies keep the originals'
+    let (_d, data, _) = library("plain");
+    let times = |key: Option<&str>| -> Vec<std::time::SystemTime> {
+        let lib = opens(&data, key.map(k)).unwrap();
+        lib.sync().unwrap();
+        let mut t: Vec<_> = lib
+            .galleries()
+            .unwrap()
+            .iter()
+            .flat_map(|g| lib.pictures(&g.name).unwrap())
+            .map(|p| {
+                let dir = data.join("images");
+                std::fs::read_dir(&dir)
+                    .unwrap()
+                    .flatten()
+                    .map(|e| e.path().join(&p.file))
+                    .find(|f| f.exists())
+                    .and_then(|f| std::fs::metadata(f).ok())
+                    .and_then(|m| m.modified().ok())
+                    .unwrap()
+            })
+            .collect();
+        t.sort();
+        t
+    };
+    // older and distinct times, so a copy stamped now would show
+    let images = data.join("images");
+    let mut n = 0u64;
+    for g in std::fs::read_dir(&images)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+    {
+        for f in std::fs::read_dir(g.path()).unwrap().flatten() {
+            if is_picture(&f.file_name().to_string_lossy()) {
+                n += 1;
+                let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000 + n * 60);
+                std::fs::File::options()
+                    .write(true)
+                    .open(f.path())
+                    .unwrap()
+                    .set_modified(t)
+                    .unwrap();
+            }
+        }
+    }
+    assert!(n > 1);
+    let before = times(None);
+    let new = k(K2);
+    run(&data, Kind::Encrypt, None, &new);
+    assert_eq!(times(Some(K2)), before);
+}
+
+#[test]
 fn rotate_keyed_library() {
     let (_d, data, old) = library("keyed");
     let before = meaning(&data, old.as_ref());

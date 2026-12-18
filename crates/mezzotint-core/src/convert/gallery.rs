@@ -294,33 +294,50 @@ fn build_gallery(
 ) -> Result<Option<BTreeMap<String, String>>, ConvertError> {
     std::fs::create_dir(build)?;
     let mut names = BTreeMap::new();
-    // pictures first: the JSON files are written with their new names
-    for (name, path, dir) in entries(src)? {
-        let Some(base) = picture_base(&name).filter(|_| !dir) else {
-            continue;
-        };
-        let (tmp, id) = match copy_stream(c, &path, build, true) {
-            Err(e) if unreadable(&e) => {
-                // unreadable before too: kept as it is, under its old name, for the owner to look at
-                carry_raw(&path, &build.join(&name))?;
-                c.progress.carried(format!("{to}/{name}"));
-                if c.progress.step() {
-                    return Ok(None);
+    // pictures first: the JSON files are written with their new names. A batch is read, sealed and read back on
+    // every core but one; each is then placed and counted in order, so a stop lands on the same step as before (a
+    // stopped build is removed whole when the conversion resumes)
+    let pictures: Vec<_> = entries(src)?
+        .into_iter()
+        .filter(|(name, _, dir)| !dir && picture_base(name).is_some())
+        .collect();
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).max(2));
+    let mut halted = false;
+    for chunk in pictures.chunks(threads * 2) {
+        let copied = crate::par_map(chunk, threads, |(_, path, _)| copy_stream(c, path, build, true));
+        let mut copied = copied.into_iter();
+        for (name, path, _) in chunk {
+            let base = picture_base(name).expect("filtered");
+            let copy = copied.next().expect("one per picture");
+            // after a stop the rest of the batch is only cleaned up
+            if halted {
+                if let Ok((tmp, _)) = copy {
+                    let _ = std::fs::remove_file(tmp);
                 }
                 continue;
             }
-            r => r?,
-        };
-        let new_base = format!("{}{}", id.expect("hashed"), &base[12..]);
-        let new_name = if base == name {
-            new_base.clone()
-        } else {
-            format!("{new_base}.deleted")
-        };
-        place(&tmp, &build.join(&new_name))?;
-        names.insert(base.to_string(), new_base.clone());
-        names.insert(name.clone(), new_name);
-        if c.progress.step() {
+            let (tmp, id) = match copy {
+                Err(e) if unreadable(&e) => {
+                    // unreadable before too: kept as it is, under its old name, for the owner to look at
+                    carry_raw(path, &build.join(name))?;
+                    c.progress.carried(format!("{to}/{name}"));
+                    halted = c.progress.step();
+                    continue;
+                }
+                r => r?,
+            };
+            let new_base = format!("{}{}", id.expect("hashed"), &base[12..]);
+            let new_name = if base == name {
+                new_base.clone()
+            } else {
+                format!("{new_base}.deleted")
+            };
+            place(&tmp, &build.join(&new_name))?;
+            names.insert(base.to_string(), new_base.clone());
+            names.insert(name.clone(), new_name);
+            halted = c.progress.step();
+        }
+        if halted {
             return Ok(None);
         }
     }
@@ -448,6 +465,10 @@ fn copy_stream(c: &Ctx<'_>, src: &Path, dir: &Path, hash: bool) -> Result<(PathB
             .finish()?
             .into_inner()
             .map_err(std::io::IntoInnerError::into_error)?;
+        // the original's save time kept: Newest first, and the order of a gallery that lists no places, follow it
+        if let Ok(t) = std::fs::metadata(src).and_then(|m| m.modified()) {
+            file.set_modified(t)?;
+        }
         file.sync_all()?;
         let mut back = Sha256::new();
         each_plain(&tmp, Some(c.new), |b| {
