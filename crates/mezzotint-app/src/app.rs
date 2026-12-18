@@ -5218,8 +5218,8 @@ impl MezzotintApp {
     /// buttons at the end in the desktop's order. gpui-kit's `TitleBar` drags, zooms on a double click and opens the
     /// window menu on a right click. Under the cover only the name and the window's buttons.
     fn title_bar_row(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let menu = (!self.hidden)
-            .then(|| menu_button(cx.weak_entity(), self.app_menu.is_some(), &self.menu_focus, None));
+        let menu =
+            (!self.hidden).then(|| menu_button(cx.weak_entity(), self.app_menu.is_some(), &self.menu_focus, None));
         let muted = cx.theme().muted_foreground;
         gpui_kit::component::TitleBar::new().child(
             div()
@@ -5289,7 +5289,8 @@ impl MezzotintApp {
     fn toolbar_lead(&self, cx: &mut Context<Self>) -> Option<std::rc::Rc<dyn Fn() -> Vec<gpui_kit::AnyElement>>> {
         let app = cx.weak_entity();
         let folded = !self.sidebar_shown();
-        let menu = (folded && crate::app_menu::shown(cx) && !self.title_bar).then(|| (self.app_menu.is_some(), self.menu_focus.clone()));
+        let menu = (folded && crate::app_menu::shown(cx) && !self.title_bar)
+            .then(|| (self.app_menu.is_some(), self.menu_focus.clone()));
         let fold = self.fold_focus.clone();
         let back = self.back_label(cx);
         if !folded && back.is_none() {
@@ -10063,7 +10064,9 @@ impl MezzotintApp {
             .flex()
             .items_center()
             .justify_between()
-            .when(crate::app_menu::shown(cx) && !self.title_bar, |row| row.child(self.app_menu_button(cx)))
+            .when(crate::app_menu::shown(cx) && !self.title_bar, |row| {
+                row.child(self.app_menu_button(cx))
+            })
             .child(crate::showme::anchor(
                 "privacy",
                 chrome::foot_icon(

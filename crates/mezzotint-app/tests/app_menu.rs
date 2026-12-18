@@ -294,7 +294,10 @@ fn menu_button_in_the_title_bar(cx: &mut TestAppContext) {
     keys(cx, "escape");
     view.update(cx, MezzotintApp::cover);
     frames(cx);
-    assert!(cx.update(|window, _| window.try_find(app_menu::BUTTON).is_none()), "none under the cover");
+    assert!(
+        cx.update(|window, _| window.try_find(app_menu::BUTTON).is_none()),
+        "none under the cover"
+    );
 }
 
 /// Esc closes the menu opened from its button and gives the keyboard back to the button.
