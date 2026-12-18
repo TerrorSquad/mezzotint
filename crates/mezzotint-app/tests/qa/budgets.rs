@@ -295,7 +295,9 @@ fn walk(cx: &mut TestAppContext, task: &str) -> Result<(usize, usize), String> {
             }
             Step::Wait(id) => {
                 let mut seen = find(cx, id).is_some();
-                for _ in 0..50 {
+                // up to 5 s of real time: a download from the fake site lands on its own clock, slower while the
+                // whole suite runs beside it
+                for _ in 0..250 {
                     if seen {
                         break;
                     }
