@@ -13,6 +13,8 @@ data=${1:-${MEZZOTINT_BENCH_DATA:-$HOME/.cache/mezzotint-bench/data}}
 if [ ! -d "$data/images" ]; then
   cargo run -q --release -p mezzotint-core --example bench_library -- "$data"
 fi
+# the tests run in their crate's folder: a relative path would name nothing there
+data=$(cd "$data" && pwd)
 cargo nextest run -p mezzotint-app --test bench --release --no-run
 # bench_looks_rss needs the CLIP model (MEZZOTINT_BENCH_MODEL) and runs only when it is set
 filter='all()'

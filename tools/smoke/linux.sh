@@ -18,6 +18,11 @@ fi
 if [ "${1:-}" = shots ]; then
   run='mise trust -q && mise exec -- tools/shots.sh'
 fi
+# `tools/smoke/linux.sh bench` runs the budgets (tools/bench.sh, `mise run bench`) there: on a Mac the windowed
+# benches can't start off the main thread. The library is made once in target/bench-library/ (gitignored).
+if [ "${1:-}" = bench ]; then
+  run='mise trust -q && mise exec -- tools/bench.sh target/bench-library'
+fi
 if [ "${1:-}" = walk ]; then
   shift
   run="mise trust -q && mise exec -- tools/qa/walk.sh $*"
