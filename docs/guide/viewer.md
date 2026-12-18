@@ -4,7 +4,8 @@ and details controls at the top and a filmstrip of thumbnails below. -->
 # The viewer
 
 Click a picture in a gallery to open it. The viewer is always dark, whatever the theme, and the sidebar folds away
-while it shows (B brings it back).
+while it shows (B brings it back). The picture grows out of its tile as it opens, unless your system asks for reduced
+motion.
 
 - Left and Right show the previous and next picture, Home and End the first and last; Shift with an arrow goes to
   the previous or next gallery. Pointing at a side shows an arrow for the same step.

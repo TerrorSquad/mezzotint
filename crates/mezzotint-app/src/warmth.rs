@@ -144,12 +144,99 @@ pub fn list_radius(flat: bool, inset: bool, theme: &Theme) -> Pixels {
     }
 }
 
+/// On macOS the window asks the system to blur what is behind it, and the sidebar lets that show through (a
+/// Finder-like frosted sidebar). Elsewhere a blur is the compositor's to give (KDE on Wayland only), so the sidebar
+/// stays solid there.
+pub const FROSTED: bool = cfg!(target_os = "macos");
+/// The frosted sidebar's own fill: enough of the theme's sidebar colour that its text keeps its contrast over
+/// whatever the blur brings through.
+pub const FROST: f32 = 0.82;
+
+/// The sidebar's fill: frosted on macOS with the warm look, the theme's solid colour otherwise.
+#[must_use]
+pub fn sidebar_fill(base: Hsla, flat: bool) -> Hsla {
+    if FROSTED && !flat { base.opacity(FROST) } else { base }
+}
+
+/// A screen fading in after a move: short, from part-way, so a move never flashes blank.
+pub const SCREEN_IN: std::time::Duration = std::time::Duration::from_millis(160);
+/// Where a screen's fade starts.
+pub const SCREEN_FROM: f32 = 0.35;
+/// A toast rising into place.
+pub const TOAST_IN: std::time::Duration = std::time::Duration::from_millis(260);
+
+/// The viewer opening out of the tile clicked.
+pub const ZOOM_IN: std::time::Duration = std::time::Duration::from_millis(280);
+
+/// A picture of `aspect` (width / height) fitted whole into a `w` x `h` window, centred: `(left, top, width, height)`.
+#[must_use]
+pub fn fit(aspect: f32, w: f32, h: f32) -> (f32, f32, f32, f32) {
+    let aspect = if aspect.is_finite() && aspect > 0. { aspect } else { 1. };
+    let (fw, fh) = if w / h.max(1.) > aspect {
+        (h * aspect, h)
+    } else {
+        (w, w / aspect)
+    };
+    ((w - fw) / 2., (h - fh) / 2., fw, fh)
+}
+
+/// The rectangle `t` of the way from `a` to `b`.
+#[must_use]
+pub fn lerp_rect(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32), t: f32) -> (f32, f32, f32, f32) {
+    let l = |x: f32, y: f32| x + (y - x) * t;
+    (l(a.0, b.0), l(a.1, b.1), l(a.2, b.2), l(a.3, b.3))
+}
+
+/// Whether the window's transitions run: never under reduce motion, never in a test build unless a test asks
+/// (`moving::frozen`), so a screenshot never catches one half-way.
+pub fn transitions(cx: &App) -> bool {
+    !cx.reduce_motion() && !crate::moving::frozen(cx)
+}
+
+/// A screen's opacity `d` of the way through its fade in.
+#[must_use]
+pub fn screen_in(d: f32) -> f32 {
+    SCREEN_FROM + (1. - SCREEN_FROM) * d
+}
+
 #[cfg(test)]
 #[allow(clippy::unreadable_literal)]
 mod tests {
     use super::{dialog, list_radius, row_fill};
     use gpui_kit::component::Theme;
     use gpui_kit::{Hsla, rgb};
+
+    #[test]
+    fn fit_fills_one_side_and_centres() {
+        // a wide picture in a squarer window: full width, centred down
+        assert_eq!(super::fit(2., 1000., 800.), (0., 150., 1000., 500.));
+        // a tall one: full height, centred across
+        assert_eq!(super::fit(0.5, 1000., 800.), (300., 0., 400., 800.));
+        // nonsense aspect reads as square
+        assert_eq!(super::fit(f32::NAN, 100., 100.), (0., 0., 100., 100.));
+    }
+
+    #[test]
+    fn lerp_rect_ends_where_asked() {
+        let (a, b) = ((0., 0., 10., 10.), (100., 50., 30., 20.));
+        assert_eq!(super::lerp_rect(a, b, 0.), a);
+        assert_eq!(super::lerp_rect(a, b, 1.), b);
+        assert_eq!(super::lerp_rect(a, b, 0.5), (50., 25., 20., 15.));
+    }
+
+    #[test]
+    fn screen_fade_starts_part_way_and_ends_whole() {
+        assert!((super::screen_in(0.) - super::SCREEN_FROM).abs() < f32::EPSILON);
+        assert!((super::screen_in(1.) - 1.).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn sidebar_is_solid_when_flat_or_not_frosted() {
+        let base = gpui_kit::hsla(0.6, 0.1, 0.95, 1.);
+        assert!((super::sidebar_fill(base, true).a - 1.).abs() < f32::EPSILON);
+        let warm = super::sidebar_fill(base, false).a;
+        assert!((warm - if super::FROSTED { super::FROST } else { 1. }).abs() < f32::EPSILON);
+    }
 
     fn theme() -> Theme {
         let mut t = Theme::default();

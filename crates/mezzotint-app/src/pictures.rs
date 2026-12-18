@@ -1838,6 +1838,23 @@ impl PicturesView {
             .scroll_to_item(self.geometry().row_of(at), ScrollStrategy::Center);
     }
 
+    /// Where the tile at `at` is on screen and the picture it shows, for the viewer to open out of it; none before
+    /// the list is laid out or while the tile has nothing drawn yet.
+    pub fn opening_from(
+        &self,
+        at: usize,
+        cx: &mut App,
+    ) -> Option<(gpui_kit::Bounds<Pixels>, Arc<gpui_kit::RenderImage>)> {
+        let (origin, scroll_y) = self.placed()?;
+        let (x, y, w, h) = self.geometry().tile_rect(at)?;
+        let image = match self.painted(at, cx) {
+            Tile::Ready(image) | Tile::Placeholder(image) => image,
+            Tile::Pending | Tile::NoPreview => return None,
+        };
+        let bounds = gpui_kit::Bounds::new(origin + point(px(x), px(y - scroll_y)), gpui_kit::size(px(w), px(h)));
+        Some((bounds, image))
+    }
+
     /// What the tile at `at` (a position in `shown`) paints now. With blur, only the placeholder until the pointer is
     /// over it. Hover is keyed by position, as the pointer is: after a relist the picture that moved away from the
     /// pointer is blurred again.

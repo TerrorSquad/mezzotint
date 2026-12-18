@@ -185,6 +185,20 @@ impl Flow<'_> {
         (y - self.gap - r * pitch < self.height && (r as usize) < self.rows.len()).then_some(r as usize)
     }
 
+    /// Picture `i`'s cell, `(left, top, width, height)` in content coordinates; none past the end.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)] // a row number
+    pub fn tile_rect(&self, i: usize) -> Option<(f32, f32, f32, f32)> {
+        if i >= self.count() {
+            return None;
+        }
+        let r = self.row_of(i);
+        let top = self.gap + r as f32 * self.pitch();
+        self.tiles(r)
+            .find(|&(k, _, _)| k == i)
+            .map(|(_, left, w)| (left, top, w, self.height))
+    }
+
     /// The picture under `p` (content coordinates).
     #[must_use]
     pub fn tile_at(&self, p: Point<f32>) -> Option<usize> {

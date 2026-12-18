@@ -8,9 +8,13 @@ On the Appearance page of Settings:
   whichever reads better.
 - **Text size** and **Font**. Ctrl+= and Ctrl+- zoom the whole window, Ctrl+0 resets it.
 - **Flat look** (off by default) draws the window plainer: the selected row in the sidebar and Settings in a neutral
-  fill rather than a soft glow of the accent, and dialogs without the accent's band across their top.
+  fill rather than a soft glow of the accent, dialogs without the accent's band across their top, and on macOS a
+  solid sidebar rather than one that lets what is behind the window show through, blurred.
 
 The viewer stays dark whatever the theme.
+
+A new screen fades in and a message rises into place at the foot of the window. Nothing moves while your system
+asks for reduced motion.
 
 **Reset to defaults**, at the foot of Appearance, Browsing, Viewer & Slideshow, Privacy, Downloads, Search by look,
 Desktop and Customise, puts that page back as a new library has it; its toast's **Undo** (or Ctrl+Z while it shows)
