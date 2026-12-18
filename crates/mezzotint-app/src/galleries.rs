@@ -1222,7 +1222,7 @@ impl GalleriesView {
         let theme = cx.theme();
         // the hover ring and the pick ring sit over the picture, so neither moves the layout
         let hover_ring = look::hover_ring(cx);
-        let ring = div().absolute().inset_0().rounded(px(8.));
+        let ring = div().absolute().inset_0().rounded(crate::warmth::COVER_RADIUS);
         let ring = if picked {
             ring.border_2().border_color(theme.ring)
         } else {
@@ -1374,7 +1374,7 @@ impl GalleriesView {
                     .w_full()
                     .flex_shrink_0()
                     .overflow_hidden()
-                    .rounded(px(8.))
+                    .rounded(crate::warmth::COVER_RADIUS)
                     .relative()
                     .bg(theme.muted)
                     .text_color(theme.muted_foreground)

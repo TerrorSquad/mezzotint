@@ -20,6 +20,8 @@ pub const BAND: f32 = 0.08;
 const BAND_END: f32 = 0.3;
 /// A boxed list's corner: a step softer than the theme's `radius_lg` (10 px).
 pub const CARD_RADIUS: Pixels = px(14.);
+/// A gallery cover's corner (Galleries and Home), and the rings drawn over it.
+pub const COVER_RADIUS: Pixels = px(8.);
 /// A dialog's corner.
 pub const DIALOG_RADIUS: Pixels = px(16.);
 

@@ -219,7 +219,8 @@ impl RegroupDialog {
                 let on = self.target.as_ref() == Some(&name);
                 div()
                     .id(SharedString::from(format!("merge-target-{i}")))
-                    .px_2()
+                    // the names start where the search field's text does
+                    .px_3()
                     .py_1()
                     .rounded(rems(0.375))
                     .cursor_pointer()
@@ -315,14 +316,25 @@ impl Render for RegroupDialog {
                         )
                     })
                     .child(
-                        div().flex().justify_end().gap_2().child(
-                            Button::new(button)
-                                .label(label)
-                                .primary()
-                                .disabled(busy || !ready)
-                                .when(busy, |b| b.tooltip(IN_USE))
-                                .on_click(cx.listener(|v, _, _, cx| v.done(cx))),
-                        ),
+                        div()
+                            .flex()
+                            .justify_end()
+                            .gap_2()
+                            // Esc's way out as a button too, as every other dialog has it
+                            .child(
+                                Button::new("regroup-cancel")
+                                    .label("Cancel")
+                                    .outline()
+                                    .on_click(cx.listener(|_, _, _, cx| cx.emit(RegroupClosed(None)))),
+                            )
+                            .child(
+                                Button::new(button)
+                                    .label(label)
+                                    .primary()
+                                    .disabled(busy || !ready)
+                                    .when(busy, |b| b.tooltip(IN_USE))
+                                    .on_click(cx.listener(|v, _, _, cx| v.done(cx))),
+                            ),
                     ),
             )
     }
