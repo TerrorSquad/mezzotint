@@ -47,7 +47,12 @@ insta = "1.49.0"
 # Downloads (ADR 0004): rustls on ring with the system's roots (the platform verifier). reqwest still reads proxy
 # variables by default: download/net.rs builds every client with .no_proxy(), which is what keeps proxies out.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2"] }
-rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = [
+  "aws_lc_rs",
+  "prefer-post-quantum",
+  "std",
+  "tls12",
+] }
 bytes = "1.12.2"
 url = "2.5.9"
 # XMP sidecars, read only (mezzotint-core sidecars.rs); DTDs are refused by default
