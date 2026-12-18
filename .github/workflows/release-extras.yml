@@ -110,7 +110,9 @@ jobs:
       - uses: actions/attest@v4
         if: ${{ !cancelled() && hashFiles('target/macos-release/*/out/*.zip') != '' }}
         with:
-          subject-path: target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip
+          subject-path: |
+            target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip
+            target/macos-release/*/out/Mezzotint-*macos-aarch64.dmg
 
   # The release page: what to download first, each file linked, then GitHub's own notes (every pull request with its
   # author, first-time contributors, the compare link) in place of release-please's commit list, which CHANGELOG.md
@@ -138,7 +140,7 @@ jobs:
           mac="" unsigned=""
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
               | grep -qx "Mezzotint-$VERSION-macos-aarch64.zip"; then
-            mac="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or $(link "Mezzotint-$VERSION-macos-aarch64.zip") |"
+            mac="| macOS, Apple silicon | $(link "Mezzotint-$VERSION-macos-aarch64.dmg") (open it, drag Mezzotint to Applications), \`brew install --cask terrorsquad/tap/mezzotint\`, or $(link "Mezzotint-$VERSION-macos-aarch64.zip") |"
             unsigned="The macOS app isn't signed by an Apple Developer ID: the first time, click Open Anyway in System Settings › Privacy & Security, or run \`xattr -dr com.apple.quarantine /Applications/Mezzotint.app\`. "
           fi
           cat > notes.md <<NOTES

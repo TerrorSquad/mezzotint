@@ -75,7 +75,12 @@ fn release_extras_builds_macos() {
     assert!(yml.contains("runs-on: macos-15"));
     assert!(yml.contains("run: tools/macos-release.sh \"$TAG\""));
     assert!(yml.contains("TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}"));
-    assert!(yml.contains("subject-path: target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip"));
+    assert!(yml.contains("            target/macos-release/*/out/Mezzotint-*-macos-aarch64.zip\n"));
+    // the disk image attested too, and named first in the notes' macOS row
+    assert!(yml.contains("            target/macos-release/*/out/Mezzotint-*macos-aarch64.dmg\n"));
+    assert!(yml.contains(r#"$(link "Mezzotint-$VERSION-macos-aarch64.dmg")"#));
+    assert!(script.contains("hdiutil create") && script.contains("ln -s /Applications"));
+    assert!(script.contains(r#""$work"/out/Mezzotint-*macos-*.dmg*"#), "the dmg uploaded");
     assert!(
         yml.contains("needs: [tag, appimage, macos]"),
         "the notes wait for the macos job"

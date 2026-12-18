@@ -14,6 +14,9 @@ Linux and on a Mac. It is never made the default for them: your usual viewer sta
 
 ## macOS
 
+The simplest way is the disk image,
+[Mezzotint-macos-aarch64.dmg](https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-macos-aarch64.dmg)
+(Apple silicon: M1 and later): open it and drag Mezzotint to the Applications folder beside it. Or
 `brew install --cask terrorsquad/tap/mezzotint` puts Mezzotint.app in Applications and `mezzotint` and
 `mezzotint-cli` on your path. From a zip, `mezzotint --install-app` writes the app there. Mezzotint isn't signed by
 Apple, so macOS blocks it the first time: open it once, then choose Open Anyway in Privacy and Security, or run

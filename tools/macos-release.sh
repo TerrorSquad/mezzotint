@@ -57,14 +57,26 @@ for arch in aarch64; do
   zip=Mezzotint-$version-macos-$arch.zip
   ditto -c -k --keepParent "$app" "$work/out/$zip"
   (cd "$work/out" && shasum -a 256 "$zip" >"$zip.sha256")
+  # the disk image for people who don't use Homebrew: the app beside a link to Applications, one drag to install
+  # (no styled window: that needs Finder scripting, unreliable on a CI runner); LZFSE-compressed, macOS 10.11 on
+  stage=$work/out/dmg-$arch
+  rm -rf "$stage" && mkdir -p "$stage"
+  ditto "$app" "$stage/Mezzotint.app"
+  ln -s /Applications "$stage/Applications"
+  dmg=Mezzotint-$version-macos-$arch.dmg
+  hdiutil create -quiet -volname Mezzotint -srcfolder "$stage" -ov -format ULFO "$work/out/$dmg"
+  hdiutil verify -quiet "$work/out/$dmg"
+  # and under a name without the version, so the site can always link the newest (as the AppImage's)
+  cp "$work/out/$dmg" "$work/out/Mezzotint-macos-$arch.dmg"
+  (cd "$work/out" && for f in "$dmg" "Mezzotint-macos-$arch.dmg"; do shasum -a 256 "$f" >"$f.sha256"; done)
 done
-gh release upload "$tag" --repo "$repo" --clobber "$work"/out/Mezzotint-*-macos-*.zip*
+gh release upload "$tag" --repo "$repo" --clobber "$work"/out/Mezzotint-*-macos-*.zip* "$work"/out/Mezzotint-*macos-*.dmg*
 
 # the release notes: the macOS rows above the Linux one, once
 notes=$(gh release view "$tag" --repo "$repo" --json body --jq .body)
 if ! grep -q "macos-aarch64.zip" <<<"$notes"; then
   url="https://github.com/$repo/releases/download/$tag"
-  rows="| macOS, Apple silicon | \`brew install --cask terrorsquad/tap/mezzotint\`, or [Mezzotint-$version-macos-aarch64.zip]($url/Mezzotint-$version-macos-aarch64.zip) |"
+  rows="| macOS, Apple silicon | [Mezzotint-$version-macos-aarch64.dmg]($url/Mezzotint-$version-macos-aarch64.dmg) (open it, drag Mezzotint to Applications), \`brew install --cask terrorsquad/tap/mezzotint\`, or [the zip]($url/Mezzotint-$version-macos-aarch64.zip) |"
   # through the environment: macOS's awk refuses a newline in a -v value
   ROWS=$rows awk '{ print } /^\| --- \| --- \|$/ && !done { print ENVIRON["ROWS"]; done = 1 }' <<<"$notes" \
     | sed 's|^Every file has|The macOS app isn'"'"'t signed by an Apple Developer ID: the first time, click Open Anyway in System Settings › Privacy \& Security, or run `xattr -dr com.apple.quarantine /Applications/Mezzotint.app`. Every file has|' \

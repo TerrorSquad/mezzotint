@@ -48,7 +48,9 @@ library stays encrypted, and nothing leaves your computer unless you click.
 
 ## Install
 
-**macOS** (Apple silicon):
+**macOS** (Apple silicon): download
+[Mezzotint-macos-aarch64.dmg](https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-macos-aarch64.dmg),
+open it and drag Mezzotint to Applications. Or with Homebrew:
 
 ```sh
 brew install --cask terrorsquad/tap/mezzotint

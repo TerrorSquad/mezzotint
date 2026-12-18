@@ -7,7 +7,14 @@ downloaded.
 Every release on GitHub carries the macOS app, an AppImage and plain archives, each with a `.sha256` beside it, a
 combined `sha256.sum`, and a CycloneDX SBOM (`mezzotint-app.cdx.xml`) listing every crate in the build.
 
-## macOS (Homebrew)
+## macOS
+
+The easiest way: download
+[Mezzotint-macos-aarch64.dmg](https://github.com/TerrorSquad/mezzotint/releases/latest/download/Mezzotint-macos-aarch64.dmg)
+(Apple silicon: M1 and later), open it, and drag Mezzotint to the Applications folder beside it. The first launch is
+as below.
+
+With Homebrew instead, which also updates it:
 
 ```sh
 brew install --cask terrorsquad/tap/mezzotint
@@ -24,7 +31,7 @@ xattr -dr com.apple.quarantine /Applications/Mezzotint.app
 
 (Right-click › Open no longer gets past this on macOS 15 Sequoia and later.)
 
-Without Homebrew: download `Mezzotint-<version>-macos-aarch64.zip` from the release (Apple silicon only: there is no
+Or the zip: download `Mezzotint-<version>-macos-aarch64.zip` from the release (Apple silicon only: there is no
 Intel build since 0.5.0), unzip it, move Mezzotint.app to Applications and open it the same way.
 
 ## Linux
