@@ -147,6 +147,18 @@ pub fn near_index(lib: &OpenLibrary, threshold: u32, stop: &Stop) -> Result<Opti
     Ok(Some(NearIndex { threshold, pictures }))
 }
 
+/// Records `hash` for a picture just stored, under the file's own time and size as `near_index` reads them, so it
+/// is taken as known there; an error (the file gone, the index busy) leaves it to be hashed then.
+pub(crate) fn record_hash(lib: &OpenLibrary, gallery: &str, file: &str, hash: String) {
+    let Ok(meta) = std::fs::metadata(lib.paths().images_dir.join(gallery).join(file)) else {
+        return;
+    };
+    let (Ok(mtime), Ok(size)) = (meta.modified(), i64::try_from(meta.len())) else {
+        return;
+    };
+    let _ = lib.index().save_hash(gallery, file, &(nanos(mtime), size, Some(hash)));
+}
+
 /// dHash of each file's plain bytes, on `max(2, cores - 1)` threads; None for a file that didn't read. Each thread
 /// looks at `stop` before every file.
 fn hash_all(lib: &OpenLibrary, todo: &[(String, PathBuf)], stop: &Stop) -> Vec<(String, Option<String>)> {

@@ -1460,6 +1460,7 @@ async fn download_once(
             }
             let lib = ctx.lib.clone();
             let gallery = name.clone();
+            let mut arrival_hash: Option<String> = None;
             let stored: StoredPicture = if let Some(p) = piece.clone() {
                 let ext = EXT
                     .iter()
@@ -1471,12 +1472,19 @@ async fn download_once(
                     .map_err(store_fail)?
             } else {
                 let src = info.src.clone();
-                blocking(move || {
+                let (stored, hash) = blocking(move || {
                     let p = prepare_for_disk(bytes, &mime, &settings)
                         .map_err(|e| fail(e.to_string(), FailReason::Corrupt))?;
-                    store_picture(&lib, &gallery, &p, &src).map_err(store_fail)
+                    // hashed as it arrives, from the bytes that go to disk, so the first More like this (or
+                    // Duplicates, or a near-copy check) finds it hashed rather than decoding the whole library
+                    let hash = crate::thumbs::dhash(&p.bytes);
+                    store_picture(&lib, &gallery, &p, &src)
+                        .map(|s| (s, hash))
+                        .map_err(store_fail)
                 })
-                .await??
+                .await??;
+                arrival_hash = hash;
+                stored
             };
             // the full size takes the small copy's place, and a bigger near-copy the smaller one's: a set-aside that
             // fails is tried again with the picture, which is then left as it was
@@ -1541,6 +1549,11 @@ async fn download_once(
             }
             if !is_new {
                 return Ok(None);
+            }
+            if let Some(h) = arrival_hash {
+                // a cache: a failed write only means the first look search hashes this one itself
+                let (lib, gallery, file) = (ctx.lib.clone(), name.clone(), stored.file.clone());
+                let _ = blocking(move || super::similar::record_hash(&lib, &gallery, &file, h)).await;
             }
             if let Some(archive) = &run.archive {
                 // only the address actually fetched: another variant listed may be some other picture

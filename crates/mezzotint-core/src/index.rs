@@ -482,6 +482,21 @@ impl Index {
         Ok(rows)
     }
 
+    /// One picture's hash, recorded as it arrives (a download): unlike `save_hashes`, nothing else is dropped, since
+    /// the picture itself may not be indexed yet. The next `save_hashes` drops it if its picture never is.
+    pub(crate) fn save_hash(
+        &mut self,
+        gallery: &str,
+        file: &str,
+        (mtime, size, hash): &HashRow,
+    ) -> Result<(), LibraryError> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO hashes (gallery, file, mtime, size, hash) VALUES (?, ?, ?, ?, ?)",
+            params![gallery, file, mtime, size, hash],
+        )?;
+        Ok(())
+    }
+
     /// Records new hashes, and drops those of pictures no longer indexed.
     pub(crate) fn save_hashes(&mut self, rows: &[((String, String), HashRow)]) -> Result<(), LibraryError> {
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;

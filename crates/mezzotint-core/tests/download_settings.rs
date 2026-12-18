@@ -261,3 +261,34 @@ fn settings_read_alike() {
     assert_eq!(p.over(DownloadSettings::default()).galleries_at_once, 4);
     assert_eq!(e.dl.settings().galleries_at_once, 4);
 }
+
+/// A downloaded picture is hashed as it arrives, from the bytes stored (WebP here, converted on the way), so the first
+/// look search or Duplicates finds every one already hashed and decodes none, and the hash is the stored file's.
+#[test]
+fn downloads_hash_as_they_arrive() {
+    use mezzotint_core::download::Stop;
+    use mezzotint_core::download::similar::{DHASHED, near_index};
+    use std::sync::atomic::Ordering;
+    let e = engine(&json!({ "downloads": { "webp": true } }));
+    e.dl.add(&[e.site.url("/g/w-2-800-0")]).remove(0).unwrap();
+    assert!(e.dl.wait_idle(Duration::from_secs(30)), "{:?}", e.dl.snapshot());
+    e.dl.shutdown();
+    let lib = OpenLibrary::open(e.data.clone(), &|_: &str| None, None).unwrap();
+    let before = DHASHED.load(Ordering::Relaxed);
+    let near = near_index(&lib, 4, &Stop::new()).unwrap().unwrap();
+    assert_eq!(
+        DHASHED.load(Ordering::Relaxed),
+        before,
+        "nothing hashed: both arrived hashed"
+    );
+    assert_eq!(near.pictures.len(), 2);
+    for p in &near.pictures {
+        let stored = std::fs::read(e.data.join("images").join(&p.gallery).join(&p.file)).unwrap();
+        assert_eq!(
+            mezzotint_core::thumbs::dhash(&stored).as_deref(),
+            Some(p.hash.as_str()),
+            "{}",
+            p.file
+        );
+    }
+}
