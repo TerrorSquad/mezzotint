@@ -6,7 +6,7 @@
 use crate::download::meta::{FileRecord, MetaUpdate, file_entry, update_meta};
 use crate::download::prepare::{decodes, prepare_for_disk};
 use crate::download::settings::{DownloadSettings, read_settings};
-use crate::download::store::{EXT, extension, new_gallery_id};
+use crate::download::store::{EXT, Prepared, extension, new_gallery_id};
 use crate::edits::PictureBytes;
 use crate::gallery::{gallery_name, gallery_names, is_video, picture_name};
 use crate::key::{ContentHasher, Key, content_id};
@@ -302,6 +302,22 @@ fn stream_in(mut from: std::fs::File, dir: &Path, key: Option<&Key>) -> std::io:
     }
 }
 
+/// A file before anything is written (`ready_one`).
+enum Ready {
+    /// Named by content id, prepared for the disk.
+    Picture(String, Prepared),
+    /// Settled already: failed, or its EXIF kept.
+    Done(Outcome),
+    /// A video or a plugin's file: `import_one` takes it, in order.
+    Serial,
+}
+
+/// A file of a batch, its name reserved: written next, or settled.
+enum Slot {
+    Write(String, Prepared),
+    Done(Result<Outcome, LibraryError>),
+}
+
 /// What became of one file.
 enum Outcome {
     /// Written under this name, with its record; `checked` when it read back with its content id.
@@ -390,11 +406,105 @@ impl OpenLibrary {
         if mime == PLUGIN_KIND {
             return self.import_for_plugin(src, &mut file, dir, names, progress);
         }
+        drop(file);
+        // a picture: made ready, its name reserved, then written, as `import_planned` does a batch of them
+        match self.ready_one(src, mime, settings) {
+            Ready::Picture(name, p) => {
+                if !names.insert(name.clone()) {
+                    return Ok(Outcome::Duplicate);
+                }
+                let written = self.write_one(dir, &name, &p, progress);
+                if !matches!(written, Ok(Outcome::Saved(..))) {
+                    names.remove(&name);
+                }
+                written
+            }
+            Ready::Done(o) => Ok(o),
+            Ready::Serial => Ok(Outcome::Failed),
+        }
+    }
+
+    /// A gallery's files taken in, in order: what became of each, up to and with the first that failed (anything
+    /// written after it is removed again).
+    fn import_files<'f>(
+        &self,
+        files: &'f [Found],
+        dir: &Path,
+        names: &mut HashSet<String>,
+        settings: &DownloadSettings,
+        progress: &Progress,
+    ) -> Vec<(&'f PathBuf, Result<Outcome, LibraryError>)> {
+        // a batch at a time: each picture made ready on its own core (read, decode check, EXIF out, content
+        // id), its name reserved in order (the same picture twice is the same duplicate as one at a time), the
+        // reserved ones written and read back at once, the outcomes taken in order. A video or a plugin's file
+        // is taken whole in its place. At most `batch` pictures in memory
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).max(2));
+        let mut taken: Vec<(&PathBuf, Result<Outcome, LibraryError>)> = Vec::with_capacity(files.len());
+        for chunk in files.chunks(threads * 2) {
+            if progress.stopped() {
+                break;
+            }
+            let ready = crate::par_map(chunk, threads, |(src, mime, _)| self.ready_one(src, mime, settings));
+            let mut slots: Vec<Slot> = Vec::with_capacity(chunk.len());
+            for ((src, mime, _), r) in chunk.iter().zip(ready) {
+                slots.push(match r {
+                    Ready::Serial => Slot::Done(self.import_one(src, mime, dir, names, settings, progress)),
+                    Ready::Done(o) => Slot::Done(Ok(o)),
+                    Ready::Picture(name, p) if names.insert(name.clone()) => Slot::Write(name, p),
+                    Ready::Picture(..) => Slot::Done(Ok(Outcome::Duplicate)),
+                });
+            }
+            let written = crate::par_map(&slots, threads, |s| match s {
+                Slot::Write(name, p) => Some(self.write_one(dir, name, p, progress)),
+                Slot::Done(_) => None,
+            });
+            let mut failed = false;
+            for (((src, _, _), slot), w) in chunk.iter().zip(slots).zip(written) {
+                let outcome = match (slot, w) {
+                    (Slot::Done(o), _) => o,
+                    (Slot::Write(name, _), w) => {
+                        let w = w.unwrap_or(Ok(Outcome::Failed));
+                        if !matches!(w, Ok(Outcome::Saved(..))) {
+                            names.remove(&name);
+                        }
+                        w
+                    }
+                };
+                failed |= outcome.is_err();
+                taken.push((src, outcome));
+            }
+            if failed {
+                break;
+            }
+        }
+        // written after the file that failed, in its batch: taken away again, since no record will list them (a
+        // failing disk leaves no loose files, M32 Task 12)
+        if let Some(at) = taken.iter().position(|(_, o)| o.is_err()) {
+            for (_, outcome) in taken.drain(at + 1..) {
+                if let Ok(Outcome::Saved(rec, _)) = outcome {
+                    let _ = std::fs::remove_file(dir.join(&rec.file));
+                    names.remove(&rec.file);
+                }
+            }
+        }
+        taken
+    }
+
+    /// A picture file read, checked to decode, its EXIF taken out and named by content id, with nothing written: the
+    /// computer's part of an import, run on several files at once (`import_planned`). A video or a plugin's file is
+    /// `Serial`: streamed, or routed, one at a time by `import_one`.
+    fn ready_one(&self, src: &Path, mime: &str, settings: &DownloadSettings) -> Ready {
+        let Ok(mut file) = open_nofollow(src) else {
+            return Ready::Done(Outcome::Failed);
+        };
+        if is_video(&extension(mime, "")) || mime == PLUGIN_KIND {
+            return Ready::Serial;
+        }
         if EXIF_UNSTRIPPABLE.contains(&mime) {
-            return Ok(Outcome::ExifKept);
+            return Ready::Done(Outcome::ExifKept);
         }
         if file.metadata().map_or(true, |m| m.len() > MAX_PICTURE) {
-            return Ok(Outcome::Failed);
+            return Ready::Done(Outcome::Failed);
         }
         let mut bytes = Vec::new();
         // bounded: a file grown since its size was read can't take more than the cap
@@ -402,23 +512,29 @@ impl OpenLibrary {
             || bytes.len() as u64 > MAX_PICTURE
             || !decodes(&bytes, mime)
         {
-            return Ok(Outcome::Failed);
+            return Ready::Done(Outcome::Failed);
         }
         // a JPEG XL is stored as it came (ADR 0024): one holding EXIF can't be taken in with it taken out
         if mime == "image/jxl" && crate::jxl::carries_exif(&bytes) {
-            return Ok(Outcome::ExifKept);
+            return Ready::Done(Outcome::ExifKept);
         }
         // its one failure: EXIF that can't be taken out
         let Ok(p) = prepare_for_disk(bytes, mime, settings) else {
-            return Ok(Outcome::ExifKept);
+            return Ready::Done(Outcome::ExifKept);
         };
-        let name = content_id(&p.bytes, key) + &extension(&p.mime, "");
-        if names.contains(&name) || !write_stored_new(&dir.join(&name), &p.bytes, key)? {
+        let name = content_id(&p.bytes, self.key()) + &extension(&p.mime, "");
+        Ready::Picture(name, p)
+    }
+
+    /// A ready picture written whole under `name` (reserved by the caller), then read back with its content id: a
+    /// duplicate when a file of that name is already there.
+    fn write_one(&self, dir: &Path, name: &str, p: &Prepared, progress: &Progress) -> Result<Outcome, LibraryError> {
+        let key = self.key();
+        if !write_stored_new(&dir.join(name), &p.bytes, key)? {
             return Ok(Outcome::Duplicate);
         }
-        names.insert(name.clone());
-        let checked = read_stored(&dir.join(&name), key).is_ok_and(|back| name.starts_with(&content_id(&back, key)));
-        let rec = record(name, Some(p.bytes.len() as u64), p.width.zip(p.height));
+        let checked = read_stored(&dir.join(name), key).is_ok_and(|back| name.starts_with(&content_id(&back, key)));
+        let rec = record(name.to_string(), Some(p.bytes.len() as u64), p.width.zip(p.height));
         Ok(Outcome::Saved(rec, checked && !flipped(progress)))
     }
 
@@ -532,11 +648,9 @@ impl OpenLibrary {
             // gallery.json and the folder entries are on the disk
             let mut originals = Vec::new();
             let mut failure = None;
-            for (src, mime, _) in &files {
-                if progress.stopped() {
-                    break;
-                }
-                match self.import_one(src, mime, &dir, names, settings, progress) {
+            let taken = self.import_files(&files, &dir, names, settings, progress);
+            for (src, outcome) in taken {
+                match outcome {
                     Ok(Outcome::Saved(mut rec, checked)) => {
                         rec.offset = records.len() as u64;
                         if bring && let Some(c) = g.pictures_carried.get(src) {
