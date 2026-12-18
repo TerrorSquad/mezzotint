@@ -72,15 +72,21 @@ pub fn near_index(lib: &OpenLibrary, threshold: u32, stop: &Stop) -> Result<Opti
         (index.all_pictures()?, index.hashes()?)
     };
     let images = &lib.paths().images_dir;
+    // one stat per picture, on every core: the largest part of a search once everything is hashed
+    let rows: Vec<_> = rows.into_iter().filter(|(_, file, _, _)| !is_video(file)).collect();
+    let stats = crate::par_map(&rows, threads(), |(gallery, file, _, _)| {
+        // gone since the listing: left out
+        let meta = std::fs::metadata(images.join(gallery).join(file)).ok()?;
+        Some((meta.modified().ok()?, meta.len()))
+    });
     let items: Vec<Item> = rows
         .into_iter()
-        .filter(|(_, file, _, _)| !is_video(file))
-        .filter_map(|(gallery, file, width, height)| {
-            // gone since the listing: left out
-            let meta = std::fs::metadata(images.join(&gallery).join(&file)).ok()?;
+        .zip(stats)
+        .filter_map(|((gallery, file, width, height), stat)| {
+            let (mtime, size) = stat?;
             Some(Item {
-                mtime: meta.modified().ok()?,
-                size: meta.len(),
+                mtime,
+                size,
                 gallery,
                 file,
                 width,
@@ -129,7 +135,11 @@ pub fn near_index(lib: &OpenLibrary, threshold: u32, stop: &Stop) -> Result<Opti
             *slot = Some(h);
         }
     }
-    lib.index().save_hashes(&fresh)?;
+    // nothing new, nothing to write: a row left by a picture since gone is dropped by the next save that has one
+    // (a file named by its content can't come back as another picture under the same name)
+    if !fresh.is_empty() {
+        lib.index().save_hashes(&fresh)?;
+    }
 
     let pictures = items
         .into_iter()
@@ -159,12 +169,17 @@ pub(crate) fn record_hash(lib: &OpenLibrary, gallery: &str, file: &str, hash: St
     let _ = lib.index().save_hash(gallery, file, &(nanos(mtime), size, Some(hash)));
 }
 
+/// `max(2, cores - 1)`: one core left for the window.
+fn threads() -> usize {
+    std::thread::available_parallelism()
+        .map_or(2, |n| n.get().saturating_sub(1))
+        .max(2)
+}
+
 /// dHash of each file's plain bytes, on `max(2, cores - 1)` threads; None for a file that didn't read. Each thread
 /// looks at `stop` before every file.
 fn hash_all(lib: &OpenLibrary, todo: &[(String, PathBuf)], stop: &Stop) -> Vec<(String, Option<String>)> {
-    let threads = std::thread::available_parallelism()
-        .map_or(2, |n| n.get().saturating_sub(1))
-        .max(2);
+    let threads = threads();
     let next = AtomicUsize::new(0);
     let out = Mutex::new(Vec::with_capacity(todo.len()));
     std::thread::scope(|s| {
