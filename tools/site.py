@@ -145,14 +145,38 @@ def shell(title, description, path, body, current=None, wrap="wrap narrow"):
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>Mezzotint is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>.</p>
-        <ul>
-          <li><a href="{up}guide/">Guide</a></li>
-          <li><a href="{up}privacy.html">Privacy</a></li>
-          <li><a href="{up}faq.html">FAQ</a></li>
-          <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
-          <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
-        </ul>
+        <div class="footer-brand">
+          <p class="footer-name">Mezzotint</p>
+          <p>Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>. No account, no telemetry.</p>
+        </div>
+        <nav class="footer-cols" aria-label="Site">
+          <div>
+            <h2>Use it</h2>
+            <ul>
+              <li><a href="{up}./#install">Install</a></li>
+              <li><a href="{up}guide/">Guide</a></li>
+              <li><a href="{up}whats-new.html">What&rsquo;s new</a></li>
+              <li><a href="{up}faq.html">FAQ</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Trust</h2>
+            <ul>
+              <li><a href="{up}privacy.html">Privacy</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/blob/main/SECURITY.md">Security policy</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/blob/main/docs/security/threat-model.md">Threat model</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/TerrorSquad/mezzotint">GitHub</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/releases/latest">Releases</a></li>
+              <li><a href="https://github.com/TerrorSquad/mezzotint/blob/main/CONTRIBUTING.md">Contributing</a></li>
+              <li><a href="mailto:goran@goranninkovic.com">Contact</a></li>
+            </ul>
+          </div>
+        </nav>
       </div>
     </footer>
   </body>

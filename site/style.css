@@ -1075,6 +1075,80 @@ section {
   color: var(--text);
 }
 
+/* --- next steps: three ways on after Install (Eagle's "browse by topic") --- */
+.next .compact {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.next .compact h3 {
+  font-size: 1.05rem;
+  margin: 0 0 0.3rem;
+}
+
+.next .compact h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.next .compact h3 a::after {
+  content: " \2192";
+  color: var(--link);
+}
+
+.next .compact h3 a:hover {
+  color: var(--link);
+}
+
+/* --- the footer: the name and licence, then three columns of links --- */
+.site-footer .wrap {
+  align-items: start;
+}
+
+.footer-brand {
+  max-width: 22rem;
+}
+
+.footer-brand p + p {
+  margin-top: 0.35rem;
+}
+
+.footer-name {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.footer-cols {
+  display: grid;
+  gap: 1.5rem 3rem;
+  grid-template-columns: repeat(3, auto);
+}
+
+.footer-cols h2 {
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0 0 0.6rem;
+}
+
+.site-footer .footer-cols ul {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.site-footer .footer-cols a {
+  text-decoration: none;
+}
+
+.site-footer .footer-cols a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+  .footer-cols {
+    grid-template-columns: repeat(2, auto);
+  }
+}
+
 @media (max-width: 34rem) {
   .site-header .brand span {
     position: absolute;
