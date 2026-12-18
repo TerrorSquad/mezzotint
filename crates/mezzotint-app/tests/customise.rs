@@ -929,12 +929,18 @@ fn bounds(cx: &mut VisualTestContext, id: &'static str) -> gpui_kit::Bounds<gpui
     })
 }
 
-/// The unfold button is first in the toolbar: at the window's left edge, before the title and on its line.
+/// The unfold button is first in the toolbar: at the window's left edge (after the traffic lights' room on macOS),
+/// before the title and on its line.
 fn assert_leads(cx: &mut VisualTestContext) {
     let (unfold, title) = (bounds(cx, "sidebar-fold"), bounds(cx, "toolbar-title"));
     let rem = cx.update(|window, _| window.rem_size());
+    let lights = if mezzotint_app::chrome::UNIFIED {
+        mezzotint_app::chrome::LIGHTS_ROOM
+    } else {
+        px(0.)
+    };
     assert!(
-        unfold.left() < rem * 2.
+        unfold.left() < lights + rem * 2.
             && unfold.right() <= title.left()
             && (unfold.center().y - title.center().y).abs() < px(4.),
         "the unfold button leads the toolbar: {unfold:?}, title {title:?}"

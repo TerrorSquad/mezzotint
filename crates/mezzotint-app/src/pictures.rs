@@ -1997,6 +1997,7 @@ impl PicturesView {
             let t = self.thumbs.read(cx);
             !picked && t.any_animated() && t.animated(g, &p.file)
         };
+        let edge = crate::warmth::picture_edge(cx);
         let theme = cx.theme();
         let hover_ring = look::hover_ring(cx);
         let tile_id = ElementId::from(("picture-tile", at));
@@ -2018,7 +2019,8 @@ impl PicturesView {
             // hover listener below)
             .rounded(px(TILE_RADIUS))
             .border_1()
-            .border_color(gpui_kit::transparent_black())
+            // at rest the faint edge (`warmth::picture_edge`), on the same border: still no element of its own
+            .border_color(edge)
             .hover(move |s| s.border_color(hover_ring))
             .when_some(tile_ring(picked, here, cx), |d, c| d.border_2().border_color(c))
             .cursor_pointer()

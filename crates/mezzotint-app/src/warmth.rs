@@ -144,6 +144,20 @@ pub fn list_radius(flat: bool, inset: bool, theme: &Theme) -> Pixels {
     }
 }
 
+/// The foreground's share in the faint edge round a picture at rest, so a print with a pale margin keeps its shape
+/// on a pale page (and a dark one on a dark page).
+pub const EDGE: f32 = 0.1;
+
+/// The edge round a picture at rest: the faint hairline with the warm look, none when flat.
+#[must_use]
+pub fn picture_edge(cx: &App) -> Hsla {
+    if flat(cx) {
+        gpui_kit::transparent_black()
+    } else {
+        cx.theme().foreground.opacity(EDGE)
+    }
+}
+
 /// On macOS the window asks the system to blur what is behind it, and the sidebar lets that show through (a
 /// Finder-like frosted sidebar). Elsewhere a blur is the compositor's to give (KDE on Wayland only), so the sidebar
 /// stays solid there.

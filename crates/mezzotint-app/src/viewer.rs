@@ -3838,6 +3838,8 @@ impl Viewer {
             .gap_1()
             .h(px(BAR))
             .px_2()
+            // the traffic lights, when no sidebar is beside the viewer (`chrome::UNIFIED`)
+            .when_some(crate::chrome::lights_room(cx), gpui_kit::Styled::pl)
             .child(Self::back_button(cx))
             .child(div().flex_shrink_0().ml_2().child(self.counter()))
             // a paused animation's frame
@@ -3909,6 +3911,8 @@ impl Viewer {
             .gap_1()
             .h(px(BAR))
             .px_2()
+            // the traffic lights, when no sidebar is beside the viewer (`chrome::UNIFIED`)
+            .when_some(crate::chrome::lights_room(cx), gpui_kit::Styled::pl)
             .child(Self::back_button(cx))
             .child(
                 div()

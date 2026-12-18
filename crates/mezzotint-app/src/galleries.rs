@@ -1227,7 +1227,8 @@ impl GalleriesView {
             ring.border_2().border_color(theme.ring)
         } else {
             ring.border_1()
-                .border_color(gpui_kit::transparent_black())
+                // at rest the cover's faint edge (`warmth::picture_edge`)
+                .border_color(crate::warmth::picture_edge(cx))
                 .group_hover("card", move |s| s.border_color(hover_ring))
         };
         let badge = |icon: IconName| {

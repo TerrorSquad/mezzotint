@@ -17,6 +17,45 @@ use gpui_kit::{
 /// The nav row's corner radius, from the radius table (controls).
 pub const NAV_RADIUS: Pixels = px(6.);
 
+/// On macOS the title bar is the window's own top band, as Finder and Photos have it: the traffic lights sit in the
+/// sidebar's top (or at a bar's leading edge when no sidebar shows) and a bar's empty space drags the window.
+pub const UNIFIED: bool = cfg!(target_os = "macos");
+/// Where the traffic lights sit: centred on the comfortable toolbar's 48 px.
+// ponytail: fixed at window creation, so Compact or a zoom leaves them a few pixels off the bar's centre; follow the
+// toolbar's height (the platform window's setter) if that shows
+pub const LIGHTS_AT: (Pixels, Pixels) = (px(18.), px(17.));
+/// The room the traffic lights take at a bar's leading edge.
+pub const LIGHTS_ROOM: Pixels = px(80.);
+
+/// Whether this frame's bars leave the lights their room: unified, and no sidebar under them, out of full screen. The
+/// root sets it each frame.
+#[derive(Default)]
+pub struct LightsInset(pub bool);
+
+impl gpui_kit::Global for LightsInset {}
+
+/// The room a bar leaves at its leading edge for the traffic lights this frame, if any.
+pub fn lights_room(cx: &App) -> Option<Pixels> {
+    cx.try_global::<LightsInset>().filter(|l| l.0).map(|_| LIGHTS_ROOM)
+}
+
+/// `d` as a piece of the title bar: pressed, it drags the window, and a double click zooms it as the system's own bar
+/// does. Only empty space: a press on a button inside would start a drag and lose the click. Not in a test build,
+/// whose test window can't move (GPUI's test platform panics) and where the crawler presses anywhere.
+#[must_use]
+pub fn drag_area(d: Div) -> Div {
+    if !UNIFIED || cfg!(feature = "test-support") {
+        return d;
+    }
+    d.on_mouse_down(gpui_kit::MouseButton::Left, |e, window, _| {
+        if e.click_count == 2 {
+            window.titlebar_double_click();
+        } else {
+            window.start_window_move();
+        }
+    })
+}
+
 /// A focus handle kept across frames under `id`, so a hand-built control is a tab stop that Enter and Space click,
 /// and tests can ask whether it has the keyboard.
 pub fn keyed_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {
@@ -157,11 +196,12 @@ fn bar_row(
         .gap_3()
         .h(look::current(cx).metrics().toolbar)
         .px_3()
+        .when_some(lights_room(cx), Styled::pl)
         .border_b_1()
         .border_color(theme.border)
         .children(lead)
         .children(title)
-        .child(div().flex_1())
+        .child(drag_area(div().flex_1().h_full()))
         .children(actions)
 }
 

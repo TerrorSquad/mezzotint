@@ -1035,7 +1035,9 @@ pub fn window_options() -> WindowOptions {
     WindowOptions {
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
-            ..Default::default()
+            // on macOS the bars are the title bar (`chrome::UNIFIED`)
+            appears_transparent: chrome::UNIFIED,
+            traffic_light_position: chrome::UNIFIED.then(|| gpui_kit::point(chrome::LIGHTS_AT.0, chrome::LIGHTS_AT.1)),
         }),
         // matches the window to the desktop entry (StartupWMClass) and its icon on Wayland and X11
         app_id: Some(crate::install::SCHEME.into()),
@@ -9286,19 +9288,27 @@ impl MezzotintApp {
             // sidebar's unfold button sits in the toolbar (the foot's icon row is full).
             // Its real state, so while Show me or a tour holds a folded sidebar out it reads on and a press unfolds
             // it for good; none in the viewer, whose sidebar is `B`'s and where the key does nothing
+            // unified (macOS), the row is the title bar's band: the traffic lights at its start, the fold button
+            // level with the toolbar's buttons, its empty space dragging the window; Library's title goes under it
+            .when(chrome::UNIFIED, gpui_kit::Styled::pt_0)
             .child(
                 div()
                     .flex()
                     .items_center()
+                    .when(chrome::UNIFIED, |r| r.h(look::current(cx).metrics().toolbar))
                     .child(
-                        div()
-                            .flex_1()
-                            .when(labels.is_some(), |d| d.child(chrome::sidebar_group("Library", cx))),
+                        chrome::drag_area(div().flex_1().h_full().flex().items_center())
+                            .when(!chrome::UNIFIED && labels.is_some(), |d| {
+                                d.child(chrome::sidebar_group("Library", cx))
+                            }),
                     )
                     .when(!self.viewer_shown(), |row| {
                         row.child(fold_button(self.prefs.sidebar.folded, true, &self.fold_focus))
                     }),
             )
+            .when(chrome::UNIFIED && labels.is_some(), |d| {
+                d.child(chrome::sidebar_group("Library", cx))
+            })
             .child(crate::showme::anchor(
                 "nav-galleries",
                 entry(
@@ -10897,6 +10907,9 @@ impl MezzotintApp {
             .flatten();
         cx.set_global(chrome::ToolbarLead(lead));
         cx.set_global(chrome::WelcomeUp(self.welcome_shown()));
+        cx.set_global(chrome::LightsInset(
+            chrome::UNIFIED && !self.sidebar_shown() && !window.is_fullscreen(),
+        ));
         // the Privacy popover lives in the sidebar: folded away, it closes with it
         if !self.sidebar_shown() {
             self.privacy_open = false;
