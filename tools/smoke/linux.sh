@@ -23,6 +23,11 @@ fi
 if [ "${1:-}" = bench ]; then
   run='mise trust -q && mise exec -- tools/bench.sh target/bench-library'
 fi
+# `tools/smoke/linux.sh clippy` lints the workspace there: the Linux-only code (the tray, the dock, the screen-lock
+# watch, all on zbus) never compiles on a Mac
+if [ "${1:-}" = clippy ]; then
+  run='mise trust -q && mise exec -- cargo clippy --workspace --all-targets --all-features -- -D warnings'
+fi
 if [ "${1:-}" = walk ]; then
   shift
   run="mise trust -q && mise exec -- tools/qa/walk.sh $*"

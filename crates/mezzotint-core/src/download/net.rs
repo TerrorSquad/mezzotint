@@ -655,8 +655,12 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Net {
     pub fn new(cfg: NetConfig) -> Result<Net, NetError> {
-        // rustls on ring (ADR 0004); an error only means a provider is already installed, which then serves
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        // rustls on ring (ADR 0004); an error only means a provider is already installed, which then serves.
+        // rustls 0.23.49 deprecates ring's provider for having no post-quantum key exchange; moving to aws-lc-rs (a C
+        // build, a larger program) is its own decision, so ring stays until then
+        #[allow(deprecated)]
+        let provider = rustls::crypto::ring::default_provider();
+        let _ = provider.install_default();
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()

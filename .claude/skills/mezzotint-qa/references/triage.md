@@ -30,7 +30,7 @@ Decide in this order. Write the outcome next to the finding (in the review file 
   `gh search issues --repo longbridge/gpui-kit "<words>"` (and `zed-industries/zed` for GPUI). Comment on an
   existing one instead of filing a duplicate.
 - File with `gh issue create --repo <owner/repo>`: a minimal repro in the library's own terms, versions (gpui-kit
-  0.11.0, the gpui-pre snapshot), what you expected. **No private paths, library names, gallery titles, addresses
+  1.0.0, official GPUI 0.3.0), what you expected. **No private paths, library names, gallery titles, addresses
   or screenshots of the owner's library**; screenshots only from the fixtures or the demo library. The owner files
   it if the repo is private or the issue needs their account; then hand them the text.
 - Add a roadmap line pointing at the issue if Mezzotint needs a workaround meanwhile.
