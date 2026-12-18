@@ -32,8 +32,6 @@ fn shipped(target: &str) -> BTreeSet<String> {
             "--locked",
             "-p",
             "mezzotint-app",
-            "-F",
-            "cli",
             "-e",
             "normal,build",
             "--prefix",

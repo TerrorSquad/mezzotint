@@ -213,7 +213,8 @@ fn qa_socket_absent_in_release() {
         "test-support on by default"
     );
     let dist = read("../../dist-workspace.toml");
-    let features = dist.lines().find(|l| l.starts_with("features")).unwrap();
+    // dist builds the default features (no `features` line) or a list without test-support
+    let features = dist.lines().find(|l| l.starts_with("features")).unwrap_or_default();
     assert!(
         !features.contains("test-support"),
         "dist builds with test-support: {features}"
