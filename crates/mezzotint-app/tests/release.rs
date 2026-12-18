@@ -30,6 +30,8 @@ fn cask_names_release_files() {
     assert!(cask.contains("depends_on arch: :arm64"));
     assert!(cask.contains("/releases/download/v#{version}/Mezzotint-#{version}-macos-aarch64.zip\""));
     assert!(extras.contains("for arch in aarch64; do"));
+    // fat LTO and stripped, as the Linux build: `--release` shipped a 131 MB program where 75 MB does
+    assert!(extras.contains("cargo build --profile dist --target"), "the Mac build uses the dist profile");
     assert!(!cask.contains("x86_64") && !extras.contains("x86_64"), "no Intel build");
     assert!(extras.contains("zip=Mezzotint-$version-macos-$arch.zip"));
     for placeholder in ["@VERSION@", "@SHA256_AARCH64@"] {

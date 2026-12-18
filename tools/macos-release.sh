@@ -35,17 +35,18 @@ export MEZZOTINT_BUILD_COMMIT
 # Not --locked, like dist's Linux build: every dependency stays as Cargo.lock pins it, but a lock whose workspace
 # crates lag the tag's version (v0.2.0's: release-please bumped only two of them then) is brought up to date in place
 # instead of stopping the build.
+# the `dist` profile, as dist's Linux build: fat LTO and stripped (131 MB unstripped `--release`, 75 MB so)
 for arch in aarch64; do
   target=$arch-apple-darwin
-  (cd "$work/src" && cargo build --release --target "$target" -p mezzotint-app --features cli --bin mezzotint --bin mezzotint-cli)
+  (cd "$work/src" && cargo build --profile dist --target "$target" -p mezzotint-app --features cli --bin mezzotint --bin mezzotint-cli)
 done
 
 # Mezzotint.app: the bundle `mezzotint --install-app` writes (by this Mac's own build), the
 # two binaries put in, then signed ad hoc again, the CLI first (nested code)
 host=$(uname -m | sed 's/arm64/aarch64/')
 for arch in aarch64; do
-  bins=$work/src/target/$arch-apple-darwin/release
-  "$work/src/target/$host-apple-darwin/release/mezzotint" --install-app --to "$work/out/$arch"
+  bins=$work/src/target/$arch-apple-darwin/dist
+  "$work/src/target/$host-apple-darwin/dist/mezzotint" --install-app --to "$work/out/$arch"
   app=$work/out/$arch/Mezzotint.app
   install -m 755 "$bins/mezzotint" "$bins/mezzotint-cli" "$app/Contents/MacOS/"
   codesign --force --sign - "$app/Contents/MacOS/mezzotint-cli"
