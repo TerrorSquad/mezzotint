@@ -1022,7 +1022,13 @@ impl DuplicatesView {
         // each key is in its button's tooltip (the registry's, with the key bound now) and in Help: beside the name
         // too, the bar no longer fit 1024 px at Larger text with the count
         let choice = |id: &'static str, label: &'static str, action: &'static str| {
-            chrome::action_button(id, action).label(label).disabled(!live)
+            // outlined: the pair's choices are the screen's task, so they carry the weight and Find again goes quiet
+            // beside them (review 2026-12-17 #12)
+            chrome::action_button(id, action)
+                .label(label)
+                .with_variant(gpui_kit::component::button::ButtonVariant::Default)
+                .outline()
+                .disabled(!live)
         };
         vec![
             crate::showme::anchor(
@@ -1202,7 +1208,7 @@ impl DuplicatesView {
             Button::new("duplicates-find")
                 .icon(IconName::Search)
                 .label("Find again")
-                .outline()
+                .ghost()
                 .on_click(cx.listener(|v, _, _, cx| v.find(cx)))
         } else {
             Button::new("duplicates-find")
