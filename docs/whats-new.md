@@ -5,6 +5,17 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.13.0
+
+- On macOS the window has no separate title bar: its buttons sit at the top of a sidebar that lets your desktop show
+  through, blurred, and you move the window by dragging an empty part of the toolbar. **Flat look** keeps the sidebar
+  solid.
+- The viewer opens out of the picture you clicked, a new screen fades in, and a message rises into place and fades
+  away. Nothing moves while your system asks for reduced motion.
+- Pictures keep a faint edge, so a pale print no longer melts into the page; the sidebar's counts are quiet and keep
+  their width as they tick, and each download row shows one main button.
+- A security update to the sandbox plugins run in.
+
 ## 0.12.0
 
 - **Import** brings tags, ratings, notes and web addresses along: from XMP files beside pictures, Hydrus's `.txt`
