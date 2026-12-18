@@ -80,7 +80,10 @@ fn release_extras_builds_macos() {
     assert!(yml.contains("            target/macos-release/*/out/Mezzotint-*macos-aarch64.dmg\n"));
     assert!(yml.contains(r#"$(link "Mezzotint-$VERSION-macos-aarch64.dmg")"#));
     assert!(script.contains("hdiutil create") && script.contains("ln -s /Applications"));
-    assert!(script.contains(r#""$work"/out/Mezzotint-*macos-*.dmg*"#), "the dmg uploaded");
+    assert!(
+        script.contains(r#""$work"/out/Mezzotint-*macos-*.dmg*"#),
+        "the dmg uploaded"
+    );
     assert!(
         yml.contains("needs: [tag, appimage, macos]"),
         "the notes wait for the macos job"
