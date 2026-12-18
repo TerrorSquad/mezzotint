@@ -266,6 +266,37 @@ fn menu_button_absent_on_macos(cx: &mut TestAppContext) {
     );
 }
 
+/// The window's own title bar (Linux with client-side decorations): the ☰ button sits in it, above the sidebar and
+/// out of its foot, and opens the menu; under the cover the bar keeps only the name and the window's buttons.
+#[gpui_kit::test]
+fn menu_button_in_the_title_bar(cx: &mut TestAppContext) {
+    let (view, cx, _d) = open(cx, true);
+    cx.update(|_, cx| {
+        cx.set_global(QaKnobs {
+            menu_button: Some(true),
+            title_bar: Some(true),
+            ..QaKnobs::default()
+        });
+    });
+    frames(cx);
+    let (menu, sidebar, hint) = cx.update(|window, _| {
+        (
+            window.find(app_menu::BUTTON).bounds(),
+            window.find("sidebar").bounds(),
+            window.find("palette-hint").bounds(),
+        )
+    });
+    assert!(menu.bottom() <= sidebar.top(), "{menu:?} above the sidebar {sidebar:?}");
+    assert!(menu.bottom() < hint.top(), "not in the foot");
+    cx.update(|window, cx| window.click(app_menu::BUTTON, cx));
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.app_menu.is_some()), "it opens the menu");
+    keys(cx, "escape");
+    view.update(cx, MezzotintApp::cover);
+    frames(cx);
+    assert!(cx.update(|window, _| window.try_find(app_menu::BUTTON).is_none()), "none under the cover");
+}
+
 /// Esc closes the menu opened from its button and gives the keyboard back to the button.
 #[gpui_kit::test]
 fn esc_closes_menu(cx: &mut TestAppContext) {

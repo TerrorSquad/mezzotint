@@ -383,6 +383,20 @@ fn screenshots() {
         return;
     };
     shot.twins("galleries");
+    // Linux's own title bar (`app_menu::title_bar`) with the ☰ in it; the window's buttons draw only on a desktop
+    // that lets the window decorate itself, never in this window
+    let bar = |on: Option<bool>| {
+        move |_: &mut MezzotintApp, cx: &mut gpui_kit::Context<MezzotintApp>| {
+            gpui_kit::BorrowAppContext::update_global::<QaKnobs, _>(cx, |k, _| {
+                k.title_bar = on;
+                k.menu_button = on;
+            });
+            cx.notify();
+        }
+    };
+    shot.act(bar(Some(true)));
+    shot.twins("title-bar");
+    shot.act(bar(None));
     shot.act(|app, cx| app.go(Screen::Gallery("gamma".into()), cx));
     let [gallery, _] = shot.twins("gallery");
     // before any click, so the pointer is over nothing

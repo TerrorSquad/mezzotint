@@ -523,7 +523,9 @@ opens the old shape.
   - Tours reuse Show me's ring and `app.show`, never a second highlight; never under the cover, a lock or a
     conversion (the cover ends one in its own update); ending one returns to the `Place` it began on; the scrim
     takes clicks; memory only, nothing saved.
-  - The ☰ menu (`app.menu`, F10, not drawn on macOS) is built from `actions::MENU_BAR` through `actions::menu`'s rows
+  - On Linux the window asks for client-side decorations and, when granted (`app_menu::title_bar`), draws gpui-kit's
+    `TitleBar` on top with the ☰ in it (out of the sidebar's foot and the folded toolbar's lead); server-side, the
+    window manager's bar stays and the ☰ stays in the foot. The ☰ menu (`app.menu`, F10, not drawn on macOS) is built from `actions::MENU_BAR` through `actions::menu`'s rows
     only: a command joins `MENU_BAR` once and reaches both systems.
   - An imported Zed theme passes the same `themes::check` as any theme file; `input.border` holds 3:1 on every
     surface a field sits on (`CONTRAST_PAIRS`), and an imported theme's is lifted, never refused.

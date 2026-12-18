@@ -400,6 +400,8 @@ pub struct MezzotintApp {
     menus_checked: Option<Vec<&'static str>>,
     /// The ☰ menu while it is open (ADR 0028, not on macOS).
     pub app_menu: Option<crate::app_menu::Open>,
+    /// This frame draws the window's own title bar, the ☰ button in it (`app_menu::title_bar`).
+    title_bar: bool,
     /// The ☰ button's keyboard focus: Esc in the menu it opened comes back here.
     pub menu_focus: FocusHandle,
     /// A press on the ☰ button while its menu was open: that press closed the menu, so its click doesn't open it again.
@@ -1045,6 +1047,9 @@ pub fn window_options() -> WindowOptions {
             appears_transparent: chrome::UNIFIED,
             traffic_light_position: chrome::UNIFIED.then(|| gpui_kit::point(chrome::LIGHTS_AT.0, chrome::LIGHTS_AT.1)),
         }),
+        // on Linux the window draws its own title bar with the ☰ menu in it, where the desktop allows
+        // (`app_menu::title_bar`); otherwise the window manager's bar stays
+        window_decorations: cfg!(target_os = "linux").then_some(gpui_kit::WindowDecorations::Client),
         // matches the window to the desktop entry (StartupWMClass) and its icon on Wayland and X11
         app_id: Some(crate::install::SCHEME.into()),
         // the frosted sidebar's blur (`warmth::FROSTED`); the root paints everything else opaque
@@ -1431,6 +1436,7 @@ impl MezzotintApp {
             library_lock: None,
             menus_checked: None,
             app_menu: None,
+            title_bar: false,
             menu_focus: cx.focus_handle(),
             menu_press: false,
             fold_focus: cx.focus_handle(),
@@ -5208,6 +5214,24 @@ impl MezzotintApp {
     }
 
     /// The ☰ button, first in the sidebar's foot (or beside the unfold button in a toolbar, folded).
+    /// The window's own title bar (`app_menu::title_bar`): the ☰ button and the app's name, with the window's
+    /// buttons at the end in the desktop's order. gpui-kit's `TitleBar` drags, zooms on a double click and opens the
+    /// window menu on a right click. Under the cover only the name and the window's buttons.
+    fn title_bar_row(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let menu = (!self.hidden)
+            .then(|| menu_button(cx.weak_entity(), self.app_menu.is_some(), &self.menu_focus, None));
+        let muted = cx.theme().muted_foreground;
+        gpui_kit::component::TitleBar::new().child(
+            div()
+                .id("title-bar-lead")
+                .flex()
+                .items_center()
+                .gap_2()
+                .children(menu)
+                .child(div().text_sm().text_color(muted).child(crate::privacy::TITLE)),
+        )
+    }
+
     fn app_menu_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let side = look::current(cx).metrics().nav_row;
         menu_button(cx.weak_entity(), self.app_menu.is_some(), &self.menu_focus, Some(side))
@@ -5265,7 +5289,7 @@ impl MezzotintApp {
     fn toolbar_lead(&self, cx: &mut Context<Self>) -> Option<std::rc::Rc<dyn Fn() -> Vec<gpui_kit::AnyElement>>> {
         let app = cx.weak_entity();
         let folded = !self.sidebar_shown();
-        let menu = (folded && crate::app_menu::shown(cx)).then(|| (self.app_menu.is_some(), self.menu_focus.clone()));
+        let menu = (folded && crate::app_menu::shown(cx) && !self.title_bar).then(|| (self.app_menu.is_some(), self.menu_focus.clone()));
         let fold = self.fold_focus.clone();
         let back = self.back_label(cx);
         if !folded && back.is_none() {
@@ -10039,7 +10063,7 @@ impl MezzotintApp {
             .flex()
             .items_center()
             .justify_between()
-            .when(crate::app_menu::shown(cx), |row| row.child(self.app_menu_button(cx)))
+            .when(crate::app_menu::shown(cx) && !self.title_bar, |row| row.child(self.app_menu_button(cx)))
             .child(crate::showme::anchor(
                 "privacy",
                 chrome::foot_icon(
@@ -10895,7 +10919,19 @@ impl Render for MezzotintApp {
             let screen = crate::qa::frame_name(&self.screen, self.viewer.is_some());
             crate::diary::frame(self.hidden || self.library.is_none(), screen, self.diary_dialog());
         }
+        self.title_bar = crate::app_menu::title_bar(window, cx);
         let root = self.render_root(window, cx);
+        let root = if self.title_bar {
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(self.title_bar_row(cx))
+                .child(div().flex_1().min_h_0().relative().child(root))
+                .into_any_element()
+        } else {
+            root
+        };
         crate::diary::wrap(root)
     }
 }

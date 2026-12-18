@@ -41,6 +41,20 @@ pub fn shown(cx: &App) -> bool {
     })
 }
 
+/// Whether the window draws its own title bar, with the ☰ button at its start and the window's buttons at its end,
+/// as Zed does: on Linux when the desktop lets the window decorate itself. Where the window manager draws its own bar
+/// (X11 without a compositor, a Wayland compositor that keeps server-side decorations) the ☰ stays in the sidebar's
+/// foot, and on macOS the bars are the title bar (`chrome::UNIFIED`).
+#[must_use]
+#[cfg_attr(not(feature = "test-support"), allow(unused_variables))]
+pub fn title_bar(window: &Window, cx: &App) -> bool {
+    #[cfg(feature = "test-support")]
+    if let Some(on) = cx.try_global::<crate::thumbs::QaKnobs>().and_then(|k| k.title_bar) {
+        return on;
+    }
+    cfg!(target_os = "linux") && matches!(window.window_decorations(), gpui_kit::Decorations::Client { .. })
+}
+
 /// The menu while it is open.
 pub struct Open {
     pub menu: Entity<PopupMenu>,

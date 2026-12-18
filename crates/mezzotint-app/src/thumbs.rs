@@ -40,6 +40,9 @@ pub struct QaKnobs {
     /// The ☰ menu's button drawn (and `app.menu` handled) or not, whatever the system: tests run Linux's menu on a
     /// Mac with it (`app_menu::shown`). None is the system's own answer.
     pub menu_button: Option<bool>,
+    /// The window's own title bar (Linux with client-side decorations) drawn or not, whatever the system
+    /// (`app_menu::title_bar`). None is the window's own answer.
+    pub title_bar: Option<bool>,
     /// Grids may move (animations play, covers take turns, `moving::frozen`): off, every test build stands still.
     pub moving: bool,
 }

@@ -61,8 +61,9 @@ row it came from highlighted.
 through the screens you visited, as a browser does; the mouse's side buttons do the same outside the viewer. Esc
 still goes up a level.
 
-On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button at the foot
-of the sidebar, or F10.
+On a Mac every command is also in the menu bar. On Linux the same commands are under the ☰ Menu button, or F10: at the
+start of Mezzotint's own title bar, or at the foot of the sidebar where the desktop draws the window's title bar
+itself.
 
 The first time a library opens, a welcome shows the defaults, each one changeable there or later in Settings:
 **Light or dark**; for a library that isn't encrypted, **Encrypt this library…**, which opens Settings › Security's
