@@ -471,7 +471,13 @@ impl StartOverDialog {
                 row(
                     ("start-over-stays", i).into(),
                     named(&k.entry.path, &self.data_dir),
-                    why_words(k.why).to_string(),
+                    // `key-check` stays with the galleries but is what checks the key: say so
+                    if k.entry.path.file_name().is_some_and(|n| n == "key-check") {
+                        why_words(Why::Key)
+                    } else {
+                        why_words(k.why)
+                    }
+                    .to_string(),
                     cx,
                 )
             })
@@ -657,102 +663,117 @@ impl Render for StartOverDialog {
                     .w(rems(34.))
                     .max_w_full()
                     .max_h_full()
-                    .overflow_y_scroll()
                     .p_4()
                     .flex()
                     .flex_col()
                     .gap_3()
                     .map(|d| crate::chrome::dialog_card(d, cx))
                     .child(crate::chrome::section_title(title))
-                    .child(chrome::text(intro))
-                    .when(reading, |d| d.child(chrome::meta("Reading what Mezzotint made…", cx)))
-                    .when_some(problem, |d, p| {
-                        d.child(div().text_color(theme.danger).child(chrome::text(p)))
-                    })
-                    .when_some(total, |d, t| {
-                        let open = self.show_files;
-                        // the disclosure above the list, so opening it never moves it
-                        d.child(chrome::section_title(t))
-                            .child(
-                                div().child(
-                                    chrome::button("start-over-show-files", crate::qa::Kind::Toggle)
-                                        .label(if open { "Hide the files" } else { "Show the files" })
-                                        .small()
-                                        .ghost()
-                                        .selected(open)
-                                        .on_click(cx.listener(|v, _, window, cx| {
-                                            v.show_files = !v.show_files;
-                                            // the keyboard stays where the owner types, so Esc still closes
-                                            v.secret
-                                                .as_ref()
-                                                .unwrap_or(&v.phrase)
-                                                .update(cx, |s, cx| s.focus(window, cx));
-                                            cx.notify();
-                                        })),
-                                ),
-                            )
-                            .child(list("start-over-goes", goes, cx))
-                    })
-                    .when(!stays.is_empty(), |d| {
-                        d.child(chrome::section_title("What stays"))
-                            .child(list("start-over-stays", stays, cx))
-                    })
-                    .when(!refused.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .id("start-over-links")
-                                .test_support()
-                                .flex()
-                                .flex_col()
-                                .gap_1()
-                                .text_color(theme.danger)
-                                .child(chrome::text(
-                                    "Mezzotint won't remove through a link: remove these yourself.",
-                                ))
-                                .children(refused),
-                        )
-                    })
-                    .child(chrome::meta(PROGRAM_STAYS, cx))
-                    .when(!ticks.is_empty(), |d| {
-                        d.child(div().flex().flex_col().gap_2().children(ticks))
-                    })
+                    // only the middle scrolls: the title and the buttons stay in view however long the lists get
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .flex_wrap()
-                            .child(chrome::text(if key_lost {
-                                "This can't be undone."
-                            } else {
-                                "This can't be undone. Back up first?"
-                            }))
-                            .children(back_up),
-                    )
-                    .children(secret)
-                    .child(
-                        div()
+                            .id("start-over-body")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
                             .flex()
                             .flex_col()
-                            .gap_1()
-                            // the phrase in bold, so it reads as the thing to type, not part of the sentence
+                            .gap_3()
+                            .child(chrome::text(intro))
+                            .when(reading, |d| d.child(chrome::meta("Reading what Mezzotint made…", cx)))
+                            .when_some(problem, |d, p| {
+                                d.child(div().text_color(theme.danger).child(chrome::text(p)))
+                            })
+                            .when_some(total, |d, t| {
+                                let open = self.show_files;
+                                // the disclosure above the list, so opening it never moves it
+                                d.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap_2()
+                                        .child(chrome::section_title(t))
+                                        .child(
+                                            chrome::button("start-over-show-files", crate::qa::Kind::Toggle)
+                                                .label(if open { "Hide the files" } else { "Show the files" })
+                                                .small()
+                                                .ghost()
+                                                .selected(open)
+                                                .on_click(cx.listener(|v, _, window, cx| {
+                                                    v.show_files = !v.show_files;
+                                                    // the keyboard stays where the owner types, so Esc still closes
+                                                    v.secret
+                                                        .as_ref()
+                                                        .unwrap_or(&v.phrase)
+                                                        .update(cx, |s, cx| s.focus(window, cx));
+                                                    cx.notify();
+                                                })),
+                                        ),
+                                )
+                                .child(list("start-over-goes", goes, cx))
+                            })
+                            .when(!stays.is_empty(), |d| {
+                                d.child(chrome::section_title("What stays"))
+                                    .child(list("start-over-stays", stays, cx))
+                            })
+                            .when(!refused.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .id("start-over-links")
+                                        .test_support()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_1()
+                                        .text_color(theme.danger)
+                                        .child(chrome::text(
+                                            "Mezzotint won't remove through a link: remove these yourself.",
+                                        ))
+                                        .children(refused),
+                                )
+                            })
+                            .child(chrome::meta(PROGRAM_STAYS, cx))
+                            .when(!ticks.is_empty(), |d| {
+                                d.child(div().flex().flex_col().gap_2().children(ticks))
+                            })
                             .child(
                                 div()
                                     .flex()
+                                    .items_center()
+                                    .gap_2()
                                     .flex_wrap()
-                                    .gap_1()
-                                    .child(chrome::text("Type"))
-                                    .child(div().font_weight(FontWeight::SEMIBOLD).child(chrome::text(wanted)))
-                                    .child(chrome::text("to confirm.")),
+                                    .child(chrome::text(if key_lost {
+                                        "This can't be undone."
+                                    } else {
+                                        "This can't be undone. Back up first?"
+                                    }))
+                                    .children(back_up),
                             )
+                            .children(secret)
                             .child(
                                 div()
-                                    .id("start-over-phrase")
-                                    .child(Input::new(&self.phrase))
-                                    .test_support(),
-                            ),
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    // the phrase in bold, so it reads as the thing to type, not part of the sentence
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_wrap()
+                                            .gap_1()
+                                            .child(chrome::text("Type"))
+                                            .child(div().font_weight(FontWeight::SEMIBOLD).child(chrome::text(wanted)))
+                                            .child(chrome::text("to confirm.")),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("start-over-phrase")
+                                            .child(Input::new(&self.phrase))
+                                            .test_support(),
+                                    ),
+                            )
+                            .children(message),
                     )
-                    .children(message)
                     .child(div().flex().justify_end().gap_2().child(cancel).child(confirm)),
             )
     }
