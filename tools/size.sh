@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 budget=$((115 * 1000 * 1000))
 cargo build -q -p mezzotint-app --profile dist
 # one program: `mezzotint-cli` is this one run under that name
-echo "size: mezzotint $(($(stat -c %s target/dist/mezzotint) / 1000 / 1000)) MB"
-size=$(stat -c %s target/dist/mezzotint)
+# wc, not stat: GNU's -c and BSD's -f differ, and this runs on a Mac too
+size=$(wc -c < target/dist/mezzotint | tr -d ' ')
+echo "size: mezzotint $((size / 1000 / 1000)) MB"
 [ "$size" -le "$budget" ] || { echo "size: mezzotint is $((size / 1000 / 1000)) MB, over the $((budget / 1000 / 1000)) MB budget" >&2; exit 1; }
