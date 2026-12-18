@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.13.0](https://github.com/TerrorSquad/mezzotint/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Features
+
+* **app:** a unified title bar on macOS and a faint edge round pictures ([7b4d92c](https://github.com/TerrorSquad/mezzotint/commit/7b4d92cbba6095fb2e419493afee8cc55e6b3435))
+* **app:** frosted sidebar, screen fades and the viewer opening out of its tile ([8ff9dcd](https://github.com/TerrorSquad/mezzotint/commit/8ff9dcd08e9514b7a0a093e28f6eb93e6a89eb06))
+* **app:** polish pass: one look for sidebar labels, quiet counts, framed empty states, tabular figures, calmer download rows, a fading toast, lights centred on the bar ([a6d5163](https://github.com/TerrorSquad/mezzotint/commit/a6d51638c2d4500791c6c57199b35ffeb53e29bf))
+* **site:** a Next steps band and a footer in columns, on every page ([809d5b6](https://github.com/TerrorSquad/mezzotint/commit/809d5b6f7a05495ede980c94bd3594813af13291))
+* **site:** Apple-like landing page with motion ([c063445](https://github.com/TerrorSquad/mezzotint/commit/c0634452c422f4817e79e9fb42fb80ff461afb86))
+* warmer motion, a unified macOS title bar, a polish pass and a richer site ([bf5438c](https://github.com/TerrorSquad/mezzotint/commit/bf5438c4bad5dce7df200b6e593bf8dde24abc31))
+
+
+### Bug Fixes
+
+* **app:** the merge picker's rows line up with its search, and it has Cancel; one named cover corner ([eb32224](https://github.com/TerrorSquad/mezzotint/commit/eb32224dd4d8c8c3fa1bf92d6117cc333ac0cbb9))
+* **deps:** wasmtime 51.0.2 (RUSTSEC-2026-0691, -0692, -0693); rebuild the plugin fixtures and examples ([d31b4ba](https://github.com/TerrorSquad/mezzotint/commit/d31b4ba6c442b606187180807762ef4b69bce615))
+
 ## [0.12.0](https://github.com/TerrorSquad/mezzotint/compare/v0.11.0...v0.12.0) (2026-12-15)
 
 
