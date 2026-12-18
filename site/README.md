@@ -6,6 +6,14 @@ scripts off a page follows the system and the switch is hidden. A hand-written p
 copies the header's `<fieldset class="theme">` (`tools/site.py`'s `shell` has both). Everything the pages load is in
 this folder.
 
+The landing page also loads `motion.js`: the hero's words arriving, sections rising into view, the feature
+screenshots in one sticky frame that crossfades as you read (a window 62rem or wider), the numbers counting up and
+the privacy heading resolving. It adds `motion` to `<html>`, and `style.css` hides or moves nothing without that
+class, so the page reads the same with scripts off, with the system's reduced motion (the class is never set) or
+after the footer's **Pause motion** (kept in `localStorage`). The sticky frame's copies are `aria-hidden`; each
+feature keeps its own picture and alt text, visually hidden. The hero window comes upright through CSS scroll
+timelines where the browser has them and stays flat elsewhere.
+
 `guide/*.html` and `whats-new.html` are made by `tools/site.py` (`mise run site`, Python's standard library only)
 from `docs/guide/*.md` and `CHANGELOG.md`. The guide's pages are committed (edit the Markdown, run it, commit both;
 `mise run check` fails when they are stale); `whats-new.html` isn't, since release-please changes the changelog, and
