@@ -65,7 +65,7 @@ jobs:
             -p "$name.tar.xz" -p "$name.tar.xz.sha256"
           (cd target/release-bins && sha256sum -c "$name.tar.xz.sha256" && tar -xJf "$name.tar.xz")
           echo "MEZZOTINT_BIN_DIR=$PWD/target/release-bins/$name" >> "$GITHUB_ENV"
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq desktop-file-utils
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq desktop-file-utils patchelf libxkbcommon-x11-0
       - name: Pack the AppImage
         run: tools/appimage.sh build
       - uses: actions/attest@v4

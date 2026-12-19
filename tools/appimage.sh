@@ -10,6 +10,8 @@
 #   tools/appimage.sh metainfo   appstreamcli validate --pedantic on packaging/linux/ (appstream 1.0 or later: this
 #                                machine's, else an Ubuntu 24.04 container's)
 #   tools/appimage.sh pins       appimage_tool_digest_pinned: the tool and runtime are tagged releases with a SHA-256
+#   tools/appimage.sh stage BINS OUT  the program from BINS into OUT/usr/bin with the libraries below in OUT/usr/lib
+#                                (this system's, as the program finds them: Ubuntu 22.04's), found through its RUNPATH
 #   tools/appimage.sh in-2204 'cmd'  runs cmd in that 22.04 build image over this checkout (tools/smoke/appimage.sh
 #                                builds the fake site and the fixture library with it)
 #
@@ -17,7 +19,9 @@
 # ~/.cache/mezzotint/appimage/ ($XDG_CACHE_HOME) and checked against their pinned SHA-256 every time they are used.
 # AppDir: AppRun (a link to usr/bin/mezzotint; the runtime sets $APPIMAGE, which --install-desktop writes into the
 # entry's Exec), usr/bin/{mezzotint,mezzotint-cli}, the desktop file and metainfo from packaging/linux/, the icons
-# under the app id. The Vulkan loader, Mesa and the X and Wayland libraries are the host's. No update information (no
+# under the app id. The Vulkan loader, Mesa, libxcb and the Wayland libraries are the host's; libxkbcommon,
+# libxkbcommon-x11 and libxcb-xkb come inside (`bundled`): not every system has the x11 one (the AppImage catalog's
+# test system hasn't), and they read the host's keyboard data. No update information (no
 # zsync): the update check tells the owner a release exists. Nothing is written on the owner's machine on first run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -60,14 +64,38 @@ fetch() {
   printf '%s' "$file"
 }
 
-# the AppDir from the binaries in $1, then the image
-pack() {
-  local bins=$1 version out=target/appimage dir=target/appimage/AppDir b s
-  version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+# what the program links that a system may lack, as their sonames (libxcb-xkb: libxkbcommon-x11's own)
+bundled=(libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1)
+
+# the program from $1 into $2/usr/bin, the bundled libraries beside it in $2/usr/lib, each finding the others there
+stage() {
+  local bins=$1 out=$2 lib path
   [ -x "$bins/mezzotint" ] || fail "no $bins/mezzotint"
+  rm -rf "$out"
+  mkdir -p "$out/usr/bin" "$out/usr/lib"
+  install -m755 "$bins/mezzotint" "$out/usr/bin/"
+  patchelf --set-rpath '$ORIGIN/../lib' "$out/usr/bin/mezzotint"
+  for lib in "${bundled[@]}"; do
+    # where the program itself finds it (ldd lists what its libraries need too)
+    path=$(ldd "$bins/mezzotint" | awk -v l="$lib" '$1 == l { print $3; exit }')
+    [ -f "$path" ] || fail "$lib isn't installed here"
+    install -m644 "$(readlink -f "$path")" "$out/usr/lib/$lib"
+    patchelf --set-rpath '$ORIGIN' "$out/usr/lib/$lib"
+  done
+}
+
+# a file into place, its folder made first (BSD install has no -D)
+put() { mkdir -p "$(dirname "$2")" && install -m644 "$1" "$2"; }
+
+# the AppDir from a staged tree in $1 (`stage`), then the image
+pack() {
+  local staged=$1 version out=target/appimage dir=target/appimage/AppDir b s
+  version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+  [ -x "$staged/usr/bin/mezzotint" ] || fail "no $staged/usr/bin/mezzotint"
   rm -rf "$dir"
-  mkdir -p "$dir/usr/bin" "$dir/usr/share/applications" "$dir/usr/share/metainfo"
-  install -m755 "$bins/mezzotint" "$dir/usr/bin/"
+  mkdir -p "$dir/usr/bin" "$dir/usr/lib" "$dir/usr/share/applications" "$dir/usr/share/metainfo"
+  install -m755 "$staged/usr/bin/mezzotint" "$dir/usr/bin/"
+  cp -a "$staged/usr/lib/." "$dir/usr/lib/"
   # the command line is the same program under another name (docs/cli.md): no second copy of the library
   ln -s mezzotint "$dir/usr/bin/mezzotint-cli"
   ln -s usr/bin/mezzotint "$dir/AppRun"
@@ -76,10 +104,10 @@ pack() {
   ln -s "usr/share/applications/$app_id.desktop" "$dir/$app_id.desktop"
   local assets=crates/mezzotint-app/assets
   for s in 16 22 24 32 48 64 128 256 512; do
-    install -Dm644 "$assets/icon-$s.png" "$dir/usr/share/icons/hicolor/${s}x$s/apps/$app_id.png"
+    put "$assets/icon-$s.png" "$dir/usr/share/icons/hicolor/${s}x$s/apps/$app_id.png"
   done
-  install -Dm644 "$assets/icon.svg" "$dir/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
-  install -Dm644 "$assets/icon-symbolic.svg" "$dir/usr/share/icons/hicolor/symbolic/apps/$app_id-symbolic.svg"
+  put "$assets/icon.svg" "$dir/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
+  put "$assets/icon-symbolic.svg" "$dir/usr/share/icons/hicolor/symbolic/apps/$app_id-symbolic.svg"
   ln -s "usr/share/icons/hicolor/256x256/apps/$app_id.png" "$dir/$app_id.png"
   ln -s "$app_id.png" "$dir/.DirIcon"
   desktop-file-validate "$dir/usr/share/applications/$app_id.desktop"
@@ -139,12 +167,14 @@ case ${1:-} in
   build)
     pins
     if [ -n "${MEZZOTINT_BIN_DIR:-}" ]; then
-      pack "$MEZZOTINT_BIN_DIR"
+      stage "$MEZZOTINT_BIN_DIR" target/appimage/staged
     else
       $compile
-      pack "${CARGO_TARGET_DIR:-target}/release"
+      stage "${CARGO_TARGET_DIR:-target}/release" target/appimage/staged
     fi
+    pack target/appimage/staged
     ;;
+  stage) stage "$2" "$3" ;;
   pins) pins ;;
   metainfo) metainfo ;;
   image) image ;;
@@ -152,8 +182,8 @@ case ${1:-} in
   "")
     pins
     metainfo
-    in_2204 "mise exec -- $compile"
-    pack target/linux-2204/release
+    in_2204 "mise exec -- $compile && tools/appimage.sh stage target/linux-2204/release target/linux-2204/staged"
+    pack target/linux-2204/staged
     ;;
-  *) fail "usage: tools/appimage.sh [build|metainfo|pins|image]" ;;
+  *) fail "usage: tools/appimage.sh [build|stage|metainfo|pins|image]" ;;
 esac

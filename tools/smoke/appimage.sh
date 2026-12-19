@@ -66,6 +66,8 @@ count() { pgrep -fc "$app|$work/appimage_extracted_" || true; }
 for b in "$work"/squashfs-root/usr/bin/mezzotint "$work"/squashfs-root/usr/bin/mezzotint-cli; do
   missing=$(ldd "$b" | grep 'not found' || true)
   [ -z "$missing" ] || fail "$(basename "$b"): $missing"
+  # the bundled ones from inside the image (this system lacks libxkbcommon-x11, as the catalog's test system does)
+  ldd "$b" | grep -q 'libxkbcommon-x11.so.0 => .*/squashfs-root/usr/lib/' || fail "$(basename "$b"): libxkbcommon-x11 isn't the bundled one"
 done
 rm -rf "$work/squashfs-root"
 
@@ -149,7 +151,7 @@ for distro in ubuntu:22.04 debian:12; do
 ARG BASE
 FROM $BASE
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get update -qq && apt-get install -y -qq libfontconfig1 libxkbcommon-x11-0 libxcb1 libx11-xcb1 \
+RUN apt-get update -qq && apt-get install -y -qq libfontconfig1 libxcb1 libx11-xcb1 \
     libwayland-client0 libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool imagemagick xdg-utils desktop-file-utils \
     procps \
     && rm -rf /var/lib/apt/lists/*

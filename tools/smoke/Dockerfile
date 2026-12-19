@@ -5,7 +5,7 @@
 ARG BASE=ubuntu:24.04
 FROM $BASE
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get update -qq && apt-get install -y -qq curl git build-essential pkg-config cmake libfontconfig-dev \
+RUN apt-get update -qq && apt-get install -y -qq curl git patchelf build-essential pkg-config cmake libfontconfig-dev \
     libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev mesa-vulkan-drivers \
     xvfb xauth xdotool xclip imagemagick python3 \
     && rm -rf /var/lib/apt/lists/*
