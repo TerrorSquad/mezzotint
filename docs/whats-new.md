@@ -5,6 +5,17 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.15.0
+
+- On Linux the window draws its own title bar, as Zed does, with the ☰ menu at its start.
+- The Linux AppImage starts on more systems: the keyboard libraries it needs now come inside it.
+- **More like this** and Duplicates answer about ten times faster after their first run, and pictures you download
+  are ready for them as they arrive. **Verify the library**, **Import** and encrypting a library are faster too.
+- Encrypting a library, or changing its key, keeps each picture's save time, so **Newest first** stays as it was.
+- Downloads now prefer post-quantum encryption with the sites that offer it.
+- **Needs attention** on Downloads groups several problems under one heading, and the four choices on Duplicates
+  look like the buttons they are.
+
 ## 0.14.0
 
 - On a Mac, download the disk image, open it and drag Mezzotint to Applications: no Terminal needed. Homebrew still
