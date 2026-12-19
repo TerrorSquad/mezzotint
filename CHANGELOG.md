@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.15.0](https://github.com/TerrorSquad/mezzotint/compare/v0.14.0...v0.15.0) (2026-12-19)
+
+
+### Features
+
+* **app:** on Linux the window's own title bar, the ☰ menu at its start, as Zed has it ([52b82bf](https://github.com/TerrorSquad/mezzotint/commit/52b82bfecd9f579e68326718252f0d0095619c6a))
+* **downloads:** TLS on aws-lc-rs with the post-quantum key exchange first (X25519MLKEM768) ([c611088](https://github.com/TerrorSquad/mezzotint/commit/c611088ef454361ecb19201213f96400f07bcad5))
+
+
+### Bug Fixes
+
+* **app:** Duplicates' four choices outlined, Find again quiet beside them ([56cd03e](https://github.com/TerrorSquad/mezzotint/commit/56cd03e9dea98dd9673fb5564aa20648ce2cee5f))
+* **appimage:** libxkbcommon, libxkbcommon-x11 and libxcb-xkb come inside, found through the program's RUNPATH, so it starts where libxkbcommon-x11 isn't installed (the AppImage catalog's test system) ([5960094](https://github.com/TerrorSquad/mezzotint/commit/59600940ace97ef0cc441c3e50183c7a63aedcc2))
+* **app:** Needs attention carries one warning icon under a heading when several things need you ([89c6bba](https://github.com/TerrorSquad/mezzotint/commit/89c6bba283cecc8fd023141eacd8238a849a6508))
+* **import:** pictures written in their order, so save times (Newest first) follow the source; read-backs stay parallel (1.8 s to 1.3 s for 200 photos) ([b330591](https://github.com/TerrorSquad/mezzotint/commit/b330591ab294af95101292756143bd8d2ccbdb27))
+* **tools:** size.sh reads the size with wc, so it runs on a Mac too ([829416e](https://github.com/TerrorSquad/mezzotint/commit/829416e55bc85a46ffa01a841e646d5976c97aac))
+
+
+### Performance Improvements
+
+* **convert:** a gallery's pictures sealed and read back on every core but one, placed and counted in order (383 s to 302 s on 51k); copies keep the originals' save times, so Newest first survives a conversion ([8a02ef3](https://github.com/TerrorSquad/mezzotint/commit/8a02ef3c8602ac4c95efe19c134d0ab25339bb79))
+* **downloads:** a picture is hashed as it arrives, so the first More like this and Duplicates decode none of the downloaded ones ([700a725](https://github.com/TerrorSquad/mezzotint/commit/700a72577bf0c26431b23399f3f0138c1672fa4c))
+* **import:** pictures made ready and written a batch at a time on every core but one, names reserved in order (1.8 s to 0.8 s for 200 photos) ([7e2ed67](https://github.com/TerrorSquad/mezzotint/commit/7e2ed6730a8c3d82cd3a77a685b9f2b72253d453))
+* **looks:** More like this and Duplicates stat the pictures on every core and write no hashes when none are new (1.4 s to 0.15 s on 50k) ([062fade](https://github.com/TerrorSquad/mezzotint/commit/062fadea4667d677c44d980df7f7025ca7f21ef5))
+* **verify:** every file read and checked on every core but one (1.8 s to 0.6 s on 51k) ([0d16b16](https://github.com/TerrorSquad/mezzotint/commit/0d16b1627dcb3b955339ae0ba5b123ed358558cf))
+
 ## [0.14.0](https://github.com/TerrorSquad/mezzotint/compare/v0.13.0...v0.14.0) (2026-12-18)
 
 
