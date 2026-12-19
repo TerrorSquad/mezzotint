@@ -122,3 +122,5 @@ path = "tests/smoke.rs"
 [[test]]
 name = "bench"
 path = "tests/bench.rs"
+# its own main: the benches run on the main thread, where GPUI's Mac platform must start
+harness = false

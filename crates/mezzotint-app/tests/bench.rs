@@ -1,9 +1,12 @@
 //! The 50k bench: the biggest gallery of a big library, scrolled from top to bottom, frame by frame.
 //! `MEZZOTINT_BENCH_DATA=<library> cargo nextest run -p mezzotint-app --test bench --run-ignored only --release --no-capture`
 //! (any library of about 300 galleries and 50k pictures, one of them about 5000).
+//!
+//! Its own `main` (`harness = false`): GPUI's Mac platform starts only on the main thread, and libtest runs every
+//! test on a thread of its own. It answers nextest's `--list` with every bench as ignored, and runs the one named,
+//! so each still runs in a process of its own (the memory budgets need that).
 #![allow(clippy::unwrap_used, clippy::cast_precision_loss)]
 
-// not `use gpui_kit::*`: its `test` macro would shadow `#[test]` and recurse
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, AppContext as _, Bounds, HeadlessAppContext, WindowBounds, WindowOptions, px, size};
 use mezzotint_app::app::{MezzotintApp, Screen};
@@ -135,8 +138,6 @@ fn scroll_in(
     (times[times.len() / 2], times[times.len() - 1], switch)
 }
 
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_50k_frame() {
     let home = tempfile::tempdir().unwrap();
     let (mut cx, window, app) = start(home.path(), true);
@@ -242,8 +243,6 @@ fn bench_50k_frame() {
 
 /// Justified rows for every picture in the library (about 50k, Play all's list), as the grid packs them off the UI
 /// thread: under 50 ms.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_justify_50k() {
     let home = tempfile::tempdir().unwrap();
     let (cx, _window, app) = start(home.path(), false);
@@ -283,8 +282,6 @@ fn bench_justify_50k() {
 
 /// Picking at 50k (in `MEZZOTINT_BENCH_LAYOUT`, squares by default): in the biggest gallery, select all, a shift range across the whole grid, then a drag box over the
 /// visible tiles while the grid scrolls, 60 frames (each one move of the box and its frame).
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_select_50k() {
     let home = tempfile::tempdir().unwrap();
     let (mut cx, window, app) = start(home.path(), true);
@@ -381,8 +378,6 @@ fn bench_select_50k() {
 
 /// "Play all" on the big library: its list time, then 3000 steps at 10 ms and 300 at 250 ms, a frame every tick.
 /// Memory after warm-up must stay flat. Linux only (it reads `/proc/self/status`).
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_play_rss() {
     if !cfg!(target_os = "linux") {
         println!("bench_play_rss: skipped, it reads /proc");
@@ -596,8 +591,6 @@ fn animation_rss() {
 /// Typing a search at 50k: `w>2000 shape:portrait` one character every 50 ms of executor time, first in the biggest
 /// gallery, then across the library (Show pictures' screen), two frames per character. The queries run off the UI
 /// thread after the pause, so no frame waits for SQL; each query's own time is printed after.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_filter_typing() {
     const TEXT: &str = "w>2000 shape:portrait";
     let home = tempfile::tempdir().unwrap();
@@ -672,8 +665,6 @@ fn bench_filter_typing() {
 /// what a round with pictures to look at holds; between rounds it is let go. `MEZZOTINT_BENCH_MODEL` names a folder
 /// holding the model's four files (`looks::model::FILES`); the indexer records what it looks at in the library's
 /// index, as the app would.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA and MEZZOTINT_BENCH_MODEL; run in release"]
 fn bench_looks_rss() {
     use mezzotint_core::looks::model::{DIR, FILES, Model};
     let Some(model_dir) = std::env::var_os("MEZZOTINT_BENCH_MODEL").filter(|_| cfg!(target_os = "linux")) else {
@@ -748,8 +739,6 @@ fn bench_looks_rss() {
 /// The vertical strip over the bench library's biggest gallery (about 5000 pictures), scrolled top to bottom in 60
 /// frames: laying it out decodes nothing, frames stay quick, and memory stays flat. Memory is measured in a second
 /// pass with nothing drawn, for the reason `bench_play_rss` gives (software Vulkan keeps the atlas's pages).
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_strip_5000() {
     let (mut times, _) = strip_pass(true);
     times.sort();
@@ -830,8 +819,6 @@ fn strip_pass(render: bool) -> (Vec<Duration>, Vec<u64>) {
 
 /// Start-up (M29): from nothing to the Galleries grid listed and drawn on the bench library, cold (no index: the
 /// first open builds it) then warm three times (the median counts), with the RSS once it shows.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_start() {
     let data = std::env::var("MEZZOTINT_BENCH_DATA").expect("MEZZOTINT_BENCH_DATA names a big library");
     let shown = |data: &str| {
@@ -968,8 +955,6 @@ fn grid_on(
 
 /// Lead 1 of M29's soak: every picture on Starred (about 2900, one in 17, across all 500 galleries) picked and set
 /// aside. Times the UI thread's longest hold and the time until Starred has listed again with the toast up.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_set_aside_starred() {
     let (home, copy) = (tempfile::tempdir().unwrap(), library_copy());
     let (mut cx, window, app) = start_copy(home.path(), copy.path());
@@ -994,8 +979,11 @@ fn bench_set_aside_starred() {
         "UI held {:?}",
         action.max(worst)
     );
-    // the budget: about 2.5x what this machine measured after the fix (0.75 s, from 4.8 s, on a Ryzen 5 5600X)
-    assert!(total < Duration::from_secs(2), "listed again in {total:?}");
+    // the budget: about 2.5x what this machine measured after the fix (0.75 s, from 4.8 s, on a Ryzen 5 5600X). On
+    // macOS every atomic write's sync_all is a full flush of the drive (F_FULLFSYNC, about 5 ms on an M-series SSD),
+    // and this writes in all 500 galleries: 3.6 s measured on 2026-12-19, so 5 s there
+    let budget = Duration::from_secs(if cfg!(target_os = "macos") { 5 } else { 2 });
+    assert!(total < budget, "listed again in {total:?}");
 }
 
 /// A stand-in for the picture tower (never the real model): a unit vector from the picture's first pixels, so the
@@ -1056,8 +1044,6 @@ fn like_this_in_viewer(
 /// pictures' dHashes: made the first time (every picture decoded, a one-time cost, so **Searching…** with Stop shows
 /// meanwhile), read from the index after. With the indexer's vectors (a stand-in embedder, never the real model) it
 /// ranks by vector. The synthetic pictures have no near copies, so the dHash searches list none.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_like_this() {
     let (home, copy) = (tempfile::tempdir().unwrap(), library_copy());
     let (mut cx, window, app) = start_copy(home.path(), copy.path());
@@ -1096,8 +1082,6 @@ fn bench_like_this() {
 }
 
 /// Lead 4 of M29's soak: Surprise me from Galleries, until the gallery it picked has listed.
-#[test]
-#[ignore = "needs MEZZOTINT_BENCH_DATA, a big library; run in release"]
 fn bench_surprise() {
     let home = tempfile::tempdir().unwrap();
     let data = std::env::var("MEZZOTINT_BENCH_DATA").unwrap();
@@ -1132,5 +1116,44 @@ fn bench_surprise() {
     for (held, listed) in &runs {
         assert!(*held < Duration::from_millis(50), "UI held {held:?}");
         assert!(*listed < Duration::from_secs(1), "listed in {listed:?}");
+    }
+}
+
+/// Every bench, by name: a new one is a row here.
+const BENCHES: &[(&str, fn())] = &[
+    ("bench_50k_frame", bench_50k_frame),
+    ("bench_justify_50k", bench_justify_50k),
+    ("bench_select_50k", bench_select_50k),
+    ("bench_play_rss", bench_play_rss),
+    ("bench_filter_typing", bench_filter_typing),
+    ("bench_looks_rss", bench_looks_rss),
+    ("bench_strip_5000", bench_strip_5000),
+    ("bench_start", bench_start),
+    ("bench_set_aside_starred", bench_set_aside_starred),
+    ("bench_like_this", bench_like_this),
+    ("bench_surprise", bench_surprise),
+];
+
+/// What libtest's command line does for nextest: `--list` (the benches only with `--ignored`, as they need a big
+/// library), and a run of the one bench named (all of them only when asked for the ignored ones, never by a plain
+/// `cargo test`).
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+    let ignored = has("--ignored") || has("--include-ignored");
+    if has("--list") {
+        if ignored {
+            for (name, _) in BENCHES {
+                println!("{name}: test");
+            }
+        }
+        return;
+    }
+    let named = args.iter().find(|a| !a.starts_with('-'));
+    for (name, bench) in BENCHES {
+        if named.map_or(ignored, |n| n == name) {
+            println!("{name}: running");
+            bench();
+        }
     }
 }
