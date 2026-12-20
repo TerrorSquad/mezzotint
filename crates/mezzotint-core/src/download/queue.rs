@@ -757,6 +757,8 @@ impl Downloads {
         let env_fn = |k: &str| env(k);
         // a pause or limits saved earlier hold the engine before its first request
         let own = own_prefs::read(&lib)?;
+        #[cfg(feature = "test-pace")]
+        let own = super::settings::yield_to_test_file(&lib, own);
         let settings = Arc::new(RwLock::new(own.over(read_settings(lib.paths(), lib.key())?)));
         // before anything is written: a segment that won't open stops the start
         let archive = Arc::new(Mutex::new(Archive::open(&lib)?));
@@ -1255,6 +1257,8 @@ impl Downloads {
     /// minute, the smallest picture, Pause everything and the rest of Settings › Downloads (`DownloadPrefs::over`).
     /// A job already running keeps the gallery counts it started under; the queue looks again now.
     pub fn apply_prefs(&self, p: &own_prefs::DownloadPrefs) {
+        #[cfg(feature = "test-pace")]
+        let p = &super::settings::yield_to_test_file(&self.inner.ctx.lib, p.clone());
         *lock(&self.inner.ctx.smallest) = p.smallest;
         *lock(&self.inner.prefs) = p.clone();
         let counts = |s: &DownloadSettings| (s.galleries_at_once, s.galleries_per_site);
@@ -1821,6 +1825,24 @@ impl Downloads {
                 .collect(),
         };
         log::rows(&self.inner.ctx.lib, lines.iter(), gallery_of)
+    }
+
+    /// Clears the log: every download's steps and the session's, or one download's. Its job files are written now, so the
+    /// steps leave the disk at once.
+    pub fn clear_log(&self, job: Option<&str>) {
+        // the job's lock, then the session's, never both (`recorder`)
+        let jobs: Vec<(String, Arc<Mutex<Job>>)> = lock(&self.inner.jobs)
+            .iter()
+            .filter(|(id, _)| job.is_none_or(|j| j == id.as_str()))
+            .map(|(id, j)| (id.clone(), j.clone()))
+            .collect();
+        for (id, j) in jobs {
+            let had = !std::mem::take(&mut lock(&j).log).is_empty();
+            if had {
+                self.inner.save_now(&id);
+            }
+        }
+        lock(&self.inner.log).retain(|l| job.is_some_and(|j| l.job.as_deref() != Some(j)));
     }
 
     /// Clears the history, or one site's entries (a `site_of` key), and writes it now: the addresses leave the disk

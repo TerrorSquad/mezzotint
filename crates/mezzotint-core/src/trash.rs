@@ -9,6 +9,7 @@ use crate::library::OpenLibrary;
 use crate::paths::LibraryError;
 use crate::shown::Marks;
 use crate::stored::{StoredError, read_stored_json, write_stored};
+use crate::thumbs::{Size, thumb_path};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -580,7 +581,65 @@ impl OpenLibrary {
             // only a cache of what was looked at: a failure here leaves the rows to the next indexer run
             let _ = self.prune_looks();
         }
+        self.sweep_thumbs(stop);
         report
+    }
+
+    /// The thumbnails of galleries in neither the library nor the Trash go: what a purge cut short, a merge or an
+    /// older Mezzotint (which left a deleted gallery's) forgot. Only in the library's own thumbnails folder: in a
+    /// custom one, which may be shared, a folder naming none of this library's galleries may be another's.
+    fn sweep_thumbs(&self, stop: &AtomicBool) {
+        let lib = self.paths();
+        // an unplugged galleries folder has no galleries to see: nothing is an orphan
+        if lib.thumbs_dir != lib.data_dir.join("thumbs")
+            || lib.assert_available().is_err()
+            || !is_real_dir(&lib.images_dir)
+            || !is_real_dir(&lib.thumbs_dir)
+        {
+            return;
+        }
+        let Ok(entries) = std::fs::read_dir(&lib.thumbs_dir) else {
+            return;
+        };
+        for e in entries.flatten() {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            if let Ok(name) = e.file_name().into_string()
+                && gallery_name(&name)
+            {
+                self.forget_thumbs(&name);
+            }
+        }
+    }
+
+    /// A deleted gallery's thumbnails go, unless one of that name is in the library or the Trash. Best effort: they are
+    /// a cache, and `sweep_thumbs` takes what is left.
+    fn forget_thumbs(&self, name: &str) {
+        if !self.gone_for_good(name) {
+            return;
+        }
+        let dir = self.paths().thumbs_dir.join(name);
+        // never through a link, and only thumbnails: a custom folder may hold other things
+        if !is_real_dir(&dir) {
+            return;
+        }
+        let Ok(files) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        for f in files.flatten() {
+            if f.file_type().is_ok_and(|t| t.is_file()) && crate::convert::thumb_file(&f.file_name().to_string_lossy())
+            {
+                let _ = crate::fsio::remove_file(&f.path());
+            }
+        }
+        let _ = crate::fsio::remove_dir(&dir);
+    }
+
+    /// No gallery `name` in the library or the Trash.
+    fn gone_for_good(&self, name: &str) -> bool {
+        let images = &self.paths().images_dir;
+        !taken(&images.join(name)) && !trash_entries(&images.join(TRASH)).iter().any(|(_, _, n)| n == name)
     }
 
     /// `purge`, calling `between` after each gallery and after each due `.trash` entry is renamed, before it is
@@ -714,17 +773,16 @@ impl OpenLibrary {
         }
     }
 
-    /// A gallery purged for good: its labels and seen mark go with it, unless a gallery of that name is still in the
+    /// A gallery purged for good: its labels, seen mark and thumbnails go with it, unless a gallery of that name is still in the
     /// library or the Trash (they are its own there) or a lock or quit came (a purge stopping writes nothing more).
     // ponytail: a stop between the delete and this leaves the name's entries on disk for good (they match nothing
     // until a new gallery takes the name); a sweep of names in neither place would catch them, if that ever shows.
     fn forget_purged(&self, name: &str, stop: &AtomicBool) {
-        let images = &self.paths().images_dir;
-        let in_trash = || trash_entries(&images.join(TRASH)).iter().any(|(_, _, n)| n == name);
-        if stop.load(Ordering::Relaxed) || images.join(name).exists() || in_trash() {
+        if stop.load(Ordering::Relaxed) || !self.gone_for_good(name) {
             return;
         }
         self.forget_gallery_marks(name);
+        self.forget_thumbs(name);
     }
 
     /// One gallery's set-aside pictures: those `pick` takes are removed (with a tombstone while gallery.json records
@@ -813,6 +871,11 @@ impl OpenLibrary {
             && !gone.is_empty()
         {
             self.forget_face_pictures(name, &gone);
+            for file in &gone {
+                for size in [Size::Normal, Size::Double, Size::Lqip] {
+                    let _ = crate::fsio::remove_file(&thumb_path(self.paths(), name, file, size));
+                }
+            }
         }
     }
 }

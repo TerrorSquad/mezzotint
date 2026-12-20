@@ -5,7 +5,7 @@
 //! address a placeholder (`log::report`). Read off the UI thread when it opens, every few seconds while it shows, and
 //! when the view of hidden galleries changes (a narrowing drops what was drawn at once).
 
-use crate::actions::{self, CopyLog};
+use crate::actions::{self, ClearLog, CopyLog};
 use crate::chrome;
 use crate::look;
 use gpui_kit::assets::IconName;
@@ -239,6 +239,24 @@ impl LogView {
         }
     }
 
+    /// **Clear log**: every download's steps, or the one download's shown, whatever the filters hide. Off the UI thread:
+    /// the job files are written.
+    pub fn clear(&mut self, cx: &mut Context<Self>) {
+        // a read under way would bring the steps back
+        self.generation += 1;
+        let generation = self.generation;
+        let (dl, job) = (self.dl.clone(), self.job.clone());
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            cx.background_spawn(async move { dl.clear_log(job.as_deref()) }).await;
+            let _ = this.update(cx, |v, cx| {
+                if v.generation == generation {
+                    v.refresh(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     fn row(&self, i: usize, (first, last): (bool, bool), cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let Some(r) = self.rows.as_ref().and_then(|rows| rows.get(i)) else {
@@ -318,12 +336,18 @@ impl LogView {
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(CopyLog), cx)),
         )
         .into_any_element();
+        let clear = chrome::action_button("log-clear", "log.clear")
+            .label("Clear log")
+            .outline()
+            .disabled(!any)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(ClearLog), cx))
+            .into_any_element();
         let meta = self
             .rows
             .as_ref()
             .filter(|_| any)
             .map(|_| crate::listing::plural(self.shown.len(), "step", "steps"));
-        chrome::toolbar("Log", meta.map(SharedString::from), [site, problems, copy], cx)
+        chrome::toolbar("Log", meta.map(SharedString::from), [site, problems, copy, clear], cx)
     }
 
     /// Whose steps these are, when one download's: and the way back to everything.
@@ -418,6 +442,7 @@ impl Render for LogView {
             .key_context(actions::LOG)
             .track_focus(&self.focus)
             .on_action(cx.listener(|v, _: &CopyLog, _, cx| v.copy(cx)))
+            .on_action(cx.listener(|v, _: &ClearLog, _, cx| v.clear(cx)))
             .relative()
             .size_full()
             .flex()

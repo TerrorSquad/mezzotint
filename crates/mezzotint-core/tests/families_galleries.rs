@@ -286,7 +286,110 @@ fn builtins_validate() {
     let e = assigned(Family::Listing, None, false);
     let view = e.dl.sites();
     assert!(view.errors.is_empty(), "{:?}", view.errors);
-    for id in ["wordpress", "wordpress-html", "lychee", "piwigo", "listing"] {
+    for id in [
+        "wordpress",
+        "wordpress-html",
+        "lychee",
+        "piwigo",
+        "iiif",
+        "omeka-s",
+        "listing",
+    ] {
         assert!(view.defs.iter().any(|d| d.id == id), "{id} missing");
     }
+}
+
+/// A plain server (its pages set by the test) holding the IIIF and Omeka S pictures, nothing assigned.
+fn plain_site() -> E {
+    let mut e = engine(Family::Piwigo, |_| {});
+    e.site = e.rt.block_on(mezzotint_fake_site::start("127.0.0.1"));
+    e.site.set(|k| {
+        for i in 0..4 {
+            let ext = ["jpeg", "png", "webp"][i % 3];
+            for size in ["max", "full"] {
+                k.redirects.insert(
+                    format!("/iiif/p{i}/full/{size}/0/default.jpg"),
+                    format!("/p/iiif-{i}-800-0.{ext}"),
+                );
+            }
+            k.redirects
+                .insert(format!("/files/original/o{i}.jpg"), format!("/p/omeka-{i}-800-0.{ext}"));
+        }
+    });
+    e
+}
+
+/// A IIIF manifest of either version is found by itself, named by its label, and read in order at full size; a reduced
+/// copy or a bare image service is never taken for it.
+#[test]
+fn iiif_manifests_download() {
+    let v3 = |id: String| json!({ "type": "Canvas", "items": [{ "items": [{ "type": "Annotation", "body": { "id": id, "type": "Image" } }] }] });
+    let v2 = |id: String| json!({ "images": [{ "resource": { "@id": id } }] });
+    let e = plain_site();
+    let at = |p: &str| e.site.url(p);
+    let three = json!({
+        "type": "Manifest", "label": { "en": ["A small book"] },
+        "items": [
+            v3(at("/iiif/p0/full/max/0/default.jpg")),
+            v3(at("/iiif/p1/full/max/0/default.jpg")),
+            v3(at("/iiif/p2/full/843,/0/default.jpg")),
+            v3(at("/iiif/p3")),
+        ],
+    });
+    let two = json!({
+        "@type": "sc:Manifest", "label": "An older book",
+        "sequences": [{ "canvases": [
+            v2(at("/iiif/p2/full/full/0/default.jpg")), v2(at("/iiif/p3/full/full/0/default.jpg")),
+        ] }],
+    });
+    e.site.set(|k| {
+        k.pages.insert("/works/7/manifest.json".into(), three.to_string());
+        k.pages.insert("/manifests/8".into(), two.to_string());
+    });
+    let job = e.download("/works/7/manifest.json");
+    assert_eq!(job.definition.as_deref(), Some("iiif"), "{job:?}");
+    assert_eq!(job.name.as_deref(), Some("a-small-book"), "{job:?}");
+    assert_eq!(saved(&job), 2, "{job:?}");
+    assert_eq!(failed(&job), [Some(GUESTS.to_string()), Some(GUESTS.to_string())]);
+    assert_eq!(
+        e.hits("/iiif/p2"),
+        Vec::<String>::new(),
+        "the reduced copy is never asked for"
+    );
+    let job = e.download("/manifests/8");
+    assert_eq!(
+        (job.name.as_deref(), saved(&job)),
+        (Some("an-older-book"), 2),
+        "{job:?}"
+    );
+}
+
+/// An Omeka S item, in a folder of its site, is found by itself and its originals saved, page by page.
+#[test]
+fn omeka_s_item_downloads() {
+    let e = plain_site();
+    let media = |i: u32| {
+        json!({
+            "o:id": i, "o:title": null, "o:original_url": e.site.url(&format!("/files/original/o{i}.jpg")),
+            "o:thumbnail_urls": { "medium": e.site.url(&format!("/files/medium/o{i}.jpg")) },
+        })
+    };
+    let page = |n: u32| format!("/omeka/api/media?item_id=12&page={n}");
+    e.site.set(|k| {
+        k.pages.insert(
+            "/omeka/api/items/12".into(),
+            json!({ "o:id": 12, "o:title": "Harbour views" }).to_string(),
+        );
+        k.pages.insert(page(1), json!([media(0), media(1)]).to_string());
+        k.pages.insert(page(2), json!([media(2)]).to_string());
+        k.pages.insert(page(3), "[]".into());
+    });
+    let job = e.download("/omeka/s/main/item/12");
+    assert_eq!(job.definition.as_deref(), Some("omeka-s"), "{job:?}");
+    assert_eq!(
+        (job.name.as_deref(), saved(&job)),
+        (Some("harbour-views"), 3),
+        "{job:?}"
+    );
+    assert_eq!(e.hits("/files/medium/"), Vec::<String>::new());
 }

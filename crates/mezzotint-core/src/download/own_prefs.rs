@@ -24,7 +24,7 @@ pub const PICTURES_PER_MINUTE: RangeInclusive<u32> = 1..=6000;
 /// (`[from, to]`, whole hours by the local clock; none for any time) and `pause_all`, which holds every download,
 /// read and subscription check until it is turned off. `pages_per_minute` and `pictures_per_minute` cap how many
 /// requests of each kind go to one server a minute (none for no limit).
-#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 #[allow(clippy::struct_excessive_bools)] // independent switches, each its own setting
 pub struct DownloadPrefs {
@@ -68,6 +68,40 @@ pub struct DownloadPrefs {
     pub skip_words: Vec<String>,
     /// **Only titles with**: with any set, they leave unticked a gallery whose title has none of them.
     pub only_words: Vec<String>,
+}
+
+/// **Pages a minute** until the owner says otherwise: one every two seconds.
+pub const PAGES_A_MINUTE: u32 = 30;
+
+impl Default for DownloadPrefs {
+    /// Nothing set, but a gentle page pace and **Slow down when a site refuses**. A library whose `prefs.json` already
+    /// says something here (an empty field is a saved `null`) keeps it.
+    fn default() -> Self {
+        DownloadPrefs {
+            pages_per_minute: Some(PAGES_A_MINUTE),
+            slow_down: true,
+            max_kbps: None,
+            hours: None,
+            pause_all: false,
+            pictures_per_minute: None,
+            smallest: Smallest::default(),
+            galleries_at_once: None,
+            galleries_per_site: None,
+            webp: false,
+            strip_exif: false,
+            skip_similar: None,
+            max_video_mb: None,
+            min_free_gb: None,
+            ask_pictures: None,
+            ask_mb: None,
+            retry_mode: None,
+            retry_hours: None,
+            retry_every_min: None,
+            retry_tries: None,
+            skip_words: Vec::new(),
+            only_words: Vec::new(),
+        }
+    }
 }
 
 /// **Galleries at once**' bounds.
@@ -256,10 +290,12 @@ mod tests {
         assert_eq!(raw["picturesPerMinute"], 600);
         assert_eq!(field_by_field::<DownloadPrefs>(raw), p);
         assert_eq!(p.request_gaps(), (2000, 100));
-        // an older file without them: no limit
+        // a file without them: the defaults; one saved empty (null): no limit
         let old: DownloadPrefs = field_by_field(serde_json::json!({"maxKbps": 64}));
-        assert_eq!((old.pages_per_minute, old.pictures_per_minute), (None, None));
-        assert_eq!(old.request_gaps(), (0, 0));
+        assert_eq!((old.pages_per_minute, old.pictures_per_minute), (Some(30), None));
+        assert_eq!(old.request_gaps(), (2000, 0));
+        let off: DownloadPrefs = field_by_field(serde_json::json!({"pagesPerMinute": null, "slowDown": false}));
+        assert_eq!((off.request_gaps(), off.slow_down), ((0, 0), false));
     }
 
     #[test]
@@ -271,7 +307,7 @@ mod tests {
         assert_eq!(p.max_kbps, Some(8), "the rest still read");
         // not a number at all: the field keeps its default, the others stay
         let p: DownloadPrefs = field_by_field(serde_json::json!({"pagesPerMinute": "lots", "picturesPerMinute": -3}));
-        assert_eq!((p.pages_per_minute, p.pictures_per_minute), (None, None));
+        assert_eq!((p.pages_per_minute, p.pictures_per_minute), (Some(30), None));
         let edge = DownloadPrefs {
             pages_per_minute: Some(600),
             pictures_per_minute: Some(6000),

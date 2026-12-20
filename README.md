@@ -140,7 +140,7 @@ and building from source: [docs/install.md](docs/install.md).
   changed") with the one button that helps, and **Set up sign-in…** walks you through bringing your browser's sign-in.
 - **Problems in one place:** a **Needs attention** strip on Downloads, **Retry all**, a **History** of every address
   you worked with, and a **Log** of each download's requests, with a copy for bug reports that hides every address.
-- **Knows the software galleries run** (WordPress, Lychee, Piwigo), and a small TOML file teaches it another site,
+- **Knows the software galleries run** (WordPress, Lychee, Piwigo, Omeka S, IIIF manifests), and a small TOML file teaches it another site,
   written and tested in the window. The **Sites** screen shows how each site is read and tries an address.
 - **A "Send to Mezzotint" bookmark** lists a page's galleries in the window, and **the browser extension** for
   Firefox and Chrome sends a page or a link in one click; nothing is fetched until you click in Mezzotint.

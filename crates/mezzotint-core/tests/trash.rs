@@ -9,6 +9,7 @@ use mezzotint_core::library::OpenLibrary;
 use mezzotint_core::paths::LibraryError;
 use mezzotint_core::sealed::{is_sealed, seal};
 use mezzotint_core::stored::read_stored;
+use mezzotint_core::thumbs::Size;
 use mezzotint_core::trash::{FLOOR_MS, KEEP_DAYS, PurgeReport, TrashPick};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -671,4 +672,83 @@ fn delete_now_refuses_links() {
             .is_symlink()
     );
     assert_eq!(std::fs::read(outside.join("precious.png")).unwrap(), b"keep");
+}
+
+/// Every file under the thumbnails folder.
+fn thumbs(data: &Path) -> Vec<PathBuf> {
+    walk(&data.join("thumbs")).into_iter().filter(|p| p.is_file()).collect()
+}
+
+/// What is deleted for good takes its thumbnails with it, plain and keyed, by Delete now and by the purge; the Trash
+/// keeps them (it shows them, and a restore has them back).
+#[test]
+fn deleted_for_good_takes_thumbnails() {
+    for k in [None, Some(K1)] {
+        for now in [true, false] {
+            let (_d, data, lib) = fixture(k);
+            let (g, files) = two_pictures(&lib);
+            for f in &files {
+                for size in [Size::Normal, Size::Double, Size::Lqip] {
+                    lib.thumbnail(&g, f, size).unwrap();
+                }
+            }
+            let remove = |pick: TrashPick| {
+                if now {
+                    lib.delete_now(&pick, NOW).unwrap();
+                } else {
+                    lib.purge(NOW + (KEEP_DAYS + 1) * DAY, &AtomicBool::new(false));
+                }
+            };
+            // one picture
+            lib.set_aside(&g, &files[..1], NOW).unwrap();
+            assert!(lib.has_thumbnail(&g, &files[0], Size::Normal), "kept in the Trash");
+            remove(TrashPick {
+                pictures: vec![(g.clone(), files[0].clone())],
+                ..TrashPick::default()
+            });
+            for size in [Size::Normal, Size::Double, Size::Lqip] {
+                assert!(!lib.has_thumbnail(&g, &files[0], size), "{size:?} of a deleted picture");
+                assert!(lib.has_thumbnail(&g, &files[1], size), "the other picture's stays");
+            }
+            // the gallery
+            let entry = lib.trash_gallery(&g, NOW).unwrap();
+            assert!(data.join("thumbs").join(&g).is_dir(), "kept in the Trash");
+            remove(TrashPick {
+                galleries: vec![entry],
+                ..TrashPick::default()
+            });
+            assert!(!data.join("thumbs").join(&g).exists(), "key {k:?}, now {now}");
+        }
+    }
+}
+
+/// The purge clears the thumbnails an older Mezzotint left of galleries long gone, and nothing else: a live gallery's, a
+/// trashed one's, a file that isn't a thumbnail, and everything while the galleries folder is gone.
+#[test]
+fn purge_sweeps_orphan_thumbnails() {
+    let (_d, data, lib) = fixture(Some(K1));
+    let (g, files) = two_pictures(&lib);
+    lib.thumbnail(&g, &files[0], Size::Normal).unwrap();
+    let put = |rel: &str| {
+        let p = data.join("thumbs").join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, b"x").unwrap();
+    };
+    put("longgone00/0123456789ab.webp");
+    put("longgone00/0123456789ab@lqip.webp");
+    put("mixed00000/0123456789ab.webp");
+    put("mixed00000/notes.txt");
+    let images = data.join("images");
+    let away = data.join("away");
+    std::fs::rename(&images, &away).unwrap();
+    let before = thumbs(&data);
+    lib.purge(NOW, &AtomicBool::new(false));
+    assert_eq!(thumbs(&data), before, "no galleries folder: nothing is an orphan");
+    std::fs::rename(&away, &images).unwrap();
+    lib.trash_gallery(&g, NOW).unwrap();
+    lib.purge(NOW, &AtomicBool::new(false));
+    assert!(!data.join("thumbs/longgone00").exists());
+    assert!(data.join("thumbs/mixed00000/notes.txt").exists());
+    assert!(!data.join("thumbs/mixed00000/0123456789ab.webp").exists());
+    assert!(lib.has_thumbnail(&g, &files[0], Size::Normal), "in the Trash: kept");
 }

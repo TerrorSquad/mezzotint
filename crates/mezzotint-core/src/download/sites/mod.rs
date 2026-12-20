@@ -30,6 +30,8 @@ const BUILTIN: &[&str] = &[
     include_str!("builtin/wordpress.toml"),
     include_str!("builtin/wordpress-html.toml"),
     include_str!("builtin/lychee.toml"),
+    include_str!("builtin/iiif.toml"),
+    include_str!("builtin/omeka-s.toml"),
     include_str!("builtin/listing.toml"),
 ];
 

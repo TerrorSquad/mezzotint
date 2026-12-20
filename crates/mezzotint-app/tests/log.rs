@@ -286,3 +286,23 @@ fn line_address_open_and_copy(cx: &mut TestAppContext) {
         (Some(to.clone()), Some(to))
     );
 }
+
+/// Clear log empties the Log and the job file on disk; the download stays.
+#[gpui_kit::test]
+fn clear_log_empties_it(cx: &mut TestAppContext) {
+    let f = fixture(false);
+    let (view, cx) = open(cx, &f);
+    click(cx, ("job-log", 0usize));
+    assert_eq!(shown(&view, cx).len(), 4);
+    click(cx, "log-clear");
+    frame(cx);
+    assert!(shown(&view, cx).is_empty());
+    assert!(cx.debug_bounds("empty-log").is_some());
+    let dl = view.read_with(cx, |a, _| a.downloads.clone()).unwrap();
+    assert!(
+        dl.job(JOB).unwrap().log.is_empty(),
+        "the download stays, without its steps"
+    );
+    let file = std::fs::read_to_string(f.data.join(format!("mezzotint/jobs/{JOB}.json"))).unwrap();
+    assert!(!file.contains("redirected") && !file.contains("hidden-path"), "{file}");
+}

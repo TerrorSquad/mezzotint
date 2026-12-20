@@ -1,6 +1,7 @@
 # Sites and site definitions
 
-Mezzotint knows the gallery software many sites run (WordPress, Lychee and Piwigo galleries, and pages listing
+Mezzotint knows the gallery software many sites run (WordPress, Lychee, Piwigo and Omeka S galleries, the IIIF
+manifests museums and libraries publish, and pages listing
 galleries). Each of those is a site definition, and you can add your own. The full format is in
 [docs/sites.md](https://github.com/TerrorSquad/mezzotint/blob/main/docs/sites.md).
 

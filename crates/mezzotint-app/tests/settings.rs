@@ -531,7 +531,7 @@ fn downloads_requests_a_minute(cx: &mut TestAppContext) {
     frames(cx);
     assert!(has(cx, "settings-pages-per-minute") && has(cx, "settings-pictures-per-minute"));
     let engine = view.read_with(cx, |app, _| app.downloads.clone()).unwrap();
-    assert_eq!(engine.request_gaps(), (0, 0), "no limit by default");
+    assert_eq!(engine.request_gaps(), (2000, 0), "30 pages a minute by default");
     let (pages, pictures) = view.read_with(cx, |app, _| {
         let s = app.settings.as_ref().unwrap();
         (s.pages_per_minute.clone(), s.pictures_per_minute.clone())
@@ -547,23 +547,23 @@ fn downloads_requests_a_minute(cx: &mut TestAppContext) {
             cx.simulate_input(text);
             frames(cx);
         };
-    typed(&pages, "30", cx);
-    wait_for_prefs(&data, cx, |p| p.downloads.pages_per_minute == Some(30));
-    assert_eq!(engine.request_gaps(), (2000, 0), "the engine has it at once");
-    // typed on to 30x: said, and the last good value kept
+    typed(&pages, "20", cx);
+    wait_for_prefs(&data, cx, |p| p.downloads.pages_per_minute == Some(20));
+    assert_eq!(engine.request_gaps(), (3000, 0), "the engine has it at once");
+    // typed on to 20x: said, and the last good value kept
     cx.simulate_input("x");
     frames(cx);
     assert!(has(cx, "pages-per-minute-bad"));
     assert_eq!(
         view.read_with(cx, |app, _| app.prefs.downloads.pages_per_minute),
-        Some(30)
+        Some(20)
     );
     typed(&pictures, "6001", cx);
     assert!(has(cx, "pictures-per-minute-bad"), "over the bound");
     typed(&pictures, "120", cx);
     wait_for_prefs(&data, cx, |p| p.downloads.pictures_per_minute == Some(120));
     assert!(!has(cx, "pictures-per-minute-bad"));
-    assert_eq!(engine.request_gaps(), (2000, 500));
+    assert_eq!(engine.request_gaps(), (3000, 500));
     typed(&pages, "", cx);
     wait_for_prefs(&data, cx, |p| p.downloads.pages_per_minute.is_none());
     assert_eq!(engine.request_gaps(), (0, 500));

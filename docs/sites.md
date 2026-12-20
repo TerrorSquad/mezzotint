@@ -4,7 +4,7 @@ A site definition is a small text file that tells Mezzotint how to read one site
 handles, where the gallery's pictures are listed, where each picture's full size is, and how the list goes on from
 page to page. With one, Mezzotint can download from a site without a new release.
 
-Mezzotint already knows the gallery software many sites run (WordPress, Lychee and Piwigo galleries, and a
+Mezzotint already knows the gallery software many sites run (WordPress, Lychee, Piwigo and Omeka S galleries, IIIF manifests, and a
 listing page of galleries). Those built-in families are definitions too, written in the same format and read by the same rules as yours.
 
 Download only what you have the right to save.

@@ -163,10 +163,10 @@ pub fn downloads_summary(d: &crate::prefs::DownloadPrefs) -> String {
     if d.pause_all {
         return "Paused: Pause everything is on".into();
     }
-    let pace = if d.pages_per_minute.is_none() && d.pictures_per_minute.is_none() {
-        "Polite: each site's own pace"
-    } else {
-        "Polite: slower than each site's own pace"
+    let pace = match (d.pages_per_minute, d.pictures_per_minute) {
+        (None, None) => "Polite: each site's own pace".to_string(),
+        (Some(n), _) => format!("Polite: at most {n} pages a minute from each site"),
+        (None, Some(_)) => "Polite: slower than each site's own pace".to_string(),
     };
     let when = match d.hours {
         None => "any time of day".to_string(),

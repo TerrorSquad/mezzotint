@@ -22,5 +22,6 @@ download's row shows its last 500 steps, kept with the download. Otherwise the l
 Mezzotint locks, closes or quits.
 
 Pick a site, or **Problems only**. **Copy for a bug report** copies the steps shown with every address replaced
-(site-1, p1 and so on). No cookie, request header or plugin answer is ever in the log. Right-click a line that
+(site-1, p1 and so on). **Clear log** removes every step listed, from the disk too, or with one download's steps shown,
+that download's alone; downloads and galleries stay. No cookie, request header or plugin answer is ever in the log. Right-click a line that
 shows an address to open or copy it.

@@ -1,6 +1,5 @@
 ---
 source: crates/mezzotint-app/src/actions.rs
-assertion_line: 2182
 expression: "ids.join(\"\\n\")"
 ---
 app.quit
@@ -62,6 +61,7 @@ app.go_history
 history.clear
 app.go_log
 log.copy
+log.clear
 downloads.find_screen
 find.tick
 find.tick_shown

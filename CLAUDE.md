@@ -665,7 +665,10 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   `{ "purged": ms }` in `deleted.json`, while `gallery.json` records it, so Repair never fetches it again (one purged
   before tombstones looks lost: Repair's notice counts those); a due folder is first renamed
   `.trash/.purging-<entry>` under the index lock, so a restore can't race it), never through a symlink; a time at
-  or before 2020 (`trash::FLOOR_MS`) is no time known and counts from the purge's own. Writes are atomic and sealed when a key is loaded, and go through `fsio` (`fsio.rs`: every create, write,
+  or before 2020 (`trash::FLOOR_MS`) is no time known and counts from the purge's own. What is deleted for good takes
+  its thumbnails with it (`trash.rs` `forget_thumbs`: thumbnail-shaped files only, never through a link, never while the
+  library or the Trash has a gallery of the name), and each purge clears orphans in the library's own `<data>/thumbs`,
+  never in a custom `THUMBS_DIR`; the Trash keeps its thumbnails. Writes are atomic and sealed when a key is loaded, and go through `fsio` (`fsio.rs`: every create, write,
   rename, hard link, copy and folder of the library's writers, so `test-hooks`' `Faults` reach them; shipped, each is
   the bare `std::fs` call: `fsio_faults_test_only`, `fsio_is_the_only_writer`); with a key, job and partial
   names use `Key::name_hmac` and a new gallery folder is a random 10-character id.

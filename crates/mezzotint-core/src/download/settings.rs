@@ -150,6 +150,24 @@ pub fn read_settings(lib: &Library, key: Option<&Key>) -> Result<DownloadSetting
 pub const TEST_FILE: &str = "test-downloads.json";
 
 /// The tests' overlay: each field read on its own, a missing or ill-typed value the default.
+/// A test's file that names a page pace, or whether a refused site is slowed down, wins over those two defaults of
+/// Settings › Downloads, so a test that asked for no gaps has none.
+#[cfg(feature = "test-pace")]
+pub(crate) fn yield_to_test_file(
+    lib: &crate::library::OpenLibrary,
+    mut p: super::own_prefs::DownloadPrefs,
+) -> super::own_prefs::DownloadPrefs {
+    let file = lib.paths().data_dir.join(TEST_FILE);
+    let raw = crate::stored::read_stored_json(&file, lib.key(), Value::Null).unwrap_or(Value::Null);
+    if raw.get("pageDelayMs").is_some() && p.pages_per_minute == Some(super::own_prefs::PAGES_A_MINUTE) {
+        p.pages_per_minute = None;
+    }
+    if let Some(on) = raw.get("autoSlowDown").and_then(Value::as_bool) {
+        p.slow_down = on;
+    }
+    p
+}
+
 #[cfg(feature = "test-pace")]
 mod knob {
     use super::{AutoRetry, DownloadSettings, Key, Library, LibraryError, RetryMode, TEST_FILE, num};

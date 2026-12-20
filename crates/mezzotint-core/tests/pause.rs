@@ -286,9 +286,9 @@ fn pause_read_at_start() {
 #[test]
 fn requests_a_minute_read_at_start() {
     let e = engine(Some(
-        &json!({ "downloads": { "pagesPerMinute": 30, "picturesPerMinute": 99_999 } }),
+        &json!({ "downloads": { "pagesPerMinute": 20, "picturesPerMinute": 99_999 } }),
     ));
-    assert_eq!(e.dl.request_gaps(), (2000, 0));
+    assert_eq!(e.dl.request_gaps(), (3000, 0));
     e.dl.apply_prefs(&DownloadPrefs {
         pictures_per_minute: Some(120),
         ..DownloadPrefs::default()

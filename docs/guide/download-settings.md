@@ -4,7 +4,8 @@ The Downloads page of Settings. None of these ever makes Mezzotint faster than a
 [pace](downloading.md#the-pace): each only slows it down or holds it.
 
 - **Speed limit** caps how fast everything downloads together, in KB/s; empty is no limit.
-- **Pages a minute** and **Pictures a minute** cap the requests to each site.
+- **Pages a minute** and **Pictures a minute** cap the requests to each site: 30 pages a
+  minute at first; empty for no limit but the built-in pace, about one a second.
 - **Download only between** keeps downloads and watched checks to those hours, by your computer's clock. Outside
   them waiting rows say "Waiting for download hours". Find and a definition Test still run when you ask.
 - **Smallest picture** (**Long side**, **Width**, **Height**) keeps small pictures out; Mezzotint stops reading one

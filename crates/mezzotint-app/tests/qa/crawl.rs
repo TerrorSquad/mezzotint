@@ -122,6 +122,10 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
         "Download as found queues what the reads tick, as find-download does: the engine's records, not an edit",
     ),
     (
+        "log.clear",
+        "Clear log removes the engine's diagnostic steps, not library content; downloads stay",
+    ),
+    (
         "downloads.clear_finished",
         "finished jobs are the engine's records, not library content; nothing to restore",
     ),

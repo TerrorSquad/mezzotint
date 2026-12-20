@@ -183,7 +183,7 @@ fn welcome_shows_the_defaults(cx: &mut TestAppContext) {
         mezzotint_app::screens::WELCOME_DEFAULTS,
         "Light or dark",
         "How downloads behave",
-        "Polite: each site's own pace, any time of day",
+        "Polite: at most 30 pages a minute from each site, any time of day",
         "Search by look",
         mezzotint_app::screens::WELCOME_LEAD,
         mezzotint_app::screens::WELCOME_TAIL,

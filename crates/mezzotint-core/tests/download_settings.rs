@@ -112,7 +112,11 @@ fn settings_unset_keep_the_built_in() {
         convert_to_webp: true,
         ..DownloadSettings::default()
     };
-    assert_eq!(DownloadPrefs::default().over(base.clone()), base);
+    let shipped = DownloadSettings {
+        auto_slow_down: true, // the one built-in a fresh library turns on
+        ..base.clone()
+    };
+    assert_eq!(DownloadPrefs::default().over(base.clone()), shipped);
     // empty words and blank ones are no list
     let p = DownloadPrefs {
         skip_words: vec![" ".into(), String::new()],

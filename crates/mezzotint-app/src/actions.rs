@@ -93,7 +93,7 @@ actions!(pictures, [MarkAllSeen]);
 
 actions!(history, [ClearHistory]);
 
-actions!(log, [CopyLog]);
+actions!(log, [CopyLog, ClearLog]);
 
 // The Find screen: open it; tick the keyboard's row, every shown row, none of them; download the ticked.
 actions!(downloads, [OpenFind]);
@@ -759,6 +759,8 @@ table! {
         "Log", "Shows what each download and Find read did, a step at a time, newest first.";
     "log.copy" => CopyLog, Everywhere in [Log], None, [], Some(IconName::Copy),
         "Copy for a bug report", "Copies the steps the Log shows, every address replaced by a placeholder.";
+    "log.clear" => ClearLog, Everywhere in [Log], None, [], Some(IconName::Trash),
+        "Clear log", "Removes the steps the Log lists, every download's or the one shown; downloads stay.";
     "downloads.find_screen" => OpenFind, Everywhere, None, [], Some(IconName::Search),
         "Find galleries", "Shows the galleries your favourites folders and organizers point at, to tick and download.";
     "find.tick" => FindTick, Everywhere in [Find], FL, ["space"], None,

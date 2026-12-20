@@ -75,6 +75,11 @@ Copied from each built-in's header comment.
   `SizeVariantResource.php`, `HeadAlbumResource.php`).
 - **Piwigo** (`piwigo`): https://github.com/Piwigo/Piwigo (`include/ws_functions/pwg.categories.php`,
   `include/ws_functions.inc.php`).
+- **IIIF manifest** (`iiif`, added 2026-12-20): the Presentation API 2.1 and 3.0 and the Image API,
+  https://iiif.io/api/. Found by itself: the probe asks for the manifest. Only a whole picture counts as the full
+  size, so a manifest that names reduced copies, or only an image service, fails clearly.
+- **Omeka S** (`omeka-s`, added 2026-12-20): https://github.com/omeka/omeka-s (`routes.config.php`,
+  `MediaAdapter.php`, `AbstractEntityAdapter.php`, `MediaRepresentation.php`). Found by itself.
 - **Listing page** (`listing`): plain links matched by the owner's own "Gallery links look like" pattern; no
   software's documentation needed.
 - **The docs' examples** (`docs/sites/examples/`): The Met Collection API documentation, https://metmuseum.github.io/;

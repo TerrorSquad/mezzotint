@@ -1,0 +1,29 @@
+# IIIF manifests: the open standard museums and libraries publish digitised works in, a manifest being one work (a
+# manuscript, a painting's views) with every picture in order.
+# Source: the IIIF Presentation API, https://iiif.io/api/presentation/3.0/ (a Manifest's `items` are Canvases, theirs
+# AnnotationPages, theirs Annotations whose `body.id` is the picture) and https://iiif.io/api/presentation/2.1/
+# (`sequences[].canvases[].images[].resource.@id`); the Image API, https://iiif.io/api/image/3.0/, whose addresses end
+# `/{region}/{size}/{rotation}/{quality}.{format}`: only `full/full` (version 2) or `full/max` is the whole picture.
+# Checked 2026-12-20 against the cookbook's and the fixtures' manifests and three collections' own.
+# A manifest naming a reduced copy (`full/843,/…`) or only an image service gives no full size: its pictures fail clearly.
+format = 1
+id = "iiif"
+name = "IIIF manifest"
+kind = "family"
+auto = true
+paths = ['^/(?<manifest>[^?]*manifest(?:\.json)?)$', '^/(?<manifest>(?:[^?]*/)?manifests?/[^?]+)$']
+
+[detect]
+url = "{origin}/{manifest}"
+json = ["sequences[*].canvases", "items[*].items[*].items"]
+
+[gallery]
+title = [{ json = "label[*][*]" }, { json = "label" }]
+
+[list]
+url = "{origin}/{manifest}"
+paging = "none"
+json = ["items[*].items[*].items[*]", "sequences[*].canvases[*].images[*]"]
+full = ["body.id", "resource[\"@id\"]"]
+# an Image API address of the whole picture, or a plain file (its folder isn't an Image API rotation, a bare number)
+full_match = '(?:/full/(?:full|max)/0/[a-z]+\.[a-z0-9]+|/[^/?]*[^/?0-9.!][^/?]*/[^/?]+\.(?i:jpe?g|png|webp|gif|tiff?))$'

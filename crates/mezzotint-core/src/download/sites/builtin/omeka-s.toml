@@ -1,0 +1,28 @@
+# Omeka S collections (museums, archives, universities): an item's pictures, read through the guest REST API.
+# Source: Omeka S's own code, https://github.com/omeka/omeka-s (application/config/routes.config.php:
+# `/s/:site-slug/item/:id` and `/api/:resource/:id`; application/src/Api/Adapter/MediaAdapter.php: `item_id`;
+# AbstractEntityAdapter.php: `page` from 1; application/src/Api/Representation/MediaRepresentation.php:
+# `o:original_url`, the uploaded file, and `o:thumbnail_urls`, smaller copies that are never read). Checked 2026-12-20
+# against Omeka's own sandbox and two collections. An install in a folder (`/omeka/s/…`) asks its own `api` beside it.
+format = 1
+id = "omeka-s"
+name = "Omeka S item"
+kind = "family"
+auto = true
+paths = ['^/(?<base>(?:[^?]*/)?)s/[^/?]+/item/(?<id>\d+)/?(?:\?|$)']
+
+# the item itself, not its media: an item with none is still Omeka's
+[detect]
+url = "{origin}/{base}api/items/{id}"
+json = '["o:id"]'
+
+[gallery]
+title = { json = '["o:title"]', url = "{origin}/{base}api/items/{id}" }
+
+# pages until an empty one (the install's own page size)
+[list]
+url = "{origin}/{base}api/media?item_id={id}&page={page}"
+json = ["[*]"]
+full = ['["o:original_url"]']
+thumb = '["o:thumbnail_urls"].medium'
+item_title = '["o:title"]'
