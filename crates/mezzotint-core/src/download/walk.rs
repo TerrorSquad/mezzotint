@@ -65,6 +65,21 @@ pub struct GalleryBatch {
     pub tags: Vec<String>,
 }
 
+/// One gallery page's pictures, sent as its walk reads them (`GalleryOptions::pages`): numbered as the whole batch
+/// will number them.
+#[derive(Clone, Debug)]
+pub struct PageRead {
+    /// As `GalleryBatch`'s, as far as the walk knows them by now.
+    pub name: String,
+    pub title: Option<String>,
+    pub stated: Option<u64>,
+    pub site_used: Option<String>,
+    pub items: Vec<GalleryItem>,
+}
+
+/// Where a walk sends its pages; nobody listening is no error.
+pub type PageSender = tokio::sync::mpsc::UnboundedSender<PageRead>;
+
 #[derive(Clone, Debug, Default)]
 pub struct GalleryOptions {
     /// The element holding the thumbnails, e.g. `#gallery`.
@@ -84,6 +99,8 @@ pub struct GalleryOptions {
     pub site_fallback: Option<Arc<SiteDef>>,
     /// A site plugin reads this gallery (ADR 0025): its walk replaces both.
     pub plugin: Option<super::sites::hook::PluginRead>,
+    /// Each page's pictures go here as they are read (a site plugin's walk sends none: it answers whole).
+    pub pages: Option<PageSender>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -174,7 +191,8 @@ pub async fn gallery_items(
     }
     if let Some(def) = &o.site {
         let known = o.stop_after_known.map(|n| (&o.known, n));
-        return super::sites::walk::items_with(net, def, o.site_fallback.as_deref(), page_url, stop, known).await;
+        let fallback = o.site_fallback.as_deref();
+        return super::sites::walk::items_with(net, def, fallback, page_url, stop, known, o.pages.as_ref()).await;
     }
     let selector = o.selector.as_str();
     let slideshow = o.slideshow_selector.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -402,6 +420,16 @@ pub async fn gallery_items(
                 page: Some(page.url.clone()),
                 on_page: Some(e.on_page),
                 shown_on: referer,
+            });
+        }
+        if let Some(to) = &o.pages {
+            let head = first.as_ref().unwrap_or(&page);
+            let _ = to.send(PageRead {
+                name: name_from_url(&head.url)?,
+                title: page_title(&head.html),
+                stated,
+                site_used: None,
+                items: items[page_start..].to_vec(),
             });
         }
         if let Some(enough) = o.stop_after_known {

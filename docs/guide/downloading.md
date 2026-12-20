@@ -16,6 +16,9 @@ Each download gets a row under **Recent** with its progress and buttons to stop,
 finished one's **Open** shows its gallery. The pills list **All**, **Active**, **Failed** or **Done**, and **Clear
 finished** takes the done and failed ones off the list (their galleries stay). Downloads carry on after a restart.
 
+A new download doesn't wait for the whole gallery to be read: its pictures start arriving from the first page while
+the later ones are read, so the total may grow as it goes.
+
 When pictures don't arrive, the row says why in plain words ("3 not found on the site", "kept out by the site's
 robots.txt", "too small"). **Details** lists each with its reason, and **Retry** tries them again. A strip above
 the list says what needs you, one line per cause (below), plus a full disk or a big download waiting for your yes,

@@ -8,8 +8,9 @@ press **Find its galleries** (for a folder, **Download** itself says so). Severa
 several folders at once; up to 20 are read each press, and folders on one site take turns at its pace.
 
 The **Find galleries** screen opens. Mezzotint reads each folder page by page and lists every gallery it finds, one
-row each, ticked when it's new: not in your library yet and not skipped by a word. Nothing downloads while it reads,
-and the reads carry on when you go to another screen; Downloads shows how far they are, with **Open** to come back.
+row each, ticked when it's new: not in your library yet and not skipped by a word. Nothing downloads by itself,
+unless you turn on **Download as found** (below), and the reads carry on when you go to another screen; Downloads
+shows how far they are, with **Open** to come back.
 **Find galleries** in the Downloads toolbar (or the palette) opens the screen too.
 
 ## Folders
@@ -42,6 +43,10 @@ The screen holds up to 60 folders at a time; forget one to read more.
 - A gallery in your library inside a hidden gallery reads "Hidden gallery", with no title or address.
 
 The foot counts what is ticked across all folders, shown or not, and **Download** (Ctrl+Enter) queues exactly those;
-reads still going carry on. A gallery two folders list is one row and downloads once.
+reads still going carry on, so you needn't wait for them. A gallery two folders list is one row and downloads once.
+
+**Download as found** saves the waiting: while it is on, each new gallery is queued as soon as a read finds it. Skipped
+galleries and ones you ticked yourself aren't; **Download** queues those. Changing the words turns it off, so a
+half-typed word never queues anything. It is off again the next time the library opens.
 
 Everything on this screen lasts until the library locks or closes, or Mezzotint quits.

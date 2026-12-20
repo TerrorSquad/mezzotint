@@ -18,8 +18,8 @@ use super::fetch::{Ctx, JobRun, download_item, probe, purge_partials, slow_site}
 use super::health;
 use super::history::{self, History, Outcome};
 use super::job::{
-    Confirm, Estimate, FailReason, FailedPicture, ItemStatus, Job, JobItem, JobStatus, JobSummary, SAMPLE, estimate_of,
-    failed_pictures, iso, iso_now, job_id, load_jobs, remove_job_file, summarize, write_job,
+    Ask, Confirm, Estimate, FailReason, FailedPicture, ItemStatus, Job, JobItem, JobStatus, JobSummary, SAMPLE,
+    estimate_of, failed_pictures, iso, iso_now, job_id, load_jobs, remove_job_file, summarize, write_job,
 };
 use super::log::{self, Line, Step};
 use super::merge::{identities, merge_batch, seed_from_gallery};
@@ -35,7 +35,7 @@ use super::sites::hook::{self, PluginRead, SiteHook};
 use super::sites::walk::{Probed, SiteTest, TestCache, listing_titled, probe_counted};
 use super::sites::{self, Registry, Resolved, SitesView};
 use super::store::new_gallery_name;
-use super::walk::{GalleryOptions, WalkError, gallery_items};
+use super::walk::{GalleryItem, GalleryOptions, PageRead, WalkError, gallery_items};
 use super::watch::{self, SELF_PAUSE_AFTER, Subscription, WatchKind, kind_of, next_check, snap_hours, watch_id};
 use super::{Kind, Stop, StopWhy};
 use crate::gallery::{UNTITLED, title_from_url};
@@ -58,6 +58,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::Notify;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 /// The environment, as the engine reads it (cookie file, user agent, the private-network switch, setting defaults).
 pub type Env = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -270,9 +271,45 @@ fn schedule_retry(job: &mut Job, r: &AutoRetry, now: &ZonedDateTime) {
 
 /// `tooBigToStart`: more pictures, or more megabytes, than the size that asks first (0 = never).
 fn too_big_to_start(job: &Job, s: &DownloadSettings) -> bool {
-    let Some(e) = estimate_of(job) else {
-        return false;
-    };
+    estimate_of(job).is_some_and(|e| over(&e, s))
+}
+
+/// The job's pictures and bytes in all: what is left, and what it saved.
+fn whole_of(job: &Job) -> Ask {
+    let saved: u64 = job
+        .items
+        .iter()
+        .filter(|i| i.status == ItemStatus::Saved)
+        .filter_map(|i| i.bytes)
+        .sum();
+    Ask {
+        pictures: job.stated.unwrap_or(0).max(job.items.len() as u64),
+        bytes: estimate_of(job).and_then(|e| e.bytes).map(|b| b + saved),
+    }
+}
+
+/// The pictures a job has still to download, by number.
+fn pending_of(job: &Job) -> Vec<u32> {
+    job.items
+        .iter()
+        .filter(|i| i.status == ItemStatus::Pending)
+        .map(|i| i.item.offset)
+        .collect()
+}
+
+/// Pictures just read into a job whose others came from the same walk: those it lacks, in the gallery's order.
+fn add_read(job: &mut Job, items: Vec<GalleryItem>) {
+    let have: HashSet<u32> = job.items.iter().map(|i| i.item.offset).collect();
+    job.items.extend(
+        items
+            .into_iter()
+            .filter(|i| !have.contains(&i.offset))
+            .map(JobItem::new),
+    );
+    job.items.sort_by_key(|i| i.item.offset);
+}
+
+fn over(e: &Ask, s: &DownloadSettings) -> bool {
     (s.confirm_pictures > 0 && e.pictures > s.confirm_pictures)
         || (s.confirm_mb > 0 && e.bytes.is_some_and(|b| b > s.confirm_mb.saturating_mul(MB)))
 }
@@ -2657,15 +2694,11 @@ impl Inner {
                 return Err(why);
             }
             if !lock(&run.job).complete {
-                self.read_pages(id, run, stop, &mut first, &settings).await?;
+                self.read_pages(id, run, stop, &mut first, &settings, near.as_ref(), &mut synced)
+                    .await?;
             }
-            let pending: Vec<u32> = lock(&run.job)
-                .items
-                .iter()
-                .filter(|i| i.status == ItemStatus::Pending)
-                .map(|i| i.item.offset)
-                .collect();
-            self.download_pictures(id, run, pending, near.clone(), stop, &mut synced)
+            let pending = pending_of(&lock(&run.job));
+            self.download_pictures(id, run, pending, near.clone(), stop, &mut synced, &Arc::default())
                 .await?;
             if let Some(why) = stop.reason() {
                 return Err(why);
@@ -2677,9 +2710,139 @@ impl Inner {
         }
     }
 
+    /// A fallback read the pages: its rules ([post], full sizes) are the ones the pictures follow this run.
+    fn follow_site(&self, run: &JobRun, used: &str) {
+        if run.site().is_some_and(|d| d.id != used) {
+            let fallback = read(&self.sites).on(used).cloned();
+            if let Some(d) = fallback {
+                *lock(&run.site) = Some(d);
+            }
+        }
+    }
+
+    /// The job's gallery folder, chosen the first time, and its title as the pages read so far say it.
+    async fn settle_name(
+        &self,
+        id: &str,
+        run: &JobRun,
+        from: &str,
+        title: Option<&str>,
+        first: &mut bool,
+    ) -> Result<String, StopWhy> {
+        let lib = self.ctx.lib.clone();
+        let url = lock(&run.job).url.clone();
+        let taken: HashSet<String> = {
+            let jobs = lock(&self.jobs);
+            jobs.iter()
+                .filter(|(other, _)| other.as_str() != id)
+                .filter_map(|(_, j)| {
+                    let j = lock(j);
+                    j.name.clone().filter(|_| j.url != url)
+                })
+                .collect()
+        };
+        if lock(&run.job).name.is_none() {
+            let (l, t, from, u) = (lib.clone(), title.map(String::from), from.to_string(), url.clone());
+            let name = off(move || new_gallery_name(&l, t.as_deref(), &from, &u, &|n| taken.contains(n)))
+                .await?
+                .map_err(|e| lib_failed(&e))?;
+            let mut j = lock(&run.job);
+            j.name = Some(name);
+            j.page_title = title.map(String::from);
+        }
+        let name = {
+            let mut j = lock(&run.job);
+            // the gallery's first picture writes this inside, as its title (with a key the folder is an id); the run's
+            // end writes it again when that write was lost
+            j.title = title.filter(|t| !t.trim().is_empty()).map(String::from);
+            j.title = Some(job_title(&j));
+            j.name.clone().unwrap_or_default()
+        };
+        if *first && !lib.paths().images_dir.join(&name).exists() {
+            run.new_gallery.store(true, Ordering::SeqCst);
+        }
+        *first = false;
+        Ok(name)
+    }
+
+    /// A first download's pictures while its gallery's later pages are still being read, on the pictures' own lane:
+    /// each page's join the job as they come and are downloaded, until the walk ends (the rest is `read_pages`' and the
+    /// run's own). Once the gallery is bigger than the size that asks first, its pages are only listed, and the question
+    /// comes with the whole count. `ended` holds the walk's own failure: the pictures on their way finish, then this
+    /// returns it. `true`: the job took the pages.
+    #[allow(clippy::too_many_arguments)] // one caller, whose state this is
+    async fn download_while_reading(
+        self: &Arc<Self>,
+        id: &str,
+        run: &Arc<JobRun>,
+        mut pages: UnboundedReceiver<PageRead>,
+        ended: &Arc<Mutex<Option<StopWhy>>>,
+        near: Option<&Arc<Mutex<NearIndex>>>,
+        stop: &Stop,
+        first: &mut bool,
+        synced: &mut bool,
+        settings: &DownloadSettings,
+    ) -> Result<bool, StopWhy> {
+        let mut took = false;
+        while let Some(page) = pages.recv().await {
+            // the walk is over (a one-page gallery's is at once): its whole batch goes the ordinary way
+            if pages.is_closed() {
+                break;
+            }
+            if !took {
+                if let Some(used) = &page.site_used {
+                    self.follow_site(run, used);
+                }
+                let name = self
+                    .settle_name(id, run, &page.name, page.title.as_deref(), first)
+                    .await?;
+                let lib = self.ctx.lib.clone();
+                let meta = off(move || read_meta(lib.paths(), lib.key(), &name))
+                    .await?
+                    .map_err(|e| lib_failed(&e))?;
+                if !meta.files.is_empty() {
+                    return Ok(false); // pictures to match with the whole list: merged once it is read
+                }
+                took = true;
+            }
+            {
+                let mut j = lock(&run.job);
+                j.stated = page.stated;
+                add_read(&mut j, page.items);
+                while let Ok(more) = pages.try_recv() {
+                    add_read(&mut j, more.items);
+                }
+            }
+            self.save_soon(id);
+            if self.asks_first(run, stop, settings).await? {
+                continue;
+            }
+            let pending = pending_of(&lock(&run.job));
+            self.download_pictures(id, run, pending, near.cloned(), stop, synced, ended)
+                .await?;
+        }
+        lock(ended).take().map_or(Ok(took), Err)
+    }
+
+    /// Whether a gallery still being read is bigger already, its saved pictures counted, than the size that asks first.
+    /// Called with no picture on its way, so the size sample never asks for one twice.
+    async fn asks_first(&self, run: &JobRun, stop: &Stop, settings: &DownloadSettings) -> Result<bool, StopWhy> {
+        let sample = {
+            let j = lock(&run.job);
+            if j.confirm == Some(Confirm::Yes) {
+                return Ok(false);
+            }
+            j.estimate.is_none() && settings.confirm_mb > 0 && whole_of(&j).pictures >= WORTH_SAMPLING
+        };
+        if sample {
+            self.sample_sizes(run, stop).await?;
+        }
+        Ok(over(&whole_of(&lock(&run.job)), settings))
+    }
+
     /// The gallery's pages read (from where they were left), the gallery named, the pictures merged in, and a big
     /// download stopped to ask first.
-    #[allow(clippy::too_many_lines)] // one step of a job, its parts in order
+    #[allow(clippy::too_many_lines, clippy::too_many_arguments)] // one step of a job, its parts in order
     async fn read_pages(
         self: &Arc<Self>,
         id: &str,
@@ -2687,8 +2850,13 @@ impl Inner {
         stop: &Stop,
         first: &mut bool,
         settings: &DownloadSettings,
+        near: Option<&Arc<Mutex<NearIndex>>>,
+        synced: &mut bool,
     ) -> Result<(), StopWhy> {
         let lib = self.ctx.lib.clone();
+        // a first download needn't wait for the last page; one with pictures already (a check, a repair, a resumed
+        // run) does, since matching them, and their numbers, takes the whole list
+        let (sender, pages) = tokio::sync::mpsc::unbounded_channel();
         let (url, options) = {
             let mut j = lock(&run.job);
             // a fresh read of the pages: last time's warnings, and notes about how they were read, may not hold
@@ -2718,55 +2886,37 @@ impl Inner {
                     .as_deref()
                     .and_then(|f| read(&self.sites).on(f).cloned()),
                 plugin: run.site().and_then(|d| self.plugin_by_id(&d.id)),
+                pages: (j.items.is_empty() && !j.fresh && !j.repair).then_some(sender),
             };
             (j.url.clone(), options)
         };
-        let mut batch = gallery_items(&self.ctx.net, &url, &options, stop)
-            .await
-            .map_err(|e| walk_failed(e, stop))?;
-        // a fallback read the pages: its rules ([post], full sizes) are the ones the pictures follow this run
-        if let Some(used) = &batch.site_used
-            && run.site().is_some_and(|d| d.id != *used)
-        {
-            let fallback = read(&self.sites).on(used).cloned();
-            if let Some(d) = fallback {
-                *lock(&run.site) = Some(d);
+        let ended: Arc<Mutex<Option<StopWhy>>> = Arc::default();
+        let walk = async {
+            let options = options; // dropped with the walk, which tells the downloads beside it that it is over
+            match gallery_items(&self.ctx.net, &url, &options, stop).await {
+                Ok(batch) => Ok(Some(batch)),
+                Err(e) => {
+                    // said by the downloads once the pictures on their way are done
+                    *lock(&ended) = Some(walk_failed(e, stop));
+                    Ok(None)
+                }
             }
+        };
+        let beside = self.download_while_reading(id, run, pages, &ended, near, stop, first, synced, settings);
+        // a download that ends the job (a full disk, a check) drops the walk too
+        let (batch, took) = tokio::try_join!(walk, beside)?;
+        let Some(mut batch) = batch else {
+            return Err(lock(&ended).take().unwrap_or(StopWhy::Stop));
+        };
+        if let Some(used) = batch.site_used.clone() {
+            self.follow_site(run, &used);
         }
         if run.site().is_some_and(|d| d.post.is_some()) {
             carry_post_fulls(&lock(&run.job), &mut batch.items);
         }
-        let taken: HashSet<String> = {
-            let jobs = lock(&self.jobs);
-            jobs.iter()
-                .filter(|(other, _)| other.as_str() != id)
-                .filter_map(|(_, j)| {
-                    let j = lock(j);
-                    j.name.clone().filter(|_| j.url != url)
-                })
-                .collect()
-        };
-        if lock(&run.job).name.is_none() {
-            let (l, title, from, u) = (lib.clone(), batch.title.clone(), batch.name.clone(), url.clone());
-            let name = off(move || new_gallery_name(&l, title.as_deref(), &from, &u, &|n| taken.contains(n)))
-                .await?
-                .map_err(|e| lib_failed(&e))?;
-            let mut j = lock(&run.job);
-            j.name = Some(name);
-            j.page_title.clone_from(&batch.title);
-        }
-        let name = {
-            let mut j = lock(&run.job);
-            // the gallery's first picture writes this inside, as its title (with a key the folder is an id); the run's
-            // end writes it again when that write was lost
-            j.title = batch.title.clone().filter(|t| !t.trim().is_empty());
-            j.title = Some(job_title(&j));
-            j.name.clone().unwrap_or_default()
-        };
-        if *first && !lib.paths().images_dir.join(&name).exists() {
-            run.new_gallery.store(true, Ordering::SeqCst);
-        }
-        *first = false;
+        let name = self
+            .settle_name(id, run, &batch.name, batch.title.as_deref(), first)
+            .await?;
         // the pictures the gallery already has (a cleared job): not downloaded again
         let files = off({
             let (lib, name) = (lib.clone(), name.clone());
@@ -2792,7 +2942,12 @@ impl Inner {
                     j.warnings.push(w);
                 }
             }
-            merge_batch(&mut j, batch.items, &files, batch.stopped_early)
+            if took {
+                add_read(&mut j, batch.items);
+                Vec::new()
+            } else {
+                merge_batch(&mut j, batch.items, &files, batch.stopped_early)
+            }
         };
         if !fixed.is_empty() {
             let (lib, name) = (lib.clone(), name.clone());
@@ -2820,7 +2975,13 @@ impl Inner {
             self.sample_sizes(run, stop).await?;
         }
         let mut j = lock(&run.job);
-        if j.confirm != Some(Confirm::Yes) && too_big_to_start(&j, settings) {
+        // a download begun while its pages were read counts whole, what it saved too: the question it was held for
+        let big = if took {
+            over(&whole_of(&j), settings) && !pending_of(&j).is_empty()
+        } else {
+            too_big_to_start(&j, settings)
+        };
+        if j.confirm != Some(Confirm::Yes) && big {
             j.confirm = Some(Confirm::Ask);
             j.complete = true; // the question is on the card; a yes needs no second read of the pages
             stop.stop(StopWhy::Ask);
@@ -2931,7 +3092,8 @@ impl Inner {
     /// `downloadPictures`: the pending pictures, four at a time and whole pictures per site at most its pictures at
     /// once. The library's index is synced once per run before the first picture (an address saved in another gallery
     /// is then seen). After each save its 480 px thumbnail is made, outside the picture's slot. A job-ending error
-    /// lets the pictures on their way finish, then ends the run.
+    /// lets the pictures on their way finish, then ends the run; so does one the caller puts in `ended`.
+    #[allow(clippy::too_many_arguments)] // two callers, each with the run's state
     async fn download_pictures(
         self: &Arc<Self>,
         id: &str,
@@ -2940,6 +3102,7 @@ impl Inner {
         near: Option<Arc<Mutex<NearIndex>>>,
         stop: &Stop,
         synced: &mut bool,
+        ended: &Arc<Mutex<Option<StopWhy>>>,
     ) -> Result<(), StopWhy> {
         if offsets.is_empty() {
             return Ok(());
@@ -2951,7 +3114,6 @@ impl Inner {
         }
         let queue = Arc::new(Mutex::new(VecDeque::from(offsets)));
         let gate = Arc::new(Gate::default());
-        let ended: Arc<Mutex<Option<StopWhy>>> = Arc::default();
         let mut workers = tokio::task::JoinSet::new();
         for _ in 0..ITEM_CONCURRENCY {
             let (me, run, queue, gate, ended, near, stop) = (
@@ -3029,7 +3191,7 @@ impl Inner {
         if let Some(why) = stop.reason() {
             return Err(why);
         }
-        lock(&ended).take().map_or(Ok(()), Err)
+        lock(ended).take().map_or(Ok(()), Err)
     }
 }
 

@@ -742,8 +742,13 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 - A favourites read asks only for pages (folder pages and photo pages) through `Net::fetch_page`, on the same lanes
   as downloads: never a thumbnail, a picture or a gallery page. A check stops it at once. Nothing reads by itself
   (not after a restart, not when a folder is listed), and a read never queues a download: only the Find screen's
-  Download button does, with the galleries ticked. The one exception is a subscription (below), the owner's standing
-  click.
+  Download button does, with the galleries ticked, and its **Download as found** switch (`FindScreen::as_found`: off
+  each session, only what the reads ticked themselves, off again when the words change). The one other exception is a
+  subscription (below), the owner's standing click.
+- A first download's pictures start while its later pages are still read (`Inner::download_while_reading`, fed by
+  `GalleryOptions::pages`), each on its own lane; a job with pictures already (a check, a repair, a resumed run) and
+  a site plugin's wait for the whole list, since matching and numbering need it. A gallery growing past the size that
+  asks first stops downloading, is listed to its end, then asks with the whole count.
 - Subscriptions (ADR 0009): made only with a Watch button, never by an arrival. A check is an ordinary job (a
   gallery) or Find read (a listing) on the same lanes, gaps, robots.txt, Retry-After and `galleriesAtOnce` /
   `galleriesPerSite` limits: no second network path. Only a subscription's own check reads by itself, and only a

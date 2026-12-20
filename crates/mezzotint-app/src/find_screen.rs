@@ -64,6 +64,9 @@ pub const SORTS: [(Sort, &str); 3] = [
     (Sort::Favourites, "Most favourites"),
 ];
 
+/// The switch that queues new galleries as the reads find them.
+pub const AS_FOUND: &str = "Download as found";
+
 /// What the screen tells the Downloads screen and the app.
 pub enum FindEvent {
     /// Galleries were queued: the job list reads the engine again.
@@ -189,6 +192,8 @@ pub struct FindScreen {
     forgetting: bool,
     /// Download pressed and not answered yet.
     queuing: bool,
+    /// **Download as found**: what the reads tick is queued as it shows. For this session, off until the owner's click.
+    pub as_found: bool,
     sight: Option<Sight>,
     downloads: Arc<Downloads>,
     pub scroll: UniformListScrollHandle,
@@ -265,6 +270,7 @@ impl FindScreen {
             undo: None,
             forgetting: false,
             queuing: false,
+            as_found: false,
             sight: None,
             downloads,
             scroll: UniformListScrollHandle::new(),
@@ -293,6 +299,10 @@ impl FindScreen {
         };
         if words != *self.session.words() {
             self.session.set_words(words);
+            // a word half typed or cleared would tick, and queue, what it is meant to skip
+            if std::mem::take(&mut self.as_found) {
+                self.notice = Some("Download as found is off while you change the words".into());
+            }
             self.refilter(cx);
         }
     }
@@ -418,6 +428,7 @@ impl FindScreen {
                 self.refresh_saved(cx);
             }
         }
+        self.queue_found(cx);
         self.refilter(cx);
     }
 
@@ -737,7 +748,23 @@ impl FindScreen {
 
     /// Download: queues the ticked galleries (shown or not), once each, off the UI thread. Running reads go on.
     pub fn download(&mut self, cx: &mut Context<Self>) {
-        let urls = self.session.ticked();
+        self.queue(self.session.ticked(), cx);
+    }
+
+    /// **Download as found** on or off: on, it queues what the reads ticked so far, then the rest as they find it.
+    pub fn set_as_found(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.as_found = on;
+        self.queue_found(cx);
+        cx.notify();
+    }
+
+    fn queue_found(&mut self, cx: &mut Context<Self>) {
+        if self.as_found {
+            self.queue(self.session.ticked_as_found(), cx);
+        }
+    }
+
+    fn queue(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
         if urls.is_empty() || self.queuing {
             return;
         }
@@ -1266,6 +1293,13 @@ impl FindScreen {
                     .min_w(rems(10.))
                     .text_color(theme.muted_foreground)
                     .child(chrome::text(count)),
+            )
+            .child(
+                chrome::switch("find-as-found")
+                    .label(AS_FOUND)
+                    .accessibility_label(AS_FOUND)
+                    .checked(self.as_found)
+                    .on_click(cx.listener(|v, on: &bool, _, cx| v.set_as_found(*on, cx))),
             )
             .child(
                 chrome::action_button("find-tick-shown", "find.tick_shown")

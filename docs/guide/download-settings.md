@@ -13,7 +13,9 @@ The Downloads page of Settings. None of these ever makes Mezzotint faster than a
   longer on a site after a check or a refused picture.
 - **Saving**: **Convert to WebP**, **Remove camera and location data**, **Skip similar pictures** (a bigger new one
   is kept and the smaller goes to the Trash), **Largest video** and **Keep free on the disk**.
-- **Ask first**: a download with **More pictures than** or **Bigger than** your choice waits for your yes.
+- **Ask first**: a download with **More pictures than** or **Bigger than** your choice waits for your yes. When a site
+  doesn't say how many pictures a gallery has, some may arrive before Mezzotint knows it is that big; it then stops
+  and asks about the rest.
 - **Retries**: **Try failed downloads again** at night, any time or off, how often and how many times.
 - **Found galleries**: **Skip titles with** and **Only titles with**, words separated by commas, untick galleries
   that Find and a watched folder find.

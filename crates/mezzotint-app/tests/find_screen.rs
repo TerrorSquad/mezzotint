@@ -416,6 +416,34 @@ fn download_queues_ticked_only(cx: &mut TestAppContext) {
     assert!(engine.wait_idle(Duration::from_secs(20)));
 }
 
+/// Download as found queues the new galleries while their folder is still being read, never a skipped one; changing
+/// the words turns it off.
+#[gpui_kit::test]
+fn as_found_queues_while_reading(cx: &mut TestAppContext) {
+    let f = fixture(&json!({}));
+    let (view, cx) = open(cx, &f);
+    let url = f.site.url(SLOW);
+    let s = find(&view, cx, &f, &[SLOW]);
+    assert!(!s.read_with(cx, |s, _| s.as_found), "off until asked for");
+    click(cx, "find-as-found");
+    assert!(s.read_with(cx, |s, _| s.as_found));
+    let engine = dl(&view, cx);
+    wait(&view, cx, &s, &url, |r| !r.galleries.is_empty());
+    until("queued", || !engine.snapshot().is_empty());
+    assert!(!read_of(&s, cx, &url).finished, "before the folder is read");
+    cx.run_until_parked();
+    finished(&view, cx, &s, &url);
+    frame(cx);
+    let found = all_rows(&s, cx);
+    until("all queued", || engine.snapshot().len() == found.len());
+    assert_eq!(ticked(&s, cx).len(), 0);
+    let skip = s.read_with(cx, |s, _| s.skip.clone());
+    set_input(cx, &skip, "x");
+    s.update(cx, FindScreen::words_changed);
+    assert!(!s.read_with(cx, |s, _| s.as_found), "off when the words change");
+    assert!(engine.wait_idle(Duration::from_secs(20)));
+}
+
 /// This session's skip words skip again every gallery not ticked by hand; one ticked by hand keeps its tick.
 #[gpui_kit::test]
 fn words_field_reskips(cx: &mut TestAppContext) {

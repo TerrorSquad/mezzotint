@@ -118,6 +118,10 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
          (ADR 0009), and the jobs list has its own Remove",
     ),
     (
+        "find-as-found",
+        "Download as found queues what the reads tick, as find-download does: the engine's records, not an edit",
+    ),
+    (
         "downloads.clear_finished",
         "finished jobs are the engine's records, not library content; nothing to restore",
     ),

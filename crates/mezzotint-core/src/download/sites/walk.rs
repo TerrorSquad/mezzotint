@@ -10,7 +10,7 @@ use super::def::{Paging, SiteDef, Title, redact};
 use super::jpath;
 use super::psl::same_site;
 use crate::download::net::{Answer, Net, NetError, Page, captcha_sign, check_page, is_login_redirect};
-use crate::download::walk::{GalleryBatch, GalleryItem, WalkError};
+use crate::download::walk::{GalleryBatch, GalleryItem, PageRead, PageSender, WalkError};
 use crate::download::{Kind, Stop};
 use crate::ports::http::is_challenge;
 use crate::ports::port_util::site_of;
@@ -72,6 +72,8 @@ struct Walk<'a> {
     /// A subscription's check: the pictures already had, and how many known pages in a row (after a page with
     /// something new) end the walk, as the page reader's `stop_after_known`.
     known: Option<(&'a HashSet<String>, u32)>,
+    /// Each list page's pictures go here as they are read.
+    pages: Option<&'a PageSender>,
 }
 
 /// Whether a list page's items are JSON or HTML elements.
@@ -305,6 +307,7 @@ impl<'a> Walk<'a> {
             typing: false,
             refused: false,
             known: None,
+            pages: None,
         })
     }
 
@@ -684,6 +687,17 @@ impl<'a> Walk<'a> {
                     break;
                 }
             }
+            if let Some(to) = self.pages
+                && added > 0
+            {
+                let _ = to.send(PageRead {
+                    name: name_from_url(&self.address)?,
+                    title: title.clone().or_else(|| first_title.clone()),
+                    stated: None,
+                    site_used: Some(def.id.clone()),
+                    items: items[page_start..].to_vec(),
+                });
+            }
             if let Some((known, enough)) = self.known {
                 // a picture with no full size (hidden from guests) is never saved, so never known: it says nothing
                 // about whether the page is new
@@ -732,7 +746,7 @@ impl<'a> Walk<'a> {
 
 /// A gallery's pictures as its definition reads them.
 pub async fn items(net: &Net, def: &SiteDef, url: &str, stop: &Stop) -> Result<GalleryBatch, WalkError> {
-    items_with(net, def, None, url, stop, None).await
+    items_with(net, def, None, url, stop, None, None).await
 }
 
 /// `items`, and when the first API list page answers 401/403 (never a captcha or a login page) and `fallback` is
@@ -745,9 +759,11 @@ pub async fn items_with(
     url: &str,
     stop: &Stop,
     known: Option<(&HashSet<String>, u32)>,
+    pages: Option<&PageSender>,
 ) -> Result<GalleryBatch, WalkError> {
     let mut w = Walk::new(net, def, url, stop)?;
     w.known = known;
+    w.pages = pages;
     match w.items(MAX_LIST_PAGES).await {
         Err(e) if w.refused && !stop.is_stopped() && fallback.is_some() => {
             let Some(fb) = fallback else { return Err(e) };
@@ -755,6 +771,7 @@ pub async fn items_with(
             let _hints = net.hold_hints(&site_of(url).unwrap_or_default(), super::hints(fb));
             let mut fw = Walk::new(net, fb, url, stop)?;
             fw.known = known;
+            fw.pages = pages;
             fw.cache = std::mem::take(&mut w.cache);
             let mut batch = fw.items(MAX_LIST_PAGES).await?;
             batch.notes.push(format!(

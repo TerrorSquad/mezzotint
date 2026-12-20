@@ -337,6 +337,92 @@ fn confirm_asks_then_yes() {
     assert_eq!((s.status, s.counts.saved, s.confirm), (JobStatus::Done, 30, None));
 }
 
+/// The place of the first request to `path` (a prefix) among all of them.
+fn first_hit(t: &T, path: &str) -> usize {
+    let hits = t.site.hits();
+    hits.iter().position(|h| h.path_and_query.starts_with(path)).unwrap()
+}
+
+/// A gallery's pictures start while its later pages are still to be read, by the page reader and by a definition's
+/// walk; each is asked for once and keeps the site's order.
+#[test]
+fn pictures_start_before_the_last_page() {
+    let t = setup(&json!({ "pageDelayMs": 250 }));
+    let id = t.add("/grow/early-12");
+    t.idle();
+    assert_eq!(
+        (t.summary(&id).status, t.summary(&id).counts.saved),
+        (JobStatus::Done, 12)
+    );
+    assert!(first_hit(&t, "/p/early-") < first_hit(&t, "/grow/early-12?page=3"));
+    assert_eq!(t.picture_hits(), 12, "each once");
+    let job = t.dl().job(&id).unwrap();
+    for (i, it) in job.items.iter().enumerate() {
+        assert_eq!(it.item.offset as usize, i);
+        assert!(it.src.as_deref().unwrap().contains(&format!("/p/early-{i}-")), "{it:?}");
+    }
+    assert!(job.complete);
+
+    let def = r#"format = 1
+id = "album-api"
+name = "Album API"
+kind = "site"
+hosts = ["127.0.0.1"]
+paths = ['^/album/(?<album>\d+)$']
+
+[list]
+url = "{origin}/api/album/{album}/photos?page={page}"
+json = ["photos[*]"]
+full = ["file_url"]
+"#;
+    t.dl().save_site(def, None).unwrap();
+    let id = t.add("/album/21");
+    t.idle();
+    assert_eq!(t.summary(&id).counts.saved, 21, "{:?}", t.summary(&id));
+    assert!(first_hit(&t, "/p/album21-") < first_hit(&t, "/api/album/21/photos?page=3"));
+}
+
+/// A later page failing keeps what the earlier ones brought; a retry fetches only the rest.
+#[test]
+fn late_page_failure_keeps_pictures() {
+    let t = setup(&json!({ "pageDelayMs": 250 }));
+    t.site.set(|k| k.grow.fail_from = Some(3));
+    let id = t.add("/grow/cut-12");
+    t.idle();
+    let s = t.summary(&id);
+    assert_eq!(s.status, JobStatus::Failed);
+    assert!(s.counts.saved >= 3, "{s:?}");
+    assert!(!t.dl().job(&id).unwrap().complete);
+    t.site.set(|k| k.grow.fail_from = None);
+    assert!(t.dl().act(&id, Action::Retry));
+    t.idle();
+    assert_eq!(
+        (t.summary(&id).status, t.summary(&id).counts.saved),
+        (JobStatus::Done, 12)
+    );
+    assert_eq!(t.picture_hits(), 12, "none asked for twice");
+}
+
+/// A gallery that states no total and grows past the size that asks first: the pictures before it are kept, the
+/// question comes with the whole count, and a yes reads no page again.
+#[test]
+fn growing_past_the_limit_asks() {
+    let t = setup(&json!({ "pageDelayMs": 250, "confirmPictures": 7, "confirmMB": 0 }));
+    let id = t.add("/grow/big-15");
+    t.idle();
+    let s = t.summary(&id);
+    assert_eq!(s.status, JobStatus::Stopped);
+    assert!((3..=7).contains(&s.counts.saved), "{s:?}");
+    assert_eq!(s.confirm.as_ref().map(|a| a.pictures), Some(15 - s.counts.saved));
+    let pages = t.site.hits().len() - t.picture_hits();
+    assert!(t.dl().act(&id, Action::Resume));
+    t.idle();
+    let s = t.summary(&id);
+    assert_eq!((s.status, s.counts.saved, s.confirm), (JobStatus::Done, 15, None));
+    assert_eq!(t.site.hits().len() - t.picture_hits(), pages, "no page read again");
+    assert_eq!(t.picture_hits(), 15);
+}
+
 #[test]
 fn bot_check_pauses_site() {
     let mut t = setup(&json!({}));

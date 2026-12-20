@@ -24,7 +24,8 @@ nothing reads by itself, and nothing new written into the per-gallery files.
 - **The owner's standing click.** The rule "nothing reads by itself, a read never queues a download" still holds for
   everything else. A subscription is the owner's explicit, revocable choice, made with a Watch button: only its own
   check reads by itself, and only a listing's check queues the new galleries it finds. A `mezzotint://` arrival can
-  never make one.
+  never make one. (Amended 2026-12-20: the Find screen's **Download as found** switch is a second standing click, for
+  the session only: new galleries a read started there finds are queued as they show.)
 - **Watching a folder downloads galleries added after you start watching.** A listing's first clean check (a
   favourites folder's, or a site definition's listing) records every gallery it lists as a baseline (kept as `seen`
   on the subscription), and queues none of them, even the ones the owner left unticked in Find: those were the

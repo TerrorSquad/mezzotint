@@ -330,6 +330,14 @@ impl FindSession {
             .collect()
     }
 
+    /// The ticked galleries the reads ticked themselves: **Download as found**'s. One ticked by hand waits for Download.
+    #[must_use]
+    pub fn ticked_as_found(&self) -> Vec<String> {
+        let mut urls = self.ticked();
+        urls.retain(|u| !self.by_hand.contains(u));
+        urls
+    }
+
     fn chip(&self, known: Option<Known>, url: &str, title: Option<&str>) -> Chip {
         match known {
             Some(Known::Library) if self.hidden.as_ref().is_none_or(|h| h.contains(url)) => Chip::Hidden,
@@ -588,6 +596,24 @@ mod tests {
         again.seq = 2;
         s.take(Arc::new(again), true);
         assert_eq!(s.ticked(), [url(5)]);
+    }
+
+    #[test]
+    fn as_found_leaves_hand_ticks() {
+        let mut s = FindSession::new(words(&["party"]));
+        s.take(
+            read(
+                A,
+                "r1",
+                vec![g(1, "One", None), g(2, "Party", None), g(3, "Three", None)],
+            ),
+            true,
+        );
+        s.take(read(B, "", vec![g(4, "Four", None)]), false);
+        s.tick(&url(2), true);
+        s.tick(&url(3), false);
+        s.tick(&url(4), true);
+        assert_eq!(s.ticked_as_found(), [url(1)]);
     }
 
     #[test]
