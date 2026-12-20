@@ -5,6 +5,21 @@ Each release's summary for people, shown first on the site's What's new above th
 tools/site.py --check` fails while the newest release in `CHANGELOG.md` has none. A few short lines, newest first,
 saying what you can do now; labels in **bold** as the guide writes them.
 
+## 0.16.0
+
+- A gallery's pictures start downloading while its later pages are still being read. On Find galleries, **Download as
+  found** does the same for a whole folder: new galleries are queued as they show.
+- A new library is gentler on sites from the start: 30 pages a minute from each, and slower after a refusal. A library
+  with saved settings keeps them; set **Pages a minute** on the Downloads page of Settings to change yours.
+- Deleting a gallery or picture for good now removes its thumbnails too, and leftovers from earlier deletions are
+  cleared.
+- Rename or delete a tag on every gallery and picture at once, on the Browsing page of Settings.
+- Change your mind: **Use the automatic cover**, **Reset the picture order**, and **Show pairs settled before** on
+  Duplicates.
+- Clean up after yourself: **Clear log**, **Delete** on your own site definitions, **Turn off** for rebuild files, and
+  buttons that remove the downloaded search and face models.
+- Museums and libraries that publish IIIF manifests, and Omeka S sites, are known without a definition of your own.
+
 ## 0.15.0
 
 - On Linux the window draws its own title bar, as Zed does, with the ☰ menu at its start.
