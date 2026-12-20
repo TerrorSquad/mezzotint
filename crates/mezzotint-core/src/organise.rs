@@ -204,7 +204,7 @@ impl OpenLibrary {
     }
 
     /// The gallery has an `order.json` naming at least one picture (a custom Gallery order).
-    pub(crate) fn has_order(&self, gallery: &str) -> Result<bool, LibraryError> {
+    pub fn has_order(&self, gallery: &str) -> Result<bool, LibraryError> {
         let path = self.paths().images_dir.join(gallery).join("order.json");
         Ok(path.is_file() && !read_strings(&path, self.key())?.is_empty())
     }
@@ -248,12 +248,30 @@ impl OpenLibrary {
     /// The edit renaming tag `from` to `to` on every gallery and picture that has it (where both were there, one is
     /// kept), as one `Batch` so it undoes as one. Nothing to rename: an empty batch.
     pub fn rename_tag_edit(&self, from: &str, to: &str) -> Result<Edit, LibraryError> {
-        let (Some(from), Some(to)) = (clean_tag(from), clean_tag(to)) else {
+        match clean_tag(to) {
+            Some(to) => self.retag_edit(from, Some(&to)),
+            None => Ok(Edit::Batch(Vec::new())),
+        }
+    }
+
+    /// The edit taking tag `tag` off every gallery and picture that has it, as `rename_tag_edit`.
+    pub fn delete_tag_edit(&self, tag: &str) -> Result<Edit, LibraryError> {
+        self.retag_edit(tag, None)
+    }
+
+    /// Tag `from` becomes `to`, or goes; in its tag group too, so a renamed tag keeps its colour (one whose new name is
+    /// in a group already keeps that group's).
+    fn retag_edit(&self, from: &str, to: Option<&str>) -> Result<Edit, LibraryError> {
+        let Some(from) = clean_tag(from) else {
             return Ok(Edit::Batch(Vec::new()));
         };
         let renamed = |tags: &[String]| -> Option<Vec<String>> {
-            tags.contains(&from)
-                .then(|| clean_tags(tags.iter().map(|t| if *t == from { to.as_str() } else { t.as_str() })))
+            tags.contains(&from).then(|| {
+                clean_tags(
+                    tags.iter()
+                        .filter_map(|t| if *t == from { to } else { Some(t.as_str()) }),
+                )
+            })
         };
         let (mut galleries, mut pictures) = (Vec::new(), Vec::new());
         let mut names = crate::gallery::gallery_names(self.paths());
@@ -272,12 +290,27 @@ impl OpenLibrary {
             );
         }
         let mut parts = Vec::new();
-        if from != to {
+        if to != Some(from.as_str()) {
             if !galleries.is_empty() {
                 parts.push(Edit::Tags(galleries));
             }
             if !pictures.is_empty() {
                 parts.push(Edit::PictureTags(pictures));
+            }
+            let mut groups = self.tag_groups()?;
+            if groups.iter().any(|g| g.tags.contains(&from)) {
+                let grouped = to.is_some_and(|to| groups.iter().any(|g| g.tags.iter().any(|t| t == to)));
+                for g in &mut groups {
+                    match to.filter(|_| !grouped) {
+                        Some(to) => g
+                            .tags
+                            .iter_mut()
+                            .filter(|t| **t == from)
+                            .for_each(|t| *t = to.to_string()),
+                        None => g.tags.retain(|t| *t != from),
+                    }
+                }
+                parts.push(Edit::TagGroups(groups));
             }
         }
         Ok(Edit::Batch(parts))

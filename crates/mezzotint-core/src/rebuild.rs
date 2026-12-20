@@ -522,6 +522,12 @@ pub fn set_dir(lib: &OpenLibrary, dir: &Path) -> Result<(), RebuildError> {
     save(lib, &s)
 }
 
+/// Turns rebuild files off: the folder, the derived key and what was last written are forgotten. Files already written
+/// stay, and open with the passphrase they were sealed with.
+pub fn turn_off(lib: &OpenLibrary) -> Result<(), RebuildError> {
+    save(lib, &Stored::default())
+}
+
 fn check_dir(lib: &OpenLibrary, dir: &Path) -> Result<(), RebuildError> {
     if !dir.is_dir() {
         return Err(RebuildError::NotAFolder);

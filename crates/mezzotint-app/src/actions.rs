@@ -224,7 +224,16 @@ pub struct RevokeHost {
 actions!(
     duplicates,
     [
-        KeepLeft, KeepRight, KeepBoth, NotSame, Compare, PrevPair, NextPair, KeepBigger
+        KeepLeft,
+        KeepRight,
+        KeepBoth,
+        NotSame,
+        Compare,
+        PrevPair,
+        NextPair,
+        KeepBigger,
+        ShowSettled,
+        UndoChoice
     ]
 );
 // The compare view over a pair (ADR 0024 decision 5).
@@ -328,7 +337,10 @@ actions!(grid, [ToggleFilter]);
 
 actions!(selection, [TagSelected]);
 actions!(viewer, [TagShown, SetCoverShown]);
-actions!(pictures, [EditNote, SetCoverSelected, ExportGallery]);
+actions!(
+    pictures,
+    [EditNote, SetCoverSelected, ExportGallery, AutoCover, ResetOrder]
+);
 
 actions!(galleries, [RenameGallery, MergeGalleries]);
 actions!(pictures, [SplitPictures]);
@@ -826,6 +838,10 @@ table! {
         "Moves the smaller picture of every pair at least so alike to the Trash, after asking how alike.";
     "duplicates.not_same" => NotSame, Duplicates, D, ["n"], None,
         "Not the same", "Marks the pair as different pictures, so it isn't shown again.";
+    "duplicates.show_settled" => ShowSettled, Duplicates, D, [], None,
+        "Show pairs settled before", "Lists the pairs you marked as not the same or kept both, to look at again.";
+    "duplicates.undo_choice" => UndoChoice, Duplicates, D, [], None,
+        "Undo this choice", "Takes back Keep both or Not the same for the pair shown, whenever it was made.";
     "duplicates.compare" => Compare, Duplicates, D, ["c"], None,
         "Compare", "Opens the pair at full size to compare side by side or one over the other.";
     // in the screen's own context, never a field's: the strip and the pair hold no text field
@@ -871,6 +887,10 @@ table! {
         "Make collages…", "Lays this gallery's pictures out as new pictures, in a new gallery beside it.";
     "pictures.set_cover" => SetCoverSelected, Pictures in [Picking], None, [], Some(IconName::Image),
         "Use as cover", "Shows the picked picture on its gallery's card.";
+    "gallery.auto_cover" => AutoCover, Pictures in [Gallery], None, [], Some(IconName::Image),
+        "Use the automatic cover", "Takes back the cover you chose: the gallery's card shows its first picture.";
+    "gallery.reset_order" => ResetOrder, Pictures in [Gallery], None, [], Some(IconName::Undo),
+        "Reset the picture order", "Takes back the order you arranged by hand: Gallery order is the site's again.";
     "viewer.set_cover" => SetCoverShown, Viewer, V, [], Some(IconName::Image),
         "Use as cover", "Shows this picture on its gallery's card.";
     "galleries.rename" => RenameGallery, Selection + dialog, Some(GALLERIES), ["f2"], Some(IconName::Pencil),
@@ -1320,7 +1340,13 @@ pub const VIEWER_MENU: &[&str] = &[
 
 /// The Duplicates bar's More menu (the … beside Find again): Compare, and what acts on the whole list; the bar holds
 /// the pair's four choices, the count and Find again at 1024 px with Larger text.
-pub const DUPLICATES_MORE: &[&str] = &["duplicates.compare", "-", "duplicates.keep_bigger"];
+pub const DUPLICATES_MORE: &[&str] = &[
+    "duplicates.compare",
+    "duplicates.undo_choice",
+    "-",
+    "duplicates.show_settled",
+    "duplicates.keep_bigger",
+];
 
 /// The Galleries bar's More menu while picking (the … beside Play, Tag and Move to Trash): what acts on the picks
 /// less often. Remove from collection only on a collection's screen.

@@ -21,7 +21,10 @@ Ctrl+Z, or the notice's **Undo**, takes back Keep both or Not the same, and the 
 decided pair keeps its row with a tick, and the next undecided one shows. **Find again** looks once more, leaving
 out the pairs you kept both of or marked not the same.
 
-The toolbar's **More** menu holds **Compare** and **Keep all the bigger ones…**:
+To change your mind later, choose **Show pairs settled before** in the **More** menu: it lists the pairs you kept both
+of or marked not the same. **Undo this choice** under one makes the next find list it again.
+
+The toolbar's **More** menu also holds **Compare** and **Keep all the bigger ones…**:
 
 - **Compare** (C) opens the pair at full size on a dark stage: **Side by side**, or **Overlay** (O switches), where
   **Split** shows each side of a line you drag and **Fade** blends them (`[` and `]` step it). Hold Space to see the

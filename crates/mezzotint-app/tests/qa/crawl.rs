@@ -82,6 +82,35 @@ pub(super) const UNDO_EXEMPT: &[(&str, &str)] = &[
         "Delete now and Empty the Trash delete for good after their own confirmation (ADR 0029): nothing to undo",
     ),
     (
+        "duplicates.undo_choice",
+        "Undo this choice is itself the way back: it clears a pair's mark, which isn't an Edit (ADR 0015)",
+    ),
+    (
+        "duplicate-undo-choice",
+        "Undo this choice's button, as duplicates.undo_choice",
+    ),
+    (
+        "site-delete-confirm",
+        "Delete on the owner's own definition takes its file for good after asking in its row; it isn't library data",
+    ),
+    (
+        "site-health-clear",
+        "Clear forgets how the sites' downloads went, a record the next downloads make again",
+    ),
+    (
+        "rebuild-turn-off",
+        "Turn off forgets the rebuild folder and passphrase, a setting set again the same way; the files stay",
+    ),
+    (
+        "fetched-confirm",
+        "Forget clears the download archive after asking in its row, and says it can't be undone (ADR 0009)",
+    ),
+    (
+        "looks-remove-model",
+        "Remove the model takes a downloaded public file; the same page downloads it again",
+    ),
+    ("faces-remove-models", "Remove the models, as looks-remove-model"),
+    (
         "gallery.repair",
         "Repair queues a download of what is missing (a job file, the engine's own record); a download is not an \
          edit (ADR 0009)",

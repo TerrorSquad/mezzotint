@@ -27,7 +27,8 @@ Keep it in a folder your sync program uploads, and a lost library can be downloa
 
 Press **Choose…** beside **Rebuild file folder** and set the **Rebuild passphrase**. Mezzotint writes one a minute
 after the library opens and daily after that when something changed, keeping the newest 5; **Write now** writes one
-at once. The rebuild passphrase seals only these files, so another computer can read them without your recovery key.
+at once. **Turn off** forgets the folder and the passphrase; the files already written stay. The rebuild passphrase
+seals only these files, so another computer can read them without your recovery key.
 
 To rebuild, choose **Open rebuild file…** (the File menu or the palette), or **Rebuild from a file…** on the first
 start. It says what the file holds; Download makes each gallery and fetches its pictures again, at each site's pace.

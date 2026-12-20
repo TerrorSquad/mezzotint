@@ -1010,3 +1010,36 @@ fn browser_lines_name_the_browsers() {
     assert_eq!(connected_words(&[Chrome, Chromium]), "Connected Chrome and Chromium.");
     assert_eq!(connected_words(&[]), "No Firefox, Chrome or Chromium found.");
 }
+
+/// Settings › Downloads' Pictures saved before: Forget asks in its row, Cancel forgets nothing, and the yes clears it.
+#[gpui_kit::test]
+fn downloads_forget_saved_before(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1)]);
+    let (view, cx) = settings(cx, &data, d.path());
+    cx.simulate_resize(gpui_kit::size(px(1280.), px(3600.)));
+    for _ in 0..50 {
+        frames(cx);
+        if view.read_with(cx, |app, _| app.downloads.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    click(cx, "settings-cat-downloads");
+    frames(cx);
+    click(cx, "fetched-forget");
+    frames(cx);
+    click(cx, "fetched-cancel");
+    frames(cx);
+    assert!(view.read_with(cx, |a, _| a.toast.is_none()));
+    click(cx, "fetched-forget");
+    frames(cx);
+    click(cx, "fetched-confirm");
+    frames(cx);
+    assert_eq!(
+        view.read_with(cx, |a, _| a.toast.as_ref().map(|t| t.text.to_string()))
+            .as_deref(),
+        Some("Forgot the pictures saved before")
+    );
+    assert!(has(cx, "fetched-forget"), "the question is gone");
+}

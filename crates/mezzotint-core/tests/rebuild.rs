@@ -672,3 +672,30 @@ fn rebuilt_collage_is_empty_with_recipe() {
     b.lib.sync().unwrap();
     assert_eq!(b.lib.every_gallery().unwrap().len(), 0);
 }
+
+/// Turned off: nothing more is written, the key is forgotten, and the files already written stay and still open.
+#[test]
+fn turn_off_keeps_the_files() {
+    cheap();
+    let (d, lib) = library("plain");
+    let dir = d.path().join("sync");
+    std::fs::create_dir(&dir).unwrap();
+    set_dir(&lib, &dir).unwrap();
+    set_passphrase(&lib, PASS).unwrap();
+    write_if_changed(&lib, NOW, true).unwrap();
+    let files = || {
+        std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .collect::<Vec<_>>()
+    };
+    let before = files();
+    assert_eq!(before.len(), 1);
+    rebuild::turn_off(&lib).unwrap();
+    let s = rebuild::settings(&lib).unwrap();
+    assert!(!s.ready() && s.dir.is_none() && !s.has_passphrase, "{s:?}");
+    let _ = write_if_changed(&lib, NOW + 1000, true);
+    assert_eq!(files(), before);
+    read_file(&before[0], PASS).unwrap();
+}

@@ -245,6 +245,7 @@ impl EventEmitter<RegroupAsk> for PicturesView {}
 impl EventEmitter<CopyAsk> for PicturesView {}
 impl EventEmitter<crate::faces_view::FaceBlurAsk> for PicturesView {}
 impl EventEmitter<crate::collage_view::CollageAsk> for PicturesView {}
+impl EventEmitter<crate::tidy::AutomaticAsk> for PicturesView {}
 impl EventEmitter<crate::upscale_view::UpscaleAsk> for PicturesView {}
 impl EventEmitter<crate::galleries::Open> for PicturesView {}
 
@@ -788,7 +789,7 @@ impl PicturesView {
             }
             "pictures.split" => self.can_split() && !self.gallery_in_use(),
             "gallery.edit_note" => self.gallery.is_some(),
-            "gallery.export" | "gallery.make_collages" => {
+            "gallery.export" | "gallery.make_collages" | "gallery.auto_cover" | "gallery.reset_order" => {
                 matches!(self.source, Source::Gallery(_)) && !self.items.is_empty()
             }
             "pictures.select" => !self.items.is_empty(),
@@ -1041,6 +1042,12 @@ impl PicturesView {
             && let Some((g, f)) = self.selected.keys().next()
         {
             cx.emit(EditRequest(Edit::Cover(g.clone(), Some(f.clone()))));
+        }
+    }
+
+    fn automatic(&mut self, what: crate::tidy::Automatic, cx: &mut Context<Self>) {
+        if let Source::Gallery(g) = &self.source {
+            cx.emit(crate::tidy::AutomaticAsk(what, g.clone()));
         }
     }
 
@@ -2900,6 +2907,12 @@ impl Render for PicturesView {
             })
             .when(self.available("gallery.export"), |d| {
                 d.on_action(cx.listener(|v, _: &ExportGallery, _, cx| v.export_gallery(cx)))
+                    .on_action(cx.listener(|v, _: &crate::actions::AutoCover, _, cx| {
+                        v.automatic(crate::tidy::Automatic::Cover, cx);
+                    }))
+                    .on_action(cx.listener(|v, _: &crate::actions::ResetOrder, _, cx| {
+                        v.automatic(crate::tidy::Automatic::Order, cx);
+                    }))
             })
             .when(self.available("gallery.blur_faces"), |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::BlurGalleryFaces, _, cx| v.face_blur(true, cx)))

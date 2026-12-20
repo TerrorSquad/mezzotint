@@ -34,6 +34,8 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+/// The settled list, with nothing settled.
+pub const NONE_SETTLED: &str = "No pairs settled yet.";
 pub const NONE_FOUND: &str = "No near copies found.";
 
 /// The strip's width: two small thumbnails and the row's words. Narrow enough that the toast (bottom centre of the
@@ -67,6 +69,9 @@ impl Settle {
 
 /// A pair settled: the toast says so, and its Undo clears the mark.
 pub struct PairSettled(pub Settle, pub Picture, pub Picture);
+
+/// **Undo this choice** on the pair shown: the app clears its mark, as the toast's Undo does.
+pub struct ChoiceUndone(pub Settle, pub Picture, pub Picture);
 
 /// **Keep all the bigger ones…** asked for: the app shows its dialog.
 pub struct AskKeepBigger;
@@ -299,6 +304,8 @@ pub struct DuplicatesView {
     pub pairs: Vec<Pair>,
     /// More pairs were found than `PAIRS_KEPT`: the screen says the closest are shown.
     pub more: bool,
+    /// `pairs` are the ones settled before (**Show pairs settled before**), not near copies found.
+    pub settled_list: bool,
     /// The pair on show, by index in `pairs`; None once every pair is decided (until one is picked again).
     selected: Option<usize>,
     /// Pairs moved past with Keep both, and pairs marked not the same, by index in `pairs`.
@@ -343,6 +350,7 @@ impl EventEmitter<EditRequest> for DuplicatesView {}
 impl EventEmitter<EditRequestAs> for DuplicatesView {}
 impl EventEmitter<PairSettled> for DuplicatesView {}
 impl EventEmitter<AskKeepBigger> for DuplicatesView {}
+impl EventEmitter<ChoiceUndone> for DuplicatesView {}
 impl EventEmitter<BiggerCounted> for DuplicatesView {}
 impl EventEmitter<DuplicatesProblem> for DuplicatesView {}
 impl EventEmitter<crate::pictures::GoToGallery> for DuplicatesView {}
@@ -368,6 +376,7 @@ impl DuplicatesView {
             finding: Finding::NotYet,
             pairs: Vec::new(),
             more: false,
+            settled_list: false,
             selected: None,
             kept_both: HashSet::new(),
             not_same: HashSet::new(),
@@ -506,6 +515,34 @@ impl DuplicatesView {
 
     /// Runs the finder off the UI thread; a run already going is stopped first.
     pub fn find(&mut self, cx: &mut Context<Self>) {
+        self.run(false, cx);
+    }
+
+    /// **Show pairs settled before**: those marked not the same or kept both, whenever that was, with their marks.
+    pub fn find_settled(&mut self, cx: &mut Context<Self>) {
+        self.run(true, cx);
+    }
+
+    /// The mark **Undo this choice** takes off the pair shown.
+    #[must_use]
+    pub fn choice_to_undo(&self) -> Option<Settle> {
+        if self.waiting() || matches!(self.finding, Finding::Running(_)) {
+            return None;
+        }
+        match self.decision(self.current()?.0)? {
+            Decision::NotSame => Some(Settle::NotSame),
+            Decision::KeptBoth => Some(Settle::KeptBoth),
+            _ => None,
+        }
+    }
+
+    pub fn undo_choice(&mut self, cx: &mut Context<Self>) {
+        if let (Some(kind), Some(p)) = (self.choice_to_undo(), self.pair()) {
+            cx.emit(ChoiceUndone(kind, p.a.clone(), p.b.clone()));
+        }
+    }
+
+    fn run(&mut self, settled: bool, cx: &mut Context<Self>) {
         self.stop();
         let stop = Stop::new();
         self.finding = Finding::Running(stop.clone());
@@ -515,7 +552,14 @@ impl DuplicatesView {
         let lib = self.lib.clone();
         cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let got = cx
-                .background_spawn(async move { lib.duplicate_pairs_capped(PAIRS_KEPT, &stop) })
+                .background_spawn(async move {
+                    if settled {
+                        return lib.settled_pairs(PAIRS_KEPT, &stop);
+                    }
+                    let found = lib.duplicate_pairs_capped(PAIRS_KEPT, &stop)?;
+                    // a pair found is undecided: the mark is read only for the settled list
+                    Ok(found.map(|(pairs, more)| (pairs.into_iter().map(|p| (p, false)).collect(), more)))
+                })
                 .await;
             let _ = this.update(cx, |v, cx| {
                 if v.find_generation != generation {
@@ -524,10 +568,17 @@ impl DuplicatesView {
                 v.finding = Finding::Done;
                 match got {
                     Ok(Some((pairs, more))) => {
-                        v.pairs = pairs;
+                        v.settled_list = settled;
                         v.more = more;
                         v.kept_both.clear();
                         v.not_same.clear();
+                        if settled {
+                            for (i, (_, kept)) in pairs.iter().enumerate() {
+                                v.marks(if *kept { Settle::KeptBoth } else { Settle::NotSame })
+                                    .insert(i);
+                            }
+                        }
+                        v.pairs = pairs.into_iter().map(|(p, _)| p).collect();
                         v.gone.clear();
                         v.shown = None;
                         v.selected = None;
@@ -1219,7 +1270,8 @@ impl DuplicatesView {
         };
         let meta = self.where_text().filter(|_| listed).map(SharedString::from);
         let mut actions = if listed { self.choices(cx) } else { Vec::new() };
-        if listed {
+        // with nothing listed too: the pairs settled before are in it
+        if !running {
             actions.push(self.more_button(cx));
         }
         actions.push(crate::showme::anchor("duplicates-find", action).into_any_element());
@@ -1247,6 +1299,8 @@ impl DuplicatesView {
                         match id {
                             "duplicates.compare" => v.can_decide() && v.compare.is_none(),
                             "duplicates.keep_bigger" => v.can_keep_bigger(),
+                            "duplicates.show_settled" => true,
+                            "duplicates.undo_choice" => v.choice_to_undo().is_some(),
                             _ => false,
                         }
                     },
@@ -1273,8 +1327,13 @@ impl DuplicatesView {
             .when(self.more, |d| {
                 d.child(chrome::meta(
                     format!(
-                        "Showing the closest {} pairs; choose, then Find again for more.",
-                        crate::looks_view::thousands(PAIRS_KEPT)
+                        "Showing the closest {} pairs{}",
+                        crate::looks_view::thousands(PAIRS_KEPT),
+                        if self.settled_list {
+                            " you settled."
+                        } else {
+                            "; choose, then Find again for more."
+                        }
                     ),
                     cx,
                 ))
@@ -1289,6 +1348,14 @@ impl DuplicatesView {
                         .text_color(cx.theme().muted_foreground)
                         .child(Icon::from(IconName::Check).size(rems(0.875)))
                         .child(chrome::text(decision.label()))
+                        .when(self.choice_to_undo().is_some(), |d| {
+                            d.child(
+                                chrome::action_button("duplicate-undo-choice", "duplicates.undo_choice")
+                                    .label("Undo this choice")
+                                    .link()
+                                    .on_click(cx.listener(|v, _, _, cx| v.undo_choice(cx))),
+                            )
+                        })
                         .test_support(),
                 )
             })
@@ -1340,7 +1407,7 @@ impl Render for DuplicatesView {
             )),
             (Finding::Done, false) => centred(chrome::empty_state(
                 IconName::Copy,
-                NONE_FOUND,
+                if self.settled_list { NONE_SETTLED } else { NONE_FOUND },
                 self.problem
                     .as_deref()
                     .unwrap_or("New downloads can bring near copies: find duplicates again after them."),
@@ -1379,6 +1446,12 @@ impl Render for DuplicatesView {
             .map(|d| self.compare_keys(d, cx))
             .when(self.can_keep_bigger(), |d| {
                 d.on_action(cx.listener(|_, _: &crate::actions::KeepBigger, _, cx| cx.emit(AskKeepBigger)))
+            })
+            .when(!running, |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::ShowSettled, _, cx| v.find_settled(cx)))
+            })
+            .when(self.choice_to_undo().is_some(), |d| {
+                d.on_action(cx.listener(|v, _: &crate::actions::UndoChoice, _, cx| v.undo_choice(cx)))
             })
             .when(listed, |d| {
                 d.on_action(cx.listener(|v, _: &crate::actions::PrevPair, _, cx| v.step(false, cx)))

@@ -22,6 +22,8 @@ library: they name sites, never a password or cookie (one that tries is refused)
 - Nothing is written until **Save** (Ctrl+S), which asks before replacing a file.
 - **Import a definition…** adds a `.toml` someone shared, after showing what it reads and any problems; **Add**
   saves it, **Open in editor** lets you change it first.
+- **Delete** on one of your own removes its file, after asking. Sites it was used for go back to the definition that
+  knows them.
 
 Your own definition for a site comes before a [plugin](plugins.md)'s, and a plugin's before the built-in ones.
 
@@ -29,5 +31,5 @@ Your own definition for a site comes before a [plugin](plugins.md)'s, and a plug
 
 On Sites, each site you download from shows when a download last worked and how many of the last ten failed;
 with three or more, the likely cause in plain words (robots.txt, a bot check, a login page, the site changed). The
-list keeps no address, picture or cookie. Each row can turn on **Save the source's tags**, which adds the tags a
+list keeps no address, picture or cookie, and **Clear** empties it. Each row can turn on **Save the source's tags**, which adds the tags a
 site lists for a gallery to its own tags, when its definition says where they are.

@@ -63,7 +63,18 @@ fn words_row(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement {
             )
             .into_any_element()
     } else if h.ready && h.shared.model_problem.lock().is_ok_and(|p| p.is_none()) {
-        said("looks-ready", "Ready").into_any_element()
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(said("looks-ready", "Ready"))
+            .child(
+                crate::chrome::button("looks-remove-model", crate::qa::Kind::Button)
+                    .label("Remove the model")
+                    .outline()
+                    .on_click(cx.listener(|app, _, _, cx| app.remove_look_model(cx))),
+            )
+            .into_any_element()
     } else {
         Button::new("looks-download")
             .label(download_label())

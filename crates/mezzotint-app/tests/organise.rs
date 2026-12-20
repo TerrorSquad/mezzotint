@@ -516,3 +516,96 @@ fn merging_the_gallery_on_screen_leaves_it(cx: &mut TestAppContext) {
     frames(cx);
     assert_eq!(view.read_with(cx, |a, _| a.screen.clone()), Screen::Galleries);
 }
+
+fn type_in(cx: &mut VisualTestContext, id: &'static str, text: &str) {
+    click(cx, id);
+    retype(cx, text);
+}
+
+/// Settings › Browsing: a tag renamed, then deleted, everywhere; each one undo; one nothing has is said.
+#[gpui_kit::test]
+fn tag_renamed_and_deleted_everywhere(cx: &mut TestAppContext) {
+    use mezzotint_core::edits::Edit;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 1), ("beta", 1)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    view.update(cx, |a, cx| {
+        let tags = |g: &str| (g.to_string(), vec!["cat".to_string()]);
+        a.apply_edit(Edit::Tags(vec![tags("alpha"), tags("beta")]), cx);
+    });
+    frames(cx);
+    cx.simulate_resize(gpui_kit::size(px(1280.), px(2400.)));
+    view.update(cx, |a, cx| a.go(Screen::Settings, cx));
+    frames(cx);
+    click(cx, "settings-cat-browsing");
+    let names = || lib.all_tags().unwrap().into_iter().map(|(t, _)| t).collect::<Vec<_>>();
+
+    type_in(cx, "tag-from", "nothing");
+    click(cx, "tag-delete-all");
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some("No gallery or picture has the tag nothing")
+    );
+    type_in(cx, "tag-from", "Cat");
+    click(cx, "tag-rename-all");
+    assert_eq!(toast(&view, cx).as_deref(), Some("Type the tag's new name first"));
+    type_in(cx, "tag-to", "lynx");
+    click(cx, "tag-rename-all");
+    assert_eq!(names(), ["lynx"]);
+    assert_eq!(toast(&view, cx).as_deref(), Some("Renamed the tag cat to lynx"));
+    type_in(cx, "tag-from", "lynx");
+    click(cx, "tag-delete-all");
+    assert_eq!(names(), Vec::<String>::new());
+    for back in ["lynx", "cat"] {
+        cx.update(|window, cx| assert!(mezzotint_app::actions::run("edit.undo", window, cx)));
+        frames(cx);
+        assert_eq!(names(), [back]);
+    }
+}
+
+/// A chosen cover and a hand-made order go back to the automatic ones, with undo; with neither, a word says so.
+#[gpui_kit::test]
+fn cover_and_order_back_to_automatic(cx: &mut TestAppContext) {
+    use mezzotint_core::edits::Edit;
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 3)]);
+    let (view, cx) = open(cx, &data, d.path());
+    let lib = view.read_with(cx, |a, _| a.library.clone()).unwrap();
+    let grid = pictures(&view, cx, "alpha");
+    let run = |id: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| assert!(mezzotint_app::actions::run(id, window, cx), "{id}"));
+        frames(cx);
+    };
+    run("gallery.auto_cover", cx);
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some("This gallery's cover is the automatic one")
+    );
+    run("gallery.reset_order", cx);
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some("This gallery's pictures aren't arranged by hand")
+    );
+
+    let files = shown_files(&grid, cx);
+    let turned: Vec<String> = files.iter().rev().cloned().collect();
+    let edits = [
+        Edit::Cover("alpha".into(), Some(files[2].clone())),
+        Edit::Order("alpha".into(), turned.clone()),
+    ];
+    for e in edits {
+        view.update(cx, |a, cx| a.apply_edit(e, cx));
+        frames(cx);
+    }
+    assert_eq!(shown_files(&grid, cx), turned);
+    run("gallery.auto_cover", cx);
+    assert_eq!(lib.pinned_cover("alpha").unwrap(), None);
+    run("gallery.reset_order", cx);
+    assert!(!lib.has_order("alpha").unwrap());
+    assert_eq!(shown_files(&grid, cx), files);
+    undo(cx);
+    assert_eq!(shown_files(&grid, cx), turned, "undone");
+    undo(cx);
+    assert_eq!(lib.pinned_cover("alpha").unwrap().as_ref(), Some(&files[2]));
+}

@@ -16,7 +16,8 @@ can be paused in Settings. It is off at first.
 
 Results are rankings by likeness and can be wrong. What it notes of each picture stays in the library's index,
 sealed in an encrypted library. The model files are public and not sealed, so their presence in `mezzotint/models`
-shows the feature was on; remove that folder to remove them.
+shows the feature was on; **Remove the model** (and **Remove the models** under Blur faces) deletes them, and they can
+be downloaded again.
 
 ## Blur faces
 

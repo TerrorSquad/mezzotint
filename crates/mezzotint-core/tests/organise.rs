@@ -760,3 +760,41 @@ fn same_again_records_nothing() {
         assert!(again.undo.is_empty() && again.done == 0, "{:?}", again.undo);
     }
 }
+
+/// A tag deleted everywhere, its tag group included; a renamed one keeps its group's colour. Each undoes as one.
+#[test]
+fn delete_tag_everywhere_and_groups_follow() {
+    for k in [None, Some(K1)] {
+        let (_d, _data, lib) = fixture(k);
+        let (g, files) = biggest(&lib);
+        let s = |v: &[&str]| v.iter().map(|t| (*t).to_string()).collect::<Vec<_>>();
+        let group = |id: &str, tags: &[&str]| mezzotint_core::labels::TagGroup {
+            id: id.into(),
+            name: id.into(),
+            colour: mezzotint_core::labels::Colour::Red,
+            tags: s(tags),
+        };
+        apply(&lib, &Edit::Tags(vec![(g.clone(), s(&["cat", "dog"]))]));
+        apply(
+            &lib,
+            &Edit::PictureTags(vec![(g.clone(), files[0].clone(), s(&["cat"]))]),
+        );
+        let groups = vec![group("aaaaaaaa", &["cat", "dog"]), group("bbbbbbbb", &["bird"])];
+        apply(&lib, &Edit::TagGroups(groups.clone()));
+
+        let gone = apply(&lib, &lib.delete_tag_edit(" CAT ").unwrap());
+        assert!(!lib.all_tags().unwrap().iter().any(|(t, _)| t == "cat"));
+        assert_eq!(lib.tag_groups().unwrap()[0].tags, ["dog"]);
+        apply(&lib, &gone.undo);
+        assert_eq!(lib.tag_groups().unwrap(), groups);
+        assert_eq!(lib.picture_tags(&g).unwrap()[&files[0]], ["cat"]);
+
+        let renamed = apply(&lib, &lib.rename_tag_edit("cat", "lynx").unwrap());
+        assert_eq!(lib.tag_groups().unwrap()[0].tags, ["lynx", "dog"], "the group follows");
+        apply(&lib, &renamed.undo);
+        // a new name grouped already keeps its own group
+        apply(&lib, &lib.rename_tag_edit("cat", "bird").unwrap());
+        let now = lib.tag_groups().unwrap();
+        assert_eq!((now[0].tags.clone(), now[1].tags.clone()), (s(&["dog"]), s(&["bird"])));
+    }
+}

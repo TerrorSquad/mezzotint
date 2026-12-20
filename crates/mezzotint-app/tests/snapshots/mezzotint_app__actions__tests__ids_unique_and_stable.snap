@@ -94,6 +94,8 @@ duplicates.keep_right
 duplicates.keep_both
 duplicates.keep_bigger
 duplicates.not_same
+duplicates.show_settled
+duplicates.undo_choice
 duplicates.compare
 duplicates.prev
 duplicates.next
@@ -115,6 +117,8 @@ gallery.edit_note
 gallery.export
 gallery.make_collages
 pictures.set_cover
+gallery.auto_cover
+gallery.reset_order
 viewer.set_cover
 galleries.rename
 galleries.merge

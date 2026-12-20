@@ -113,6 +113,7 @@ pub mod tag_editor;
 pub mod tag_groups_settings;
 pub mod themes;
 pub mod thumbs;
+pub mod tidy;
 pub mod tour_view;
 pub mod tours;
 pub mod trash_screen;

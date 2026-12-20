@@ -169,6 +169,12 @@ pub const ENTRIES: &[Entry] = &[
     ),
     entry("Rotate covers", Category::Browsing, "Rotate covers", Only::Always),
     entry("Tag groups", Category::Browsing, "tag-groups", Only::Always),
+    entry(
+        "Rename or delete a tag",
+        Category::Browsing,
+        "tag-everywhere",
+        Only::Always,
+    ),
     entry("Filmstrip and bars", Category::Viewer, "viewer-bars", Only::Always),
     entry("At the last picture", Category::Viewer, "viewer-wrap", Only::Always),
     entry("Opens at", Category::Viewer, "Opens at", Only::Always),
@@ -299,6 +305,12 @@ pub const ENTRIES: &[Entry] = &[
     entry("At most", Category::Downloads, "retry-tries", Only::Engine),
     entry("Skip titles with", Category::Downloads, "skip-words", Only::Engine),
     entry("Only titles with", Category::Downloads, "only-words", Only::Engine),
+    entry(
+        "Pictures saved before",
+        Category::Downloads,
+        "pictures-saved-before",
+        Only::Engine,
+    ),
     entry("Search by look", Category::Looks, "looks-on", Only::Always),
     entry("Face model", Category::Privacy, "blur-faces", Only::Always),
     entry("Upscale model", Category::Viewer, "upscale", Only::Always),
@@ -2435,6 +2447,7 @@ fn sections(
         Category::Browsing => {
             let mut all = vec![boxed_list(Some("Browsing"), browsing(app, cx), cx).into_any_element()];
             all.extend(crate::tag_groups_settings::section(app, window, cx));
+            all.extend(crate::tidy::tags_section(app, window, cx));
             all
         }
         // each page's first heading is its name in the list (review 2026-12-11, N3); Upscale is a viewer's tool, Blur
@@ -2480,7 +2493,7 @@ fn sections(
             .collect(),
         Category::Downloads => {
             let now = app.downloads.as_ref().map_or_default(|dl| dl.settings());
-            vec![
+            let mut all = vec![
                 downloads(app, state, cx),
                 pace_section(&now, cx),
                 saving_section(&now, cx),
@@ -2488,7 +2501,9 @@ fn sections(
                 ask_section(&now, cx),
                 retry_section(&now, state, cx),
                 words_section(state, cx),
-            ]
+            ];
+            all.extend(crate::tidy::fetched_section(app, window, cx));
+            all
         }
         Category::SignIns => crate::sign_ins_view::section(app, window, cx).into_iter().collect(),
         Category::Looks => vec![crate::looks_settings::section(app, cx)],

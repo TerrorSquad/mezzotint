@@ -14,7 +14,9 @@ use crate::customise::{self, SidebarPrefs, StartScreen, Toolbars};
 use crate::downloads::{
     DownloadsView, JobEnded, OpenJobGallery, PatternChanged, ReportSite, Retiring, ShowJobLog, TestOnSites,
 };
-use crate::duplicates_screen::{AskKeepBigger, BiggerCounted, DuplicatesProblem, DuplicatesView, PairSettled, Settle};
+use crate::duplicates_screen::{
+    AskKeepBigger, BiggerCounted, ChoiceUndone, DuplicatesProblem, DuplicatesView, PairSettled, Settle,
+};
 use crate::export_view::{ExportClosed, ExportRequest, ExportView};
 use crate::faces_view::FaceBlurAsk;
 use crate::filter_bar::SaveSearch;
@@ -2249,6 +2251,9 @@ impl MezzotintApp {
                         t.settled = Some((*kind, a.clone(), b.clone()));
                     }
                 }),
+                cx.subscribe(&view, |app, _, ChoiceUndone(kind, a, b), cx| {
+                    app.clear_settled((*kind, a.clone(), b.clone()), cx);
+                }),
                 cx.subscribe(&view, |app, _, DuplicatesProblem(text), cx| {
                     app.show_toast(text.clone(), false, cx);
                 }),
@@ -4019,6 +4024,9 @@ impl MezzotintApp {
                 cx.subscribe(&grid, |app, _, ask: &CopyAsk, cx| app.copy_picture(ask.clone(), cx)),
                 cx.subscribe(&grid, |app, _, ask: &FaceBlurAsk, cx| {
                     app.set_face_blur(ask.clone(), cx);
+                }),
+                cx.subscribe(&grid, |app, _, ask: &crate::tidy::AutomaticAsk, cx| {
+                    app.back_to_automatic(ask.0, ask.1.clone(), cx);
                 }),
                 cx.subscribe_in(
                     &grid,

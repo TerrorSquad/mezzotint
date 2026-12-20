@@ -349,6 +349,22 @@ fn rows() -> Vec<Row> {
             let pairs = l.duplicate_pairs(&Stop::new()).unwrap().unwrap();
             pairs.iter().flat_map(|p| [p.a.0.clone(), p.b.0.clone()]).collect()
         }),
+        row("settled_pairs", |l| {
+            // every two galleries' own pictures settled, the hidden ones' too: only the shown ones are listed
+            let own: Vec<_> = LIVE
+                .iter()
+                .enumerate()
+                .map(|(i, g)| ((*g).to_string(), unique(i, 1)))
+                .collect();
+            let every: Vec<_> = (0..own.len())
+                .flat_map(|i| (0..i).map(move |j| (j, i)))
+                .map(|(j, i)| (own[j].clone(), own[i].clone()))
+                .collect();
+            l.set_not_same(&every, true).unwrap();
+            let (pairs, _) = l.settled_pairs(100, &Stop::new()).unwrap().unwrap();
+            l.set_not_same(&every, false).unwrap();
+            pairs.iter().flat_map(|(p, _)| [p.a.0.clone(), p.b.0.clone()]).collect()
+        }),
         row("trash", |l| {
             let t = l.trash().unwrap();
             let mut names: Names = t
@@ -489,6 +505,7 @@ const FILTERED: &[(&str, &str)] = &[
     ("looks/mod.rs:search_looks", "search_looks"),
     ("looks/duplicates.rs:duplicate_pairs", "duplicate_pairs"),
     ("looks/duplicates.rs:duplicate_pairs_capped", "duplicate_pairs"),
+    ("looks/duplicates.rs:settled_pairs", "settled_pairs"),
     // Reads `near_files` like the pair list, so the pair list's row holds it.
     ("looks/duplicates.rs:bigger_batch_all", "duplicate_pairs"),
     ("smart.rs:smart_galleries", "smart_galleries"),

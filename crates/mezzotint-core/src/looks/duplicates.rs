@@ -187,6 +187,15 @@ fn pairs_at(
     Some(found)
 }
 
+/// `not-same.json`'s two lists (`NOT_SAME_KEY`, `KEPT_BOTH_KEY`).
+#[derive(serde::Deserialize, Default)]
+struct Settled {
+    #[serde(default)]
+    pairs: BTreeSet<(String, String)>,
+    #[serde(default, rename = "keptBoth")]
+    kept_both: BTreeSet<(String, String)>,
+}
+
 /// The near-copy candidates: one hash per visible file name (the same name is the same picture), the galleries
 /// showing each, the settled pairs, and the index they came from (its listed sizes).
 struct NearFiles {
@@ -220,6 +229,64 @@ impl OpenLibrary {
     /// first gallery in each near pair, and is paired with each of its other copies once.
     pub fn duplicate_pairs(&self, stop: &Stop) -> Result<Option<Vec<Pair>>, LibraryError> {
         Ok(self.duplicate_pairs_capped(usize::MAX, stop)?.map(|(pairs, _)| pairs))
+    }
+
+    /// The pairs settled before (`not-same.json`) whose pictures are both shown now, with whether each was kept both
+    /// (else it is not the same); closest first, the closest `cap` only, true when there were more. None when stopped.
+    #[allow(clippy::type_complexity)] // a pair and its mark, and whether there were more
+    pub fn settled_pairs(&self, cap: usize, stop: &Stop) -> Result<Option<(Vec<(Pair, bool)>, bool)>, LibraryError> {
+        let Some(NearFiles {
+            near, visible, files, ..
+        }) = self.near_files(stop)?
+        else {
+            return Ok(None);
+        };
+        let hashes: HashMap<&str, u64> = files.iter().map(|(f, h)| (f.as_str(), *h)).collect();
+        let size = sizer(self, &near);
+        let lists = self.settled_lists()?;
+        let mut out = Vec::new();
+        for (list, kept) in [(&lists.pairs, false), (&lists.kept_both, true)] {
+            for (fa, fb) in list {
+                let (Some(ga), Some(gb)) = (visible.get(fa), visible.get(fb)) else {
+                    continue;
+                };
+                let identical = fa == fb;
+                // the same file in two galleries: gone from one of them, it is no pair any more
+                let Some(second) = gb.get(usize::from(identical)) else {
+                    continue;
+                };
+                let (mut a, mut b) = ((ga[0].clone(), fa.clone()), (second.clone(), fb.clone()));
+                let mut a_bigger = false;
+                match bigger(size(&a), size(&b)).filter(|_| !identical) {
+                    Some(0) => a_bigger = true,
+                    Some(_) => {
+                        std::mem::swap(&mut a, &mut b);
+                        a_bigger = true;
+                    }
+                    None => {}
+                }
+                let distance = match (hashes.get(fa.as_str()), hashes.get(fb.as_str())) {
+                    (Some(x), Some(y)) => (x ^ y).count_ones(),
+                    _ => 0,
+                };
+                out.push((
+                    Pair {
+                        a,
+                        b,
+                        distance,
+                        identical,
+                        a_bigger,
+                    },
+                    kept,
+                ));
+            }
+        }
+        out.sort_by(|(x, _), (y, _)| {
+            (x.distance, !x.identical, &x.a, &x.b).cmp(&(y.distance, !y.identical, &y.a, &y.b))
+        });
+        let more = out.len() > cap;
+        out.truncate(cap);
+        Ok(Some((out, more)))
     }
 
     /// `duplicate_pairs`, the closest `cap` only; true when there were more.
@@ -419,16 +486,13 @@ impl OpenLibrary {
 
     /// The settled file-name pairs: not the same, and kept both.
     fn settled(&self) -> Result<BTreeSet<(String, String)>, LibraryError> {
-        #[derive(serde::Deserialize, Default)]
-        struct Settled {
-            #[serde(default)]
-            pairs: BTreeSet<(String, String)>,
-            #[serde(default, rename = "keptBoth")]
-            kept_both: BTreeSet<(String, String)>,
-        }
-        let mut s = self.read_own_json(NOT_SAME, Settled::default())?;
+        let mut s = self.settled_lists()?;
         s.pairs.append(&mut s.kept_both);
         Ok(s.pairs)
+    }
+
+    fn settled_lists(&self) -> Result<Settled, LibraryError> {
+        self.read_own_json(NOT_SAME, Settled::default())
     }
 }
 

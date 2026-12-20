@@ -790,3 +790,34 @@ fn conversion_stops_the_indexer(cx: &mut TestAppContext) {
         until_ticking(cx, "the new indexer thread ended", |_| shared.upgrade().is_none());
     }
 }
+
+/// Remove the model: its files go, and the download is offered again.
+#[gpui_kit::test]
+fn remove_the_model(cx: &mut TestAppContext) {
+    let files: &'static [ModelFile] = &[ModelFile {
+        name: "model.onnx",
+        url: "http://127.0.0.1:9/model.onnx",
+        bytes: 4,
+        sha256: "0000000000000000000000000000000000000000000000000000000000000000",
+    }];
+    *FILES_FOR_TESTS.write().unwrap() = Some(files);
+    let d = tempfile::tempdir().unwrap();
+    let data = library(d.path(), None, &[("alpha", 2)]);
+    let dir = data.join("mezzotint/models/clip-vit-b32");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("model.onnx"), b"four").unwrap();
+    let (view, cx) = open(cx, &data, d.path(), &[]);
+    view.update(cx, |app, _| app.looks_embed = Some(embed(Duration::ZERO)));
+    looks_section(&view, cx);
+    click(cx, "looks-on-toggle");
+    frames(cx);
+    to_the_end(&view, cx);
+    // ready from here on only by the files on disk
+    view.update(cx, |app, _| app.looks_embed = None);
+    click(cx, "looks-remove-model");
+    until(cx, "the folder went", |_| !dir.exists());
+    until(cx, "offered again", |cx| {
+        frames(cx);
+        cx.update(|window, _| window.try_find("looks-download").is_some())
+    });
+}

@@ -489,3 +489,26 @@ fn real_upscale_model_runs() {
     let first = *out.get_pixel(0, 0);
     assert!(out.pixels().any(|p| *p != first), "not all one colour");
 }
+
+/// Only the named files and their pieces go, and the folder only when that empties it.
+#[test]
+fn remove_files_takes_only_the_models() {
+    use mezzotint_core::looks::model::remove_files;
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("m");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join(FILES[0].name), b"x").unwrap();
+    std::fs::write(dir.join(format!("{}.part", FILES[1].name)), b"x").unwrap();
+    std::fs::write(dir.join("mine.txt"), b"x").unwrap();
+    remove_files(&dir, FILES).unwrap();
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(left, ["mine.txt"]);
+    std::fs::remove_file(dir.join("mine.txt")).unwrap();
+    remove_files(&dir, FILES).unwrap();
+    assert!(!dir.exists());
+    remove_files(&dir, FILES).unwrap();
+}

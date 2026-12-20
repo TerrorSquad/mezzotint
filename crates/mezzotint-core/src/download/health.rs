@@ -111,6 +111,11 @@ pub fn record(lib: &OpenLibrary, site: &str, outcome: Result<(), Cause>, now_ms:
     })
 }
 
+/// Forgets how every site's downloads went; the next one starts the record again. Blocks on the disk.
+pub fn clear(lib: &OpenLibrary) -> Result<(), LibraryError> {
+    lib.update_own_json(FILE, |v| v["sites"] = serde_json::json!({}))
+}
+
 /// Every site's health, the most recently used first.
 pub fn health(lib: &OpenLibrary) -> Result<Vec<SiteHealth>, LibraryError> {
     let v: serde_json::Value = lib.read_own_json(FILE, serde_json::Value::Null)?;

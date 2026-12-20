@@ -192,6 +192,8 @@ pub struct SitesSection {
     pub errors_closed: bool,
     /// The family row whose "Use for a site…" box is open.
     pub assigning: Option<usize>,
+    /// The owner's definition whose Delete asks now.
+    deleting: Option<String>,
     pub host: Entity<InputState>,
     pub address: Entity<InputState>,
     pub testing: bool,
@@ -228,6 +230,7 @@ impl SitesSection {
             view: None,
             errors_closed: false,
             assigning: None,
+            deleting: None,
             host,
             address,
             testing: false,
@@ -347,6 +350,61 @@ impl SitesSection {
     /// A site's ×: it goes back to whatever reads it without an assignment.
     pub fn unassign(&mut self, site: String, cx: &mut Context<Self>) {
         self.change(cx, move |dl| dl.assign_site(&site, None).map(|_| ()));
+    }
+
+    /// **Delete** on the owner's own definition, asked in its row first: its file goes.
+    pub fn delete(&mut self, id: String, cx: &mut Context<Self>) {
+        self.deleting = None;
+        self.change(cx, move |dl| dl.remove_site(&id));
+    }
+
+    fn ask_delete(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        self.deleting = id;
+        cx.notify();
+    }
+
+    /// **Clear** beside the health rows.
+    pub fn clear_health(&mut self, cx: &mut Context<Self>) {
+        self.change(cx, |dl| {
+            dl.clear_site_health().map_err(|e| crate::screens::problem_text(&e))
+        });
+    }
+
+    /// The owner's definition's Delete, or its question.
+    fn delete_buttons(&self, i: usize, e: &SiteEntry, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !matches!(e.source, Source::User(_)) {
+            return None;
+        }
+        let id = e.id.clone();
+        if self.deleting.as_ref() != Some(&id) {
+            return Some(
+                chrome::row_action(("site-delete", i), "Delete")
+                    .on_click(cx.listener(move |v, _, _, cx| v.ask_delete(Some(id.clone()), cx)))
+                    .into_any_element(),
+            );
+        }
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child("Delete its file?")
+                .child(
+                    chrome::button(("site-delete-cancel", i), crate::qa::Kind::Button)
+                        .label("Cancel")
+                        .outline()
+                        .small()
+                        .on_click(cx.listener(|v, _, _, cx| v.ask_delete(None, cx))),
+                )
+                .child(
+                    chrome::button(("site-delete-confirm", i), crate::qa::Kind::Button)
+                        .label("Delete")
+                        .danger()
+                        .small()
+                        .on_click(cx.listener(move |v, _, _, cx| v.delete(id.clone(), cx))),
+                )
+                .into_any_element(),
+        )
     }
 
     /// Reads the folder's definitions again; the file errors' banners show anew.
@@ -655,6 +713,7 @@ impl SitesSection {
     fn row(&self, i: usize, e: &SiteEntry, cx: &mut Context<Self>) -> AnyElement {
         let assigning = (self.assigning == Some(i)).then(|| self.assign_box(cx));
         let edit = Self::edit_button(i, &e.source, e.id.clone(), cx);
+        let delete = self.delete_buttons(i, e, cx);
         let theme = cx.theme();
         let tag = div()
             .debug_selector(move || format!("site-tag-{i}"))
@@ -695,6 +754,7 @@ impl SitesSection {
             .items_center()
             .gap_2()
             .child(edit)
+            .children(delete)
             // the generic listing reads only pages the owner names as listings: the engine refuses it too
             .when(e.family && e.id != GENERIC_LISTING, |d| {
                 d.child(
@@ -915,7 +975,14 @@ impl SitesSection {
             .items_center()
             .gap_1()
             .child(section_title(HEALTH_TITLE))
-            .child(chrome::help_link("site-health", "sites"));
+            .child(chrome::help_link("site-health", "sites"))
+            .when(!self.health.is_empty(), |d| {
+                d.child(div().flex_1()).child(
+                    chrome::row_action("site-health-clear", "Clear")
+                        .accessibility_label("Clear how each site's downloads went")
+                        .on_click(cx.listener(|v, _, _, cx| v.clear_health(cx))),
+                )
+            });
         // the heading stays before the first download, so its `?` has somewhere to sit
         let body = if self.health.is_empty() {
             chrome::meta(HEALTH_EMPTY, cx).into_any_element()

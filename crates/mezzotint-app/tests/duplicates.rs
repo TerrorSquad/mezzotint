@@ -1156,3 +1156,41 @@ fn marks_edit_reads_the_pair_again(cx: &mut TestAppContext) {
     frames(cx);
     assert!(dups.read_with(cx, |d, _| d.can_decide()), "read again");
 }
+
+/// A pair settled long before is listed again on request with its mark, and Undo this choice lets a find list it.
+#[gpui_kit::test]
+fn settled_pairs_shown_and_undone(cx: &mut TestAppContext) {
+    let d = tempfile::tempdir().unwrap();
+    let data = copies(d.path(), None);
+    let (view, cx) = open(cx, &data, d.path());
+    view.update(cx, |a, cx| a.go(Screen::Duplicates, cx));
+    frames(cx);
+    let dups = screen_view(&view, cx);
+    let show = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| assert!(actions::run("duplicates.show_settled", window, cx)));
+        for _ in 0..200 {
+            frames(cx);
+            if dups.read_with(cx, |d, _| matches!(d.finding, Finding::Done)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("the finder never finished");
+    };
+    show(cx);
+    assert!(painted(cx).contains("No pairs settled yet."), "{}", painted(cx));
+
+    find(&view, cx);
+    let (first, _, _) = pair(&view, cx).unwrap();
+    click(cx, "duplicate-not-same");
+    click(cx, "duplicate-keep-both");
+    show(cx);
+    let marks = dups.read_with(cx, |d, _| (d.pairs.len(), d.decision(0), d.decision(1)));
+    assert_eq!(marks, (2, Some(Decision::NotSame), Some(Decision::KeptBoth)));
+    dups.update(cx, |d, cx| d.select(0, cx));
+    frames(cx);
+    click(cx, "duplicate-undo-choice");
+    assert_eq!(dups.read_with(cx, |d, _| d.decision(0)), None, "its mark is gone");
+    find(&view, cx);
+    assert_eq!(dups.read_with(cx, |d, _| d.pairs.clone()), [first]);
+}

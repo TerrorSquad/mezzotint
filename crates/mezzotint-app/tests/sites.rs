@@ -392,3 +392,22 @@ fn sites_hidden_behind_cover(cx: &mut TestAppContext) {
     frame(cx);
     assert!(shown(cx, "sites-body"));
 }
+
+/// Delete on the owner's own definition asks in its row, then its file goes; a built-in has no Delete.
+#[gpui_kit::test]
+fn delete_own_definition(cx: &mut TestAppContext) {
+    let f = fixture(Family::WordPress);
+    put_definition(&f, "mine.toml", MINE);
+    let (view, cx) = open(cx, &f);
+    let s = open_section(&view, cx);
+    let file = own(&f).join("sites/mine.toml");
+    let (mine, built_in) = (row_of(&s, cx, "mine"), row_of(&s, cx, "wordpress"));
+    assert!(!shown(cx, ("site-delete", built_in)));
+    click(cx, ("site-delete", mine));
+    click(cx, ("site-delete-cancel", mine));
+    assert!(file.exists(), "asked first");
+    click(cx, ("site-delete", mine));
+    click(cx, ("site-delete-confirm", mine));
+    assert!(!file.exists());
+    assert!(!s.read_with(cx, |s, _| s.view.as_ref().unwrap().defs.iter().any(|d| d.id == "mine")));
+}

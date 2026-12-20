@@ -93,6 +93,11 @@ const ENABLED_BY: &[(&str, &str)] = &[
 /// handlers may be registered (so the palette lists them), but the control that runs them is drawn only in that state.
 const NOT_ENABLED_HERE: &[(&str, &str)] = &[
     (
+        "duplicates.undo_choice",
+        "Undo this choice shows only on a pair settled already; the fixture has none (tests/duplicates.rs, \
+         settled_pairs_shown_and_undone)",
+    ),
+    (
         "pictures.compare",
         "Compare needs 2 to 6 pictures picked and the picking routes pick one; the survey route picks two and opens \
          it (tests/survey.rs)",

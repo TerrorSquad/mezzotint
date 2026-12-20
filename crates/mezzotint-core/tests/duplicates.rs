@@ -531,3 +531,48 @@ fn bigger_batch_stops() {
     stop.stop(StopWhy::Shutdown);
     assert_eq!(lib.bigger_batch_all(90, &stop).unwrap(), None);
 }
+
+/// The pairs settled before, each with its mark; one whose picture is gone isn't listed; an unsettled one is found
+/// again.
+#[test]
+fn settled_pairs_listed_with_their_marks() {
+    for k in [None, Some(K1)] {
+        let dir = tempfile::tempdir().unwrap();
+        let data = data(dir.path(), k);
+        for (n, seed) in [(1, 4), (3, 9)] {
+            let original = scene(seed, 320, 240);
+            put(&data, k, "g", n, "png", &png(&original));
+            put(&data, k, "h", n + 1, "jpg", &jpeg(&original, 50));
+        }
+        let same = png(&scene(13, 320, 240));
+        put(&data, k, "g", 7, "png", &same);
+        put(&data, k, "h", 7, "png", &same);
+        let lib = open(&data, k);
+        let found = pairs(&lib);
+        assert_eq!(found.len(), 3);
+        let settled = || lib.settled_pairs(100, &Stop::new()).unwrap().unwrap();
+        assert_eq!(settled(), (vec![], false));
+        let of = |p: &Pair| (p.a.clone(), p.b.clone());
+        lib.set_not_same(&[of(&found[0]), of(&found[1])], true).unwrap();
+        lib.set_kept_both(&[of(&found[2])], true).unwrap();
+        let (list, more) = settled();
+        assert!(!more);
+        assert_eq!(
+            list.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>(),
+            found,
+            "as found"
+        );
+        assert_eq!(
+            list.iter().map(|(_, kept)| *kept).collect::<Vec<_>>(),
+            [false, false, true]
+        );
+        assert!(
+            lib.settled_pairs(2, &Stop::new()).unwrap().unwrap().1,
+            "more than the cap"
+        );
+
+        lib.set_not_same(&[of(&found[0])], false).unwrap();
+        assert_eq!(settled().0.len(), 2);
+        assert_eq!(pairs(&lib), [found[0].clone()]);
+    }
+}

@@ -192,6 +192,18 @@ fn settings_sets_folder_and_passphrase_and_writes(cx: &mut TestAppContext) {
     assert!(painted(cx).contains("Last written today"), "{}", painted(cx));
     let c = rebuild::read_file(&sync.join(&written[0]), PASS).unwrap();
     assert_eq!(c.galleries.len(), 1);
+
+    // off: the folder and passphrase forgotten, the file stays
+    click(cx, "rebuild-turn-off");
+    frames(cx);
+    assert!(!rebuild::settings(&lib(&view, cx)).unwrap().ready());
+    assert_eq!(files_in(&sync), written);
+    assert!(
+        painted(cx).contains("Choose a folder and set a passphrase"),
+        "{}",
+        painted(cx)
+    );
+    assert!(cx.update(|window, _| window.try_find("rebuild-turn-off").is_none()));
 }
 
 /// The first write a minute after the open, on the executor's clock; none under the cover (it waits for the cover

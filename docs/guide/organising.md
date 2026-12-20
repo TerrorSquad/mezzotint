@@ -27,7 +27,8 @@ marked one, a comma adds what you typed, Esc is Done. Pick many and press **Tagâ
 tags the picture in the viewer. Click a tag anywhere to find everything with it.
 
 **Edit note** (N) writes a few lines about a gallery; its first two show under the title. **Use as cover**, in a
-picture's menu, shows it on the gallery's card.
+picture's menu, shows it on the gallery's card; **Use the automatic cover**, in the gallery's More menu, goes back to
+the first picture.
 
 ## Ratings and colour labels
 
@@ -37,10 +38,15 @@ colour labelâ€¦** (L) gives picked galleries one of seven colours. Search them w
 **Tag groups**, on the Browsing page of Settings, give tags a colour: **Add group**, pick a colour and choose its
 tags. Grouped tags show in that colour and come first.
 
+**Rename or delete a tag**, on the same page, changes a tag on every gallery and picture at once: type the tag, then
+its new name and **Rename**, or **Delete**. One undo takes it back. Smart folders and rules that name the old tag
+keep it, so change those yourself.
+
 ## Arranging pictures by hand
 
 In a gallery sorted by **Gallery order**, drag a picture where you want it; a line shows where it lands. Several
 picked move together. The viewer and slideshows follow the order. Under another sort a drag does nothing.
+**Reset the picture order**, in the gallery's More menu, goes back to the site's order.
 
 ## Grid layouts
 

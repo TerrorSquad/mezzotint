@@ -414,9 +414,16 @@ pub fn section(app: &MezzotintApp, cx: &mut Context<MezzotintApp>) -> AnyElement
             .into_any_element()
     } else if app.face_model_ready() {
         div()
-            .id("faces-ready")
-            .test_support()
-            .child("Ready".test_text("Ready"))
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(div().id("faces-ready").test_support().child("Ready".test_text("Ready")))
+            .child(
+                crate::chrome::button("faces-remove-models", crate::qa::Kind::Button)
+                    .label("Remove the models")
+                    .outline()
+                    .on_click(cx.listener(|app, _, _, cx| app.remove_face_models(cx))),
+            )
             .into_any_element()
     } else {
         Button::new("faces-download")

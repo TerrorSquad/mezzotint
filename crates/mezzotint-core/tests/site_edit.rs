@@ -469,3 +469,27 @@ fn site_text_and_preview_for_the_window() {
     assert_eq!((p.replaces, read), (Some(saved), HTML.to_string()));
     assert!(e.site.hits().is_empty());
 }
+
+/// The owner's definition goes with its file; a built-in, a link and a file elsewhere never do.
+#[test]
+fn remove_only_the_owners_file() {
+    use mezzotint_core::download::sites::edit::remove;
+    let e = engine();
+    let path = e.dl.save_site(HTML, None).unwrap();
+    assert!(e.dl.remove_site("lychee").is_err(), "a built-in has no file");
+    e.dl.remove_site("album-html").unwrap();
+    assert!(!path.exists());
+    assert!(!e.dl.sites().defs.iter().any(|d| d.id == "album-html"));
+    assert!(e.dl.remove_site("album-html").is_err(), "gone already");
+
+    let outside = e.dir.parent().unwrap().join("other.toml");
+    std::fs::write(&outside, HTML).unwrap();
+    assert!(remove(&e.dir, &outside).is_err(), "not in the sites folder");
+    let link = e.dir.join("link.toml");
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    assert!(remove(&e.dir, &link).is_err(), "a link");
+    let text = e.dir.join("notes.txt");
+    std::fs::write(&text, "mine").unwrap();
+    assert!(remove(&e.dir, &text).is_err(), "not a definition");
+    assert!(outside.exists() && link.symlink_metadata().is_ok() && text.exists());
+}

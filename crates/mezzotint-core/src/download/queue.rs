@@ -1563,6 +1563,40 @@ impl Downloads {
         Ok(path)
     }
 
+    /// Deletes the owner's definition `id` (its file, for good), then reads the definitions again. A site it was used for
+    /// goes back to whatever reads it by itself, unless a built-in of that id takes its place. Writes: off the UI thread.
+    pub fn remove_site(&self, id: &str) -> Result<(), String> {
+        let Some(Source::User(path)) = read(&self.inner.sites).get(id).map(|d| d.source.clone()) else {
+            return Err(format!("No definition of yours is called {id}"));
+        };
+        let used: Vec<String> = self
+            .sites()
+            .defs
+            .into_iter()
+            .filter(|d| d.id == id)
+            .flat_map(|d| d.assigned)
+            .collect();
+        edit::remove(&self.sites_folder()?, &path)?;
+        self.inner.reload_sites();
+        if read(&self.inner.sites).get(id).is_none() {
+            for site in used {
+                self.assign_site(&site, None)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Forgets how every site's downloads went (`health::clear`). Writes: off the UI thread.
+    pub fn clear_site_health(&self) -> Result<(), LibraryError> {
+        health::clear(&self.inner.ctx.lib)
+    }
+
+    /// Forgets every picture saved before (`Archive::clear`): those deleted since can be fetched again. Waits for the
+    /// archive's import and writes: off the UI thread.
+    pub fn clear_archive(&self) -> Result<(), LibraryError> {
+        lock(&self.inner.archive).clear()
+    }
+
     /// A definition's text for the editor, and the owner's file it came from: the file's text read again, or a
     /// built-in's embedded text (no file: Save makes a copy). Reads disk: off the UI thread.
     pub fn site_text(&self, id: &str) -> Result<(String, Option<PathBuf>), String> {

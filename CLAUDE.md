@@ -659,7 +659,8 @@ since ADR 0025), backed up: ADR 0023; `places.json`, left out
 byte for byte and its `plugins.json` entry, sealed with a key, atomic; another plugin under the id replaced only on
 the owner's confirmed update; remove takes only that file and entry), and `<data>/mezzotint/sites/<id>.toml` from the definition editor and import
   (`sites/edit.rs` `save`, ADR 0018: plain like the owner's own, atomic, never through a symlink, over an existing
-  file only when it is the one edited or the owner confirmed, at most `MAX_USER_DEFS`). Every move is a rename after `assert_available`. The 30-day purge is its one
+  file only when it is the one edited or the owner confirmed, at most `MAX_USER_DEFS`; `remove`, on the owner's
+  confirmed Delete, takes one `.toml` directly in that folder, never a link). Every move is a rename after `assert_available`. The 30-day purge is its one
   deletion by itself (Delete now, ADR 0029, removes chosen Trash entries at once after a confirmation, through the
   purge's own path: the same shapes, locks, tombstones and `fsio` removals, no undo): shape-matched `.deleted` files and `.trash` folders only (a purged picture leaves a tombstone,
   `{ "purged": ms }` in `deleted.json`, while `gallery.json` records it, so Repair never fetches it again (one purged
@@ -766,7 +767,8 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
   from. Every variant is checked before a fetch (the big-download size probe too), never the thumbnail.
   Append-only, sealed whole segments; compaction writes the merged segment before removing the ones it replaces. It
   is checked after `picture_from` (a picture still in the library is linked, not stopped), and its hits are
-  `ItemStatus::Removed`. A sealed segment that won't open stops the engine. The Downloads box's tick ignores it for
+  `ItemStatus::Removed`. Settings › Downloads' **Forget** (`Archive::clear`, asked in its row, no undo) empties it and
+  keeps the marker and digest key. A sealed segment that won't open stops the engine. The Downloads box's tick ignores it for
   one download.
 - The speed limit and the download hours (ADR 0018, Settings › Downloads, `prefs.json` `downloads`): one token
   bucket in `Response::chunk` shared by every lane (`Net::set_rate`), and the hours gate before each request of a

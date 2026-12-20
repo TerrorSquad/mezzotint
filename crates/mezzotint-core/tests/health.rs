@@ -461,3 +461,17 @@ fn find_outcome_table() {
         Some(Err(Cause::BotCheck))
     );
 }
+
+#[test]
+fn clear_forgets_every_site() {
+    for k in [None, Some(K1)] {
+        let d = tempfile::tempdir().unwrap();
+        let lib = library(d.path(), k);
+        health::record(&lib, "example.org", Err(Cause::Robots), 1_000).unwrap();
+        assert_eq!(health::health(&lib).unwrap().len(), 1);
+        health::clear(&lib).unwrap();
+        assert_eq!(health::health(&lib).unwrap().len(), 0);
+        health::record(&lib, "example.net", Ok(()), 2_000).unwrap();
+        assert_eq!(health::health(&lib).unwrap().len(), 1, "recorded again after");
+    }
+}

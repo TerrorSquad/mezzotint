@@ -20,3 +20,6 @@ The Downloads page of Settings. None of these ever makes Mezzotint faster than a
 - **Retries**: **Try failed downloads again** at night, any time or off, how often and how many times.
 - **Found galleries**: **Skip titles with** and **Only titles with**, words separated by commas, untick galleries
   that Find and a watched folder find.
+- **Deleted pictures**: Mezzotint remembers every picture it saved, so one you deleted isn't
+  [downloaded again](downloading.md#pictures-you-deleted-before). **Forget**, beside **Pictures saved before**, clears
+  that after asking: later downloads and checks can then bring deleted pictures back. It can't be undone.

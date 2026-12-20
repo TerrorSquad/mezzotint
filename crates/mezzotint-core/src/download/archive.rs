@@ -425,6 +425,19 @@ impl Archive {
         Ok(())
     }
 
+    /// Forgets every picture saved before, on the disk too: one deleted since is fetched again when a download meets it.
+    /// The marker stays, so nothing is imported again. A segment that won't go is an error, its records still known at
+    /// the next start.
+    pub fn clear(&mut self) -> Result<(), LibraryError> {
+        self.seen.clear();
+        self.unflushed.clear();
+        self.remove_segments();
+        match self.segments.first() {
+            Some(p) => Err(broken(p, &"couldn't be removed")),
+            None => Ok(()),
+        }
+    }
+
     /// Removes every listed segment; those that won't go stay listed.
     fn remove_segments(&mut self) {
         let old = std::mem::take(&mut self.segments);

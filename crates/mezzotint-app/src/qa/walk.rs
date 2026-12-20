@@ -111,6 +111,8 @@ pub const DIGEST_SKIP: &[&str] = &[
     // the engine's record of addresses (ADR 0035), written half a second after the work it records, so after a
     // later click; cleared only on its own screen, never an edit
     "mezzotint/history.json",
+    // and the temporary file it is written through
+    "mezzotint/.history.json.",
     "mezzotint/lock",
     // the Search by look model: a download, not library content (backups leave it out too)
     "mezzotint/models/",

@@ -128,6 +128,21 @@ pub fn state_of(dir: &Path, files: &[ModelFile]) -> ModelState {
     }
 }
 
+/// Removes `files` (and a piece of one) from `dir`, then the folder when that leaves it empty.
+pub fn remove_files(dir: &Path, files: &[ModelFile]) -> std::io::Result<()> {
+    for f in files {
+        for name in [f.name.to_string(), format!("{}.part", f.name)] {
+            match crate::fsio::remove_file(&dir.join(name)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+    }
+    // anything else in it isn't ours to remove
+    let _ = crate::fsio::remove_dir(dir);
+    Ok(())
+}
+
 /// Fetches each of `files` into `dir` that isn't at its pinned size, one after another. `done` and `total` count
 /// bytes over all the files (files already in place count as done).
 pub async fn fetch_missing(

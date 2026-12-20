@@ -239,6 +239,25 @@ impl RebuildSection {
         cx.notify();
     }
 
+    /// **Turn off**: the folder and the passphrase's key forgotten, so none is written any more; the files stay.
+    fn turn_off(&mut self, cx: &mut Context<Self>) {
+        let Some(lib) = self.lib.upgrade() else { return };
+        self.message = None;
+        self.asking = false;
+        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
+            let done = cx.background_spawn(async move { rebuild::turn_off(&lib) }).await;
+            let _ = this.update(cx, |s, cx| {
+                if let Err(e) = done {
+                    s.message = Some(plain(&e).into());
+                }
+                s.read(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.first = field("New rebuild passphrase", window, cx);
         self.again = field("Type it again", window, cx);
@@ -375,7 +394,17 @@ pub fn section(app: &MezzotintApp, window: &mut Window, cx: &mut Context<Mezzoti
     } else {
         last_line(&settings, crate::undo::now_ms(), &tz)
     };
+    let on_now = settings.dir.is_some() || settings.has_passphrase;
     let write = row("row-rebuild-write", "Write now", status, cx)
+        .gap_2()
+        .children(on_now.then(|| {
+            chrome::button("rebuild-turn-off", crate::qa::Kind::Button)
+                .label("Turn off")
+                .outline()
+                // a write under way would put the settings back as it ends
+                .disabled(writing || busy)
+                .on_click(on(&state, |s, _, cx| s.turn_off(cx)))
+        }))
         .child(anchor(
             "rebuild-write",
             chrome::button("rebuild-write-now", crate::qa::Kind::Button)

@@ -215,6 +215,22 @@ pub fn save(sites_dir: &Path, def_text: &str, id: &str, replacing: Option<&Path>
     }
 }
 
+/// Removes the owner's definition file `path`: only a `.toml` directly in the sites folder, never a link or anything
+/// through one.
+pub fn remove(sites_dir: &Path, path: &Path) -> Result<(), String> {
+    let file = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let link = |p: &Path| p.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink());
+    if path.parent() != Some(sites_dir) || path.extension().is_none_or(|x| x != "toml") {
+        return Err(format!("{file} isn't a definition in the sites folder"));
+    }
+    if link(sites_dir) || link(path) {
+        return Err(format!("{file} is a link, and Mezzotint never removes one"));
+    }
+    crate::fsio::remove_file(path).map_err(|e| format!("{file} couldn't be removed: {e}"))
+}
+
 fn already(file: &str) -> String {
     format!("{file} is already in the sites folder: replace it, or change the id")
 }

@@ -75,6 +75,8 @@ pub fn candidates(p: Place) -> Vec<&'static str> {
             "gallery.edit_note",
             "gallery.export",
             "gallery.make_collages",
+            "gallery.auto_cover",
+            "gallery.reset_order",
             "gallery.blur_faces",
             "gallery.unblur_faces",
             "gallery.star",

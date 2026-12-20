@@ -470,3 +470,24 @@ fn plain_segment_in_keyed_library_reimports() {
             .all(|p| std::fs::read(p).unwrap().starts_with(SEALED_MAGIC))
     );
 }
+
+/// Cleared, nothing is known on the disk or in memory, the next start imports nothing again, and new pictures are
+/// remembered as before.
+#[test]
+fn clear_forgets_and_stays_cleared() {
+    for keyed in [true, false] {
+        let l = library(keyed);
+        let mut a = Archive::open(&l.open).unwrap();
+        a.record(&ids(1), l.key.as_ref());
+        a.flush(&l.open).unwrap();
+        a.record(&ids(2), l.key.as_ref());
+        a.clear().unwrap();
+        a.flush(&l.open).unwrap();
+        assert!(!a.has_any(&ids(1), l.key.as_ref()) && !a.has_any(&ids(2), l.key.as_ref()));
+        let mut again = Archive::open(&l.open).unwrap();
+        assert!(!again.has_any(&ids(1), l.key.as_ref()) && !again.has_any(&ids(2), l.key.as_ref()));
+        again.record(&ids(3), l.key.as_ref());
+        again.flush(&l.open).unwrap();
+        assert!(Archive::open(&l.open).unwrap().has_any(&ids(3), l.key.as_ref()));
+    }
+}
