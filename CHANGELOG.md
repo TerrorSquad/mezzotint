@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.16.0](https://github.com/TerrorSquad/mezzotint/compare/v0.15.0...v0.16.0) (2026-12-20)
+
+
+### Features
+
+* **downloads:** 30 pages a minute from each site and slowing down on refusal by default; saved settings stay as they are ([0bc02d4](https://github.com/TerrorSquad/mezzotint/commit/0bc02d4e8d8ffd03d153ed3c53f3df34a4c2871c))
+* **downloads:** a first download's pictures start while its later pages are still read; Find's Download as found queues new galleries as they show ([9d44314](https://github.com/TerrorSquad/mezzotint/commit/9d4431496ee659b7fbbd538332d66286985ca4e2))
+* **duplicates:** the pairs settled before can be listed again, and each choice undone ([ee39b3b](https://github.com/TerrorSquad/mezzotint/commit/ee39b3b22df0eed62d38c2e5fa278ad36f060dea))
+* **library:** rename or delete a tag everywhere, its tag group included, with one undo; a gallery's cover and picture order go back to the automatic ones ([ee39b3b](https://github.com/TerrorSquad/mezzotint/commit/ee39b3b22df0eed62d38c2e5fa278ad36f060dea))
+* **log:** Clear log empties the session's log and a job's own ([0bc02d4](https://github.com/TerrorSquad/mezzotint/commit/0bc02d4e8d8ffd03d153ed3c53f3df34a4c2871c))
+* **settings:** turn rebuild files off, remove the downloaded search and face models, and forget the pictures saved before ([ee39b3b](https://github.com/TerrorSquad/mezzotint/commit/ee39b3b22df0eed62d38c2e5fa278ad36f060dea))
+* **sites:** delete a definition of your own, and clear how each site's downloads went ([ee39b3b](https://github.com/TerrorSquad/mezzotint/commit/ee39b3b22df0eed62d38c2e5fa278ad36f060dea))
+* **sites:** IIIF manifests and Omeka S items and item sets are known by themselves ([0bc02d4](https://github.com/TerrorSquad/mezzotint/commit/0bc02d4e8d8ffd03d153ed3c53f3df34a4c2871c))
+
+
+### Bug Fixes
+
+* **library:** a gallery or picture deleted for good takes its thumbnails with it, and each purge clears those left by earlier deletions ([0bc02d4](https://github.com/TerrorSquad/mezzotint/commit/0bc02d4e8d8ffd03d153ed3c53f3df34a4c2871c))
+
 ## [0.15.0](https://github.com/TerrorSquad/mezzotint/compare/v0.14.0...v0.15.0) (2026-12-19)
 
 
