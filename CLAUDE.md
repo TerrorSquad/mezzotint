@@ -906,7 +906,10 @@ the owner's confirmed update; remove takes only that file and entry), and `<data
 
 ## Workflow
 
-- Conventional commits; forge hooks (`forge install`) run fmt on commit, tests on push (see Commands).
+- Conventional commits; forge owns every git hook (`forge install`, `core.hooksPath` = `.forge/hooks`): fmt and
+  gitleaks on commit, tests and the LFS upload on push (see Commands). Git LFS gets only its filters (`git lfs install
+  --local --skip-repo`), never its own hooks: with no `core.hooksPath` set, forge isn't installed and nothing is
+  checked.
 - The repo is on GitHub (public). Push only when the user asks. Every workflow starts only by hand
   (`workflow_dispatch`), on purpose: no push, pull-request or schedule trigger (dist's `pr-run-mode = "skip"`).
   `mise run check` and the pre-push hook are the gate. A release: run Release Please, write the version's summary

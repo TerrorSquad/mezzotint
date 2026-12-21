@@ -7,6 +7,9 @@ agents, and it holds every rule in detail. Where the two seem to disagree, ask i
 
 - Install [mise](https://mise.jdx.dev) and run `mise install` in the repository: it installs the pinned Rust
   toolchain and every dev tool (`mise.toml`).
+- Install forge (`brew install terrorsquad/tap/forge-git`), then run `forge install` and `git lfs install --local
+  --skip-repo`: forge runs every git hook (`forge.toml`), the approved screenshots' upload included, and Git LFS only
+  reads and writes them.
 - On Debian or Ubuntu: `sudo apt install libfontconfig-dev libxkbcommon-x11-dev libxcb1-dev` (and
   `mesa-vulkan-drivers` if the machine has no Vulkan driver).
 - `mise run app` opens the window (release build); `mise run dev` runs `mezzotint-cli` ([docs/cli.md](docs/cli.md)).
