@@ -16,6 +16,7 @@ account. Your library can be encrypted at rest. Written in Rust with [GPUI](http
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-blue)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/TerrorSquad/mezzotint?sort=semver)](https://github.com/TerrorSquad/mezzotint/releases/latest)
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/mezzotint/)
 
 </div>
 
